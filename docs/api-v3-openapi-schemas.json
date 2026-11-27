@@ -144,6 +144,15 @@
                   "name": {"type": "string"},
                   "width": {"type": "integer", "format": "int64"},
                   "height": {"type": "integer", "format": "int64"},
+                  "encounter": {
+                    "type": "object",
+                    "description": "两条当地奇遇路线的展示名称。提交 explore 时用对应的 path 键。",
+                    "properties": {
+                      "footprints": {"type": "string", "description": "沿足印独行的路线名。"},
+                      "scent": {"type": "string", "description": "带当前灵宠循气味寻踪的路线名。"}
+                    },
+                    "required": ["footprints", "scent"]
+                  },
                   "ordinaryName": {"type": "string"},
                   "eliteName": {"type": "string"},
                   "source": {"type": "string"},
@@ -169,7 +178,8 @@
                     },
                     "description": "整队公共基础奖池，含保底兽粮；额外高品药引另掷。"
                   }
-                }
+                },
+                "required": ["encounter"]
               }
             },
             "themes": {
@@ -364,11 +374,27 @@
       },
       "required": ["path", "title", "story", "at", "companion"]
     },
+    "CultivationEncounterPage": {
+      "description": "某一地图路线的奇遇手记，地区编号对应目录 world.regions[].id。",
+      "allOf": [
+        {"$ref": "#/components/schemas/CultivationGrovePage"},
+        {
+          "type": "object",
+          "properties": {"region": {"type": "integer", "minimum": 0, "maximum": 8}},
+          "required": ["region"]
+        }
+      ]
+    },
     "CultivationWorld": {
       "type": "object",
+      "required": ["encounterJournal", "groveJournal"],
       "properties": {
+        "encounterJournal": {
+          "type": "array", "maxItems": 18, "items": {"$ref": "#/components/schemas/CultivationEncounterPage"},
+          "description": "九张地图各两条路线，按首次收录时间先后返回。每个 region 与 path 组合最多一页。旧青竹谷手记的 region 为 0，原文、时间和宠物快照保留。"
+        },
         "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationCompanion"}, {"type": "null"}]},
-        "groveJournal": {"type": "array", "maxItems": 2, "items": {"$ref": "#/components/schemas/CultivationGrovePage"}, "description": "两条青竹谷路线的首次完成记录。"},
+        "groveJournal": {"type": "array", "maxItems": 2, "items": {"$ref": "#/components/schemas/CultivationGrovePage"}, "description": "兼容旧客户端，仅返回青竹谷两条路线的首次完成记录，沿用原五个字段。"},
         "region": {"type": "integer", "minimum": 0, "maximum": 8},
         "x": {"type": "integer", "format": "int64"},
         "y": {"type": "integer", "format": "int64"},
@@ -436,7 +462,7 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
-        "grove": {"$ref": "#/components/schemas/CultivationGrovePage"},
+        "grove": {"$ref": "#/components/schemas/CultivationEncounterPage", "description": "路线探索当次的故事。历史青竹谷回执的地区按 0 返回；普通探索省略。"},
         "at": {"type": "integer", "format": "int64"},
         "quantity": {"type": "integer", "format": "int64"},
         "actual": {"type": "integer", "format": "int64"},
@@ -4751,13 +4777,32 @@
             "additionalProperties": false
           },
           {
-            "description": "explore：在青竹谷沿足印独行。",
+            "description": "explore：在指定的当前地图沿足印独行。region 必须与实际所在地图一致。",
+            "type": "object",
+            "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "path": {"type": "string", "enum": ["footprints"]}
+            },
+            "required": ["region", "path"], "additionalProperties": false
+          },
+          {
+            "description": "explore：在指定的当前地图带灵宠循气味寻踪，携宠时确认当前宠物实例。",
+            "type": "object",
+            "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "path": {"type": "string", "enum": ["scent"]},
+              "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "本人当前灵宠的实例 ID。"}
+            },
+            "required": ["region", "path", "petId"], "additionalProperties": false
+          },
+          {
+            "description": "explore 旧请求：省略 region 的独行路线仅限当前在青竹谷。",
             "type": "object",
             "properties": {"path": {"type": "string", "enum": ["footprints"]}},
             "required": ["path"], "additionalProperties": false
           },
           {
-            "description": "explore：在青竹谷带当前灵宠循气味寻踪。",
+            "description": "explore 旧请求：省略 region 的携宠路线仅限当前在青竹谷，仍须提交本人的当前灵宠。",
             "type": "object",
             "properties": {"path": {"type": "string", "enum": ["scent"]}, "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "当前洞府灵宠的实例 ID。"}},
             "required": ["path", "petId"], "additionalProperties": false

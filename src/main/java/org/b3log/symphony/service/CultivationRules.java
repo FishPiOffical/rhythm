@@ -384,6 +384,10 @@ public final class CultivationRules {
 
     /** Older log entries and idempotency receipts store the original display text alongside the settled amounts. */
     static JSONObject presentReceipt(JSONObject receipt) {
+        if ("explore".equals(receipt.optString("action"))) {
+            JSONObject page = receipt.optJSONObject("grove");
+            if (page != null && !page.has("region")) page.put("region", 0);
+        }
         if (!"use".equals(receipt.optString("action"))) return receipt;
         final int realm = receipt.getInt("realm");
         switch (receipt.getString("pill")) {

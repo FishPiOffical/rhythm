@@ -99,6 +99,7 @@ final class CultivationWorld {
         for (int id = 0; id < NORMAL.length; id++) {
             regions.put(new JSONObject().put("id", id).put("name", regionName(id))
                     .put("width", SIZE).put("height", SIZE).put("ordinaryName", NORMAL[id]).put("eliteName", ELITE[id])
+                    .put("encounter", CultivationEncounters.catalog(id))
                     .put("ordinaryLoot", basePool(id, false).json()).put("eliteLoot", basePool(id, true).json())
                     .put("source", "普通魔兽掉本图兽材，区域精英另产灵植、兽粮并有机会掉落高品药引。"));
         }

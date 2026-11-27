@@ -122,7 +122,8 @@ public class CultivationWorldService {
         final JSONArray inhabitants = new JSONArray().put(currentMonster(actor, realm, "normal", now)).put(currentMonster(actor, realm, "elite", now));
         final JSONObject companion = companion(actor, false);
         return new JSONObject().put("region", realm).put("x", x).put("y", y).put("nearby", nearby)
-                .put("companion", companion == null ? JSONObject.NULL : companion).put("groveJournal", CultivationGrove.journal(p))
+                .put("companion", companion == null ? JSONObject.NULL : companion).put("groveJournal", CultivationEncounters.groveJournal(p))
+                .put("encounterJournal", CultivationEncounters.journal(p))
                 .put("monsters", inhabitants).put("guild", guild.isEmpty() ? JSONObject.NULL : guildView(requireGuild(guild, false)))
                 .put("guilds", available).put("collection", list(p, "worldCollection"))
                 .put("recent", recentView(p)).put("fusion", new JSONObject().put("pet", companion != null)
@@ -141,7 +142,7 @@ public class CultivationWorldService {
         };
         var optional = switch (action) {
             case "attack" -> Set.of("mode", "feed", "seal");
-            case "explore" -> Set.of("path", "petId");
+            case "explore" -> Set.of("region", "path", "petId");
             case "guild-craft" -> Set.of("realm");
             default -> Set.<String>of();
         };
@@ -227,9 +228,9 @@ public class CultivationWorldService {
 
     private JSONObject explore(String actor, JSONObject p, JSONObject input) throws RepositoryException {
         int realm = region(p);
-        CultivationGrove.Path path = CultivationGrove.path(input, realm);
-        JSONObject pet = path == CultivationGrove.Path.scent ? companion(actor, true) : null;
-        if (path == CultivationGrove.Path.scent && (pet == null || !pet.getString("id").equals(input.getString("petId")))) {
+        CultivationEncounters.Path path = CultivationEncounters.path(input, realm);
+        JSONObject pet = path == CultivationEncounters.Path.scent ? companion(actor, true) : null;
+        if (path == CultivationEncounters.Path.scent && (pet == null || !pet.getString("id").equals(input.getString("petId")))) {
             throw denied("出游灵宠已变更，请重新选择");
         }
         boolean garage = hasGarage(actor), partner = hasPartners(actor);
@@ -247,7 +248,7 @@ public class CultivationWorldService {
         String message = draw.event + "，获得灵植 " + herb + "、兽材 " + loot.beast()
                 + "、普通药引 " + draw.common + "、灵石 " + loot.stones() + "、兽粮 " + loot.food();
         if (path != null) {
-            JSONObject page = CultivationGrove.visit(p, path, pet, draw, now);
+            JSONObject page = CultivationEncounters.visit(p, realm, path, pet, draw, now);
             result.put("grove", page);
             message = page.getString("story") + " " + message;
         }
