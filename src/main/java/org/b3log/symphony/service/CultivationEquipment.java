@@ -42,11 +42,22 @@ final class CultivationEquipment {
         FISHER("fisher", "烟波钓客", "outfit", "points", 0, "", "斗笠、蓑衣和鱼篓组成的永久时装，可独立于法衣展示。"),
         LEAF("leaf-dye", "竹青", "dye", "points", 0, "fisher", "烟波钓客专用的竹青色，可反复换用。"),
         ROSE("rose-dye", "霞红", "dye", "points", 0, "fisher", "烟波钓客专用的霞红色，可反复换用。"),
-        MIST("mist-dye", "青竹霜", "dye", "garden", 0, "", "培育青竹所得，可染基础道袍和钓客服。"),
-        EMBER("ember-dye", "丹霞金", "dye", "garden", 2, "", "培育丹霞花所得，可染基础道袍和钓客服。");
+        MIST("mist-dye", "青竹霜", 0),
+        CLOUD("cloud-dye", "云岫白", 1),
+        EMBER("ember-dye", "丹霞金", 2),
+        MARSH("marsh-dye", "碧潭翠", 3),
+        SUNSET("sunset-dye", "流光橙", 4),
+        VEIL("veil-dye", "太虚紫", 5),
+        TIDE("tide-dye", "星潮蓝", 6),
+        STORM("storm-dye", "霄雷靛", 7),
+        GATE("gate-dye", "天门朱", 8);
 
         final String id, name, slot, source, requires, description;
         final int minRealm;
+        Item(String id, String name, int gardenRegion) {
+            this(id, name, "dye", "garden", gardenRegion, "",
+                    "在" + CultivationRules.mapName(gardenRegion) + "采种后回洞府培育，可染基础道袍和钓客服。");
+        }
         Item(String id, String name, String slot, String source, int minRealm, String requires, String description) {
             this.id = id;
             this.name = name;

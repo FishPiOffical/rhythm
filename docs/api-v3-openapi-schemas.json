@@ -305,9 +305,10 @@
                 "properties": {
                   "region": {"type": "integer", "minimum": 0, "maximum": 8},
                   "name": {"type": "string"},
-                  "dye": {"type": "string"}
+                  "dye": {"type": "string", "description": "对应 gear.items 中的永久配色 ID。"},
+                  "swatch": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$", "description": "染方的六位十六进制 RGB 色值，含前导井号。"}
                 },
-                "required": ["region", "name", "dye"]
+                "required": ["region", "name", "dye", "swatch"]
               }
             }
           },
@@ -645,7 +646,7 @@
                 "properties": {
                   "region": {"type": "integer", "minimum": 0, "maximum": 8},
                   "route": {"type": "string", "enum": ["foot", "pet", "cart"]},
-                  "story": {"type": "string"},
+                  "story": {"type": "string", "description": "本人首次收录该地区、该路线时的故事原文，旧画页可与新故事不同。"},
                   "pet": {"type": "string"},
                   "mount": {"type": "string"}
                 },

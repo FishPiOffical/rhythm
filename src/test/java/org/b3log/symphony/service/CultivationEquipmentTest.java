@@ -48,7 +48,11 @@ public final class CultivationEquipmentTest {
                 "leaf-dye", 128, "rose-dye", 128).entrySet())
             prices.put(entry.getKey(), new JSONObject().put("price", entry.getValue()).put("revision", 1));
         var catalog = CultivationEquipment.catalog(prices);
-        check(catalog.getJSONArray("items").length() == 11 && catalog.getInt("feeUnits") == 4);
+        check(catalog.getInt("feeUnits") == 4);
+        var counts = new HashMap<String, Integer>();
+        var items = catalog.getJSONArray("items");
+        for (int i = 0; i < items.length(); i++) counts.merge(items.getJSONObject(i).getString("source"), 1, Integer::sum);
+        check(counts.equals(Map.of("craft", 3, "points", 6, "garden", 9)));
         var p = CultivationRules.initial(1);
         check(CultivationEquipment.view(p, -10).getLong("points") == -10);
         check(CultivationEquipment.view(p, 512).getJSONArray("owned").isEmpty());

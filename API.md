@@ -12036,7 +12036,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | hunt | 每个有效整小时的灵植、兽材、普通药引，药脉概率及加成，寻珍追抽兽材数量与每份兽粮所需有效小时 | `{"herb":4,"beast":2,"common":1,"veinChance":12,"veinHerb":2,"veinCommon":1,"treasureBeast":3,"foodHours":8}` |
 | rubbing | 每张拓印所需同阶灵植、兽材、普通药引及两种墨的灵石倍数 | `{"herb":48,"beast":24,"catalysts":12,"plainFeeUnits":12,"colorFeeUnits":30}` |
 | gear | 装备与衣橱目录。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
-| journey | 驿站路线与说明、可采集的地图种样与对应染方、培育时间 growHours | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹种样","dye":"mist-dye"}],"growHours":8}` |
+| journey | 驿站路线与说明、地图染种 seeds、培育小时数 growHours。每张地图一种染种，region 对应 world.regions 的 id，dye 对应 gear.items 的配色 ID，swatch 为含井号的六位 RGB 色值 | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹谷霜竹","dye":"mist-dye","swatch":"#87A9A2"}],"growHours":8}` |
 | world | regions 包含普通与精英的全队基础奖池 ordinaryLoot / eliteLoot，themes 列出宗门收藏费用；limits 是每日跨图额度，exploration 是三种探索的概率与奖励 | `{"limits":{"normal":6,"elite":2,"explore":3},"normalFoodChance":20,"eliteCatalystOdds":[55,33,10,2],"treasureBeast":3}` |
 
 炼丹每炉固定消耗一份指定品质的同阶药引，实际灵石费用为丹方的 `feeUnits × realms[境界].stoneRate`。引境丹使用出发境界的材料和炉费。例如在筑基境炼聚气丹，花费卧云芝 6 份、云纹灵骨 2 份、药引 1 份及灵石 400 枚。
@@ -12079,7 +12079,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
 | trial | 下次突破目标、基础率、引境与失败加成、保底、剩余调息截止时间，以及每种护劫丹的最终成功率、消耗与存量 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
 | gear | points 是当前社区积分；owned 是已获得物品及当前境阶。equipped 列出武器 weapon、法衣 robe、法宝 relic、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
-| journey | 本人可邀请的搭子 partners、收到的邀请 incoming、发出的邀请 outgoing、手记 pages 和当前装裱页 framed、种样 seeds 与灵圃 plot。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
+| journey | 本人可邀请的搭子 partners、收到的邀请 incoming、发出的邀请 outgoing、手记 pages 和当前装裱页 framed、种样 seeds 与灵圃 plot。pages 按 region 与 route 唯一，story 保留首次收藏的原文；可从地图与路线目录计算收集进度。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
 | world | 当前位置、同图玩家、魔兽当前世代与本人本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
 

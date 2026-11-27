@@ -29,12 +29,14 @@ import org.b3log.symphony.repository.ParkingVisitRepository;
 import org.b3log.symphony.repository.PartnerMemberRepository;
 import org.b3log.symphony.repository.UserPetRepository;
 import org.b3log.symphony.repository.UserRepository;
+import org.b3log.symphony.service.CultivationEquipment.Item;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.b3log.symphony.util.ApiV3TransactionStatements;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -52,23 +54,84 @@ public class CultivationJourneyService {
     @Inject private ParkingVisitRepository visits;
     @Inject private ParkingPassengerRepository passengers;
 
-    private enum Route {
-        foot("古道步行", "沿古道步行，在溪边歇脚，把山色画进手记。"),
-        pet("灵宠引路", "灵宠循着足印钻进小径，你跟过山坳，看见一片藏在林后的浅滩。"),
-        cart("驿车巡游", "驿车沿山路盘旋而上，在最后一站停下，你从车窗记下沿途景色。");
-        final String title, story;
-        Route(String title, String story) { this.title = title; this.story = story; }
+    enum Route {
+        foot("古道步行", "徒步走访目的地，沿途见闻可收入手记。"),
+        pet("灵宠引路", "由自己的灵宠领路，探访步行古道之外的去处。"),
+        cart("驿车巡游", "拥有车库后可乘驿车出游，记录沿途见闻。");
+        final String title, description;
+        Route(String title, String description) { this.title = title; this.description = description; }
+
+        String story(int region) {
+            Trail itinerary = trail(region);
+            return CultivationRules.mapName(region) + " · " + itinerary.story(this);
+        }
+    }
+
+    private record Trail(Item dye, String seed, String swatch, String footStory, String petStory, String cartStory) {
+        JSONObject seedView() {
+            int region = dye.minRealm;
+            return new JSONObject().put("region", region).put("name", CultivationRules.mapName(region) + seed)
+                    .put("dye", dye.id).put("swatch", swatch);
+        }
+
+        String story(Route route) {
+            return switch (route) {
+                case foot -> footStory;
+                case pet -> petStory;
+                case cart -> cartStory;
+            };
+        }
+    }
+
+    private static final List<Trail> TRAILS = List.of(
+            new Trail(Item.MIST, "霜竹", "#87A9A2",
+                    "雨水从竹梢落进废弃的竹筒，一节一节敲响。你在泉边坐下，听完了这一场雨。",
+                    "灵宠钻过低垂的竹枝，回头叫你跟上。浅溪对岸，一只竹影狼正把两只幼崽叼回窝里。",
+                    "驿车驶过晾竹场，车夫用竹哨给守桥人报信。你记下桥闸抬起时，翠竹铺满水面的倒影。"),
+            new Trail(Item.CLOUD, "雾绒", "#D7D9CD",
+                    "白雾没过了栈道的扶手。你摸着旧绳登上最后一级石阶，脚下的云海正托起三座山尖。",
+                    "灵宠嗅出雾里一条羊肠小路。你跟它停在老松下，看松针上的水珠一滴滴落进山泉。",
+                    "驿车沿云栖山腰盘了三道弯，同一棵歪松在窗外出现了三次，每次都比上一次低。"),
+            new Trail(Item.EMBER, "金蕊", "#BB873E",
+                    "赤色岩壁被落日照得透亮。你沿晒暖的石阶上岭，在背阴处找到一枚凉得像水的石子。",
+                    "灵宠避开热气冒出的石缝，领你走到岭背。岩燕贴着赭红山壁飞过，羽尖掠下一片丹霞花瓣。",
+                    "驿车在岭口换下热烫的车轴。你趁歇脚走近赤岩关，将关墙上层层褪色的朱漆画进手记。"),
+            new Trail(Item.MARSH, "浮萍", "#437C68",
+                    "湖面淹了旧石道，只有几块青石还露着头。你踏石走到泽心，惊起一圈贴水飞的白鹭。",
+                    "灵宠伸爪拨开浮萍，水下露出排成一线的木桩。你跟过浅滩，看见芦苇间藏着一湾碧水。",
+                    "驿车在泽边驶上宽木渡船。船工撑篙时，车轮也跟着轻轻晃动，苇岸从两边缓缓倒退。"),
+            new Trail(Item.SUNSET, "晚穗", "#DD8845",
+                    "日影掠过长草，整片原野亮起一条金线。你追着光走到界碑，晚穗刚好擦过衣袖。",
+                    "灵宠在草海里追逐自己的长影，忽然从另一端探出头来，一身绒毛都沾着橙色的花粉。",
+                    "驿车沿两道古车辙穿过流光原。夕阳贴着辙痕一路滑到地平线，你在手记上留了两条亮边。"),
+            new Trail(Item.VEIL, "影兰", "#8B79AE",
+                    "石拱门有三道影子。你沿着唯一沾露的一道踏进雾谷，回头看时，门外已是另一片天空。",
+                    "雾中同时出现三条灵宠的尾影。你听脚爪落地的轻响跟上真身，在空心石后找到了影兰。",
+                    "车灯照亮太虚境的悬石，轮声却从头顶传来。车夫敲响车铃，借回声把驿车领出了雾环。"),
+            new Trail(Item.TIDE, "潮藻", "#426D99",
+                    "退潮露出一道黑礁堤。你数着礁池一路走去，每处积水都盛着一颗刚刚亮起的星。",
+                    "灵宠趴在礁石上侧耳听潮，忽然拍了拍水面。一串蓝光沿潮藻散开，指向遍布贝壳的沙洲。",
+                    "海岸驿道要等退潮才通车。你坐在车头，看潮标一格格露出水面，远岛的航灯也依次亮起。"),
+            new Trail(Item.STORM, "雷蓟", "#535581",
+                    "九霄台上的铜铃在雷响后才颤动。你沿避风的石廊登顶，听完一声雷怎样滚过九级台阶。",
+                    "雷光亮起时，灵宠停在背风的石柱旁。你顺着它的目光看去，一簇雷蓟正迎着细雨舒开花瓣。",
+                    "驿车在悬桥前收起铜饰。你数着雷声间的空隙，陪车夫穿过湿亮的桥板，云下群峰一闪而过。"),
+            new Trail(Item.GATE, "朱槿", "#AB504A",
+                    "断裂的门轴上还挂着一截朱绳。你穿过天门墟的空门框，把远处山河画在了门原本所在的地方。",
+                    "灵宠从倒塌的匾额下钻出，额头蹭了点朱砂。你俯身望去，一朵朱槿正从旧门槛的裂缝里长出来。",
+                    "石道尽头只余半座驿亭。你下车扶正最后一块里程碑，车辙印到天门旧址便停了下来。"));
+
+    private static Trail trail(int region) {
+        for (Trail trail : TRAILS) if (trail.dye.minRealm == region) return trail;
+        throw ApiV3WriteInputs.invalid();
     }
 
     public JSONObject catalog() {
         var routes = new JSONArray();
-        for (var r : Route.values()) routes.put(new JSONObject().put("id", r.name()).put("name", r.title).put("description", r.story));
-        return new JSONObject().put("routes", routes).put("growHours", GROW_HOURS).put("seeds", new JSONArray()
-                .put(seed(0, "青竹谷霜竹", "mist-dye")).put(seed(2, "赤霞岭金蕊", "ember-dye")));
-    }
-
-    private static JSONObject seed(int region, String name, String dye) {
-        return new JSONObject().put("region", region).put("name", name).put("dye", dye);
+        for (var r : Route.values()) routes.put(new JSONObject().put("id", r.name()).put("name", r.title).put("description", r.description));
+        var seeds = new JSONArray();
+        for (Trail trail : TRAILS) seeds.put(trail.seedView());
+        return new JSONObject().put("routes", routes).put("growHours", GROW_HOURS).put("seeds", seeds);
     }
 
     static void collect(JSONObject p, JSONObject page) {
@@ -232,7 +295,7 @@ public class CultivationJourneyService {
             }
         }
         return new JSONObject().put("region",region).put("route",route.name()).put("pet",pet).put("mount",mount)
-                .put("story",CultivationRules.mapName(region)+" · "+route.story);
+                .put("story", route.story(region));
     }
 
     static JSONObject garden(JSONObject p, String action, JSONObject input, long now) {
@@ -242,13 +305,14 @@ public class CultivationJourneyService {
         if (action.equals("garden-harvest")) {
             if (plot == null || now < plot.getLong("readyAt")) throw conflict("花色还未成熟");
             int region = plot.getInt("region");
-            CultivationEquipment.grantGardenDye(p,region == 0 ? "mist-dye" : "ember-dye");
+            CultivationEquipment.grantGardenDye(p, trail(region).dye.id);
             p.remove("gardenPlot");
             return message("染方已收入衣橱，可以反复使用");
         }
         int region = ApiV3WriteInputs.integer(input,"region",-1,0,8);
-        if ((region != 0 && region != 2) || region > p.getInt("realm")) throw conflict("此处没有可采的染种");
-        if (CultivationEquipment.owns(p,region == 0 ? "mist-dye" : "ember-dye")) throw conflict("已经掌握这张染方");
+        Trail trail = trail(region);
+        if (region > p.getInt("realm")) throw conflict("当前境界尚未解锁此处染种");
+        if (CultivationEquipment.owns(p, trail.dye.id)) throw conflict("已经掌握这张染方");
         int index = -1;
         for (int i = 0; i < seeds.length(); i++) if (seeds.getInt(i) == region) index = i;
         if (action.equals("garden-gather")) {
