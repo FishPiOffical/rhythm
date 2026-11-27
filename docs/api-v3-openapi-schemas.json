@@ -1,5 +1,368 @@
 {
   "schemas": {
+    "CultivationGuild": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "theme": {"type": "integer", "format": "int64"},
+        "members": {"type": "integer", "format": "int64"}
+      }
+    },
+    "CultivationCollectible": {
+      "type": "object",
+      "properties": {
+        "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+        "theme": {"type": "integer", "format": "int64"},
+        "name": {"type": "string"}
+      }
+    },
+    "CultivationReward": {
+      "type": "object",
+      "properties": {
+        "event": {"type": "string"},
+        "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+        "at": {"type": "integer", "format": "int64"},
+        "main": {"type": "integer", "format": "int64"},
+        "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4},
+        "stones": {"type": "integer", "format": "int64"}
+      }
+    },
+    "CultivationCost": {
+      "type": "object",
+      "properties": {
+        "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+        "main": {"type": "integer", "format": "int64"},
+        "stones": {"type": "integer", "format": "int64"},
+        "catalystGrade": {"type": "integer", "minimum": 0, "maximum": 3},
+        "catalystsUsed": {"type": "integer", "format": "int64"}
+      }
+    },
+    "CultivationCatalog": {
+      "type": "object",
+      "properties": {
+        "realms": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "integer", "minimum": 0, "maximum": 8},
+              "name": {"type": "string"},
+              "map": {"type": "string"},
+              "source": {"type": "string"},
+              "threshold": {"type": "integer", "format": "int64"},
+              "daily": {"type": "integer", "format": "int64"},
+              "stages": {"type": "integer", "format": "int64"},
+              "base": {"type": "integer", "minimum": 0, "maximum": 100},
+              "entryName": {"type": "string"}
+            }
+          },
+          "minItems": 9,
+          "maxItems": 9
+        },
+        "pills": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+              },
+              "name": {"type": "string"},
+              "description": {"type": "string"},
+              "unit": {"type": "string"},
+              "effects": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+              "effectLabels": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
+              "main": {"type": "integer", "format": "int64"},
+              "stones": {"type": "integer", "format": "int64"}
+            }
+          },
+          "minItems": 9,
+          "maxItems": 9
+        },
+        "grades": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
+        "catalysts": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
+        "odds": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {"type": "integer", "minimum": 0, "maximum": 100},
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "synthesisRatio": {"type": "integer", "format": "int64"},
+        "offlineHours": {"type": "integer", "format": "int64"},
+        "world": {
+          "type": "object",
+          "properties": {
+            "regions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "integer", "minimum": 0, "maximum": 8},
+                  "name": {"type": "string"},
+                  "width": {"type": "integer", "format": "int64"},
+                  "height": {"type": "integer", "format": "int64"},
+                  "ordinaryName": {"type": "string"},
+                  "eliteName": {"type": "string"},
+                  "source": {"type": "string"}
+                }
+              }
+            },
+            "themes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "integer", "format": "int64"},
+                  "name": {"type": "string"},
+                  "recipe": {"type": "string"},
+                  "costMain": {"type": "integer", "format": "int64"},
+                  "costStones": {"type": "integer", "format": "int64"}
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "CultivationTrial": {
+      "type": "object",
+      "properties": {
+        "target": {"type": "string"},
+        "base": {"type": "integer", "minimum": 0, "maximum": 100},
+        "entryBonus": {"type": "integer", "minimum": 0, "maximum": 100},
+        "failBonus": {"type": "integer", "minimum": 0, "maximum": 100},
+        "failures": {"type": "integer", "format": "int64"},
+        "chance": {"type": "integer", "minimum": 0, "maximum": 100},
+        "opened": {"type": "boolean"},
+        "guaranteed": {"type": "boolean"},
+        "readyAt": {"type": "integer", "format": "int64"},
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "guard": {"type": "string", "enum": ["guard", "violet"]},
+              "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+              "quantity": {"type": "integer", "format": "int64"},
+              "consumes": {"type": "boolean"},
+              "bonus": {"type": "integer", "minimum": 0, "maximum": 100},
+              "chance": {"type": "integer", "minimum": 0, "maximum": 100}
+            }
+          }
+        }
+      }
+    },
+    "CultivationWorld": {
+      "type": "object",
+      "properties": {
+        "region": {"type": "integer", "minimum": 0, "maximum": 8},
+        "x": {"type": "integer", "format": "int64"},
+        "y": {"type": "integer", "format": "int64"},
+        "nearby": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "x": {"type": "integer", "format": "int64"},
+              "y": {"type": "integer", "format": "int64"},
+              "name": {"type": "string"}
+            }
+          }
+        },
+        "monsters": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "target": {"type": "string", "enum": ["normal", "elite"]},
+              "name": {"type": "string"},
+              "x": {"type": "integer", "format": "int64"},
+              "y": {"type": "integer", "format": "int64"},
+              "generation": {"type": "integer", "format": "int64"},
+              "hp": {"type": "integer", "format": "int64"},
+              "maxHp": {"type": "integer", "format": "int64"},
+              "respawnAt": {"type": "integer", "format": "int64"}
+            }
+          }
+        },
+        "guild": {"anyOf": [{"$ref": "#/components/schemas/CultivationGuild"}, {"type": "null"}]},
+        "guilds": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationGuild"}},
+        "collection": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationCollectible"}},
+        "recent": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationReward"}},
+        "fusion": {
+          "type": "object",
+          "properties": {"pet": {"type": "boolean"}, "garage": {"type": "boolean"}, "partners": {"type": "boolean"}}
+        },
+        "nextAttackAt": {"type": "integer", "format": "int64"},
+        "nextExploreAt": {"type": "integer", "format": "int64"}
+      }
+    },
+    "CultivationReceipt": {
+      "type": "object",
+      "properties": {
+        "at": {"type": "integer", "format": "int64"},
+        "quantity": {"type": "integer", "format": "int64"},
+        "actual": {"type": "integer", "format": "int64"},
+        "chance": {"type": "integer", "format": "int64"},
+        "base": {"type": "integer", "format": "int64"},
+        "entryBonus": {"type": "integer", "format": "int64"},
+        "failBonus": {"type": "integer", "format": "int64"},
+        "guardBonus": {"type": "integer", "format": "int64"},
+        "readyAt": {"type": "integer", "format": "int64"},
+        "spentGrade": {"type": "integer", "format": "int64"},
+        "spentQuantity": {"type": "integer", "format": "int64"},
+        "percent": {"type": "integer", "format": "int64"},
+        "durationMs": {"type": "integer", "format": "int64"},
+        "projectedBonusXp": {"type": "integer", "format": "int64"},
+        "xpGranted": {"type": "integer", "format": "int64"},
+        "bonusXpGranted": {"type": "integer", "format": "int64"},
+        "threshold": {"type": "integer", "format": "int64"},
+        "region": {"type": "integer", "format": "int64"},
+        "x": {"type": "integer", "format": "int64"},
+        "y": {"type": "integer", "format": "int64"},
+        "damage": {"type": "integer", "format": "int64"},
+        "remaining": {"type": "integer", "format": "int64"},
+        "generation": {"type": "integer", "format": "int64"},
+        "stones": {"type": "integer", "format": "int64"},
+        "main": {"type": "integer", "format": "int64"},
+        "elapsedMs": {"type": "integer", "format": "int64"},
+        "naturalXp": {"type": "integer", "format": "int64"},
+        "bonusXp": {"type": "integer", "format": "int64"},
+        "encounters": {"type": "integer", "format": "int64"},
+        "herbVeins": {"type": "integer", "format": "int64"},
+        "extraDraws": {"type": "integer", "format": "int64"},
+        "unit": {"type": "string"},
+        "action": {"type": "string"},
+        "message": {"type": "string"},
+        "guildId": {"type": "string"},
+        "event": {"type": "string"},
+        "success": {"type": "boolean"},
+        "consumedGuard": {"type": "boolean"},
+        "active": {"type": "boolean"},
+        "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+        "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+        "pill": {
+          "type": "string",
+          "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+        },
+        "guard": {"type": "string", "enum": ["guard", "violet"]},
+        "cost": {"$ref": "#/components/schemas/CultivationCost"},
+        "item": {"$ref": "#/components/schemas/CultivationCollectible"},
+        "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4},
+        "reward": {"$ref": "#/components/schemas/CultivationReward"},
+        "rewards": {"$ref": "#/components/schemas/CultivationReward"},
+        "counterattack": {
+          "type": "object",
+          "properties": {
+            "damage": {"type": "integer", "format": "int64"},
+            "healed": {"type": "integer", "format": "int64"},
+            "grade": {"type": "integer", "format": "int64"},
+            "hp": {"type": "integer", "format": "int64"}
+          }
+        }
+      },
+      "required": ["at", "action", "message"]
+    },
+    "CultivationState": {
+      "type": "object",
+      "properties": {
+        "realmName": {"type": "string"},
+        "stageName": {"type": "string"},
+        "stage": {"type": "integer", "format": "int64"},
+        "serverNow": {"type": "integer", "format": "int64"},
+        "xp": {"type": "integer", "format": "int64"},
+        "threshold": {"type": "integer", "format": "int64"},
+        "daily": {"type": "integer", "format": "int64"},
+        "bonusUsed": {"type": "integer", "format": "int64"},
+        "bonusLimit": {"type": "integer", "format": "int64"},
+        "stones": {"type": "integer", "format": "int64"},
+        "hp": {"type": "integer", "format": "int64"},
+        "maxHp": {"type": "integer", "format": "int64"},
+        "ascended": {"type": "boolean"},
+        "hunting": {"type": "boolean"},
+        "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+        "inventory": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "pill": {
+                "type": "string",
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+              },
+              "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+              "quantity": {"type": "integer", "format": "int64"}
+            }
+          }
+        },
+        "materials": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "main": {"type": "integer", "format": "int64"},
+              "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4}
+            }
+          }
+        },
+        "previews": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "pill": {
+                "type": "string",
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+              },
+              "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+              "actual": {"type": "integer", "format": "int64"},
+              "unit": {"type": "string"},
+              "usable": {"type": "boolean"},
+              "reason": {"type": "string"},
+              "detail": {"type": "string"}
+            }
+          }
+        },
+        "buffs": {
+          "type": "object",
+          "properties": {
+            "spiritMs": {"type": "integer", "format": "int64"},
+            "treasureMs": {"type": "integer", "format": "int64"},
+            "spiritPct": {"type": "integer", "minimum": 0, "maximum": 100},
+            "treasurePct": {"type": "integer", "minimum": 0, "maximum": 100}
+          }
+        },
+        "trial": {"$ref": "#/components/schemas/CultivationTrial"},
+        "autoheal": {
+          "type": "object",
+          "properties": {
+            "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+            "threshold": {"type": "integer", "minimum": 0, "maximum": 99}
+          }
+        },
+        "world": {"$ref": "#/components/schemas/CultivationWorld"},
+        "recent": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "at": {"type": "integer", "format": "int64"},
+              "action": {"type": "string"},
+              "result": {"$ref": "#/components/schemas/CultivationReceipt"}
+            }
+          }
+        }
+      }
+    },
     "AdminArticleDetail": {
       "allOf": [
         {
@@ -4003,6 +4366,111 @@
     }
   },
   "operations": {
+    "GET /api/v3/cultivation/catalog": {"data": {"$ref": "#/components/schemas/CultivationCatalog"}},
+    "GET /api/v3/me/cultivation": {"data": {"$ref": "#/components/schemas/CultivationState"}},
+    "POST /api/v3/me/cultivation/{action}": {
+      "idempotencyKey": true,
+      "request": {
+        "anyOf": [
+          {
+            "description": "refine、use：丹名与药引或成丹品质。",
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "pill": {
+                "type": "string",
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+              },
+              "grade": {"type": "integer", "minimum": 0, "maximum": 3}
+            },
+            "additionalProperties": false,
+            "required": ["pill", "grade"]
+          },
+          {
+            "description": "synthesize：四份同阶低一品药引合一。",
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "grade": {"type": "integer", "minimum": 0, "maximum": 2}
+            },
+            "additionalProperties": false,
+            "required": ["grade"]
+          },
+          {
+            "description": "breakthrough：不使用护劫丹。空对象也用于 explore、guild-leave、guild-craft，后三者不接受 realm。",
+            "type": "object",
+            "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}},
+            "additionalProperties": false
+          },
+          {
+            "description": "breakthrough：同时选择护劫丹及其品质。",
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "guard": {"type": "string", "enum": ["guard", "violet"]},
+              "grade": {"type": "integer", "minimum": 0, "maximum": 3}
+            },
+            "additionalProperties": false,
+            "required": ["guard", "grade"]
+          },
+          {
+            "description": "hunt：开启或暂停巡猎。",
+            "type": "object",
+            "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}, "active": {"type": "boolean"}},
+            "additionalProperties": false,
+            "required": ["active"]
+          },
+          {
+            "description": "autoheal：自动服用阈值为 0 时关闭。",
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "threshold": {"type": "integer", "minimum": 0, "maximum": 99},
+              "grade": {"type": "integer", "minimum": 0, "maximum": 3}
+            },
+            "additionalProperties": false,
+            "required": ["threshold", "grade"]
+          },
+          {
+            "description": "travel：移动到地图格子。",
+            "type": "object",
+            "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "x": {"type": "integer", "format": "int64"},
+              "y": {"type": "integer", "format": "int64"}
+            },
+            "additionalProperties": false,
+            "required": ["region", "x", "y"]
+          },
+          {
+            "description": "attack：攻击所在的魔兽世代。",
+            "type": "object",
+            "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "target": {"type": "string", "enum": ["normal", "elite"]},
+              "generation": {"type": "integer", "format": "int64"}
+            },
+            "additionalProperties": false,
+            "required": ["region", "target", "generation"]
+          },
+          {
+            "description": "guild-create：创建宗门。",
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "theme": {"type": "integer", "format": "int64"}},
+            "additionalProperties": false,
+            "required": ["name", "theme"]
+          },
+          {
+            "description": "guild-join：加入宗门。",
+            "type": "object",
+            "properties": {"guildId": {"type": "string"}},
+            "additionalProperties": false,
+            "required": ["guildId"]
+          }
+        ]
+      },
+      "data": {"$ref": "#/components/schemas/CultivationReceipt"}
+    },
     "DELETE /api/v3/admin/articles/{articleId}": {
       "fields": {
         "response": {

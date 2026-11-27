@@ -1,0 +1,567 @@
+/*
+ * Rhythm - A modern community (forum/BBS/SNS/blog) platform written in Java.
+ * Modified version from Symphony, Thanks Symphony :)
+ * Copyright (C) 2012-present, b3log.org
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.b3log.symphony.service;
+
+import java.security.SecureRandom;
+import java.util.List;
+import java.util.SplittableRandom;
+import java.util.random.RandomGenerator;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+/** Account cultivation, called on a transaction-local state after acquiring the account lock. */
+public final class CultivationRules {
+    static final long HOUR = 3_600_000L;
+    static final long DAY = 24 * HOUR;
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final String[] REALMS = {"炼气", "筑基", "结丹", "元婴", "化神", "炼虚", "合体", "大乘", "渡劫"};
+    private static final String[] MAPS = {"青竹谷", "云栖山", "赤霞岭", "碧落泽", "流光原", "太虚境", "星罗海", "九霄台", "天门墟"};
+    private static final String[] ENTRIES = {"筑基丹", "结金丹", "凝婴丹", "化神丹", "炼虚丹", "合体丹", "大乘丹", "渡劫丹", "飞升丹"};
+    private static final long[] THRESHOLDS = {100_000, 1_600_000, 13_200_000, 96_000_000, 480_000_000, 2_070_000_000L,
+            7_750_000_000L, 27_750_000_000L, 112_500_000_000L};
+    private static final long[] DAILY = {50_000, 200_000, 600_000, 2_000_000, 6_000_000, 18_000_000, 50_000_000, 150_000_000, 500_000_000};
+    private static final int[] BASE = {100, 85, 80, 75, 70, 65, 55, 45, 35};
+    private static final List<String> GRADES = List.of("下品", "中品", "上品", "极品");
+    private static final int[][] ODDS = {{80,18,2,0}, {0,82,16,2}, {0,0,85,15}, {0,0,0,100}};
+    private static final String[] PHASES = {"初期","中期","后期","圆满"};
+    private static final String[] NUMERALS = {"一","二","三","四","五","六","七","八","九"};
+
+    // Percentages with fractional values are stored as basis points for exact integer accounting.
+    private enum Pill {
+        qi("聚气丹", "本境门槛的百分比", 2, 4, "立即增加修为，与聚灵丹和破障丹的额外修为共用本境 3% 额度。", 25,50,75,100),
+        spirit("聚灵丹", "修炼速度加成百分比", 3, 6, "加速八个有效巡猎小时。暂停巡猎时保留剩余药效。", 10,20,30,40),
+        barrier("破障丹", "升层后额外增加本境修为的百分比", 8, 12, "直达下一小层起点，每境一次。额外修为受本境额度限制。", 0,10,25,50),
+        entry("引境丹", "成功率加成（百分点）", 5, 8, "大圆满后开关，品质加成保留至本关通过。", 0,2,4,6),
+        guard("护劫丹", "成功率加成（百分点）", 3, 6, "渡劫时选择，每次最多一枚。", 5,10,15,20),
+        violet("紫霄护劫丹", "成功率加成（百分点）", 12, 20, "强化护劫丹，每次渡劫只可选择一种护劫丹。", 15,20,25,30),
+        recovery("归元丹", "剩余调息时间缩短百分比", 3, 6, "按服药时的剩余时长计算，每次失败限一枚。", 25,50,65,75),
+        heal("回春丹", "最大气血恢复百分比", 2, 4, "每场战斗可手动或自动服用一次。", 20,30,40,50),
+        treasure("寻珍丹", "额外抽取率百分比", 5, 8, "四个有效巡猎小时内，普通魔兽材料可额外抽取一次。", 10,20,30,40);
+        final String label, unit, description;
+        final int main, stones;
+        final int[] effects;
+        Pill(String label, String unit, int main, int stones, String description, int... effects) {
+            this.label = label;
+            this.unit = unit;
+            this.main = main;
+            this.stones = stones;
+            this.description = description;
+            this.effects = effects;
+        }
+    }
+
+    private CultivationRules() { }
+
+    public static String mapName(int realm) { return MAPS[realm]; }
+
+    public static JSONObject catalog() {
+        final JSONArray realms = new JSONArray();
+        for (int i = 0; i < REALMS.length; i++) {
+            realms.put(new JSONObject().put("id", i).put("name", REALMS[i]).put("map", mapName(i))
+                    .put("threshold", THRESHOLDS[i]).put("daily", DAILY[i]).put("stages", stages(i))
+                    .put("base", BASE[i]).put("entryName", ENTRIES[i])
+                    .put("source", mapName(i) + "的普通魔兽和药脉可得主材与普通药引，区域精英可得高品质药引。"));
+        }
+        final JSONArray pills = new JSONArray();
+        for (Pill pill : Pill.values()) {
+            final JSONArray effects = new JSONArray(), labels = new JSONArray();
+            for (int grade = 0; grade < 4; grade++) labels.put(effectLabel(pill, grade));
+            for (int effect : pill.effects) effects.put(pill == Pill.qi || pill == Pill.barrier ? effect / 100.0 : effect);
+            pills.put(new JSONObject().put("id", pill.name()).put("name", pill.label).put("main", pill.main)
+                    .put("stones", pill.stones).put("unit", pill.unit).put("effects", effects).put("effectLabels", labels).put("description", pill.description));
+        }
+        return new JSONObject().put("realms", realms).put("grades", GRADES).put("pills", pills)
+                .put("catalysts", List.of("普通药引", "精制药引", "珍稀药引", "极品药引"))
+                .put("odds", new JSONArray(ODDS)).put("synthesisRatio", 4).put("offlineHours", 24);
+    }
+
+    public static JSONObject initial(long now) {
+        final JSONArray materials = new JSONArray();
+        for (int r = 0; r < REALMS.length; r++) {
+            materials.put(new JSONObject().put("realm", r).put("main", r == 0 ? 12 : 0)
+                    .put("catalysts", new JSONArray(new int[]{r == 0 ? 4 : 0,0,0,0})));
+        }
+        return new JSONObject().put("realm", 0).put("xp", 0).put("bonusUsed", 0).put("stones", 32)
+                .put("hp", 1000).put("maxHp", 1000).put("ascended", false).put("hunting", false)
+                .put("lastAt", now).put("stacks", new JSONObject()).put("materials", materials)
+                .put("entryGrade", -1).put("autoGrade", 0).put("autoThreshold", 0)
+                .put("lootSeed", RANDOM.nextLong());
+    }
+
+    private static int stages(int r) { return r == 0 ? 9 : 12; }
+
+    // Stage n starts at ceil((n-1)*threshold/stages). This agrees with the stage projection at every integer XP.
+    private static int stage(int r, long xp) { return (int)Math.min(stages(r), 1 + xp * stages(r) / THRESHOLDS[r]); }
+
+    private static long nextStage(int r, long xp) { return Math.ceilDiv(stage(r, xp) * THRESHOLDS[r], stages(r)); }
+
+    private static String stageName(int r, long xp) {
+        final int n = stage(r, xp);
+        if (xp == THRESHOLDS[r]) return REALMS[r] + "大圆满";
+        return r == 0 ? REALMS[r] + NUMERALS[n - 1] + "层" : REALMS[r] + PHASES[(n - 1) / 3] + NUMERALS[(n - 1) % 3] + "重";
+    }
+
+    private static long bonusRoom(JSONObject p) {
+        return THRESHOLDS[p.getInt("realm")] * 3 / 100 - p.getLong("bonusUsed");
+    }
+
+    private static long creditBonus(JSONObject p, long wanted) {
+        final int r = p.getInt("realm");
+        final long amount = Math.min(wanted, Math.min(bonusRoom(p), THRESHOLDS[r] - p.getLong("xp")));
+        p.put("bonusUsed", p.getLong("bonusUsed") + amount).put("xp", p.getLong("xp") + amount);
+        return amount;
+    }
+
+    private static JSONObject material(JSONObject p, int realm) { return p.getJSONArray("materials").getJSONObject(realm); }
+
+    public static JSONObject spend(JSONObject p, int realm, int main, long stones) {
+        final JSONObject m = material(p, realm);
+        require(main >= 0 && stones >= 0 && m.getLong("main") >= main && p.getLong("stones") >= stones, "同阶主材或灵石不足");
+        m.put("main", m.getLong("main") - main);
+        p.put("stones", p.getLong("stones") - stones);
+        return new JSONObject().put("realm",realm).put("main",main).put("stones",stones);
+    }
+
+    public static JSONObject award(JSONObject p, int realm, int main, int[] catalysts, long stones) {
+        require(main >= 0 && stones >= 0 && catalysts.length == 4, "奖励无效");
+        final JSONObject m = material(p, realm);
+        final JSONArray c = m.getJSONArray("catalysts");
+        for (int n : catalysts) require(n >= 0, "药引奖励无效");
+        m.put("main", Math.addExact(m.getLong("main"), main));
+        p.put("stones", Math.addExact(p.getLong("stones"), stones));
+        for (int n = 0; n < 4; n++) c.put(n, Math.addExact(c.getLong(n), catalysts[n]));
+        return new JSONObject().put("realm", realm).put("main", main).put("catalysts", new JSONArray(catalysts)).put("stones", stones);
+    }
+
+    private static String key(int r, Pill pill, int grade) { return r + "/" + pill.name() + "/" + grade; }
+
+    private static long quantity(JSONObject p, int r, Pill pill, int grade) {
+        return p.getJSONObject("stacks").optLong(key(r, pill, grade));
+    }
+
+    private static void changeStack(JSONObject p, int r, Pill pill, int grade, int delta) {
+        final JSONObject stacks = p.getJSONObject("stacks");
+        final String key = key(r, pill, grade);
+        final long next = Math.addExact(stacks.optLong(key), delta);
+        require(next >= 0, "背包中没有这颗丹药");
+        if (next == 0) stacks.remove(key);
+        else stacks.put(key, next);
+    }
+
+    public static int treasureChance(JSONObject p) {
+        return p.getBoolean("hunting") && p.optLong("treasureMs") > 0 ? p.getInt("treasurePct") : 0;
+    }
+
+    private record Gains(long natural, long bonus) { }
+
+    private static Gains gainsAt(JSONObject p, long time, int percent) {
+        long yield = DAILY[p.getInt("realm")] * time;
+        return new Gains((yield + p.optLong("naturalRemainder")) / DAY,
+                Math.min(bonusRoom(p), (yield * percent + p.optLong("bonusRemainder")) / (100 * DAY)));
+    }
+
+    /** Stop accruing both sources at the first millisecond the realm fills. Poll frequency must not change allocation. */
+    private static Gains boostedGains(JSONObject p, long duration, int percent) {
+        final long room = THRESHOLDS[p.getInt("realm")] - p.getLong("xp");
+        Gains gains = gainsAt(p, duration, percent);
+        if (gains.natural + gains.bonus <= room) return gains;
+        long lo = 0, hi = duration;
+        while (lo < hi) {
+            long mid = lo + (hi - lo) / 2;
+            gains = gainsAt(p, mid, percent);
+            if (gains.natural + gains.bonus >= room) hi = mid;
+            else lo = mid + 1;
+        }
+        final Gains prior = gainsAt(p, Math.max(0, lo - 1), percent);
+        final Gains last = gainsAt(p, lo, percent);
+        // Within a single millisecond natural progress is applied before the new bonus.
+        long natural = Math.min(room - prior.bonus, last.natural);
+        return new Gains(natural, Math.min(last.bonus, room - natural));
+    }
+
+    /** Time-only settlement is deterministic, including loot, when projected repeatedly from the same saved state. */
+    public static JSONObject settle(JSONObject p, long now) {
+        final long last = p.getLong("lastAt");
+        final long elapsed = Math.min(DAY, Math.max(0, now - last));
+        p.put("lastAt", Math.max(last, now));
+        final int r = p.getInt("realm");
+        final JSONObject result = new JSONObject().put("action", "settle").put("realm", r).put("elapsedMs",0)
+                .put("naturalXp",0).put("bonusXp",0);
+        if (elapsed == 0 || !p.getBoolean("hunting")) return result;
+        final long activeSpirit = Math.min(elapsed, p.optLong("spiritMs"));
+        final long activeTreasure = Math.min(elapsed, p.optLong("treasureMs"));
+        final long before = p.getLong("xp");
+        final long rate = DAILY[r];
+        final long natural = rate * elapsed + p.optLong("naturalRemainder");
+        final int percent = p.optInt("spiritPct");
+        final Gains boost = boostedGains(p, activeSpirit, percent);
+        final long extra = creditBonus(p, boost.bonus);
+        final long earned = Math.min(THRESHOLDS[r] - before - extra, natural / DAY);
+        p.put("xp", before + earned + extra).put("naturalRemainder", natural % DAY)
+                .put("bonusRemainder", (rate * activeSpirit * percent + p.optLong("bonusRemainder")) % (100 * DAY));
+        final long remainder = p.optLong("lootMs");
+        final int drops = (int)((remainder + elapsed) / HOUR);
+        int main = 0, catalyst = 0, vein = 0, extraDraws = 0;
+        long ordinal = p.optLong("lootIndex");
+        for (int i = 0; i < drops; i++) {
+            // Separate seed per encounter so a previous buff cannot shift later encounter outcomes.
+            final SplittableRandom rng = new SplittableRandom(p.getLong("lootSeed") + ++ordinal);
+            main += 2 + rng.nextInt(2);
+            catalyst++;
+            if (rng.nextInt(100) < 12) { vein++; main += 2; catalyst += 2; }
+            if ((i + 1L) * HOUR - remainder <= activeTreasure && rng.nextInt(100) < treasureChance(p)) {
+                main += 2 + rng.nextInt(2);
+                extraDraws++;
+            }
+        }
+        p.put("spiritMs", p.optLong("spiritMs") - activeSpirit).put("treasureMs", p.optLong("treasureMs") - activeTreasure)
+                .put("lootMs", (remainder + elapsed) % HOUR).put("lootIndex", ordinal);
+        return result.put("elapsedMs", elapsed).put("naturalXp", earned).put("bonusXp", extra)
+                .put("encounters", drops).put("herbVeins", vein).put("extraDraws", extraDraws)
+                .put("rewards", award(p, r, main, new int[]{catalyst,0,0,0}, drops * 6L));
+    }
+
+    private static int chance(JSONObject p, int guardBonus) {
+        int r = p.getInt("realm"), failures = p.optInt("failures");
+        if (r == 0 || failures >= 3) return 100;
+        return Math.min(95, BASE[r] + entryBonus(p) + 10 * failures + guardBonus);
+    }
+
+    private static int entryBonus(JSONObject p) {
+        int grade = p.getInt("entryGrade");
+        return grade < 0 ? 0 : Pill.entry.effects[grade];
+    }
+
+    private static JSONObject trial(JSONObject p) {
+        int r = p.getInt("realm");
+        final boolean guaranteed = chance(p, 0) == 100;
+        final JSONArray options = new JSONArray();
+        for (Pill pill : List.of(Pill.guard, Pill.violet)) {
+            for (int grade = 0; grade < 4; grade++) {
+                int bonus = pill.effects[grade];
+                options.put(new JSONObject().put("guard", pill.name()).put("grade", grade).put("bonus", bonus)
+                        .put("chance", chance(p, bonus)).put("consumes", !guaranteed)
+                        .put("quantity", quantity(p, r, pill, grade)));
+            }
+        }
+        return new JSONObject().put("target", r == 8 ? "飞升" : REALMS[r + 1]).put("base", BASE[r])
+                .put("entryBonus", entryBonus(p)).put("failBonus", 10 * p.optInt("failures")).put("failures", p.optInt("failures"))
+                .put("guaranteed", guaranteed).put("chance", chance(p, 0)).put("opened", p.getInt("entryGrade") >= 0)
+                .put("readyAt", p.optLong("readyAt")).put("options", options);
+    }
+
+    public static JSONObject view(JSONObject p, long now) {
+        int r = p.getInt("realm");
+        long xp = p.getLong("xp");
+        final JSONArray inventory = new JSONArray(), previews = new JSONArray();
+        for (int tier = 0; tier <= r; tier++) {
+            for (Pill pill : Pill.values()) {
+                for (int grade = 0; grade < 4; grade++) {
+                    final long held = quantity(p, tier, pill, grade);
+                    if (held > 0) inventory.put(new JSONObject().put("realm", tier).put("pill", pill.name())
+                            .put("grade", grade).put("quantity", held));
+                    if (tier == r) previews.put(preview(p, pill, grade, now));
+                }
+            }
+        }
+        return new JSONObject().put("realm", r).put("realmName", p.getBoolean("ascended") ? "飞升" : REALMS[r])
+                .put("stage", stage(r, xp)).put("stageName", p.getBoolean("ascended") ? "已飞升" : stageName(r, xp))
+                .put("xp", xp).put("threshold", THRESHOLDS[r]).put("daily", DAILY[r]).put("ascended", p.getBoolean("ascended"))
+                .put("bonusUsed", p.getLong("bonusUsed")).put("bonusLimit", THRESHOLDS[r] * 3 / 100)
+                .put("stones", p.getLong("stones")).put("hp", p.getInt("hp")).put("maxHp", p.getInt("maxHp"))
+                .put("hunting", p.getBoolean("hunting")).put("inventory", inventory).put("materials", p.getJSONArray("materials"))
+                .put("trial", trial(p)).put("previews", previews)
+                .put("buffs", new JSONObject().put("spiritMs", p.optLong("spiritMs")).put("treasureMs", p.optLong("treasureMs"))
+                        .put("spiritPct", p.optLong("spiritMs") == 0 ? 0 : p.optInt("spiritPct")).put("treasurePct", p.optLong("treasureMs") == 0 ? 0 : p.getInt("treasurePct")))
+                .put("autoheal", new JSONObject().put("grade", p.getInt("autoGrade")).put("threshold", p.getInt("autoThreshold")));
+    }
+
+    private static JSONObject preview(JSONObject p, Pill pill, int grade, long now) {
+        final int r = p.getInt("realm"), effect = pill.effects[grade];
+        final long xp = p.getLong("xp"), cap = THRESHOLDS[r], remaining = cap - xp;
+        long actual = effect;
+        String unit, reason = "", detail;
+        switch (pill) {
+            case qi -> {
+                unit = "修为";
+                actual = Math.min(Math.min(cap * effect / 10000, bonusRoom(p)), remaining);
+                if (actual == 0) reason = "本境修为已满或丹药额度已用完";
+                detail = "立即增加 " + actual + " 修为";
+            }
+            case spirit -> {
+                unit = "修为";
+                actual = boostedGains(p, 8 * HOUR, effect).bonus;
+                if (p.optLong("spiritMs") > 0) reason = "已有聚灵丹生效";
+                else if (actual == 0) reason = "本境已无可获得的额外修为";
+                detail = "修炼速度 +" + effect + "%，八个巡猎小时按当前状态可额外增加 " + actual + " 修为";
+            }
+            case barrier -> {
+                unit = "修为";
+                final long next = nextStage(r, xp);
+                final long extra = Math.min(Math.min(cap * effect / 10000, bonusRoom(p)), cap - next);
+                actual = next - xp + extra;
+                if (p.optBoolean("barrierUsed")) reason = "本境已经服用过破障丹";
+                else if (stage(r, xp) == stages(r)) reason = "已经进入本境最后一重";
+                if (!reason.isEmpty()) actual = 0;
+                detail = reason.isEmpty() ? "升至" + stageName(r, next) + "，另加 " + extra + " 修为" : reason;
+            }
+            case entry -> {
+                unit = "百分点";
+                if (p.getBoolean("ascended")) reason = "已经飞升";
+                else if (xp < cap) reason = "修为尚未达到本境大圆满";
+                else if (p.getInt("entryGrade") >= 0) reason = "本关已经开启";
+                detail = "消耗" + ENTRIES[r] + "开启突破，本关 +" + actual + " 个百分点";
+            }
+            case guard, violet -> {
+                unit = "百分点";
+                actual = chance(p, effect) - chance(p, 0);
+                reason = "在渡劫时选择，护劫丹每次限一枚";
+                detail = "本次概率 " + chance(p, effect) + "%（实际提高 " + actual + " 个百分点）";
+            }
+            case recovery -> {
+                unit = "毫秒";
+                final long wait = Math.max(0, p.optLong("readyAt") - now);
+                actual = wait * effect / 100;
+                if (wait == 0 || actual == 0) reason = "当前无需调息";
+                else if (p.optBoolean("recoveryUsed")) reason = "本次调息已经服过归元丹";
+                detail = "将剩余调息缩短 " + actual / 1000 + " 秒";
+            }
+            case heal -> {
+                unit = "气血";
+                actual = Math.min(p.getInt("maxHp") * (long)effect / 100, p.getInt("maxHp") - p.getInt("hp"));
+                if (p.optString("battleId").isEmpty() || p.optLong("battleUntil") <= now) reason = "当前没有进行中的战斗";
+                else if (p.getInt("hp") == 0) reason = "当前正在休整";
+                else if (healed(p)) reason = "本场已经服过回春丹";
+                else if (actual == 0) reason = "气血已满";
+                detail = "本场可恢复 " + actual + " 气血";
+            }
+            case treasure -> {
+                unit = "%";
+                if (p.optLong("treasureMs") > 0) reason = "已有寻珍丹生效";
+                detail = "四个巡猎小时内，普通材料每次有 " + effect + "% 概率多抽一次";
+            }
+            default -> throw new IllegalStateException();
+        }
+        if (reason.isEmpty() && quantity(p, r, pill, grade) == 0) reason = "背包中没有这颗丹药";
+        return new JSONObject().put("pill", pill.name()).put("grade", grade).put("actual", actual).put("unit", unit)
+                .put("usable", reason.isEmpty()).put("reason", reason).put("detail", detail);
+    }
+
+    private static String effectLabel(Pill pill, int grade) {
+        final int effect = pill.effects[grade];
+        final String percent = java.math.BigDecimal.valueOf(effect, 2).stripTrailingZeros().toPlainString() + "%";
+        return switch (pill) {
+            case qi -> "+" + percent + " 本境修为";
+            case spirit -> "修炼速度 +" + effect + "%，持续 8 个巡猎小时";
+            case barrier -> effect == 0 ? "直升一小层" : "直升一小层，另加 " + percent + " 本境修为";
+            case entry -> effect == 0 ? "开启大突破" : "开启大突破，本关 +" + effect + " 个百分点";
+            case guard, violet -> "本次成功率 +" + effect + " 个百分点";
+            case recovery -> "缩短 " + effect + "% 剩余调息";
+            case heal -> "恢复 " + effect + "% 最大气血";
+            case treasure -> effect + "% 额外抽取率，持续 4 个巡猎小时";
+        };
+    }
+
+    public static JSONObject command(JSONObject p, String action, JSONObject input, long now) {
+        return command(p, action, input, now, RANDOM);
+    }
+
+    static JSONObject command(JSONObject p, String action, JSONObject input, long now, RandomGenerator rng) {
+        final int r = p.getInt("realm");
+        if (input.has("realm")) require(integer(input, "realm", 0, 8) == r, "适用境界已变化，请重新查看");
+        final JSONObject receipt = switch (action) {
+            case "refine" -> refine(p, pill(input, "pill"), integer(input, "grade", 0, 3), rng);
+            case "synthesize" -> synthesize(p, integer(input, "grade", 0, 2));
+            case "use" -> use(p, pill(input, "pill"), integer(input, "grade", 0, 3), now);
+            case "breakthrough" -> breakthrough(p, input, now, rng);
+            case "autoheal" -> {
+                final int threshold = integer(input, "threshold", 0, 99), grade = integer(input, "grade", 0, 3);
+                p.put("autoThreshold", threshold).put("autoGrade", grade);
+                yield new JSONObject().put("threshold", threshold).put("grade", grade)
+                        .put("message", threshold == 0 ? "已关闭自动服用回春丹" : "已保存气血阈值和回春丹品质");
+            }
+            case "hunt" -> {
+                require(input.opt("active") instanceof Boolean, "请选择是否巡猎");
+                final boolean active = input.getBoolean("active");
+                p.put("hunting", active);
+                yield new JSONObject().put("active", active).put("message", active ? "已开始巡猎" : "已暂停巡猎");
+            }
+            default -> throw new IllegalArgumentException("未知修仙操作");
+        };
+        return receipt.put("action", action).put("realm", r);
+    }
+
+    private static JSONObject refine(JSONObject p, Pill pill, int grade, RandomGenerator rng) {
+        final int r = p.getInt("realm");
+        final JSONArray c = material(p, r).getJSONArray("catalysts");
+        require(c.getLong(grade) > 0, "所选品质的同阶药引不足");
+        final JSONObject cost = spend(p, r, pill.main, pill.stones).put("catalystGrade", grade).put("catalystsUsed", 1);
+        c.put(grade, c.getLong(grade) - 1);
+        final int roll = rng.nextInt(100);
+        int quality = 0, cumulative = ODDS[grade][0];
+        while (roll >= cumulative) cumulative += ODDS[grade][++quality];
+        changeStack(p, r, pill, quality, 1);
+        final String name = pill == Pill.entry ? ENTRIES[r] : pill.label;
+        return new JSONObject().put("pill", pill.name()).put("grade", quality).put("cost", cost)
+                .put("quantity", 1).put("message", "炼成" + REALMS[r] + "阶·" + GRADES.get(quality) + name);
+    }
+
+    private static JSONObject synthesize(JSONObject p, int grade) {
+        final JSONArray c = material(p, p.getInt("realm")).getJSONArray("catalysts");
+        require(c.getLong(grade) >= 4, "合成需要四份同阶同品质药引");
+        c.put(grade, c.getLong(grade) - 4).put(grade + 1, c.getLong(grade + 1) + 1);
+        return new JSONObject().put("grade", grade + 1).put("quantity", 1).put("spentGrade", grade)
+                .put("spentQuantity", 4).put("message", "四份药引已合成为一份更高品质的药引");
+    }
+
+    private static JSONObject use(JSONObject p, Pill pill, int grade, long now) {
+        final int r = p.getInt("realm"), effect = pill.effects[grade];
+        final JSONObject preview = preview(p, pill, grade, now);
+        require(preview.getBoolean("usable"), preview.getString("reason"));
+        final long actual = preview.getLong("actual");
+        final long beforeXp = p.getLong("xp"), beforeBonus = p.getLong("bonusUsed");
+        final JSONObject receipt = new JSONObject().put("pill", pill.name()).put("grade", grade);
+        changeStack(p, r, pill, grade, -1);
+        switch (pill) {
+            case qi -> creditBonus(p, actual);
+            case spirit -> {
+                p.put("spiritMs", 8 * HOUR).put("spiritPct", effect);
+                receipt.put("durationMs", 8 * HOUR).put("percent", effect).put("projectedBonusXp", actual);
+            }
+            case barrier -> {
+                p.put("xp", nextStage(r, p.getLong("xp"))).put("barrierUsed", true);
+                creditBonus(p, THRESHOLDS[r] * effect / 10000);
+            }
+            case entry -> p.put("entryGrade", grade);
+            case recovery -> p.put("readyAt", p.getLong("readyAt") - actual).put("recoveryUsed", true);
+            case heal -> applyHeal(p, actual);
+            case treasure -> {
+                p.put("treasureMs", 4 * HOUR).put("treasurePct", effect);
+                receipt.put("durationMs", 4 * HOUR).put("percent", effect);
+            }
+            default -> throw new IllegalStateException();
+        }
+        return receipt.put("xpGranted", p.getLong("xp") - beforeXp).put("bonusXpGranted", p.getLong("bonusUsed") - beforeBonus)
+                .put("actual", actual).put("unit", preview.getString("unit"))
+                .put("message", preview.getString("detail"));
+    }
+
+    private static JSONObject breakthrough(JSONObject p, JSONObject input, long now, RandomGenerator rng) {
+        final int r = p.getInt("realm");
+        require(!p.getBoolean("ascended") && p.getLong("xp") == THRESHOLDS[r], "请先修至本境大圆满");
+        require(p.getInt("entryGrade") >= 0, "请先服用" + ENTRIES[r] + "开启突破");
+        require(p.optLong("readyAt") <= now, "调息尚未结束");
+        final Pill guard = input.has("guard") ? pill(input, "guard") : null;
+        require(guard == null || guard == Pill.guard || guard == Pill.violet, "请选择有效的护劫丹");
+        require(guard != null || !input.has("grade"), "须指定护劫丹种类");
+        final int grade = guard == null ? 0 : integer(input, "grade", 0, 3);
+        final int guardBonus = guard == null ? 0 : guard.effects[grade];
+        final int chance = chance(p, guardBonus);
+        final boolean consumes = guard != null && chance(p, 0) < 100;
+        if (consumes) changeStack(p, r, guard, grade, -1);
+        final boolean success = chance == 100 || rng.nextInt(100) < chance;
+        final JSONObject receipt = new JSONObject().put("success", success).put("chance", chance).put("base", BASE[r])
+                .put("entryBonus", entryBonus(p)).put("failBonus", p.optInt("failures") * 10)
+                .put("guardBonus", consumes ? guardBonus : 0).put("consumedGuard", consumes);
+        if (guard != null) receipt.put("guard", guard.name()).put("grade", grade);
+        if (!success) {
+            final long readyAt = now + (r < 6 ? 6 : 12) * HOUR;
+            p.put("failures", p.optInt("failures") + 1).put("readyAt", readyAt).put("recoveryUsed", false);
+            return receipt.put("readyAt", readyAt).put("message", "渡劫未过，修为已保留，下次成功率增加 10 个百分点");
+        }
+        p.put("failures", 0).put("entryGrade", -1).put("readyAt", 0).put("recoveryUsed", false);
+        if (r == REALMS.length - 1) {
+            p.put("ascended", true);
+            return receipt.put("message", "天门已开，飞升成功");
+        }
+        // Ingestion is tier-bound. Already active timed medicines still own their remaining effective hours.
+        p.put("realm", r + 1).put("xp", 0).put("bonusUsed", 0).put("naturalRemainder", 0).put("bonusRemainder", 0)
+                .put("barrierUsed", false).put("lootMs", 0);
+        endBattle(p);
+        final int maxHp = 1000 * (r + 2);
+        p.put("hp", maxHp).put("maxHp", maxHp);
+        return receipt.put("message", "突破成功，已进入" + REALMS[r + 1]);
+    }
+
+    public static void beginBattle(JSONObject p, String battleId, long validUntil) {
+        require(battleId != null && !battleId.isEmpty() && battleId.lastIndexOf(':') > 0, "战斗编号无效");
+        p.put("battleId", battleId).put("battleUntil", validUntil);
+    }
+
+    public static void endBattle(JSONObject p) {
+        p.remove("battleId");
+        p.remove("battleUntil");
+        p.remove("worldFight");
+    }
+
+    private static boolean healed(JSONObject p) {
+        final String id = p.optString("battleId");
+        final JSONObject last = p.optJSONObject("healedBattles");
+        return last != null && !id.isEmpty() && id.equals(last.optString(id.substring(0, id.lastIndexOf(':'))));
+    }
+
+    private static void applyHeal(JSONObject p, long amount) {
+        JSONObject last = p.optJSONObject("healedBattles");
+        if (last == null) p.put("healedBattles", last = new JSONObject());
+        final String id = p.getString("battleId");
+        last.put(id.substring(0, id.lastIndexOf(':')), id);
+        p.put("hp", Math.toIntExact(p.getInt("hp") + amount));
+    }
+
+    public static JSONObject takeDamage(JSONObject p, int amount) {
+        require(amount >= 0 && !p.optString("battleId").isEmpty(), "没有进行中的战斗");
+        final int damage = Math.min(amount, p.getInt("hp"));
+        final int hp = p.getInt("hp") - damage;
+        p.put("hp", hp);
+        int healed = 0;
+        final int grade = p.getInt("autoGrade"), r = p.getInt("realm"), max = p.getInt("maxHp");
+        if (hp > 0 && hp < max && hp * 100L <= max * (long)p.getInt("autoThreshold")
+                && !healed(p) && quantity(p, r, Pill.heal, grade) > 0) {
+            healed = Math.min(max - hp, max * Pill.heal.effects[grade] / 100);
+            changeStack(p, r, Pill.heal, grade, -1);
+            applyHeal(p, healed);
+        }
+        return new JSONObject().put("damage", damage).put("healed", healed).put("grade", grade).put("hp", p.getInt("hp"));
+    }
+
+    private static Pill pill(JSONObject input, String key) {
+        try {
+            return Pill.valueOf(input.optString(key));
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("丹药种类无效");
+        }
+    }
+
+    private static int integer(JSONObject input, String key, int min, int max) {
+        final Object raw = input.opt(key);
+        require(raw instanceof Number, "缺少有效的 " + key);
+        final int value;
+        try {
+            value = new java.math.BigDecimal(raw.toString()).intValueExact();
+        } catch (ArithmeticException | NumberFormatException invalid) {
+            throw new IllegalArgumentException(key + " 必须是整数");
+        }
+        require(value >= min && value <= max, key + " 超出范围");
+        return value;
+    }
+
+    private static void require(boolean condition, String message) {
+        if (!condition) throw new IllegalArgumentException(message);
+    }
+}

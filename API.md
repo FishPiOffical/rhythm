@@ -12014,6 +12014,111 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 - `POST /api/v3/me/pet/brawl/season/{id}/claim` 接收空对象，要求第一方本人 `settings.write` 与 `Idempotency-Key`。回执为 `operation:brawl-season-claim,season,place,materials,claimedAt,committedAt`。同赛季已领过时返回原结果。尚未结算、未上榜、读取未来赛季分别返回 409 `brawl_season_open`、`brawl_season_unranked`、`brawl_season_future`。
 - 启用后生成的 PvP 战报详情带整数 `season`。老战报和 NPC 战报原样读取。
 
+#### 修仙洞府、巡猎与渡劫
+
+本玩法使用网站第一方 Bearer。境界从 0（炼气）到 8（渡劫），品质从 0（下品）到 3（极品）。修为、灵石和材料数量为整数，时间戳与药效剩余时间单位均为毫秒。灵石供修仙玩法消耗，游园币仍归养宠、停车与搭子经营使用。
+
+##### 读取修仙目录
+
+`GET /api/v3/cultivation/catalog`
+
+使用 `profile.read`。目录供客户端展示丹方、材料产地、同阶四档药效和炼制概率。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| realms | 按顺序排列的九境，含编号、境界名称、地图、日修为、整境门槛、小层数、大突破基础成功率、引境丹名称和材料产地 | `[{"id":0,"name":"炼气","map":"青竹谷","daily":50000,"threshold":100000,"stages":9,"base":100,"entryName":"筑基丹","source":"青竹谷"}]` |
+| grades | 四档成丹品质名 | `["下品","中品","上品","极品"]` |
+| catalysts | 四档同阶药引名 | `["普通药引","精制药引","珍稀药引","极品药引"]` |
+| pills | 丹药目录，含丹名、同阶主材与灵石消耗、效果单位、四档数值和说明 | `[{"id":"qi","name":"聚气丹","main":2,"stones":4,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1],"effectLabels":["+0.25% 本境修为","+0.5% 本境修为","+0.75% 本境修为","+1% 本境修为"],"description":"立即增加修为"}]` |
+| odds | 行按所用药引，列按成丹品质排列，每行总和为 100 | `[[80,18,2,0],[0,82,16,2],[0,0,85,15],[0,0,0,100]]` |
+| synthesisRatio | 低一品药引合成上一品所需份数 | 4 |
+| offlineHours | 一次离线巡猎最长累计小时数 | 24 |
+| world | regions 为可解锁地图，themes 为宗门主题及收藏丹方 | `{"regions":[],"themes":[]}` |
+
+```bash
+curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {accessToken}'
+```
+
+##### 读取本人修仙状态
+
+`GET /api/v3/me/cultivation`
+
+使用 `profile.read`。首次进入时领取初始材料。读取时刷新巡猎收益、公共战利品、同图玩家和渡劫条件。服药应显示当前 `previews` 中对应丹名与品质的实际收益、单位及可用原因。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| serverNow | 当前服务器时间戳 | 1800000000000 |
+| realm | 当前大境界编号 | 1 |
+| realmName | 大境界展示名 | 筑基 |
+| stage | 当前小层，从 1 开始 | 1 |
+| stageName | 完整小境界名 | 筑基初期一重 |
+| xp | 本境已修修为 | 10000 |
+| threshold | 本境总门槛 | 1600000 |
+| daily | 满效率自然巡猎日修为 | 200000 |
+| bonusUsed | 已使用的本境丹药额外修为 | 4000 |
+| bonusLimit | 本境丹药额外修为额度 | 48000 |
+| ascended | 已飞升 | false |
+| stones | 现有灵石 | 32 |
+| hp | 当前气血 | 1000 |
+| maxHp | 气血上限 | 1000 |
+| hunting | 正在巡猎 | true |
+| inventory | 按境界、丹名、品质堆叠的背包 | `[{"realm":1,"pill":"qi","grade":0,"quantity":2}]` |
+| materials | 各阶主材及四档药引余量 | `[{"realm":1,"main":12,"catalysts":[4,0,0,0]}]` |
+| previews | 当前境界所有丹药品质的实际收益及是否能用 | `[{"pill":"qi","grade":0,"usable":true,"actual":4000,"unit":"修为","reason":"","detail":"立即增加 4000 修为"}]` |
+| buffs | 聚灵与寻珍药效的剩余有效巡猎时长及百分比 | `{"spiritMs":0,"treasureMs":0,"spiritPct":0,"treasurePct":0}` |
+| autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
+| trial | 下次突破目标、基础率、引境与失败加成、保底、剩余调息截止时间，以及每种护劫丹的最终成功率、消耗与存量 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
+| world | 当前位置、同图玩家、魔兽当前世代与气血、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
+| recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {accessToken}'
+```
+
+##### 执行修仙操作
+
+`POST /api/v3/me/cultivation/{action}`
+
+使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。下表中的前六个个人操作可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时使用相同的路径、键和请求体查询原回执。收到成功回执后，重新读取本人当前状态。
+
+| action | JSON 字段 | 用途 |
+| --- | --- | --- |
+| refine | pill、grade | 用指定品质同阶药引与目录中的主材和灵石炼一颗丹；回执 grade 为实际成丹品质 |
+| synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
+| use | pill、grade | 服用当前境界指定丹药。引境丹开关后保留品质加成至突破；护劫类在突破时选择 |
+| breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
+| hunt | active | true 开始、false 暂停巡猎 |
+| autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |
+| travel | region、x、y | 移到已解锁地图格子，坐标从 0 开始 |
+| attack | region、target、generation | 攻击所在格的 normal 或 elite，generation 传最近看到的世代 |
+| explore | 空对象 | 当前地图历练，获取随机奇遇 |
+| guild-create | name、theme | 创建宗门并成为成员，theme 取目录的主题编号 |
+| guild-join | guildId | 加入有空位的宗门 |
+| guild-leave | 空对象 | 离开当前宗门 |
+| guild-craft | 空对象 | 消耗主题丹方要求的材料，解锁宗门收藏 |
+
+`pill` 取 `qi`、`spirit`、`barrier`、`entry`、`guard`、`violet`、`recovery`、`heal`、`treasure`。普通与紫霄护劫丹的加成单位都是百分点。开关、炼丹、渡劫、服药成功后可从回执读取当次结果；战斗物资和后来结算的连续巡猎药效可在状态中查看。请求内容已变化的旧键返回 409。
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| action | 已结算的动作 | refine |
+| at | 结算时间戳 | 1800000000000 |
+| message | 可直接展示的结果 | 炼成炼气阶·下品聚气丹 |
+| cost | 炼丹时的实际材料和灵石消耗 | `{"realm":0,"main":2,"stones":4,"catalystGrade":0,"catalystsUsed":1}` |
+| grade | 炼丹为实际品质，服丹为使用的品质 | 0 |
+| actual | 服丹实际药效，含义按 unit 判定 | 4000 |
+| success | 突破是否成功；操作成功但未过天劫时为 false | true |
+| chance | 本次渡劫的最终成功率，整数百分比 | 71 |
+| consumedGuard | 本次渡劫是否消耗护劫丹 | true |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/cultivation/refine' -H 'Authorization: Bearer {accessToken}' \
+  -H 'Idempotency-Key: {requestKey}' -H 'Content-Type: application/json' \
+  -d '{"realm":1,"pill":"qi","grade":2}'
+```
+
 #### 抢车位（第一方本人游戏）
 
 `GET /api/v3/me/parking` 使用第一方 Bearer 和 `profile.read`。返回服务器时间戳 `serverNow`、整数游园币余额 `coins`、车型目录 `catalog`、本人已拥有的车型 ID `owned`、正在出停和占用本人车位的记录 `driving/occupant`（空闲为 null）、本人最近五次结算 `recent`，以及可选车位 `spaces`。每页最多 20 个车位，非空的 `next` 作为下一次读取的 `after`。

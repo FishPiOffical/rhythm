@@ -41,3 +41,5 @@
 - RhyPic 上传、浏览器授权与服务端调用 Rhythm 是不同链路；`pic.fishpi.cn` 的 [启动白名单](captcha-crawlers.md#受保护入口与运行模式) 仅影响 Rhythm 实际看到的匹配来源 IP，不改变上传或 OAuth 鉴权。
 - v3游戏存档仅`ApiV3GameSaveInputs`精确目录，首批evolve-save单槽；`ApiV3GameSaveService`新旧HTTP共锁owner，CAS/metadata回执/版本同严格根，迁移只复制唯一旧记录不覆盖。旧登记游戏保存须JSON、盲写递增版本，其他cloud键保留；先迁移20261025_api_v3_game_save.sql。
 - v3 上传签票走 `ApiV3UploadProcessor` / `ApiV3UploadTicketService`，要求 uploads.write，当前用户只取Bearer并从数据库投影重读；`RhypicUploadTickets`只共用Ed25519协议，旧入口字段保持。v3的uploadURL是含/api/v1/files的完整公开地址，不能用internalUrl；短期凭据不落业务幂等表，每次取票新签发。文件直传字段file，旧/upload代理仍是file[]。
+
+- [修仙游戏](../../API.md#修仙洞府巡猎与渡劫)与宠物、车位、搭子共用第一方账号。修仙使用独立的账号存档和灵石，更新既有游园玩法时保留此资产边界。部署新版前执行完整迁移 `sql/20261127_cultivation.sql`，其中初始化九境共十八个魔兽位置，可重复执行。同一玩家的材料、共享战斗奖励、幂等回执在同一事务提交，规则与展示预估统一读 `CultivationRules`。

@@ -10,6 +10,122 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "cultivation_monster",
+      "description": "区域公共魔兽及有效伤害",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 12
+        },
+        {
+          "name": "generation",
+          "type": "int"
+        },
+        {
+          "name": "hp",
+          "type": "int"
+        },
+        {
+          "name": "respawnAt",
+          "type": "long"
+        },
+        {
+          "name": "damageJson",
+          "type": "String",
+          "length": 4096
+        }
+      ]
+    },
+    {
+      "name": "cultivation_position",
+      "description": "道友在地图上的最近位置",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "region",
+          "type": "int"
+        },
+        {
+          "name": "tileX",
+          "type": "int"
+        },
+        {
+          "name": "tileY",
+          "type": "int"
+        },
+        {
+          "name": "seenAt",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "cultivation_reward",
+      "description": "按有效伤害结算的待领取材料",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 64
+        },
+        {
+          "name": "actor",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "realm",
+          "type": "int"
+        },
+        {
+          "name": "earnedAt",
+          "type": "long"
+        },
+        {
+          "name": "lootJson",
+          "type": "String",
+          "length": 512
+        }
+      ]
+    },
+    {
+      "name": "cultivation_guild",
+      "description": "宗门和丹坊主题",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "name",
+          "type": "String",
+          "length": 32
+        },
+        {
+          "name": "theme",
+          "type": "int"
+        },
+        {
+          "name": "members",
+          "type": "int"
+        }
+      ]
+    },
+    {
+      "name": "cultivation_player",
+      "description": "修仙账号状态",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "stateJson", "type": "String", "length": 1048576 }
+      ]
+    },
+    {
       "name": "user_ip_lease",
       "description": "有时效的账号来源 IP 租约",
       "keys": [
