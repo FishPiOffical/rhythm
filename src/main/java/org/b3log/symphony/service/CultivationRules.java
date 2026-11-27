@@ -129,6 +129,7 @@ public final class CultivationRules {
         return new JSONObject().put("realm", 0).put("xp", 0).put("bonusUsed", 0).put("stones", 600)
                 .put("food", 0).put("rubbings", emptyRubbings())
                 .put("hp", 1000).put("maxHp", 1000).put("ascended", false).put("hunting", false)
+                .put("realmReachedAt", new JSONArray().put(now))
                 .put("lastAt", now).put("stacks", new JSONObject()).put("materials", materials)
                 .put("entryGrade", -1).put("autoGrade", 0).put("autoThreshold", 0)
                 .put("lootSeed", RANDOM.nextLong());
@@ -352,6 +353,7 @@ public final class CultivationRules {
             }
         }
         return new JSONObject().put("realm", r).put("realmName", p.getBoolean("ascended") ? "飞升" : REALMS[r])
+                .put("realmHistory", realmHistory(p))
                 .put("stage", stage(r, xp)).put("stageName", p.getBoolean("ascended") ? "已飞升" : stageName(r, xp))
                 .put("xp", xp).put("threshold", THRESHOLDS[r]).put("daily", DAILY[r]).put("ascended", p.getBoolean("ascended"))
                 .put("bonusUsed", p.getLong("bonusUsed")).put("bonusLimit", THRESHOLDS[r] * 3 / 100)
@@ -362,6 +364,36 @@ public final class CultivationRules {
                 .put("buffs", new JSONObject().put("spiritMs", p.optLong("spiritMs")).put("treasureMs", p.optLong("treasureMs"))
                         .put("spiritPct", p.optLong("spiritMs") == 0 ? 0 : p.optInt("spiritPct")).put("treasurePct", p.optLong("treasureMs") == 0 ? 0 : p.getInt("treasurePct")))
                 .put("autoheal", new JSONObject().put("grade", p.getInt("autoGrade")).put("threshold", p.getInt("autoThreshold")));
+    }
+
+    private static int lastReachedRealm(JSONObject player) {
+        return player.getBoolean("ascended") ? REALMS.length : player.getInt("realm");
+    }
+
+    static void restoreRealmDates(JSONObject player) {
+        if (!player.has("realmReachedAt")) player.put("realmReachedAt", new JSONArray());
+        final JSONArray dates = player.getJSONArray("realmReachedAt");
+        // 老节点可能只写了近期记录。只从成功突破的原回执恢复到达日期。
+        for (Object entry : player.getJSONArray("recent")) {
+            final JSONObject log = (JSONObject) entry;
+            if (!"breakthrough".equals(log.optString("action"))) continue;
+            final JSONObject result = log.getJSONObject("result");
+            if (!Boolean.TRUE.equals(result.opt("success")) || !result.has("realm")) continue;
+            final int from = result.getInt("realm");
+            if (from >= 0 && from < lastReachedRealm(player) && dates.isNull(from + 1)) {
+                dates.put(from + 1, log.getLong("at"));
+            }
+        }
+    }
+
+    private static JSONArray realmHistory(JSONObject player) {
+        final JSONArray dates = player.getJSONArray("realmReachedAt");
+        final JSONArray history = new JSONArray();
+        for (int realm = 0; realm <= lastReachedRealm(player); realm++) {
+            history.put(new JSONObject().put("realm", realm)
+                    .put("reachedAt", dates.isNull(realm) ? JSONObject.NULL : dates.getLong(realm)));
+        }
+        return history;
     }
 
     private static String shareOfRealm(int realm, long xp) {
@@ -621,6 +653,7 @@ public final class CultivationRules {
             return receipt.put("readyAt", readyAt).put("message", "渡劫未过，修为已保留，下次成功率增加 10 个百分点");
         }
         p.put("failures", 0).put("entryGrade", -1).put("readyAt", 0).put("recoveryUsed", false);
+        p.getJSONArray("realmReachedAt").put(r + 1, now);
         if (r == REALMS.length - 1) {
             p.put("ascended", true);
             return receipt.put("message", "天门已开，飞升成功");

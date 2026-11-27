@@ -425,6 +425,40 @@ public final class CultivationRulesTest {
                 .getJSONObject(7).getInt("chance"),95);
     }
 
+    private static void realmHistory() {
+        final JSONObject first = CultivationRules.initial(T);
+        equal(CultivationRules.view(first, T).getJSONArray("realmHistory").getJSONObject(0).getLong("reachedAt"), T);
+
+        final JSONObject old = personal(8, 112_500_000_000L);
+        old.remove("realmReachedAt");
+        final JSONObject known = new JSONObject().put("action", "breakthrough").put("at", T - DAY)
+                .put("result", new JSONObject().put("success", true).put("realm", 3));
+        final JSONObject failed = new JSONObject().put("action", "breakthrough").put("at", T - HOUR)
+                .put("result", new JSONObject().put("success", false).put("realm", 4));
+        old.put("recent", new JSONArray().put(failed).put(known));
+        CultivationRules.restoreRealmDates(old);
+        old.put("recent", new JSONArray());
+        CultivationRules.restoreRealmDates(old);
+        final JSONArray before = CultivationRules.view(old, T).getJSONArray("realmHistory");
+        equal(before.length(), 9);
+        for (int i = 0; i < before.length(); i++) {
+            final JSONObject milestone = before.getJSONObject(i);
+            equal(milestone.getInt("realm"), i);
+            if (i == 4) equal(milestone.getLong("reachedAt"), T - DAY);
+            else check(milestone.has("reachedAt") && milestone.isNull("reachedAt"), "old date must stay unknown");
+        }
+        give(old, "entry", 0, 1);
+        use(old, "entry", 0, T);
+        check(!trial(old, new JSONObject(), T, 99).getBoolean("success"), "failed trial");
+        check(before.toString().equals(CultivationRules.view(old, T).getJSONArray("realmHistory").toString()), "failed trial changed history");
+        final long attainedAt = T + 12 * HOUR;
+        check(trial(old, new JSONObject(), attainedAt, 0).getBoolean("success"), "ascension");
+        final JSONArray after = CultivationRules.view(old, attainedAt + DAY).getJSONArray("realmHistory");
+        equal(after.length(), 10);
+        equal(after.getJSONObject(9).getLong("reachedAt"), attainedAt);
+        equal(after.getJSONObject(4).getLong("reachedAt"), T - DAY);
+    }
+
     private static void fight() {
         JSONObject p = personal(1,0);
         give(p,"heal",2,3);
@@ -543,6 +577,7 @@ public final class CultivationRulesTest {
         pillPercentages();
         hunt();
         gates();
+        realmHistory();
         fight();
         ascensionSchedules();
         System.out.println("CultivationRulesTest passed: 400 furnace rolls, starter-to-ascension, 41/62/128/448-hour budgets, migration, rubbings, hunt, medicine.");

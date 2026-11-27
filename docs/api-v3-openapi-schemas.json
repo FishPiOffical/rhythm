@@ -545,6 +545,17 @@
       "type": "object",
       "properties": {
         "realmName": {"type": "string"},
+        "realmHistory": {
+          "type": "array", "minItems": 1, "maxItems": 10,
+          "description": "按编号递增的本人已达境界，旧服务可能省略。",
+          "items": {
+            "type": "object", "required": ["realm", "reachedAt"],
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 9, "description": "0 为炼气，1 至 8 为筑基至渡劫，9 为飞升。"},
+              "reachedAt": {"type": ["integer", "null"], "format": "int64", "minimum": 0, "description": "首次到达的 Unix 毫秒时间戳，旧角色时间未知时为 null。"}
+            }
+          }
+        },
         "stageName": {"type": "string"},
         "stage": {"type": "integer", "format": "int64"},
         "serverNow": {"type": "integer", "format": "int64"},

@@ -109,6 +109,7 @@ public class CultivationService {
         } else {
             player = new JSONObject(rows.getFirst().getString("stateJson"));
             CultivationRules.migrateEconomy(player);
+            CultivationRules.restoreRealmDates(player);
         }
         final JSONObject settlement = CultivationRules.settle(player, now);
         if (settlement.optInt("encounters") > 0) {

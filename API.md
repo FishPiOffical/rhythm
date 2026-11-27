@@ -12059,6 +12059,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | serverNow | 当前服务器时间戳 | 1800000000000 |
 | realm | 当前大境界编号 | 1 |
 | realmName | 大境界展示名 | 筑基 |
+| realmHistory | 本人已到达的境界，从炼气（0）至当前境界依次排列，飞升记为 9。reachedAt 是首次到达的毫秒时间戳；旧记录时间未知时为 null。旧服务可能省略此数组 | `[{"realm":0,"reachedAt":null},{"realm":1,"reachedAt":1800000000000}]` |
 | stage | 当前小层，从 1 开始 | 1 |
 | stageName | 完整小境界名 | 筑基初期一重 |
 | xp | 本境已修修为 | 10000 |
