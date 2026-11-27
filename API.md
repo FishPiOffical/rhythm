@@ -12083,9 +12083,15 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | world.companion | 本人当前灵宠，含 id、name、species；尚未领养时为 null | `{"id":"1800000000000","name":"小竹","species":"yubingmiao"}` |
 | world.encounterJournal | 九图奇遇手记，依首次收录时间排列，最多 18 页。region（0–8）和 path 共同标识一页。title、story、at 及同行灵宠快照 companion 保留首次出游的值；旧青竹谷手记归入 region=0 | `[{"region":1,"path":"scent","title":"松烟里的干草香","story":"小竹循着干草香穿过山雾。","at":1800000000000,"companion":{"id":"1800000000000","name":"小竹","species":"yubingmiao"}}]` |
 | world.groveJournal | 兼容原来的青竹谷手记。只含地区 0 的零至两页，仍返回 path、title、story、at、companion 五个字段 | `[{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}]` |
-| journey | 本人可邀请的搭子 partners、收到的邀请 incoming、发出的邀请 outgoing、手记 pages 和当前装裱页 framed、种样 seeds 与灵圃 plot。pages 按 region 与 route 唯一，story 保留首次收藏的原文；可从地图与路线目录计算收集进度。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
+| journey | 本人可邀请的搭子 partners、收到的邀请 incoming、发出的邀请 outgoing、手记 pages 和当前装裱页 framed、种样 seeds 与灵圃 plot。每个 region 与 route 只收录首张画页；装裱和重走都保留其原文及当时的同行信息。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
+| journey.pages[].completedAt | 可选。首次旅程完成的 Unix 毫秒时间。独行取出发成功时，结伴取应邀成功时 | 1800000000000 |
+| journey.pages[].travelers | 可选。成功应邀且取得双方展示名时记录，双方收到同一份同行快照；各自已有同路线画页时，优先保留各自首篇 | `{"hostName":"泊舟","guestName":"望潮"}` |
+| journey.pages[].petName | 可选。灵宠路线在独行或发约时保存发起人灵宠的名字，pet 同时记录它的物种。驿车副驾仅记录 pet 物种 | 小竹 |
+| journey.pages[].vehicle | 可选。驿车路线取发起人出发或发约时最近一次停车的已知车型，含车型 id 和当时的名称。pet 和 mount 分别对应同一单的副驾物种与坐骑外观。没有停车记录或车型未知时省略 vehicle | `{"id":"creek","name":"摸摸獭·溪岸皮卡"}` |
 | world | 当前位置、同图玩家、魔兽当前世代与本人本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
+
+旧画页只含 `region`、`route`、`story`、`pet`、`mount` 也可直接展示。缺少的时间、人名、宠名和车型保持缺省。更新前已经发出、之后才成功应邀的邀请，会在完成时记录完成时间及能核实的双方展示名，宠物与车的信息沿用发约时已经保存的内容。
 
 ```bash
 curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {accessToken}'

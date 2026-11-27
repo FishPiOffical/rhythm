@@ -19,6 +19,7 @@
 package org.b3log.symphony.service;
 
 import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ParkingRules;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -87,15 +88,49 @@ public final class CultivationJourneyTest {
         var journey = new CultivationJourneyService();
         var first = new JSONObject().put("region", 0).put("route", "cart").put("pet", "fox").put("mount", "old").put("story", "旧版手记");
         CultivationJourneyService.collect(p, first);
-        CultivationJourneyService.collect(p, new JSONObject(first.toString()).put("pet", "cat").put("mount", "new").put("story", "新手记"));
+        CultivationJourneyService.collect(p, new JSONObject(first.toString()).put("pet", "cat").put("mount", "new").put("story", "新手记")
+                .put("completedAt", NOW).put("travelers", new JSONObject().put("hostName", "前辈").put("guestName", "晚辈"))
+                .put("vehicle", new JSONObject().put("id", "moon").put("name", "清风明月·望月跑车")));
         CultivationJourneyService.collect(p, new JSONObject(first.toString()).put("region", 1));
         var pages = p.getJSONObject("journeyPages");
         check(pages.length() == 2 && pages.getJSONObject("0/cart").getString("mount").equals("old")
                 && pages.getJSONObject("0/cart").getString("pet").equals("fox")
                 && pages.getJSONObject("0/cart").getString("story").equals("旧版手记"), "保留首次路线的故事、宠物与坐骑");
+        check(pages.getJSONObject("0/cart").similar(first) && first.length() == 5, "旧画页不补同行、车型、宠名或时间");
         var catalog = journey.catalog();
         check(catalog.getJSONArray("routes").length() == 3 && catalog.getInt("growHours") == 8
                 && catalog.getJSONArray("seeds").length() == 9, "驿站和灵圃目录");
+    }
+
+    private static void parkingSnapshots() {
+        for (var car : ParkingRules.CARS) {
+            var page = new JSONObject();
+            var drive = new JSONObject().put("car", car.id()).put("speciesId", "momota").put("mountStyle", "old-mount")
+                    .put("name", "这不是乘宠的名字");
+            CultivationJourneyService.rememberDrive(page, drive);
+            var vehicle = page.getJSONObject("vehicle");
+            check(vehicle.length() == 2 && vehicle.getString("id").equals(car.id()) && vehicle.getString("name").equals(car.name()), "车型保存停车目录名称");
+            check(page.getString("pet").equals("momota") && page.getString("mount").equals("old-mount") && !page.has("petName"), "只记停车单上的物种和坐骑");
+        }
+        var unknown = new JSONObject();
+        CultivationJourneyService.rememberDrive(unknown, new JSONObject().put("car", "future"));
+        check(!unknown.has("vehicle") && unknown.getString("pet").isEmpty() && unknown.getString("mount").isEmpty(), "未知车型仍可出发且不猜快照");
+    }
+
+    private static void serverOwnedFields() throws Exception {
+        var journey = new CultivationJourneyService();
+        for (String field : new String[]{"completedAt", "travelers", "petName", "vehicle"}) {
+            for (String op : new String[]{"trip-go", "trip-invite", "trip-accept"}) {
+                var body = op.equals("trip-accept") ? new JSONObject().put("ticket", "test") : new JSONObject().put("region", 0).put("route", "foot");
+                if (op.equals("trip-invite")) body.put("peer", "2");
+                try {
+                    journey.command("1", CultivationRules.initial(NOW), op, body.put(field, "手填"), NOW);
+                    throw new AssertionError("客户端不能提供同行快照");
+                } catch (ApiV3Exception expected) {
+                    check(expected.status == 422, "请求拒绝客户端快照字段");
+                }
+            }
+        }
     }
 
     private static void allMaps() throws Exception {
@@ -140,6 +175,7 @@ public final class CultivationJourneyTest {
             var result = journey.command("1", player, "trip-go",
                     new JSONObject().put("region", region).put("route", "foot"), start);
             var saved = player.getJSONObject("journeyPages").getJSONObject(region + "/foot");
+            check(saved.getLong("completedAt") == start && !saved.has("travelers") && !saved.has("petName") && !saved.has("vehicle"), "独行完成时间与可证实的资料");
             check(saved.getString("story").equals(CultivationJourneyService.Route.foot.story(region))
                     && saved.getString("story").equals(result.getString("message")), "真实步行入口保存本区域故事");
         }
@@ -173,6 +209,8 @@ public final class CultivationJourneyTest {
 
     public static void main(String[] args) throws Exception {
         collectedPages();
+        parkingSnapshots();
+        serverOwnedFields();
         gardenBoundaries();
         oldSaves();
         allMaps();

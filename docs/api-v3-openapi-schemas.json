@@ -696,8 +696,28 @@
                   "region": {"type": "integer", "minimum": 0, "maximum": 8},
                   "route": {"type": "string", "enum": ["foot", "pet", "cart"]},
                   "story": {"type": "string", "description": "本人首次收录该地区、该路线时的故事原文，旧画页可与新故事不同。"},
-                  "pet": {"type": "string"},
-                  "mount": {"type": "string"}
+                  "pet": {"type": "string", "description": "灵宠引路时的宠物物种，或驿车对应停车记录中的副驾物种。无记录为空串。"},
+                  "mount": {"type": "string", "description": "驿车对应停车记录中的坐骑外观标识。无记录为空串。"},
+                  "completedAt": {"type": "integer", "format": "int64", "description": "本页对应的旅程完成时间，Unix 毫秒。独行取出发成功时，结伴取成功应邀时；旧画页可缺省。"},
+                  "travelers": {
+                    "type": "object",
+                    "description": "成功应邀且双方展示名均可取得时保存。独行和未记录同行者的历史画页省略。",
+                    "properties": {
+                      "hostName": {"type": "string", "description": "发起人当时的展示名。"},
+                      "guestName": {"type": "string", "description": "应邀人当时的展示名。"}
+                    },
+                    "required": ["hostName", "guestName"]
+                  },
+                  "petName": {"type": "string", "description": "灵宠路线在独行或发约时记录的发起人宠物名，与 pet 来自同一只宠物。宠名为空时省略；驿车副驾仅记物种。"},
+                  "vehicle": {
+                    "type": "object",
+                    "description": "驿车出发或发出邀请时，从发起人最近的停车记录确认的车型；缺少记录或车型未知时省略。",
+                    "properties": {
+                      "id": {"type": "string", "description": "车型标识。"},
+                      "name": {"type": "string", "description": "该车型当时的展示名。"}
+                    },
+                    "required": ["id", "name"]
+                  }
                 },
                 "required": ["region", "route", "story", "pet", "mount"]
               }

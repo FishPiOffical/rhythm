@@ -33,6 +33,7 @@ import org.b3log.symphony.service.CultivationEquipment.Item;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.b3log.symphony.util.ApiV3TransactionStatements;
+import org.b3log.symphony.util.ParkingRules;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -220,7 +221,7 @@ public class CultivationJourneyService {
         };
         var page = page(actor, region, route);
         if (action.equals("trip-go")) {
-            collect(p, page);
+            collect(p, page.put("completedAt", now));
             return message(page.getString("story"));
         }
         String peer = ApiV3WriteInputs.string(input,"peer",19,false);
@@ -256,7 +257,8 @@ public class CultivationJourneyService {
                 : invites.select(select + " WHERE (peer=? OR oId=?) AND ticket=? FOR UPDATE", actor, actor, ticket);
         if (rows.isEmpty()) throw conflict("这封同行邀请已结束");
         var row = rows.getFirst();
-        if (row.getInt("accepted") != 0 || row.getLong("expiresAt") <= System.currentTimeMillis())
+        long answeredAt = System.currentTimeMillis();
+        if (row.getInt("accepted") != 0 || row.getLong("expiresAt") <= answeredAt)
             throw conflict("这封同行邀请已结束");
         String sender = row.getString("oId");
         if (!accept) {
@@ -266,7 +268,9 @@ public class CultivationJourneyService {
         requirePartner(sender, actor);
         var page = new JSONObject(row.getString("pageJson"));
         if (p.getInt("realm") < page.getInt("region")) throw conflict("当前境界尚未解锁目的地");
-        page.put("story", page.getString("story") + " 你与搭子在终点会合，一同记下沿途见闻。");
+        var travelers = travelerNames(sender, actor);
+        page.put("completedAt", answeredAt).put("travelers", travelers)
+                .put("story", page.getString("story") + " 你与搭子在终点会合，一同记下沿途见闻。");
         collect(p, page);
         invites.update(sender, row.put("accepted", 1).put("pageJson", page.toString()), "accepted", "pageJson");
         return message("你们结伴走完了这条路线，画页已收入手记");
@@ -279,23 +283,47 @@ public class CultivationJourneyService {
         }
     }
 
+    private JSONObject travelerNames(String host, String guest) throws RepositoryException {
+        // 单次快照只读两人的展示名，不为对方账号额外加锁。
+        var rows = users.select("SELECT oId,userNickname,userName FROM " + users.getName()
+                + " WHERE userStatus=0 AND oId IN (?,?)", host, guest);
+        var names = new JSONObject();
+        for (var row : rows) {
+            String nickname = row.optString("userNickname", "");
+            String name = nickname.isBlank() ? row.optString("userName", "") : nickname;
+            if (!name.isBlank()) names.put(host.equals(row.getString("oId")) ? "hostName" : "guestName", name);
+        }
+        return names.length() == 2 ? names : null;
+    }
+
     private JSONObject page(String actor, int region, Route route) throws RepositoryException {
-        String pet = "", mount = "";
+        var page = new JSONObject().put("region", region).put("route", route.name()).put("pet", "").put("mount", "")
+                .put("story", route.story(region));
         if (route == Route.pet) {
-            var found = pets.select("SELECT speciesId FROM "+pets.getName()+" WHERE userId=? LIMIT 1",actor);
+            var found = pets.select("SELECT speciesId,name FROM " + pets.getName() + " WHERE userId=? LIMIT 1", actor);
             if (found.isEmpty()) throw conflict("灵宠引路需要本人灵宠");
-            pet = found.getFirst().getString("speciesId");
+            var pet = found.getFirst();
+            page.put("pet", pet.getString("speciesId"));
+            if (!pet.optString("name", "").isBlank()) page.put("petName", pet.getString("name"));
         } else if (route == Route.cart) {
-            if (garages.select("SELECT oId FROM "+garages.getName()+" WHERE oId=?",actor).isEmpty()) throw conflict("驿车巡游需要本人车库");
-            var found = drives.select("SELECT v.mountStyle,p.speciesId FROM "+drives.getName()+" s LEFT JOIN "+visits.getName()
-                    +" v ON v.oId=s.oId LEFT JOIN "+passengers.getName()+" p ON p.oId=s.oId WHERE s.driverId=? ORDER BY s.startedAt DESC,s.oId DESC LIMIT 1",actor);
-            if (!found.isEmpty()) {
-                mount = found.getFirst().optString("mountStyle","");
-                pet = found.getFirst().optString("speciesId","");
+            if (garages.select("SELECT oId FROM " + garages.getName() + " WHERE oId=?", actor).isEmpty()) throw conflict("驿车巡游需要本人车库");
+            var found = drives.select("SELECT s.car,v.mountStyle,p.speciesId FROM " + drives.getName() + " s LEFT JOIN " + visits.getName()
+                    + " v ON v.oId=s.oId LEFT JOIN " + passengers.getName() + " p ON p.oId=s.oId"
+                    + " WHERE s.driverId=? ORDER BY s.startedAt DESC,s.oId DESC LIMIT 1", actor);
+            if (!found.isEmpty()) rememberDrive(page, found.getFirst());
+        }
+        return page;
+    }
+
+    static void rememberDrive(JSONObject page, JSONObject drive) {
+        page.put("mount", drive.optString("mountStyle", "")).put("pet", drive.optString("speciesId", ""));
+        String id = drive.optString("car", "");
+        for (var car : ParkingRules.CARS) {
+            if (car.id().equals(id)) {
+                page.put("vehicle", new JSONObject().put("id", car.id()).put("name", car.name()));
+                break;
             }
         }
-        return new JSONObject().put("region",region).put("route",route.name()).put("pet",pet).put("mount",mount)
-                .put("story", route.story(region));
     }
 
     static JSONObject garden(JSONObject p, String action, JSONObject input, long now) {
