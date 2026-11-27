@@ -144,6 +144,63 @@ public final class CultivationRulesTest {
         check(CultivationRules.view(stage,T).getString("stageName").equals("元婴中期一重"),"to stage");
     }
 
+    private static JSONObject preview(JSONObject player, String pill, int grade) {
+        for (Object row : CultivationRules.view(player, T).getJSONArray("previews")) {
+            final JSONObject item = (JSONObject)row;
+            if (pill.equals(item.getString("pill")) && grade == item.getInt("grade")) return item;
+        }
+        throw new AssertionError("missing preview");
+    }
+
+    private static void pillPercentages() {
+        final String[] shares = {"0.25%", "0.5%", "0.75%", "1%"};
+        for (int grade = 0; grade < shares.length; grade++) {
+            final JSONObject player = personal(1, 0);
+            give(player, "qi", grade, 1);
+            final JSONObject hint = preview(player, "qi", grade);
+            final String expected = "立即增加修为（占本境门槛 " + shares[grade] + "）";
+            check(expected.equals(hint.getString("detail")), "qi quality " + grade);
+            final JSONObject result = use(player, "qi", grade, T);
+            check(expected.equals(result.getString("message")), "qi receipt");
+            result.put("message", "立即增加 " + result.getLong("actual") + " 修为");
+            check(expected.equals(CultivationRules.presentReceipt(result).getString("message")), "old qi receipt");
+            equal(result.getLong("actual"), (grade + 1) * 4000L);
+        }
+
+        final JSONObject capped = personal(1, 1_600_000 - 3_999);
+        give(capped, "qi", 0, 1);
+        check(use(capped, "qi", 0, T).getString("message").contains("0.24%"), "no rounding up to nominal grade");
+        check(preview(capped, "qi", 0).getString("detail").contains(" 0%"), "no room");
+
+        final JSONObject tiny = personal(8, 1).put("bonusUsed", 3_375_000_000L - 1);
+        give(tiny, "qi", 3, 1);
+        final JSONObject drop = use(tiny, "qi", 3, T);
+        check(drop.getString("message").contains("不足 0.01%"), "positive gain remains visible");
+        equal(drop.getLong("actual"), 1);
+
+        final JSONObject gathering = personal(1, 0);
+        give(gathering, "spirit", 1, 1);
+        final JSONObject spirit = use(gathering, "spirit", 1, T);
+        final String projected = "修炼速度 +20%，八个有效巡猎小时预计额外修为占本境门槛 0.83%";
+        check(projected.equals(spirit.getString("message")), "speed and projected gain have separate denominators");
+        equal(spirit.getLong("xpGranted"), 0);
+        equal(spirit.getLong("projectedBonusXp"), 13_333);
+        spirit.put("message", "修炼速度 +20%，八个巡猎小时按当前状态可额外增加 13333 修为");
+        check(projected.equals(CultivationRules.presentReceipt(spirit).getString("message")), "old spirit receipt");
+
+        final JSONObject crossing = personal(3, 16_000_000);
+        give(crossing, "barrier", 2, 1);
+        final JSONObject result = use(crossing, "barrier", 2, T);
+        final String expected = "升至元婴中期一重，额外修为占本境门槛 0.25%";
+        check(expected.equals(result.getString("message")), "barrier jump excluded from bonus");
+        equal(result.getLong("bonusXpGranted"), 240_000);
+        equal(result.getLong("xpGranted"), 8_240_000);
+        result.put("message", "升至元婴中期一重，另加 240000 修为");
+        check(expected.equals(CultivationRules.presentReceipt(result).getString("message")), "old barrier destination");
+        result.put("action", "refine").put("message", "炼成元婴阶·上品破障丹");
+        check("炼成元婴阶·上品破障丹".equals(CultivationRules.presentReceipt(result).getString("message")), "unrelated receipt");
+    }
+
     private static void hunt() {
         JSONObject p = personal(1, 0);
         give(p,"spirit",3,1);
@@ -334,6 +391,7 @@ public final class CultivationRulesTest {
     public static void main(String[] args) {
         catalogsAndFurnace();
         xpAndStages();
+        pillPercentages();
         hunt();
         gates();
         fight();

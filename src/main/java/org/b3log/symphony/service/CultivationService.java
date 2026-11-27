@@ -64,6 +64,10 @@ public class CultivationService {
             final JSONObject view = CultivationRules.view(player, now).put("world", world.view(actor, player, now))
                     .put("recent", player.getJSONArray("recent")).put("serverNow", now);
             save(actor, player);
+            final JSONArray recent = view.getJSONArray("recent");
+            for (int i = 0; i < recent.length(); i++) {
+                CultivationRules.presentReceipt(recent.getJSONObject(i).getJSONObject("result"));
+            }
             tx.commit();
             return view;
         } finally {
@@ -102,7 +106,7 @@ public class CultivationService {
         if (PERSONAL_ACTIONS.contains(action)) validatePersonalInput(action, input);
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         final String actor = identity.getJSONObject("user").getString("oId");
-        return ApiV3IdempotencyMgmtService.runAtomic(guarded(identity), actor, "cultivation." + action, key, input, () -> {
+        final JSONObject receipt = ApiV3IdempotencyMgmtService.runAtomic(guarded(identity), actor, "cultivation." + action, key, input, () -> {
             final long now = System.currentTimeMillis();
             final JSONObject player = settledPlayer(actor, now);
             final JSONObject result;
@@ -117,6 +121,7 @@ public class CultivationService {
             save(actor, player);
             return result;
         });
+        return CultivationRules.presentReceipt(receipt);
     }
 
     private static void record(final JSONObject player, final JSONObject receipt) {

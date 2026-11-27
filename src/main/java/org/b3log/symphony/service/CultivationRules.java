@@ -18,6 +18,7 @@
  */
 package org.b3log.symphony.service;
 
+import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.util.List;
 import java.util.SplittableRandom;
@@ -292,6 +293,49 @@ public final class CultivationRules {
                 .put("autoheal", new JSONObject().put("grade", p.getInt("autoGrade")).put("threshold", p.getInt("autoThreshold")));
     }
 
+    private static String shareOfRealm(int realm, long xp) {
+        final long basisPoints = xp * 10_000 / THRESHOLDS[realm];
+        if (xp > 0 && basisPoints == 0) return "不足 0.01%";
+        return BigDecimal.valueOf(basisPoints, 2).stripTrailingZeros().toPlainString() + "%";
+    }
+
+    private static String qiDetail(int realm, long given) {
+        return "立即增加修为（占本境门槛 " + shareOfRealm(realm, given) + "）";
+    }
+
+    private static String spiritDetail(int realm, int speedPercent, long projected) {
+        return "修炼速度 +" + speedPercent + "%，八个有效巡猎小时预计额外修为占本境门槛 " + shareOfRealm(realm, projected);
+    }
+
+    private static String barrierDetail(int realm, String target, long extra) {
+        return "升至" + target + "，额外修为占本境门槛 " + shareOfRealm(realm, extra);
+    }
+
+    /** Older log entries and idempotency receipts store the original display text alongside the settled amounts. */
+    static JSONObject presentReceipt(JSONObject receipt) {
+        if (!"use".equals(receipt.optString("action"))) return receipt;
+        final int realm = receipt.getInt("realm");
+        switch (receipt.getString("pill")) {
+            case "qi" -> receipt.put("message", qiDetail(realm, receipt.getLong("actual")));
+            case "spirit" -> receipt.put("message", spiritDetail(realm, receipt.getInt("percent"), receipt.getLong("projectedBonusXp")));
+            case "barrier" -> {
+                // The previous receipt recorded the destination only in its message. Match the exact old
+                // template against valid stage names for that realm, without inferring a stage from today's XP.
+                final String message = receipt.getString("message");
+                final long extra = receipt.getLong("bonusXpGranted");
+                for (int i = 1; i < stages(realm); i++) {
+                    final String target = stageName(realm, Math.ceilDiv(i * THRESHOLDS[realm], stages(realm)));
+                    if (message.equals("升至" + target + "，另加 " + extra + " 修为")) {
+                        receipt.put("message", barrierDetail(realm, target, extra));
+                        break;
+                    }
+                }
+            }
+            default -> { }
+        }
+        return receipt;
+    }
+
     private static JSONObject preview(JSONObject p, Pill pill, int grade, long now) {
         final int r = p.getInt("realm"), effect = pill.effects[grade];
         final long xp = p.getLong("xp"), cap = THRESHOLDS[r], remaining = cap - xp;
@@ -302,14 +346,14 @@ public final class CultivationRules {
                 unit = "修为";
                 actual = Math.min(Math.min(cap * effect / 10000, bonusRoom(p)), remaining);
                 if (actual == 0) reason = "本境修为已满或丹药额度已用完";
-                detail = "立即增加 " + actual + " 修为";
+                detail = qiDetail(r, actual);
             }
             case spirit -> {
                 unit = "修为";
                 actual = boostedGains(p, 8 * HOUR, effect).bonus;
                 if (p.optLong("spiritMs") > 0) reason = "已有聚灵丹生效";
                 else if (actual == 0) reason = "本境已无可获得的额外修为";
-                detail = "修炼速度 +" + effect + "%，八个巡猎小时按当前状态可额外增加 " + actual + " 修为";
+                detail = spiritDetail(r, effect, actual);
             }
             case barrier -> {
                 unit = "修为";
@@ -319,7 +363,7 @@ public final class CultivationRules {
                 if (p.optBoolean("barrierUsed")) reason = "本境已经服用过破障丹";
                 else if (stage(r, xp) == stages(r)) reason = "已经进入本境最后一重";
                 if (!reason.isEmpty()) actual = 0;
-                detail = reason.isEmpty() ? "升至" + stageName(r, next) + "，另加 " + extra + " 修为" : reason;
+                detail = reason.isEmpty() ? barrierDetail(r, stageName(r, next), extra) : reason;
             }
             case entry -> {
                 unit = "百分点";
@@ -365,11 +409,11 @@ public final class CultivationRules {
 
     private static String effectLabel(Pill pill, int grade) {
         final int effect = pill.effects[grade];
-        final String percent = java.math.BigDecimal.valueOf(effect, 2).stripTrailingZeros().toPlainString() + "%";
+        final String percent = BigDecimal.valueOf(effect, 2).stripTrailingZeros().toPlainString() + "%";
         return switch (pill) {
-            case qi -> "+" + percent + " 本境修为";
+            case qi -> "增加本境门槛的 " + percent + " 修为";
             case spirit -> "修炼速度 +" + effect + "%，持续 8 个巡猎小时";
-            case barrier -> effect == 0 ? "直升一小层" : "直升一小层，另加 " + percent + " 本境修为";
+            case barrier -> effect == 0 ? "直升一小层" : "直升一小层，额外修为占本境门槛 " + percent;
             case entry -> effect == 0 ? "开启大突破" : "开启大突破，本关 +" + effect + " 个百分点";
             case guard, violet -> "本次成功率 +" + effect + " 个百分点";
             case recovery -> "缩短 " + effect + "% 剩余调息";

@@ -12029,7 +12029,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | realms | 按顺序排列的九境，含编号、境界名称、地图、日修为、整境门槛、小层数、大突破基础成功率、引境丹名称和材料产地 | `[{"id":0,"name":"炼气","map":"青竹谷","daily":50000,"threshold":100000,"stages":9,"base":100,"entryName":"筑基丹","source":"青竹谷"}]` |
 | grades | 四档成丹品质名 | `["下品","中品","上品","极品"]` |
 | catalysts | 四档同阶药引名 | `["普通药引","精制药引","珍稀药引","极品药引"]` |
-| pills | 丹药目录，含丹名、同阶主材与灵石消耗、效果单位、四档数值和说明 | `[{"id":"qi","name":"聚气丹","main":2,"stones":4,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1],"effectLabels":["+0.25% 本境修为","+0.5% 本境修为","+0.75% 本境修为","+1% 本境修为"],"description":"立即增加修为"}]` |
+| pills | 丹药目录，含丹名、同阶主材与灵石消耗、效果单位、四档数值和说明 | `[{"id":"qi","name":"聚气丹","main":2,"stones":4,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1],"effectLabels":["增加本境门槛的 0.25% 修为","增加本境门槛的 0.5% 修为","增加本境门槛的 0.75% 修为","增加本境门槛的 1% 修为"],"description":"立即增加修为"}]` |
 | odds | 行按所用药引，列按成丹品质排列，每行总和为 100 | `[[80,18,2,0],[0,82,16,2],[0,0,85,15],[0,0,0,100]]` |
 | synthesisRatio | 低一品药引合成上一品所需份数 | 4 |
 | offlineHours | 一次离线巡猎最长累计小时数 | 24 |
@@ -12064,7 +12064,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | hunting | 正在巡猎 | true |
 | inventory | 按境界、丹名、品质堆叠的背包 | `[{"realm":1,"pill":"qi","grade":0,"quantity":2}]` |
 | materials | 各阶主材及四档药引余量 | `[{"realm":1,"main":12,"catalysts":[4,0,0,0]}]` |
-| previews | 当前境界所有丹药品质的实际收益及是否能用 | `[{"pill":"qi","grade":0,"usable":true,"actual":4000,"unit":"修为","reason":"","detail":"立即增加 4000 修为"}]` |
+| previews | 当前境界所有丹药品质的实际收益及是否能用。修为药效说明按本境门槛显示百分比，actual 保留整数修为 | `[{"pill":"qi","grade":0,"usable":true,"actual":4000,"unit":"修为","reason":"","detail":"立即增加修为（占本境门槛 0.25%）"}]` |
 | buffs | 聚灵与寻珍药效的剩余有效巡猎时长及百分比 | `{"spiritMs":0,"treasureMs":0,"spiritPct":0,"treasurePct":0}` |
 | autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
 | trial | 下次突破目标、基础率、引境与失败加成、保底、剩余调息截止时间，以及每种护劫丹的最终成功率、消耗与存量 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
@@ -12097,7 +12097,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {access
 | guild-leave | 空对象 | 离开当前宗门 |
 | guild-craft | 空对象 | 消耗主题丹方要求的材料，解锁宗门收藏 |
 
-`pill` 取 `qi`、`spirit`、`barrier`、`entry`、`guard`、`violet`、`recovery`、`heal`、`treasure`。普通与紫霄护劫丹的加成单位都是百分点。开关、炼丹、渡劫、服药成功后可从回执读取当次结果；战斗物资和后来结算的连续巡猎药效可在状态中查看。请求内容已变化的旧键返回 409。
+`pill` 取 `qi`、`spirit`、`barrier`、`entry`、`guard`、`violet`、`recovery`、`heal`、`treasure`。普通与紫霄护劫丹的加成单位都是百分点。开关、炼丹、渡劫、服药成功后可从回执读取当次结果。服药回执和既往服药记录使用服药时的境界门槛显示修为比例。聚灵丹标明预计增益，破障丹单列升层后的额外增益。百分比向下取至小数点后两位，正收益低于 0.01% 时显示“不足 0.01%”。战斗物资和后来结算的连续巡猎药效可在状态中查看。请求内容已变化的旧键返回 409。
 
 响应：
 
