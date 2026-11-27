@@ -123,7 +123,8 @@ final class CultivationEquipment {
         for (var slot : SLOTS) wearing.put(slot, equipped.getString(slot));
         return new JSONObject().put("owned", inventory).put("equipped", wearing)
                 .put("active", gear.getString("active")).put("points", points)
-                .put("paperDoll", publicPaperDoll(gear.optJSONObject("paperDoll")));
+                .put("paperDoll", publicPaperDoll(gear.optJSONObject("paperDoll")))
+                .put("face", wardrobeFace(gear));
     }
 
     static Object publicPaperDoll(JSONObject saved) {
@@ -139,19 +140,30 @@ final class CultivationEquipment {
         return appearance;
     }
 
+    private static JSONObject wardrobeFace(JSONObject gear) {
+        JSONObject look = gear.optJSONObject("paperDoll");
+        JSONObject face = look == null ? null : look.optJSONObject("face");
+        return face == null ? gear.optJSONObject("face") : face;
+    }
+
+    private static void restoreOutfit(JSONObject gear) {
+        // 留下本人下次试穿时要用的脸。同图名片只读正在展示的 paperDoll。
+        gear.put("face", wardrobeFace(gear));
+        gear.remove("paperDoll");
+    }
+
     private static JSONObject changeLook(JSONObject gear, JSONObject input) {
         if (input.has("reset")) {
             inputs(input, "reset");
             if (!Boolean.TRUE.equals(input.opt("reset"))) throw ApiV3WriteInputs.invalid();
-            gear.remove("paperDoll");
+            restoreOutfit(gear);
             return new JSONObject().put("message", "已恢复整套外观");
         }
         if (!input.keySet().containsAll(LOOK_LAYERS) || input.length() != LOOK_LAYERS.size() + (input.has("face") ? 1 : 0))
             throw ApiV3WriteInputs.invalid();
         var look = new JSONObject();
         for (String layer : LOOK_LAYERS) look.put(layer, ApiV3WriteInputs.bool(input, layer, false));
-        JSONObject saved = gear.optJSONObject("paperDoll");
-        JSONObject face = saved == null ? null : saved.optJSONObject("face");
+        JSONObject face = wardrobeFace(gear);
         if (input.has("face")) {
             face = input.optJSONObject("face");
             if (face == null || !face.keySet().equals(FACE_CHOICES.keySet())) throw ApiV3WriteInputs.invalid();
@@ -164,6 +176,7 @@ final class CultivationEquipment {
         JSONObject owned = gear.getJSONObject("owned");
         check(!(look.getBoolean("hat") || look.getBoolean("basket")) || owned.has(Item.FISHER.id), "尚未持有烟波钓客");
         check(!look.getBoolean("sword") || owned.has(Item.TIDE_SWORD.id), "尚未持有潮生剑");
+        gear.remove("face");
         gear.put("paperDoll", look);
         return new JSONObject().put("message", "已保存纸娃娃装扮");
     }
@@ -243,7 +256,7 @@ final class CultivationEquipment {
                 if (!old.equals(id) && old.equals(gear.getString("active"))) gear.put("active", "");
                 equipped.put(slot, id);
                 if (slot.equals("outfit")) {
-                    gear.remove("paperDoll");
+                    restoreOutfit(gear);
                     equipped.put("dye", publicAppearance(id, equipped.getString("dye")).getString("dye"));
                 }
                 return new JSONObject().put("message", id.isEmpty() ? "已卸下" : "已穿戴" + item(id).name);

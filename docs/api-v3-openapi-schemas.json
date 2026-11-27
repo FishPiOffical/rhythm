@@ -707,6 +707,7 @@
               },
               "required": ["weapon", "robe", "relic", "outfit", "dye"]
             },
+            "face": {"$ref": "#/components/schemas/CultivationFace", "description": "仅本人可读。保存过的捏脸选择，切回整套时保留，首次选择前省略。"},
             "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用整套时装。"},
             "active": {"type": "string", "description": "已选共鸣装备 ID，无则为空串。"}
           },

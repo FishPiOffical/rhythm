@@ -70,6 +70,13 @@ public final class CultivationEquipmentTest {
         }
         check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").similar(withFace));
         CultivationEquipment.command(player, "gear-look", reset);
+        check(CultivationEquipment.view(player, 0).getJSONObject("face").similar(face));
+        check(CultivationEquipment.view(player, 0).isNull("paperDoll"));
+        CultivationEquipment.command(player, "gear-look", look);
+        check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").getJSONObject("face").similar(face));
+        equip(player, "outfit", "");
+        check(CultivationEquipment.view(player, 0).getJSONObject("face").similar(face));
+        check(CultivationEquipment.view(player, 0).isNull("paperDoll"));
 
         CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.FISHER);
         CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.LEAF);
@@ -81,7 +88,7 @@ public final class CultivationEquipmentTest {
             var parts = new JSONObject().put("robe", (bits & 1) != 0).put("hat", (bits & 2) != 0)
                     .put("basket", (bits & 4) != 0).put("sword", (bits & 8) != 0);
             CultivationEquipment.command(player, "gear-look", parts);
-            check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").similar(parts));
+            check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").similar(new JSONObject(parts.toString()).put("face", face)));
             check(CultivationEquipment.loadout(player).similar(combat));
         }
         equip(player, "dye", "");
