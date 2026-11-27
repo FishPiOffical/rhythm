@@ -32,6 +32,14 @@ final class CultivationEquipment {
     static final int HERB = 12, BEAST = 8, FEE_UNITS = 4;
     private static final List<String> SLOTS = List.of("weapon", "robe", "relic", "outfit", "dye");
 
+    private static final Set<String> LOOK_LAYERS = Set.of("robe", "hat", "basket", "sword");
+
+    private static final Map<String, Set<String>> FACE_CHOICES = Map.of(
+            "shape", Set.of("oval", "square"),
+            "skin", Set.of("wheat", "fair", "umber"),
+            "hair", Set.of("knot", "short", "silver"),
+            "eyes", Set.of("calm", "keen"));
+
     enum Item {
         SWORD("bamboo-sword", "青竹飞剑", "weapon", "craft", 0, "", "同阶手动出招增伤 10%，每低一阶减少 2 个百分点，最低 2%。"),
         ROBE("linen-robe", "素纹法衣", "robe", "craft", 0, "", "同阶减少 6% 反击伤害，每低一阶减少 1 个百分点，最低 1%。"),
@@ -114,7 +122,50 @@ final class CultivationEquipment {
         var wearing = new JSONObject();
         for (var slot : SLOTS) wearing.put(slot, equipped.getString(slot));
         return new JSONObject().put("owned", inventory).put("equipped", wearing)
-                .put("active", gear.getString("active")).put("points", points);
+                .put("active", gear.getString("active")).put("points", points)
+                .put("paperDoll", publicPaperDoll(gear.optJSONObject("paperDoll")));
+    }
+
+    static Object publicPaperDoll(JSONObject saved) {
+        if (saved == null) return JSONObject.NULL;
+        var appearance = new JSONObject();
+        for (String layer : LOOK_LAYERS) appearance.put(layer, saved.getBoolean(layer));
+        JSONObject face = saved.optJSONObject("face");
+        if (face != null) {
+            var publicFace = new JSONObject();
+            for (String field : FACE_CHOICES.keySet()) publicFace.put(field, face.getString(field));
+            appearance.put("face", publicFace);
+        }
+        return appearance;
+    }
+
+    private static JSONObject changeLook(JSONObject gear, JSONObject input) {
+        if (input.has("reset")) {
+            inputs(input, "reset");
+            if (!Boolean.TRUE.equals(input.opt("reset"))) throw ApiV3WriteInputs.invalid();
+            gear.remove("paperDoll");
+            return new JSONObject().put("message", "已恢复整套外观");
+        }
+        if (!input.keySet().containsAll(LOOK_LAYERS) || input.length() != LOOK_LAYERS.size() + (input.has("face") ? 1 : 0))
+            throw ApiV3WriteInputs.invalid();
+        var look = new JSONObject();
+        for (String layer : LOOK_LAYERS) look.put(layer, ApiV3WriteInputs.bool(input, layer, false));
+        JSONObject saved = gear.optJSONObject("paperDoll");
+        JSONObject face = saved == null ? null : saved.optJSONObject("face");
+        if (input.has("face")) {
+            face = input.optJSONObject("face");
+            if (face == null || !face.keySet().equals(FACE_CHOICES.keySet())) throw ApiV3WriteInputs.invalid();
+            for (var field : FACE_CHOICES.entrySet()) {
+                String choice = ApiV3WriteInputs.string(face, field.getKey(), 16, false);
+                if (!field.getValue().contains(choice)) throw ApiV3WriteInputs.invalid();
+            }
+        }
+        if (face != null) look.put("face", face);
+        JSONObject owned = gear.getJSONObject("owned");
+        check(!(look.getBoolean("hat") || look.getBoolean("basket")) || owned.has(Item.FISHER.id), "尚未持有烟波钓客");
+        check(!look.getBoolean("sword") || owned.has(Item.TIDE_SWORD.id), "尚未持有潮生剑");
+        gear.put("paperDoll", look);
+        return new JSONObject().put("message", "已保存纸娃娃装扮");
     }
 
     static JSONObject publicAppearance(String outfit, String dye) {
@@ -177,6 +228,7 @@ final class CultivationEquipment {
         String id = ApiV3WriteInputs.string(input, "item", 32, false);
         JSONObject gear = gear(player), equipped = gear.getJSONObject("equipped"), owned = gear.getJSONObject("owned");
         switch (action) {
+            case "gear-look" -> { return changeLook(gear, input); }
             case "gear-equip" -> {
                 inputs(input, "slot", "item");
                 String slot = ApiV3WriteInputs.string(input, "slot", 16, false);
@@ -190,7 +242,10 @@ final class CultivationEquipment {
                 String old = equipped.getString(slot);
                 if (!old.equals(id) && old.equals(gear.getString("active"))) gear.put("active", "");
                 equipped.put(slot, id);
-                if (slot.equals("outfit")) equipped.put("dye", publicAppearance(id, equipped.getString("dye")).getString("dye"));
+                if (slot.equals("outfit")) {
+                    gear.remove("paperDoll");
+                    equipped.put("dye", publicAppearance(id, equipped.getString("dye")).getString("dye"));
+                }
                 return new JSONObject().put("message", id.isEmpty() ? "已卸下" : "已穿戴" + item(id).name);
             }
             case "gear-attune" -> {

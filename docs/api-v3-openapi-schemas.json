@@ -1,5 +1,29 @@
 {
   "schemas": {
+    "CultivationFace": {
+      "type": "object",
+      "properties": {
+        "shape": {"type": "string", "enum": ["oval", "square"]},
+        "skin": {"type": "string", "enum": ["wheat", "fair", "umber"]},
+        "hair": {"type": "string", "enum": ["knot", "short", "silver"]},
+        "eyes": {"type": "string", "enum": ["calm", "keen"]}
+      },
+      "required": ["shape", "skin", "hair", "eyes"],
+      "additionalProperties": false
+    },
+    "CultivationPaperDoll": {
+      "type": "object",
+      "description": "四个外观图层的完整选择。true 表示显示。",
+      "properties": {
+        "robe": {"type": "boolean", "description": "素色道袍，免费。"},
+        "hat": {"type": "boolean", "description": "斗笠，需持有烟波钓客。"},
+        "basket": {"type": "boolean", "description": "鱼篓，需持有烟波钓客。"},
+        "sword": {"type": "boolean", "description": "潮生剑外观，需持有潮生剑。"},
+        "face": {"$ref": "#/components/schemas/CultivationFace", "description": "完整免费捏脸选择。写入省略时保留已保存的选择，旧搭配读取缺省时依次使用 oval、wheat、knot、calm。"}
+      },
+      "required": ["robe", "hat", "basket", "sword"],
+      "additionalProperties": false
+    },
     "CultivationSparReport": {
       "type": "object",
       "properties": {
@@ -407,7 +431,8 @@
               "y": {"type": "integer", "format": "int64"},
               "name": {"type": "string"},
               "outfit": {"type": "string"},
-              "dye": {"type": "string"}
+              "dye": {"type": "string"},
+              "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用整套时装。"}
             }
           }
         },
@@ -682,9 +707,10 @@
               },
               "required": ["weapon", "robe", "relic", "outfit", "dye"]
             },
+            "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用整套时装。"},
             "active": {"type": "string", "description": "已选共鸣装备 ID，无则为空串。"}
           },
-          "required": ["points", "owned", "equipped", "active"]
+          "required": ["points", "owned", "equipped", "active", "paperDoll"]
         },
         "journey": {
           "type": "object",
@@ -4959,6 +4985,14 @@
               "item": {"type": "string"}
             },
             "required": ["slot", "item"],
+            "additionalProperties": false
+          },
+          {"$ref": "#/components/schemas/CultivationPaperDoll", "description": "gear-look 保存整组展示开关。"},
+          {
+            "description": "gear-look 恢复当前整套和配色。",
+            "type": "object",
+            "properties": {"reset": {"type": "boolean", "const": true}},
+            "required": ["reset"],
             "additionalProperties": false
           },
           {

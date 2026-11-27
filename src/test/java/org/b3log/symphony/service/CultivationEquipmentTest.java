@@ -42,7 +42,61 @@ public final class CultivationEquipmentTest {
         CultivationEquipment.command(player, "gear-equip", item(id).put("slot", slot));
     }
 
+    private static void paperDoll() {
+        var player = CultivationRules.initial(1);
+        var look = new JSONObject().put("robe", true).put("hat", false).put("basket", false).put("sword", false);
+        var reset = new JSONObject().put("reset", true);
+        check(CultivationEquipment.view(player, 0).get("paperDoll") == JSONObject.NULL);
+        CultivationEquipment.command(player, "gear-look", look);
+        check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").similar(look));
+        for (String part : new String[]{"hat", "basket", "sword"}) {
+            var locked = new JSONObject(look.toString()).put(part, true);
+            rejects(() -> CultivationEquipment.command(player, "gear-look", locked));
+        }
+        for (JSONObject invalid : new JSONObject[]{new JSONObject(), new JSONObject().put("reset", false),
+                new JSONObject(look.toString()).put("robe", "true"), new JSONObject(look.toString()).put("reset", true)}) {
+            rejects(() -> CultivationEquipment.command(player, "gear-look", invalid));
+        }
+        check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").similar(look));
+
+        var face = new JSONObject().put("shape", "square").put("skin", "umber").put("hair", "silver").put("eyes", "keen");
+        var withFace = new JSONObject(look.toString()).put("face", face);
+        CultivationEquipment.command(player, "gear-look", withFace);
+        CultivationEquipment.command(player, "gear-look", look);
+        for (Object broken : new Object[]{JSONObject.NULL, "face", new JSONObject().put("shape", "oval"),
+                new JSONObject(face.toString()).put("skin", "unknown"), new JSONObject(face.toString()).put("eyes", 1),
+                new JSONObject(face.toString()).put("name", "private")}) {
+            rejects(() -> CultivationEquipment.command(player, "gear-look", new JSONObject(look.toString()).put("face", broken)));
+        }
+        check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").similar(withFace));
+        CultivationEquipment.command(player, "gear-look", reset);
+
+        CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.FISHER);
+        CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.LEAF);
+        CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.TIDE_SWORD);
+        equip(player, "outfit", "fisher");
+        equip(player, "dye", "leaf-dye");
+        var combat = CultivationEquipment.loadout(player);
+        for (int bits = 0; bits < 16; bits++) {
+            var parts = new JSONObject().put("robe", (bits & 1) != 0).put("hat", (bits & 2) != 0)
+                    .put("basket", (bits & 4) != 0).put("sword", (bits & 8) != 0);
+            CultivationEquipment.command(player, "gear-look", parts);
+            check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").similar(parts));
+            check(CultivationEquipment.loadout(player).similar(combat));
+        }
+        equip(player, "dye", "");
+        check(!CultivationEquipment.view(player, 0).isNull("paperDoll"));
+        equip(player, "dye", "leaf-dye");
+        CultivationEquipment.command(player, "gear-look", reset);
+        var state = CultivationEquipment.view(player, 0);
+        check(state.get("paperDoll") == JSONObject.NULL && state.getJSONObject("equipped").getString("dye").equals("leaf-dye"));
+        CultivationEquipment.command(player, "gear-look", look);
+        equip(player, "outfit", "");
+        check(CultivationEquipment.view(player, 0).get("paperDoll") == JSONObject.NULL);
+    }
+
     public static void main(String[] args) {
+        paperDoll();
         Map<String, JSONObject> prices = new HashMap<>();
         for (var entry : Map.of("tide-sword", 512, "rain-robe", 1280, "tide-seal", 4096, "fisher", 896,
                 "leaf-dye", 128, "rose-dye", 128).entrySet())

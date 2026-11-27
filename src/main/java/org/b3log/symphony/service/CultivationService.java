@@ -47,7 +47,7 @@ import java.util.Set;
 public class CultivationService {
     private static final Set<String> PERSONAL_ACTIONS = Set.of(
             "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing");
-    private static final Set<String> EQUIPMENT_ACTIONS = Set.of("gear-buy", "gear-forge", "gear-reforge", "gear-equip", "gear-attune");
+    private static final Set<String> EQUIPMENT_ACTIONS = Set.of("gear-buy", "gear-forge", "gear-reforge", "gear-equip", "gear-look", "gear-attune");
     private static final int RECENT_LIMIT = 20;
     @Inject private ApiV3RequestRepository requests;
     @Inject private CultivationPlayerRepository players;

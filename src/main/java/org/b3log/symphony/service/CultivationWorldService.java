@@ -105,12 +105,15 @@ public class CultivationWorldService {
         final JSONArray nearby = new JSONArray();
         for (var row : positions.select("SELECT u.userName,u.userNickname,p.tileX,p.tileY,"
                 + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.equipped.outfit')) outfit,"
-                + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.equipped.dye')) dye FROM `" + positions.getName()
+                + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.equipped.dye')) dye,"
+                + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.paperDoll')) paperDoll FROM `" + positions.getName()
                 + "` p LEFT JOIN `" + players.getName() + "` c ON c.oId=p.oId JOIN `" + users.getName() + "` u ON u.oId COLLATE utf8mb4_0900_ai_ci=p.oId"
                 + " WHERE p.region=? AND p.seenAt>? AND p.oId<>? AND u.userStatus=0 ORDER BY p.seenAt DESC,p.oId",
                 realm, now - 5 * MINUTE, actor)) {
             String nickname = row.optString("userNickname");
+            String look = row.optString("paperDoll");
             nearby.put(CultivationEquipment.publicAppearance(row.optString("outfit"), row.optString("dye"))
+                    .put("paperDoll", CultivationEquipment.publicPaperDoll(look.isEmpty() ? null : new JSONObject(look)))
                     .put("name", nickname.isBlank() ? row.getString("userName") : nickname)
                     .put("x", row.getInt("tileX")).put("y", row.getInt("tileY")));
         }

@@ -12090,6 +12090,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | journey.pages[].travelers | 可选。成功应邀且取得双方展示名时记录，双方收到同一份同行快照；各自已有同路线画页时，优先保留各自首篇 | `{"hostName":"泊舟","guestName":"望潮"}` |
 | journey.pages[].petName | 可选。灵宠路线在独行或发约时保存发起人灵宠的名字，pet 同时记录它的物种。驿车副驾仅记录 pet 物种 | 小竹 |
 | journey.pages[].vehicle | 可选。驿车路线取发起人出发或发约时最近一次停车的已知车型，含车型 id 和当时的名称。pet 和 mount 分别对应同一单的副驾物种与坐骑外观。没有停车记录或车型未知时省略 vehicle | `{"id":"creek","name":"摸摸獭·溪岸皮卡"}` |
+| gear.paperDoll | 纸娃娃当前的四个展示开关，以及可选的捏脸配置 face。null 时使用当前整套时装和配色，旧版服务可省略此字段 | `{"robe":true,"hat":true,"basket":false,"sword":true}` |
 | world | 当前位置、同图玩家、魔兽当前世代与本人本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
 
@@ -12146,6 +12147,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {access
 | gear-forge | item、realm | 消耗指定地图的灵植、兽材及灵石打造普通装备 |
 | gear-reforge | item、realm | 将已拥有的战斗装备从现阶重铸至下一阶，realm 为目标境界 |
 | gear-equip | slot、item | 穿戴所在部位的物品；空 item 卸下。配色依目录的前置条件使用 |
+| gear-look | robe、hat、basket、sword，可选 face；或仅 `reset: true` | 一次提交四个布尔值（true 表示显示）。素色道袍免费，斗笠和鱼篓各自可选且需持有烟波钓客，潮生剑需已持有。捏脸免费，四项需一起提交。省略 face 保留原脸型。reset 恢复当前整套，换穿或卸下 outfit 也会恢复整套 |
 | gear-attune | item | 选择已穿戴的一个积分战斗装备激活战技；空串解除共鸣 |
 | trip-go | region、route | 选择已解锁的地图和路线，独自完成游记；route 为 foot、pet 或 cart |
 | trip-invite | region、route、peer | 按搭子 ID 发出一份同行邀请 |
@@ -12162,7 +12164,9 @@ curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {access
 | guild-leave | 空对象 | 离开当前宗门 |
 | guild-craft | 可选 realm | 消耗指定已解锁境界的灵植 48、兽材 24 和基准灵石 24 倍。默认当前境界，各主题每境限一次 |
 
-首次有效出手锁定本人与该世代魔兽的出战装配。怪物视图中的 technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友仅展示已穿时装和配色的 ID，与个人装备库存独立。
+`gear-look.face` 是包含四个字符串的对象。脸形 shape 可选 oval 或 square，肤色 skin 可选 wheat、fair 或 umber，发型 hair 可选 knot、short 或 silver，眼形 eyes 可选 calm 或 keen。旧像素搭配无 face 时依次显示 oval、wheat、knot、calm。
+
+首次有效出手锁定本人与该世代魔兽的出战装配。怪物视图中的 technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。
 
 积分兑换成功后用相同幂等键和相同请求体可核对原回执。报价变化后重读目录并再次确认；已拥有的永久商品不能重复兑换。装备从其入门境界开始，重铸逐阶花目标地图灵植 12、兽材 8 和四倍基准灵石。专属战技只在手动历练与试剑台结算。
 
