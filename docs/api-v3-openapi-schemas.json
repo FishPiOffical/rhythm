@@ -688,6 +688,23 @@
             },
             "incoming": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationJourneyInvite"}},
             "outgoing": {"anyOf": [{"$ref": "#/components/schemas/CultivationJourneyInvite"}, {"type": "null"}]},
+            "outgoingResult": {
+              "description": "本人发出的当前邀请收到的答复，重游也可读取。再次发邀后更新。待答、撤回、未经答复就到期或无记录时为 null。",
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "ticket": {"type": "string", "description": "原邀请编号。"},
+                    "toName": {"type": "string", "description": "受邀搭子的展示名。"},
+                    "region": {"type": "integer", "minimum": 0, "maximum": 8, "description": "邀请的目的地图编号。"},
+                    "route": {"type": "string", "enum": ["foot", "pet", "cart"], "description": "邀请选择的路线。"},
+                    "status": {"type": "string", "enum": ["accepted", "declined"], "description": "accepted 表示搭子应邀，declined 表示搭子婉拒。"}
+                  },
+                  "required": ["ticket", "toName", "region", "route", "status"]
+                },
+                {"type": "null"}
+              ]
+            },
             "pages": {
               "type": "array",
               "items": {
@@ -738,7 +755,7 @@
               ]
             }
           },
-          "required": ["partners", "incoming", "outgoing", "pages", "framed", "seeds", "plot"]
+          "required": ["partners", "incoming", "outgoing", "outgoingResult", "pages", "framed", "seeds", "plot"]
         }
       }
     },

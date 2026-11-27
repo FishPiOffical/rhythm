@@ -46,6 +46,7 @@ import java.util.UUID;
 public class CultivationJourneyService {
     private static final int GROW_HOURS = 8;
     private static final long HOUR = 3_600_000L;
+    private static final int PENDING = 0, ACCEPTED = 1, DECLINED = 2;
     @Inject private CultivationTripInviteRepository invites;
     @Inject private PartnerMemberRepository members;
     @Inject private UserRepository users;
@@ -144,7 +145,7 @@ public class CultivationJourneyService {
 
     public void settle(String actor, JSONObject p) throws RepositoryException {
         // 发起人下一次事务领取。回执保留到本人换发邀请，双方同时应邀也只锁各自处理的那一封。
-        var rows = invites.select("SELECT pageJson FROM " + invites.getName() + " WHERE oId=? AND accepted=1", actor);
+        var rows = invites.select("SELECT pageJson FROM " + invites.getName() + " WHERE oId=? AND accepted=?", actor, ACCEPTED);
         if (!rows.isEmpty()) {
             collect(p, new JSONObject(rows.getFirst().getString("pageJson")));
         }
@@ -157,28 +158,41 @@ public class CultivationJourneyService {
     }
 
     public JSONObject view(String actor, JSONObject p, long now) throws RepositoryException {
-        var incoming = new JSONArray();
-        Object outgoing = JSONObject.NULL;
-        String query = "SELECT i.oId,i.ticket,i.expiresAt,i.pageJson,"
+        String query = "SELECT i.oId,i.ticket,i.expiresAt,i.accepted,i.pageJson,"
                 + "COALESCE(NULLIF(sender.userNickname,''),sender.userName,'道友') AS fromName,"
                 + "COALESCE(NULLIF(recipient.userNickname,''),recipient.userName,'道友') AS toName FROM "
                 + invites.getName() + " i LEFT JOIN " + users.getName() + " sender ON sender.oId COLLATE utf8mb4_0900_ai_ci=i.oId"
                 + " LEFT JOIN " + users.getName() + " recipient ON recipient.oId COLLATE utf8mb4_0900_ai_ci=i.peer"
-                + " WHERE (i.oId=? OR i.peer=?) AND i.accepted=0 AND i.expiresAt>? ORDER BY i.expiresAt";
-        for (var row : invites.select(query, actor, actor, now)) {
-            var page = new JSONObject(row.getString("pageJson"));
-            var invite = new JSONObject().put("fromName", row.getString("fromName")).put("toName", row.getString("toName"))
-                    .put("ticket", row.getString("ticket")).put("expiresAt", row.getLong("expiresAt"))
-                    .put("region", page.getInt("region")).put("route", page.getString("route"));
-            if (actor.equals(row.getString("oId"))) outgoing = invite; else incoming.put(invite);
-        }
+                + " WHERE ((i.oId=? OR i.peer=?) AND i.accepted=? AND i.expiresAt>?)"
+                + " OR (i.oId=? AND i.accepted IN (?,?)) ORDER BY i.expiresAt";
+        var invitations = invitationState(actor, invites.select(query, actor, actor, PENDING, now, actor, ACCEPTED, DECLINED));
         var pages = new JSONArray();
         var saved = p.optJSONObject("journeyPages");
         if (saved != null) saved.keySet().stream().sorted().forEach(key -> pages.put(saved.getJSONObject(key)));
-        return new JSONObject().put("partners", partners(actor)).put("incoming", incoming).put("outgoing", outgoing)
+        return invitations.put("partners", partners(actor))
                 .put("pages", pages).put("framed", p.optString("journeyFrame"))
                 .put("seeds", p.optJSONArray("gardenSeeds") == null ? new JSONArray() : p.getJSONArray("gardenSeeds"))
                 .put("plot", p.has("gardenPlot") ? p.getJSONObject("gardenPlot") : JSONObject.NULL);
+    }
+
+    static JSONObject invitationState(String actor, List<JSONObject> rows) {
+        var incoming = new JSONArray();
+        var state = new JSONObject().put("incoming", incoming).put("outgoing", JSONObject.NULL).put("outgoingResult", JSONObject.NULL);
+        for (var row : rows) {
+            var page = new JSONObject(row.getString("pageJson"));
+            var invite = new JSONObject().put("ticket", row.getString("ticket")).put("toName", row.getString("toName"))
+                    .put("region", page.getInt("region")).put("route", page.getString("route"));
+            boolean sender = actor.equals(row.getString("oId"));
+            int decision = row.getInt("accepted");
+            if (decision == PENDING) {
+                invite.put("fromName", row.getString("fromName")).put("expiresAt", row.getLong("expiresAt"));
+                if (sender) state.put("outgoing", invite);
+                else incoming.put(invite);
+            } else if (sender && (decision == ACCEPTED || decision == DECLINED)) {
+                state.put("outgoingResult", invite.put("status", decision == ACCEPTED ? "accepted" : "declined"));
+            }
+        }
+        return state;
     }
 
     public boolean supports(String action) {
@@ -238,12 +252,12 @@ public class CultivationJourneyService {
         var row = invites.select("SELECT oId,ticket,expiresAt,accepted,pageJson FROM "
                 + invites.getName() + " WHERE oId=? FOR UPDATE", actor).getFirst();
         if (!ticket.equals(row.getString("ticket"))) {
-            if (row.getInt("accepted") == 1) {
+            if (row.getInt("accepted") == ACCEPTED) {
                 collect(p, new JSONObject(row.getString("pageJson")));
             } else if (row.getLong("expiresAt") > now) {
                 throw conflict("请先处理上一封同行邀请");
             }
-            invites.update(actor, row.put("peer", peer).put("ticket", ticket).put("accepted", 0)
+            invites.update(actor, row.put("peer", peer).put("ticket", ticket).put("accepted", PENDING)
                     .put("expiresAt", expiresAt).put("pageJson", page.toString()), "peer", "ticket", "accepted", "expiresAt", "pageJson");
         }
         requirePartner(actor, peer);
@@ -258,11 +272,16 @@ public class CultivationJourneyService {
         if (rows.isEmpty()) throw conflict("这封同行邀请已结束");
         var row = rows.getFirst();
         long answeredAt = System.currentTimeMillis();
-        if (row.getInt("accepted") != 0 || row.getLong("expiresAt") <= answeredAt)
+        if (row.getInt("accepted") != PENDING || row.getLong("expiresAt") <= answeredAt)
             throw conflict("这封同行邀请已结束");
         String sender = row.getString("oId");
         if (!accept) {
-            invites.remove(sender);
+            if (sender.equals(actor)) {
+                invites.remove(sender);
+            } else {
+                // 婉拒留给发起人查阅，同时结束有效期，让旧版节点也能立即换发邀请。
+                invites.update(sender, row.put("accepted", DECLINED).put("expiresAt", 0L), "accepted", "expiresAt");
+            }
             return message("已结束本次邀请");
         }
         requirePartner(sender, actor);
@@ -272,7 +291,7 @@ public class CultivationJourneyService {
         page.put("completedAt", answeredAt).put("travelers", travelers)
                 .put("story", page.getString("story") + " 你与搭子在终点会合，一同记下沿途见闻。");
         collect(p, page);
-        invites.update(sender, row.put("accepted", 1).put("pageJson", page.toString()), "accepted", "pageJson");
+        invites.update(sender, row.put("accepted", ACCEPTED).put("pageJson", page.toString()), "accepted", "pageJson");
         return message("你们结伴走完了这条路线，画页已收入手记");
     }
 

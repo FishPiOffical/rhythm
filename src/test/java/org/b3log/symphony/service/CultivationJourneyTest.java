@@ -24,6 +24,8 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /** 游戏原有养成资源独立于画页、种子和永久衣橱染方。 */
 public final class CultivationJourneyTest {
@@ -117,11 +119,37 @@ public final class CultivationJourneyTest {
         check(!unknown.has("vehicle") && unknown.getString("pet").isEmpty() && unknown.getString("mount").isEmpty(), "未知车型仍可出发且不猜快照");
     }
 
+    private static void invitationResults() {
+        var savedPage = new JSONObject().put("region", 1).put("route", "foot").put("story", "首次旅行");
+        var row = new JSONObject().put("oId", "host").put("ticket", "trip-one").put("fromName", "松风")
+                .put("toName", "云溪").put("expiresAt", NOW).put("pageJson", savedPage.toString()).put("accepted", 0);
+        var pending = CultivationJourneyService.invitationState("host", List.of(row));
+        check(pending.getJSONObject("outgoing").getString("ticket").equals("trip-one")
+                && pending.get("outgoingResult") == JSONObject.NULL, "待答邀请保留原结构且没有结果");
+        var other = new JSONObject(row.toString()).put("oId", "other").put("ticket", "incoming");
+        for (int decision : List.of(1, 2)) {
+            row.put("accepted", decision);
+            var state = CultivationJourneyService.invitationState("host", List.of(row, other));
+            var result = state.getJSONObject("outgoingResult");
+            check(result.keySet().equals(Set.of("ticket", "toName", "region", "route", "status")), "结果只包含邀请、受邀人、地点和决定");
+            check(result.getString("ticket").equals("trip-one") && result.getString("toName").equals("云溪")
+                    && result.getInt("region") == 1 && result.getString("route").equals("foot")
+                    && result.getString("status").equals(decision == 1 ? "accepted" : "declined"), "同一画页的接受和婉拒分别返回");
+            check(state.get("outgoing") == JSONObject.NULL && state.getJSONArray("incoming").length() == 1
+                    && state.getJSONArray("incoming").getJSONObject(0).getString("ticket").equals("incoming"), "发起人可同时查看他人发来的待答邀请");
+            var guest = CultivationJourneyService.invitationState("guest", List.of(row));
+            check(guest.get("outgoingResult") == JSONObject.NULL && guest.getJSONArray("incoming").isEmpty(), "受邀人不获得发起人回执");
+        }
+        var empty = CultivationJourneyService.invitationState("host", List.of());
+        check(empty.get("outgoingResult") == JSONObject.NULL, "撤回、到期及无记录不推测为婉拒");
+    }
+
     private static void serverOwnedFields() throws Exception {
         var journey = new CultivationJourneyService();
-        for (String field : new String[]{"completedAt", "travelers", "petName", "vehicle"}) {
-            for (String op : new String[]{"trip-go", "trip-invite", "trip-accept"}) {
-                var body = op.equals("trip-accept") ? new JSONObject().put("ticket", "test") : new JSONObject().put("region", 0).put("route", "foot");
+        for (String field : new String[]{"completedAt", "travelers", "petName", "vehicle", "outgoingResult", "status"}) {
+            for (String op : new String[]{"trip-go", "trip-invite", "trip-accept", "trip-cancel"}) {
+                var body = op.equals("trip-accept") || op.equals("trip-cancel")
+                        ? new JSONObject().put("ticket", "test") : new JSONObject().put("region", 0).put("route", "foot");
                 if (op.equals("trip-invite")) body.put("peer", "2");
                 try {
                     journey.command("1", CultivationRules.initial(NOW), op, body.put(field, "手填"), NOW);
@@ -210,6 +238,7 @@ public final class CultivationJourneyTest {
     public static void main(String[] args) throws Exception {
         collectedPages();
         parkingSnapshots();
+        invitationResults();
         serverOwnedFields();
         gardenBoundaries();
         oldSaves();

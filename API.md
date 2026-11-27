@@ -12083,7 +12083,8 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | world.companion | 本人当前灵宠，含 id、name、species；尚未领养时为 null | `{"id":"1800000000000","name":"小竹","species":"yubingmiao"}` |
 | world.encounterJournal | 九图奇遇手记，依首次收录时间排列，最多 18 页。region（0–8）和 path 共同标识一页。title、story、at 及同行灵宠快照 companion 保留首次出游的值；旧青竹谷手记归入 region=0 | `[{"region":1,"path":"scent","title":"松烟里的干草香","story":"小竹循着干草香穿过山雾。","at":1800000000000,"companion":{"id":"1800000000000","name":"小竹","species":"yubingmiao"}}]` |
 | world.groveJournal | 兼容原来的青竹谷手记。只含地区 0 的零至两页，仍返回 path、title、story、at、companion 五个字段 | `[{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}]` |
-| journey | 本人可邀请的搭子 partners、收到的邀请 incoming、发出的邀请 outgoing、手记 pages 和当前装裱页 framed、种样 seeds 与灵圃 plot。每个 region 与 route 只收录首张画页；装裱和重走都保留其原文及当时的同行信息。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
+| journey | 本人可邀请的搭子 partners、待处理的来邀 incoming 和发邀 outgoing、发邀答复 outgoingResult、手记 pages、装裱页 framed、种样 seeds 与灵圃 plot。每个 region 与 route 只收藏首张画页。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"outgoingResult":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
+| journey.outgoingResult | 本人发出的这封邀请收到的答复，首次同行和重游均可读取。ticket 为原邀请编号，toName 为受邀搭子的展示名，region 和 route 为邀请的目的地和路线。status 为 accepted（接受）或 declined（婉拒） | `{"ticket":"{inviteTicket}","toName":"望潮","region":1,"route":"cart","status":"declined"}` |
 | journey.pages[].completedAt | 可选。首次旅程完成的 Unix 毫秒时间。独行取出发成功时，结伴取应邀成功时 | 1800000000000 |
 | journey.pages[].travelers | 可选。成功应邀且取得双方展示名时记录，双方收到同一份同行快照；各自已有同路线画页时，优先保留各自首篇 | `{"hostName":"泊舟","guestName":"望潮"}` |
 | journey.pages[].petName | 可选。灵宠路线在独行或发约时保存发起人灵宠的名字，pet 同时记录它的物种。驿车副驾仅记录 pet 物种 | 小竹 |
@@ -12092,6 +12093,8 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
 
 旧画页只含 `region`、`route`、`story`、`pet`、`mount` 也可直接展示。缺少的时间、人名、宠名和车型保持缺省。更新前已经发出、之后才成功应邀的邀请，会在完成时记录完成时间及能核实的双方展示名，宠物与车的信息沿用发约时已经保存的内容。
+
+只有发起人能在自己的 `journey.outgoingResult` 中看到这封邀请的答复，可重复读取，直到成功发出下一封邀请。待答、本人撤回、未经答复就到期，或没有发邀记录时，该字段为 `null`。已收藏路线的首张画页仍保留原貌。旧版服务可能省略该字段，升级前未保留的婉拒记录无法追溯。
 
 ```bash
 curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {accessToken}'
@@ -12145,7 +12148,8 @@ curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {access
 | gear-attune | item | 选择已穿戴的一个积分战斗装备激活战技；空串解除共鸣 |
 | trip-go | region、route | 选择已解锁的地图和路线，独自完成游记；route 为 foot、pet 或 cart |
 | trip-invite | region、route、peer | 按搭子 ID 发出一份同行邀请 |
-| trip-accept、trip-cancel | ticket | 接受收到的同行邀请，或取消邀请 |
+| trip-accept | ticket | 受邀人接受同行 |
+| trip-cancel | ticket | 受邀人婉拒，或发起人撤回自己的邀请 |
 | trip-frame | page | 将本人已获手记装裱；页标识为 `region/route`，空串收起 |
 | garden-gather、garden-plant | region | 采集对应地图种样，或在本人灵圃种植 |
 | garden-harvest | 空对象 | 在成熟后收取染方，配色从衣橱选择 |
