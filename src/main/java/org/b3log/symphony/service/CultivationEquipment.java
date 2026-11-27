@@ -34,11 +34,13 @@ final class CultivationEquipment {
 
     private static final Set<String> LOOK_LAYERS = Set.of("robe", "hat", "basket", "sword");
 
-    private static final Map<String, Set<String>> FACE_CHOICES = Map.of(
-            "shape", Set.of("oval", "square"),
-            "skin", Set.of("wheat", "fair", "umber"),
-            "hair", Set.of("knot", "short", "silver"),
-            "eyes", Set.of("calm", "keen"));
+    private static final Map<String, List<String>> FACE_CHOICES = Map.of(
+            "shape", List.of("oval", "square", "round", "heart"),
+            "skin", List.of("wheat", "fair", "umber", "honey", "rose"),
+            "hair", List.of("knot", "short", "silver", "twin", "braid", "pony", "wave"),
+            "eyes", List.of("calm", "keen", "apricot", "smile", "peach"));
+    private static final Set<String> ORIGINAL_FACE_VALUES = Set.of(
+            "oval", "square", "wheat", "fair", "umber", "knot", "short", "silver", "calm", "keen");
 
     enum Item {
         SWORD("bamboo-sword", "青竹飞剑", "weapon", "craft", 0, "", "同阶手动出招增伤 10%，每低一阶减少 2 个百分点，最低 2%。"),
@@ -98,7 +100,8 @@ final class CultivationEquipment {
                     .put("description", item.description).put("technique", item.exclusive() ? item.id : "")
                     .put("price", paid ? quote.getInt("price") : 0).put("revision", paid ? quote.getInt("revision") : 0));
         }
-        return new JSONObject().put("items", list).put("herb", HERB).put("beast", BEAST).put("feeUnits", FEE_UNITS);
+        return new JSONObject().put("items", list).put("herb", HERB).put("beast", BEAST).put("feeUnits", FEE_UNITS)
+                .put("faceOptions", new JSONObject(FACE_CHOICES));
     }
 
     private static JSONObject gear(JSONObject player) {
@@ -138,6 +141,23 @@ final class CultivationEquipment {
             appearance.put("face", publicFace);
         }
         return appearance;
+    }
+
+    /** 旧衣橱只认识原有的 36 种面容，且会随换装重新提交整张脸。此处只修改返回视图。 */
+    static void projectOriginalFaces(JSONObject gearView, JSONArray nearby) {
+        if (hasNewFace(gearView.optJSONObject("face"))) {
+            gearView.remove("face");
+            // 旧网页收到缺省搭配时可以试穿，不会把本人的新脸当成默认脸保存。
+            gearView.remove("paperDoll");
+        }
+        for (int i = 0; i < nearby.length(); i++) {
+            var look = nearby.getJSONObject(i).optJSONObject("paperDoll");
+            if (look != null && hasNewFace(look.optJSONObject("face"))) look.remove("face");
+        }
+    }
+
+    private static boolean hasNewFace(JSONObject face) {
+        return face != null && FACE_CHOICES.keySet().stream().anyMatch(key -> !ORIGINAL_FACE_VALUES.contains(face.getString(key)));
     }
 
     private static JSONObject wardrobeFace(JSONObject gear) {

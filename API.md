@@ -12040,6 +12040,8 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | world.regions[].encounter | 当地两条奇遇路线的名称。键 footprints 表示独行，scent 表示携宠；按钮显示名称，请求传键 | `{"footprints":"雾梯上的鹿蹄","scent":"松烟里的干草香"}` |
 | world | regions 包含普通与精英的全队基础奖池 ordinaryLoot / eliteLoot，themes 列出宗门收藏费用；limits 是每日跨图额度，exploration 是三种探索的概率与奖励 | `{"limits":{"normal":6,"elite":2,"explore":3},"normalFoodChance":20,"eliteCatalystOdds":[55,33,10,2],"treasureBeast":3}` |
 
+新版衣橱目录另提供 `gear.faceOptions`，其中 `shape`、`skin`、`hair`、`eyes` 分别是本服务可保存的脸型、肤色、发型与眼形 ID 数组。客户端可取目录与本地素材的交集供玩家保存。旧目录没有这个字段时沿用初版 36 种面容。
+
 炼丹每炉固定消耗一份指定品质的同阶药引，实际灵石费用为丹方的 `feeUnits × realms[境界].stoneRate`。引境丹使用出发境界的材料和炉费。例如在筑基境炼聚气丹，花费卧云芝 6 份、云纹灵骨 2 份、药引 1 份及灵石 400 枚。
 
 普通怪和精英的基础奖池由全队按有效伤害分配。普通怪有 20% 几率额外掉落一份兽粮。寻珍丹按普通怪各次有效伤害和出手时的药效结算，全队最多追加一包三份兽材。精英固定掉一份兽粮，另有 33% / 10% / 2% 几率掉一份精制 / 珍稀 / 极品药引。探索的 `stoneUnits`、宗门主题的 `feeUnits` 和拓印的费用倍数均乘所选地图的 `stoneRate`。
@@ -12053,6 +12055,14 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 `GET /api/v3/me/cultivation`
 
 使用 `profile.read`。新角色获炼气灵植 12、兽材 6、普通药引 4 和灵石 600。读取时刷新巡猎收益、公共战利品、同图玩家和渡劫条件。服药应显示当前 `previews` 中对应丹名与品质的实际收益、单位及可用原因。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| facePalette | 可选整数查询参数。填 2 获取完整捏脸配置。省略时若本人保存了扩展面容，gear.face 和 gear.paperDoll 会省略，以便旧衣橱仅试穿。附近玩家使用扩展面容时只省略其搭配中的 face | 2 |
+
+响应：
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
@@ -12100,7 +12110,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 只有发起人能在自己的 `journey.outgoingResult` 中看到这封邀请的答复，可重复读取，直到成功发出下一封邀请。待答、本人撤回、未经答复就到期，或没有发邀记录时，该字段为 `null`。已收藏路线的首张画页仍保留原貌。旧版服务可能省略该字段，升级前未保留的婉拒记录无法追溯。
 
 ```bash
-curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {accessToken}'
+curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: Bearer {accessToken}'
 ```
 
 ##### 试剑台对战比较
@@ -12165,7 +12175,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {access
 | guild-leave | 空对象 | 离开当前宗门 |
 | guild-craft | 可选 realm | 消耗指定已解锁境界的灵植 48、兽材 24 和基准灵石 24 倍。默认当前境界，各主题每境限一次 |
 
-`gear-look.face` 是包含四个字符串的对象。脸形 shape 可选 oval 或 square，肤色 skin 可选 wheat、fair 或 umber，发型 hair 可选 knot、short 或 silver，眼形 eyes 可选 calm 或 keen。旧像素搭配无 face 时依次显示 oval、wheat、knot、calm。
+`gear-look.face` 是包含四个字符串的对象。脸型 `shape` 支持 oval、square、round、heart。肤色 `skin` 支持 wheat、fair、umber、honey、rose。发型 `hair` 支持 knot、short、silver、twin、braid、pony、wave。眼形 `eyes` 支持 calm、keen、apricot、smile、peach。四类免费搭配共 700 种，实际可保存项以目录 `gear.faceOptions` 为准。旧像素搭配无 face 时依次显示 oval、wheat、knot、calm。
 
 首次有效出手锁定本人与该世代魔兽的出战装配。怪物视图中的 technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。
 

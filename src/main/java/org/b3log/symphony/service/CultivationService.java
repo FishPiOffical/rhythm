@@ -78,6 +78,10 @@ public class CultivationService {
     }
 
     public JSONObject state(final JSONObject identity) throws Exception {
+        return state(identity, false);
+    }
+
+    public JSONObject state(final JSONObject identity, final boolean expandedFaces) throws Exception {
         final Transaction tx = ApiV3Transactions.strict(requests.beginTransaction());
         try {
             final String actor = proofs.authorizePartnerInCurrentTransaction(identity, "profile.read").getString("oId");
@@ -90,6 +94,9 @@ public class CultivationService {
             final JSONArray recent = view.getJSONArray("recent");
             for (int i = 0; i < recent.length(); i++) {
                 CultivationRules.presentReceipt(recent.getJSONObject(i).getJSONObject("result"));
+            }
+            if (!expandedFaces) {
+                CultivationEquipment.projectOriginalFaces(view.getJSONObject("gear"), view.getJSONObject("world").getJSONArray("nearby"));
             }
             tx.commit();
             return view;

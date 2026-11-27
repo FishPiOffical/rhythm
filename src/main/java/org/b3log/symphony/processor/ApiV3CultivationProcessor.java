@@ -59,7 +59,7 @@ public class ApiV3CultivationProcessor {
     }
 
     public void state(final RequestContext context) {
-        ApiV3Requests.read(context, () -> cultivation.state(identity(context)));
+        ApiV3Requests.read(context, () -> cultivation.state(identity(context), "2".equals(context.param("facePalette"))));
     }
 
     public void spar(final RequestContext context) {

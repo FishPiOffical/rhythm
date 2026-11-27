@@ -19,6 +19,7 @@
 package org.b3log.symphony.service;
 
 import org.b3log.symphony.util.ApiV3Exception;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.HashMap;
@@ -102,6 +103,34 @@ public final class CultivationEquipmentTest {
         check(CultivationEquipment.view(player, 0).get("paperDoll") == JSONObject.NULL);
     }
 
+    private static void facePalette(JSONObject choices) {
+        var player = CultivationRules.initial(1);
+        var parts = new JSONObject().put("robe", true).put("hat", false).put("sword", false).put("basket", false);
+        int total = 0, original = 0;
+        for (Object shape : choices.getJSONArray("shape"))
+            for (Object skin : choices.getJSONArray("skin"))
+                for (Object hair : choices.getJSONArray("hair"))
+                    for (Object eyes : choices.getJSONArray("eyes")) {
+                        var face = new JSONObject().put("shape", shape).put("skin", skin).put("hair", hair).put("eyes", eyes);
+                        var input = new JSONObject(parts.toString()).put("face", face);
+                        var receipt = CultivationEquipment.command(player, "gear-look", input);
+                        check(!receipt.has("face") && !receipt.has("paperDoll"));
+                        var view = CultivationEquipment.view(player, 0);
+                        check(face.similar(view.getJSONObject("face")) && input.similar(view.getJSONObject("paperDoll")));
+                        var neighbor = new JSONObject().put("paperDoll", CultivationEquipment.publicPaperDoll(input));
+                        CultivationEquipment.projectOriginalFaces(view, new JSONArray().put(neighbor));
+                        if (view.has("face")) {
+                            check(input.similar(view.getJSONObject("paperDoll")) && input.similar(neighbor.getJSONObject("paperDoll")));
+                            original++;
+                        } else {
+                            check(!view.has("paperDoll") && parts.similar(neighbor.getJSONObject("paperDoll")));
+                        }
+                        check(input.similar(CultivationEquipment.view(player, 0).getJSONObject("paperDoll")));
+                        total++;
+                    }
+        check(original == 36 && total == 700);
+    }
+
     public static void main(String[] args) {
         paperDoll();
         Map<String, JSONObject> prices = new HashMap<>();
@@ -109,6 +138,7 @@ public final class CultivationEquipmentTest {
                 "leaf-dye", 128, "rose-dye", 128).entrySet())
             prices.put(entry.getKey(), new JSONObject().put("price", entry.getValue()).put("revision", 1));
         var catalog = CultivationEquipment.catalog(prices);
+        facePalette(catalog.getJSONObject("faceOptions"));
         check(catalog.getInt("feeUnits") == 4);
         var counts = new HashMap<String, Integer>();
         var items = catalog.getJSONArray("items");

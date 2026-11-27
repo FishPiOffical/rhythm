@@ -3,10 +3,10 @@
     "CultivationFace": {
       "type": "object",
       "properties": {
-        "shape": {"type": "string", "enum": ["oval", "square"]},
-        "skin": {"type": "string", "enum": ["wheat", "fair", "umber"]},
-        "hair": {"type": "string", "enum": ["knot", "short", "silver"]},
-        "eyes": {"type": "string", "enum": ["calm", "keen"]}
+        "shape": {"type": "string", "enum": ["oval", "square", "round", "heart"]},
+        "skin": {"type": "string", "enum": ["wheat", "fair", "umber", "honey", "rose"]},
+        "hair": {"type": "string", "enum": ["knot", "short", "silver", "twin", "braid", "pony", "wave"]},
+        "eyes": {"type": "string", "enum": ["calm", "keen", "apricot", "smile", "peach"]}
       },
       "required": ["shape", "skin", "hair", "eyes"],
       "additionalProperties": false
@@ -309,6 +309,17 @@
                   "technique"
                 ]
               }
+            },
+            "faceOptions": {
+              "type": "object",
+              "description": "此服务可保存的免费捏脸选项。旧版服务可能省略此目录。",
+              "properties": {
+                "shape": {"type": "array", "items": {"type": "string"}},
+                "skin": {"type": "array", "items": {"type": "string"}},
+                "hair": {"type": "array", "items": {"type": "string"}},
+                "eyes": {"type": "array", "items": {"type": "string"}}
+              },
+              "required": ["shape", "skin", "hair", "eyes"]
             },
             "herb": {"type": "integer", "format": "int64"},
             "beast": {"type": "integer", "format": "int64"},
@@ -708,10 +719,10 @@
               "required": ["weapon", "robe", "relic", "outfit", "dye"]
             },
             "face": {"$ref": "#/components/schemas/CultivationFace", "description": "仅本人可读。保存过的捏脸选择，切回整套时保留，首次选择前省略。"},
-            "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用整套时装。"},
+            "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "本人当前搭配。null 表示使用整套时装。未请求 facePalette=2 且本人已保存扩展面容时省略。"},
             "active": {"type": "string", "description": "已选共鸣装备 ID，无则为空串。"}
           },
-          "required": ["points", "owned", "equipped", "active", "paperDoll"]
+          "required": ["points", "owned", "equipped", "active"]
         },
         "journey": {
           "type": "object",
