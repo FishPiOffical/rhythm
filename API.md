@@ -12079,6 +12079,8 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
 | trial | 下次突破目标、基础率、引境与失败加成、保底、剩余调息截止时间，以及每种护劫丹的最终成功率、消耗与存量 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
 | gear | points 是当前社区积分；owned 是已获得物品及当前境阶。equipped 列出武器 weapon、法衣 robe、法宝 relic、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
+| world.companion | 本人当前灵宠，含 id、name、species；尚未领养时为 null | `{"id":"1800000000000","name":"小竹","species":"yubingmiao"}` |
+| world.groveJournal | 青竹谷独行及携宠首次完成的手记，各路线最多一页，保留当次名字与物种 | `[{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}]` |
 | journey | 本人可邀请的搭子 partners、收到的邀请 incoming、发出的邀请 outgoing、手记 pages 和当前装裱页 framed、种样 seeds 与灵圃 plot。pages 按 region 与 route 唯一，story 保留首次收藏的原文；可从地图与路线目录计算收集进度。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
 | world | 当前位置、同图玩家、魔兽当前世代与本人本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
@@ -12141,7 +12143,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {access
 | garden-harvest | 空对象 | 在成熟后收取染方，配色从衣橱选择 |
 | travel | region、x、y | 移到已解锁地图格子，坐标从 0 开始 |
 | attack | region、target、generation；可选 mode、feed、seal | 攻击所在格的 normal 或 elite。mode 可选 reward（领奖，默认）或 assist（助战），本人本世代的首次有效伤害锁定选择；feed 为布尔值，允许自己的灵宠在本场首次反击前使用一份兽粮。归潮印满蓄时可用 seal=attack 或 guard 释放，不传保留蓄力 |
-| explore | 空对象 | 当前地图历练，获取随机奇遇 |
+| explore | 普通探索使用空对象；青竹谷独行为 path=footprints，循气味为 path=scent 并传当前 petId | 走一条路线使用一次原地图探索次数，奖励按原地图掉落结算。首次收藏收益只是一页手记。换宠后需重新确认同行灵宠。 |
 | guild-create | name、theme | 创建宗门并成为成员，theme 取目录的主题编号 |
 | guild-join | guildId | 加入有空位的宗门 |
 | guild-leave | 空对象 | 离开当前宗门 |
@@ -12162,6 +12164,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation' -H 'Authorization: Bearer {access
 | action | 已结算的动作 | refine |
 | at | 结算时间戳 | 1800000000000 |
 | message | 可直接展示的结果 | 炼成炼气阶·下品聚气丹 |
+| grove | 青竹谷分支本次的游记，字段与 world.groveJournal 的单项相同；独行 companion 为 null，普通探索省略 | `{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}` |
 | cost | 炼丹或收藏时实扣的灵植、兽材、旧主材与灵石；消耗药引时还返回档次和份数 | `{"realm":0,"herb":6,"beast":2,"legacyMain":0,"stones":200,"catalystGrade":0,"catalystsUsed":1}` |
 | item | 装备兑换、打造、重铸时为物品 ID；宗门制作时为藏品对象 | tide-sword |
 | id | 积分兑换单号 | 1800000000000 |
@@ -13805,6 +13808,32 @@ curl 'https://fishpi.cn/api/v3/admin/tasks/1234567890123' \
 | data.type | 分类，可为 joke、kfc 或 fish | joke |
 | data.createdTime | 创建时间，Unix 毫秒时间戳 | 整数 |
 | data.repeaterId | 复读记录 ID，与 id 相同 | 字符串 |
+
+#### 后台修仙经济报表
+
+`GET /api/v3/admin/cultivation/economy`
+
+第一方管理端凭据，需 `profile.read` 和后台管理员权限。日期按北京时间计算。返回区间内的实际入账收支，以及读取时已保存角色的大圆满未开关人数。历史日期仅筛选收支。
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| from | 可选，开始日期 YYYY-MM-DD；默认区间共七天 | 2026-11-22 |
+| to | 可选，结束日期 YYYY-MM-DD，含该日；默认今天，不能取未来日期，区间最多 31 天 | 2026-11-28 |
+| realm | 可选，境界编号 0～8；省略取所有境界 | 1 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.from | 查询起始日 | 2026-11-22 |
+| data.to | 查询结束日 | 2026-11-28 |
+| data.realm | 查询境界，所有境界时为 null | 1 |
+| data.trackingSince | 开始记录收支的 Unix 毫秒时间；仅此后的入账有统计 | 1800000000000 |
+| data.asOf | 当前快照的 Unix 毫秒时间 | 1800000009999 |
+| data.flows | 按入账日、材料境阶、来源、收支方向汇总。数量均为正数或零。catalysts 依次为普通、精制、珍稀、极品药引。丹方来源带丹名 ID，例如 refine:entry | `[{"date":"2026-11-28","realm":1,"source":"refine:entry","direction":"expense","stones":1600,"herb":16,"beast":8,"legacyMain":0,"catalysts":[1,0,0,0]}]` |
+| data.gates | 按境界统计已修满且未开关的角色。分别列出已持引境丹、可以开炉和缺灵植、兽材、药引、灵石的人数；同一人可能缺多种材料 | `[{"realm":1,"waiting":2,"hasPill":0,"canRefine":1,"shortHerb":1,"shortBeast":0,"shortCatalyst":0,"shortStones":1}]` |
 
 #### 后台宠物管理
 

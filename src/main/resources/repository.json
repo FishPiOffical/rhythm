@@ -10,6 +10,26 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "cultivation_economy",
+      "description": "修仙入账日物资汇总",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 80 },
+        { "name": "bookDay", "type": "String", "length": 10 },
+        { "name": "realm", "type": "int" },
+        { "name": "source", "type": "String", "length": 32 },
+        { "name": "direction", "type": "String", "length": 8 },
+        { "name": "stones", "type": "long" },
+        { "name": "herb", "type": "long" },
+        { "name": "beast", "type": "long" },
+        { "name": "legacyMain", "type": "long" },
+        { "name": "ordinary", "type": "long" },
+        { "name": "fine", "type": "long" },
+        { "name": "rare", "type": "long" },
+        { "name": "perfect", "type": "long" },
+        { "name": "firstAt", "type": "long" }
+      ]
+    },
+    {
       "name": "cultivation_price",
       "description": "修仙坊市永久物品的生效报价",
       "keys": [

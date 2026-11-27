@@ -54,6 +54,7 @@ public class CultivationService {
     @Inject private ApiV3SecurityProofService proofs;
     @Inject private CultivationWorldService world;
     @Inject private CultivationJourneyService journey;
+    @Inject private CultivationEconomyService economy;
     @Inject private CultivationPriceRepository prices;
     @Inject private PointtransferMgmtService points;
     @Inject private PointtransferRedcRepository transferIndex;
@@ -104,6 +105,7 @@ public class CultivationService {
         if (rows.isEmpty()) {
             player = CultivationRules.initial(now).put("recent", new JSONArray());
             players.add(new JSONObject().put("oId", actor).put("stateJson", player.toString()));
+            economy.starter(actor, player, now);
         } else {
             player = new JSONObject(rows.getFirst().getString("stateJson"));
             CultivationRules.migrateEconomy(player);
@@ -113,6 +115,7 @@ public class CultivationService {
             settlement.put("at", now).put("message", "巡猎遇到 " + settlement.getInt("encounters")
                     + " 只普通魔兽，发现 " + settlement.getInt("herbVeins") + " 处药脉，额外抽取 "
                     + settlement.getInt("extraDraws") + " 次");
+            economy.hunt(actor, settlement.getJSONObject("rewards"), now);
             record(player, settlement);
         }
         world.settle(actor, player, now);
@@ -156,6 +159,7 @@ public class CultivationService {
                 throw new ApiV3Exception(409, "cultivation_unavailable", conflict.getMessage());
             }
             result.put("action", action).put("at", result.optLong("at", now));
+            economy.command(actor, action, player, result, now);
             record(player, result);
             save(actor, player);
             return result;

@@ -104,3 +104,26 @@ CREATE TABLE IF NOT EXISTS symphony_cultivation_price (
 INSERT IGNORE INTO symphony_cultivation_price (oId,price,revision) VALUES
   ('tide-sword',512,1), ('rain-robe',1280,1), ('tide-seal',4096,1),
   ('fisher',896,1), ('leaf-dye',128,1), ('rose-dye',128,1);
+
+-- 北京时间实际入账日的修仙资源变动。切换时停旧版写入，再执行本迁移并启动新版。
+-- 旧存档继续使用原余额；统计起点只初始化一次，历史流水不回填。
+CREATE TABLE IF NOT EXISTS symphony_cultivation_economy (
+  oId VARCHAR(80) NOT NULL PRIMARY KEY,
+  bookDay VARCHAR(10) NOT NULL,
+  realm INT NOT NULL,
+  source VARCHAR(32) NOT NULL,
+  direction VARCHAR(8) NOT NULL,
+  stones BIGINT NOT NULL DEFAULT 0,
+  herb BIGINT NOT NULL DEFAULT 0,
+  beast BIGINT NOT NULL DEFAULT 0,
+  legacyMain BIGINT NOT NULL DEFAULT 0,
+  ordinary BIGINT NOT NULL DEFAULT 0,
+  fine BIGINT NOT NULL DEFAULT 0,
+  rare BIGINT NOT NULL DEFAULT 0,
+  perfect BIGINT NOT NULL DEFAULT 0,
+  firstAt BIGINT NOT NULL,
+  KEY idx_cultivation_economy_day (bookDay,realm,source,direction)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+INSERT IGNORE INTO symphony_cultivation_economy (oId,bookDay,realm,source,direction,firstAt)
+VALUES ('coverage','',-1,'coverage','meta',CAST(UNIX_TIMESTAMP(CURRENT_TIMESTAMP(3))*1000 AS UNSIGNED));

@@ -82,6 +82,16 @@ public final class CultivationRules {
 
     public static int stoneRate(int realm) { return STONE_RATES[realm]; }
 
+    static JSONArray entryRequirements() {
+        JSONArray rows = new JSONArray();
+        for (int r = 0; r < REALMS.length; r++) {
+            rows.put(new JSONObject().put("realm", r).put("xp", THRESHOLDS[r])
+                    .put("herb", Pill.entry.herb).put("beast", Pill.entry.beast)
+                    .put("stones", (long) Pill.entry.feeUnits * stoneRate(r)));
+        }
+        return rows;
+    }
+
     public static JSONObject catalog() {
         final JSONArray realms = new JSONArray();
         for (int i = 0; i < REALMS.length; i++) {

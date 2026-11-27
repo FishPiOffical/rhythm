@@ -26,6 +26,7 @@ import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.CultivationService;
+import org.b3log.symphony.service.CultivationEconomyService;
 import org.b3log.symphony.service.CultivationSparService;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3WriteInputs;
@@ -34,6 +35,7 @@ import org.json.JSONObject;
 @Singleton
 public class ApiV3CultivationProcessor {
     @Inject private CultivationService cultivation;
+    @Inject private CultivationEconomyService economy;
     @Inject private CultivationSparService sparring;
 
     public static void register() {
@@ -41,10 +43,15 @@ public class ApiV3CultivationProcessor {
         final var processor = beans.getReference(ApiV3CultivationProcessor.class);
         final var auth = beans.getReference(ApiV3AuthMidware.class);
         final var writes = beans.getReference(ApiV3WriteMidware.class);
+        Dispatcher.get("/api/v3/admin/cultivation/economy", processor::economy, auth::profileRead);
         Dispatcher.get("/api/v3/cultivation/catalog", processor::catalog, auth::profileRead);
         Dispatcher.get("/api/v3/me/cultivation", processor::state, auth::profileRead);
         Dispatcher.get("/api/v3/me/cultivation/spar", processor::spar, auth::profileRead);
         Dispatcher.post("/api/v3/me/cultivation/{action}", processor::command, auth::settingsWrite, writes::handle);
+    }
+
+    public void economy(final RequestContext context) {
+        ApiV3Requests.read(context, () -> economy.report(identity(context), context.param("from"), context.param("to"), context.param("realm")));
     }
 
     public void catalog(final RequestContext context) {

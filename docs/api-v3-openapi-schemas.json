@@ -344,9 +344,31 @@
         }
       }
     },
+    "CultivationCompanion": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "宠物实例 ID。"},
+        "name": {"type": "string", "description": "本人灵宠的名字。"},
+        "species": {"type": "string", "description": "物种标识。"}
+      },
+      "required": ["id", "name", "species"]
+    },
+    "CultivationGrovePage": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "enum": ["footprints", "scent"]},
+        "title": {"type": "string"},
+        "story": {"type": "string"},
+        "at": {"type": "integer", "format": "int64", "description": "出行的 Unix 毫秒时间。"},
+        "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationCompanion"}, {"type": "null"}], "description": "当次同行灵宠的快照；独行为 null。"}
+      },
+      "required": ["path", "title", "story", "at", "companion"]
+    },
     "CultivationWorld": {
       "type": "object",
       "properties": {
+        "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationCompanion"}, {"type": "null"}]},
+        "groveJournal": {"type": "array", "maxItems": 2, "items": {"$ref": "#/components/schemas/CultivationGrovePage"}, "description": "两条青竹谷路线的首次完成记录。"},
         "region": {"type": "integer", "minimum": 0, "maximum": 8},
         "x": {"type": "integer", "format": "int64"},
         "y": {"type": "integer", "format": "int64"},
@@ -414,6 +436,7 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
+        "grove": {"$ref": "#/components/schemas/CultivationGrovePage"},
         "at": {"type": "integer", "format": "int64"},
         "quantity": {"type": "integer", "format": "int64"},
         "actual": {"type": "integer", "format": "int64"},
@@ -4722,10 +4745,22 @@
             "required": ["grade"]
           },
           {
-            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。explore、guild-leave、garden-harvest 只接受空对象。",
+            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。普通 explore、guild-leave、garden-harvest 使用空对象。",
             "type": "object",
             "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}},
             "additionalProperties": false
+          },
+          {
+            "description": "explore：在青竹谷沿足印独行。",
+            "type": "object",
+            "properties": {"path": {"type": "string", "enum": ["footprints"]}},
+            "required": ["path"], "additionalProperties": false
+          },
+          {
+            "description": "explore：在青竹谷带当前灵宠循气味寻踪。",
+            "type": "object",
+            "properties": {"path": {"type": "string", "enum": ["scent"]}, "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "当前洞府灵宠的实例 ID。"}},
+            "required": ["path", "petId"], "additionalProperties": false
           },
           {
             "description": "breakthrough：同时选择护劫丹及其品质。",
@@ -5503,6 +5538,43 @@
             "$ref": "#/components/schemas/AdminPagination"
           }
         }
+      }
+    },
+    "GET /api/v3/admin/cultivation/economy": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "from": {"type": "string", "format": "date"},
+          "to": {"type": "string", "format": "date"},
+          "realm": {"anyOf": [{"type": "integer", "minimum": 0, "maximum": 8}, {"type": "null"}]},
+          "trackingSince": {"type": "integer", "format": "int64", "description": "开始采集收支的 Unix 毫秒时间。"},
+          "asOf": {"type": "integer", "format": "int64", "description": "读取当前卡境快照的 Unix 毫秒时间。"},
+          "flows": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+              "date": {"type": "string", "format": "date"}, "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "source": {"type": "string"}, "direction": {"type": "string", "enum": ["income", "expense"]},
+              "stones": {"type": "integer", "format": "int64", "minimum": 0},
+              "herb": {"type": "integer", "format": "int64", "minimum": 0},
+              "beast": {"type": "integer", "format": "int64", "minimum": 0},
+              "legacyMain": {"type": "integer", "format": "int64", "minimum": 0},
+              "catalysts": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer", "format": "int64", "minimum": 0}}
+            },
+            "required": ["date", "realm", "source", "direction", "stones", "herb", "beast", "legacyMain", "catalysts"]
+          }},
+          "gates": {"type": "array", "items": {
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "waiting": {"type": "integer", "minimum": 0}, "hasPill": {"type": "integer", "minimum": 0},
+              "canRefine": {"type": "integer", "minimum": 0}, "shortHerb": {"type": "integer", "minimum": 0},
+              "shortBeast": {"type": "integer", "minimum": 0}, "shortCatalyst": {"type": "integer", "minimum": 0},
+              "shortStones": {"type": "integer", "minimum": 0}
+            },
+            "required": ["realm", "waiting", "hasPill", "canRefine", "shortHerb", "shortBeast", "shortCatalyst", "shortStones"]
+          }}
+        },
+        "required": ["from", "to", "realm", "trackingSince", "asOf", "flows", "gates"]
       }
     },
     "GET /api/v3/admin/fish-games": {
