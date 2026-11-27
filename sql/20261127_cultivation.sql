@@ -36,6 +36,14 @@ CREATE TABLE IF NOT EXISTS symphony_cultivation_reward (
   KEY idx_cultivation_actor_reward (actor,earnedAt,oId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- 生产奖励时占用击杀或探索当日额度；待领奖励可在以后的自然日领取。
+CREATE TABLE IF NOT EXISTS symphony_cultivation_daily (
+  `oId` VARCHAR(30) NOT NULL PRIMARY KEY,
+  `normal` INT NOT NULL DEFAULT 0,
+  `elite` INT NOT NULL DEFAULT 0,
+  `explore` INT NOT NULL DEFAULT 0
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE IF NOT EXISTS symphony_cultivation_guild (
   `oId` VARCHAR(19) NOT NULL PRIMARY KEY,
   `name` VARCHAR(32) NOT NULL,

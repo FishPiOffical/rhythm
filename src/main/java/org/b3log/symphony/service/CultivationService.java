@@ -36,7 +36,7 @@ import java.util.Set;
 @Service
 public class CultivationService {
     private static final Set<String> PERSONAL_ACTIONS = Set.of(
-            "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt");
+            "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing");
     private static final int RECENT_LIMIT = 20;
     @Inject private ApiV3RequestRepository requests;
     @Inject private CultivationPlayerRepository players;
@@ -84,6 +84,7 @@ public class CultivationService {
             players.add(new JSONObject().put("oId", actor).put("stateJson", player.toString()));
         } else {
             player = new JSONObject(rows.getFirst().getString("stateJson"));
+            CultivationRules.migrateEconomy(player);
         }
         final JSONObject settlement = CultivationRules.settle(player, now);
         if (settlement.optInt("encounters") > 0) {
@@ -116,7 +117,7 @@ public class CultivationService {
             } catch (final IllegalArgumentException conflict) {
                 throw new ApiV3Exception(409, "cultivation_unavailable", conflict.getMessage());
             }
-            result.put("action", action).put("at", now);
+            result.put("action", action).put("at", result.optLong("at", now));
             record(player, result);
             save(actor, player);
             return result;
@@ -137,6 +138,7 @@ public class CultivationService {
         final Set<String> required = switch (action) {
             case "refine", "use" -> Set.of("pill", "grade");
             case "synthesize" -> Set.of("grade");
+            case "rubbing" -> Set.of("realm", "ink");
             case "autoheal" -> Set.of("grade", "threshold");
             case "hunt" -> Set.of("active");
             case "breakthrough" -> input.has("guard") ? Set.of("guard", "grade") : Set.of();
@@ -151,6 +153,9 @@ public class CultivationService {
         if (input.has("threshold")) ApiV3WriteInputs.integer(input, "threshold", -1, 0, 99);
         if (input.has("active")) ApiV3WriteInputs.bool(input, "active", false);
         if (input.has("guard") && !Set.of("guard", "violet").contains(ApiV3WriteInputs.string(input, "guard", 16, false))) {
+            throw ApiV3WriteInputs.invalid();
+        }
+        if (input.has("ink") && !Set.of("plain", "color").contains(ApiV3WriteInputs.string(input, "ink", 8, false))) {
             throw ApiV3WriteInputs.invalid();
         }
         if (input.has("pill")) ApiV3WriteInputs.string(input, "pill", 16, false);

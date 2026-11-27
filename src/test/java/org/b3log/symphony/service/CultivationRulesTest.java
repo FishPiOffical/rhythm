@@ -93,23 +93,140 @@ public final class CultivationRulesTest {
         int[][] expected = {{80,18,2,0}, {0,82,16,2}, {0,0,85,15}, {0,0,0,100}};
         for (int catalyst = 0; catalyst < 4; catalyst++) {
             JSONObject p = personal(0, 0);
-            CultivationRules.award(p, 0, 1000, new int[]{100,100,100,100}, 1000);
+            CultivationRules.award(p, 0, 600, 200, new int[]{100,100,100,100}, 20_000, 0);
             int[] counts = new int[4];
             for (int die = 0; die < 100; die++) {
                 JSONObject result = CultivationRules.command(p, "refine", pill("qi", catalyst), T, roll(die));
                 counts[result.getInt("grade")]++;
             }
             for (int grade = 0; grade < 4; grade++) equal(counts[grade], expected[catalyst][grade]);
-            equal(p.getLong("stones"), 632);
+            equal(p.getLong("stones"), 600);
         }
         JSONObject p = personal(0, 0);
-        CultivationRules.award(p, 0, 0, new int[]{60,0,0,0}, 0);
+        CultivationRules.award(p, 0, 0, 0, new int[]{60,0,0,0}, 0, 0);
         for (int g = 0, n = 16; g < 3; g++, n /= 4) {
             for (int i = 0; i < n; i++) CultivationRules.command(p, "synthesize", new JSONObject().put("grade", g), T);
         }
         equal(CultivationRules.command(p,"refine",pill("qi",3),T).getInt("grade"),3);
         rejected(() -> CultivationRules.command(p, "refine", pill("qi",3),T));
-        equal(p.getLong("stones"),28);
+        equal(p.getLong("stones"),400);
+    }
+
+    private static JSONObject mat(JSONObject p, int realm) { return p.getJSONArray("materials").getJSONObject(realm); }
+
+    private static void migrationAndRubbings() {
+        final JSONObject old = personal(1, 123_456).put("stones", 109);
+        old.remove("food");
+        old.remove("rubbings");
+        for (Object row : old.getJSONArray("materials")) {
+            final JSONObject m = (JSONObject)row;
+            m.remove("herb");
+            m.remove("beast");
+            m.remove("legacyMain");
+            m.put("main", m.getInt("realm") == 1 ? 9 : 0);
+        }
+        give(old, "entry", 2, 3);
+        mat(old, 1).getJSONArray("catalysts").put(0, 7);
+        CultivationRules.migrateEconomy(old);
+        equal(mat(old, 0).getInt("herb"), 0);  // No second starter grant on old accounts.
+        equal(mat(old, 1).getInt("legacyMain"), 9);
+        equal(old.getLong("stones"), 109);
+        equal(old.getLong("xp"), 123_456);
+        equal(old.getJSONObject("stacks").getInt("1/entry/2"), 3);
+        equal(mat(old, 1).getJSONArray("catalysts").getLong(0), 7);
+        equal(old.getLong("food"), 0);
+        CultivationRules.awardLegacy(old, 1, 1, new int[]{0,1,0,0}, 1);
+        CultivationRules.award(old, 1, 5, 0, new int[4], 1000, 1);
+        CultivationRules.migrateEconomy(old);
+        equal(mat(old, 1).getLong("legacyMain"), 10);
+        final JSONObject cost = CultivationRules.command(old,"refine",pill("qi",1),T,roll(0)).getJSONObject("cost");
+        equal(cost.getInt("herb"), 5);
+        equal(cost.getInt("beast"), 0);
+        equal(cost.getInt("legacyMain"), 3);
+        equal(cost.getInt("stones"), 400);
+        equal(mat(old, 1).getLong("legacyMain"), 7);
+        equal(old.getLong("stones"), 710);
+        final JSONObject saved = new JSONObject(old.toString());
+        rejected(() -> CultivationRules.command(old, "refine", pill("qi", 0), T));
+        rejected(() -> CultivationRules.spend(old, 1, 1, 0, 711));
+        check(saved.similar(new JSONObject(old.toString())), "short ingredients or stones must not partially debit balances");
+
+        final JSONObject p = personal(1, 1000);
+        final JSONObject plain = new JSONObject().put("realm",0).put("ink","plain");
+        final JSONObject color = new JSONObject().put("realm",0).put("ink","color");
+        CultivationRules.award(p, 0, 144, 72, new int[]{36,0,0,0}, 5400, 0);
+        equal(CultivationRules.command(p,"rubbing",plain,T).getInt("realm"), 0);
+        equal(CultivationRules.command(p,"rubbing",plain,T).getJSONObject("cost").getLong("stones"),1200);
+        final JSONObject expense = CultivationRules.command(p,"rubbing",color,T).getJSONObject("cost");
+        equal(expense.getLong("stones"), 3000);
+        equal(expense.getInt("herb"), 48);
+        equal(expense.getInt("beast"), 24);
+        equal(expense.getInt("catalystsUsed"), 12);
+        final JSONObject stamps = CultivationRules.view(p,T).getJSONArray("rubbings").getJSONObject(0);
+        equal(stamps.getInt("plain"), 2);
+        equal(stamps.getInt("color"), 1);
+        equal(p.getLong("xp"), 1000);
+        equal(p.getLong("stones"), 600);
+        final JSONObject after = new JSONObject(p.toString());
+        rejected(() -> CultivationRules.command(p, "rubbing", plain, T));
+        rejected(() -> CultivationRules.command(p, "rubbing", new JSONObject().put("realm",2).put("ink","plain"), T));
+        rejected(() -> CultivationRules.command(p, "rubbing", new JSONObject().put("realm",0).put("ink","invalid"), T));
+        check(after.similar(new JSONObject(p.toString())), "rubbing refusal preserves currency, inventory and collections");
+    }
+
+    private static void breakAndFeedClock() {
+        final JSONObject p = personal(0, 100_000).put("hunting", true).put("entryGrade", 0);
+        long at = T + 7 * HOUR + HOUR / 2;
+        CultivationRules.settle(p, at);
+        equal(p.getLong("food"), 0);
+        trial(p, new JSONObject(), at, 0);
+        CultivationRules.command(p, "hunt", new JSONObject().put("active", false), at);
+        at += 5 * DAY;
+        CultivationRules.settle(p, at);
+        equal(p.getLong("food"), 0);
+        CultivationRules.command(p, "hunt", new JSONObject().put("active", true), at);
+        final JSONObject drops = CultivationRules.settle(p, at + HOUR / 2).getJSONObject("rewards");
+        equal(drops.getInt("food"), 1);
+        equal(drops.getInt("stones"), 200);
+        equal(p.getLong("food"), 1);
+        equal(p.getInt("foodProgressHours"), 0);
+    }
+
+    /** From empty on-tier stock with only guaranteed hourly loot. No rare catalyst or high pill roll is assumed. */
+    private static void budget(int realm, String[] recipes, int grade, int expectedHours) {
+        final JSONObject p = personal(realm, 0).put("stones", 0);
+        final int total = recipes.length;
+        final int[] cats = new int[]{expectedHours,0,0,0};
+        CultivationRules.award(p, realm, expectedHours * 4, expectedHours * 2, cats,
+                (long)expectedHours * CultivationRules.stoneRate(realm), 0);
+        final int equivalents = 1 << (2 * grade);
+        for (int g = 0, count = total * equivalents / 4; g < grade; g++, count /= 4) {
+            for (int i = 0; i < count; i++) CultivationRules.command(p,"synthesize",new JSONObject().put("grade",g),T);
+        }
+        long fees = 0, herb = 0, beast = 0;
+        for (String recipe : recipes) {
+            final JSONObject receipt = CultivationRules.command(p,"refine",pill(recipe,grade),T,roll(0));
+            equal(receipt.getInt("grade"), grade);
+            final JSONObject cost = receipt.getJSONObject("cost");
+            fees += cost.getLong("stones");
+            herb += cost.getInt("herb");
+            beast += cost.getInt("beast");
+        }
+        equal(expectedHours, Math.max(Math.max(Math.ceilDiv(herb,4), Math.ceilDiv(beast,2)),
+                Math.max(total * equivalents, fees / CultivationRules.stoneRate(realm))));
+    }
+
+    private static void guaranteedBudgets() {
+        final int[] rates = {100,200,400,700,1200,2000,3200,4800,7200};
+        final String[] common = {"entry","guard","guard","guard","recovery","recovery","recovery"};
+        final String[] violet = {"entry","violet","violet","violet","recovery","recovery","recovery"};
+        for (int r = 1; r < 9; r++) {
+            equal(CultivationRules.stoneRate(r),rates[r]);
+            budget(r,common,0,41);
+            budget(r,violet,0,62);
+            budget(r,violet,3,448);
+        }
+        budget(8,new String[]{"entry","violet"},3,128);
     }
 
     private static void xpAndStages() {
@@ -221,10 +338,18 @@ public final class CultivationRulesTest {
         equal(receipt.getLong("naturalXp"),200_000);
         equal(receipt.getLong("bonusXp"),26_666);
         equal(receipt.getLong("encounters"),24);
+        equal(receipt.getInt("herbVeins"),3);
+        equal(receipt.getInt("extraDraws"),1);
         equal(p.getLong("xp"),split.getLong("xp"));
         equal(p.getLong("stones"),split.getLong("stones"));
-        equal(p.getJSONArray("materials").getJSONObject(1).getLong("main"),
-                split.getJSONArray("materials").getJSONObject(1).getLong("main"));
+        check(new JSONArray(p.getJSONArray("materials").toString()).similar(new JSONArray(split.getJSONArray("materials").toString())), "split settlement preserves each ingredient");
+        final JSONObject rewards = receipt.getJSONObject("rewards");
+        equal(rewards.getLong("stones"), 4800);
+        equal(rewards.getInt("herb"), 96 + receipt.getInt("herbVeins") * 2L);
+        equal(rewards.getInt("beast"), 48 + receipt.getInt("extraDraws") * 3L);
+        equal(rewards.getJSONArray("catalysts").getInt(0), 24 + receipt.getInt("herbVeins"));
+        equal(p.getLong("food"), 3);
+        equal(split.getLong("food"), 3);
         equal(p.optLong("treasureMs"),0);
         equal(p.optLong("spiritMs"),0);
         CultivationRules.settle(p,T+2*DAY);
@@ -349,31 +474,52 @@ public final class CultivationRulesTest {
         throw new AssertionError("did not ascend within scenario");
     }
 
+    private static long settleTo(JSONObject p, long now, long at) {
+        while (now < at) {
+            now = Math.min(at, now + DAY);
+            CultivationRules.settle(p, now);
+        }
+        return now;
+    }
+
+    private static long reachXp(JSONObject p, long now, long target, long daily) {
+        while (p.getLong("xp") < target) {
+            final long needed = target - p.getLong("xp");
+            final long step = needed >= daily ? DAY : Math.ceilDiv(needed * DAY - p.optLong("naturalRemainder"), daily);
+            now = settleTo(p, now, now + step);
+        }
+        return now;
+    }
+
     private static long perfectAscension() {
-        final JSONObject p = CultivationRules.initial(T);
+        final JSONObject p = CultivationRules.initial(T).put("lootSeed",17);
         final JSONArray realms = CultivationRules.catalog().getJSONArray("realms");
         CultivationRules.command(p, "hunt", new JSONObject().put("active", true), T);
         long now = T;
         for (int r = 0; r < realms.length(); r++) {
-            // Perfect preparation assumes each realm's pills are already available upon entering it.
-            give(p,"barrier",0,1);
-            give(p,"qi",3,3);
-            give(p,"entry",3,1);
-            use(p,"barrier",0,now);
-            for (int j = 0; j < 3; j++) use(p,"qi",3,now);
             final JSONObject config = realms.getJSONObject(r);
             final long threshold = config.getLong("threshold"), daily = config.getLong("daily");
-            while (p.getLong("xp") < threshold) {
-                final long remaining = threshold - p.getLong("xp");
-                long step = remaining >= daily ? DAY
-                        : Math.ceilDiv(remaining * DAY - p.optLong("naturalRemainder"), daily);
-                now += step;
-                CultivationRules.settle(p, now);
+            final int stages = config.getInt("stages");
+            final long entered = now;
+            final long fee = 44L * CultivationRules.stoneRate(r);
+            final long hours = Math.max(Math.ceilDiv(fee - p.getLong("stones"), CultivationRules.stoneRate(r)),
+                    Math.max(Math.ceilDiv(112 - mat(p,r).getLong("herb"), 4), Math.ceilDiv(44 - mat(p,r).getLong("beast"), 2)));
+            now = settleTo(p,now,now + 12 * HOUR);
+            CultivationRules.command(p,"refine",pill("barrier",0),now,roll(0));
+            final long nextLayer = Math.ceilDiv((p.getLong("xp") * stages / threshold + 1) * threshold, stages);
+            now = reachXp(p,now,nextLayer,daily);
+            use(p,"barrier",0,now);
+            now = settleTo(p,now,entered + hours * HOUR);
+            for (int i = 0; i < 12; i++) {
+                CultivationRules.command(p,"refine",pill("qi",0),now,roll(0));
+                use(p,"qi",0,now);
             }
-            use(p,"entry",3,now);
+            CultivationRules.command(p,"refine",pill("entry",0),now,roll(0));
+            now = reachXp(p,now,threshold,daily);
+            use(p,"entry",0,now);
             trial(p,new JSONObject(),now,0);
         }
-        check(p.getBoolean("ascended"), "perfect ascension");
+        check(p.getBoolean("ascended"), "perfect ascension from actual starter stock");
         return now - T;
     }
 
@@ -390,12 +536,15 @@ public final class CultivationRulesTest {
 
     public static void main(String[] args) {
         catalogsAndFurnace();
+        migrationAndRubbings();
+        breakAndFeedClock();
+        guaranteedBudgets();
         xpAndStages();
         pillPercentages();
         hunt();
         gates();
         fight();
         ascensionSchedules();
-        System.out.println("CultivationRulesTest passed: catalog, 400 furnace rolls, progression, hunt, cooldowns, battle medicine.");
+        System.out.println("CultivationRulesTest passed: 400 furnace rolls, starter-to-ascension, 41/62/128/448-hour budgets, migration, rubbings, hunt, medicine.");
     }
 }

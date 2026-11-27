@@ -21,8 +21,12 @@ package org.b3log.symphony.service;
 import org.json.JSONObject;
 
 import java.util.Arrays;
+import java.time.Instant;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Random;
+
+import static org.b3log.symphony.service.CultivationWorld.*;
 
 /** 复活、有效伤害及奖池分配可离线重复验证。 */
 public final class CultivationWorldTest {
@@ -31,45 +35,113 @@ public final class CultivationWorldTest {
     }
 
     public static void main(String[] args) {
-        for (int r = 0; r < 9; r++) {
-            check(CultivationWorld.catalog().getJSONArray("regions").getJSONObject(r).getInt("id") == r);
+        String midnight = "2026-11-27T16:00:00Z";
+        long instant = Instant.parse(midnight).toEpochMilli();
+        check(rewardDate(instant - 1).equals("2026-11-27") && rewardDate(instant).equals("2026-11-28"));
+        var directory = catalog();
+        check(directory.getJSONObject("limits").getInt("normal") == 6 && directory.getJSONObject("limits").getInt("elite") == 2
+                && directory.getJSONObject("limits").getInt("explore") == 3);
+        check(directory.getInt("normalFoodChance") == 20 && directory.getInt("treasureBeast") == 3);
+        check(directory.getJSONArray("eliteCatalystOdds").toString().equals("[55,33,10,2]"));
+        int[] rates = {100, 200, 400, 700, 1200, 2000, 3200, 4800, 7200};
+        for (int r = 0; r < rates.length; r++) {
+            var region = directory.getJSONArray("regions").getJSONObject(r);
+            check(region.getInt("id") == r && region.getJSONObject("eliteLoot").getInt("stones") == 3 * rates[r]);
+            check(region.getJSONObject("ordinaryLoot").getInt("stones") == rates[r]);
             for (boolean elite : List.of(false, true)) {
                 var row = new JSONObject().put("generation", 7).put("hp", 0).put("respawnAt", 2000);
-                var dead = CultivationWorld.monster(row, r, elite, 1999);
+                var dead = monster(row, r, elite, 1999);
                 check(dead.getInt("generation") == 7 && dead.getInt("hp") == 0 && dead.getLong("respawnAt") == 2000);
-                var alive = CultivationWorld.monster(row, r, elite, 2000);
-                check(alive.getInt("generation") == 8 && alive.getInt("hp") == CultivationWorld.maxHp(r, elite));
+                var alive = monster(row, r, elite, 2000);
+                check(alive.getInt("generation") == 8 && alive.getInt("hp") == maxHp(r, elite));
                 check(row.getInt("generation") == 7);
             }
         }
 
+        int[] draws = new int[3];
+        for (int roll = 0; roll < 100; roll++) draws[Exploration.forRoll(roll).ordinal()]++;
+        check(Arrays.equals(draws, new int[]{45, 35, 20}));
+        check(Exploration.ORE.stoneUnits == 2 && Exploration.HEALER.food == 1 && Exploration.HERBS.herb == 8);
+
         var hits = new JSONObject();
-        CultivationWorld.contribute(hits, "21", 10, 40);
-        CultivationWorld.contribute(hits, "21", 20, 0);
-        CultivationWorld.contribute(hits, "8", 69, 0);
-        CultivationWorld.contribute(hits, "9", 1, 10);
-        check(hits.getJSONObject("21").getInt("damage") == 30 && hits.getJSONObject("21").getInt("luckWeight") == 400);
-        var members = List.of(new CultivationWorld.Contributor("8", 69, 0),new CultivationWorld.Contributor("21", 30, 400),
-                new CultivationWorld.Contributor("9", 1, 10));
-        check(Arrays.equals(CultivationWorld.split(members, 100), new int[]{69, 30, 1}));
-        check(Arrays.equals(CultivationWorld.split(members, 5), new int[]{3, 2, 0}));
-        var fullLuck = new JSONObject();
-        hits.keySet().forEach(id -> CultivationWorld.contribute(fullLuck, id, hits.getJSONObject(id).getInt("damage"), 100));
-        for (int seed = 0; seed < 512; seed++) {
-            var ordinary = CultivationWorld.distribute(fullLuck, 0, false, new Random(seed));
-            check(ordinary.stream().mapToInt(CultivationWorld.Share::main).sum() == 5);
-            check(ordinary.stream().mapToInt(CultivationWorld.Share::stones).sum() == 60);
-            check(ordinary.stream().mapToInt(s -> s.catalysts()[0]).sum() == 5);
-            var baseline = CultivationWorld.distribute(hits, 8, true, new Random(seed));
-            var boosted = CultivationWorld.distribute(fullLuck, 8, true, new Random(seed));
-            check(boosted.stream().mapToInt(CultivationWorld.Share::stones).sum() == 1800);
-            check(boosted.stream().mapToInt(CultivationWorld.Share::main).sum() == 16);
-            check(boosted.stream().mapToInt(s -> s.catalysts()[0]).sum() == 8);
-            check(boosted.stream().mapToInt(s -> Arrays.stream(s.catalysts(), 1, 4).sum()).sum() <= 1);
-            for (int i = 0; i < baseline.size(); i++) {
-                check(Arrays.equals(baseline.get(i).catalysts(), boosted.get(i).catalysts()));
-            }
+        var first = contribute(hits, "21", 10, 40, "assist");
+        check(!countered(first) && mode(first).equals("assist"));
+        first.put("countered", true).put("fed", true);
+        var resumed = contribute(hits, "21", 20, 0, null);
+        check(countered(resumed) && resumed.getBoolean("fed") && mode(resumed).equals("assist"));
+        try {
+            contribute(hits, "21", 1, 40, "reward");
+            throw new AssertionError("离场后仍不可改领奖模式");
+        } catch (org.b3log.symphony.util.ApiV3Exception expected) { check(expected.status == 409); }
+        hits.put("8", new JSONObject().put("damage", 68).put("luckWeight", 0));
+        check(countered(contribute(hits, "8", 1, 0, null)) && mode(hits.getJSONObject("8")).equals("reward"));
+        contribute(hits, "9", 1, 10, "reward");
+        check(resumed.getInt("damage") == 30 && resumed.getInt("luckWeight") == 400);
+        var fighter = CultivationRules.initial(0).put("food", 2).put("autoThreshold", 96);
+        fighter.getJSONObject("stacks").put("0/heal/0", 1);
+        CultivationRules.beginBattle(fighter, "0:elite:11", 999);
+        var encounter = contribute(new JSONObject(), "21", 1, 0, null);
+        var defense = counterattack(fighter, encounter, 43, true, true);
+        check(defense.getInt("blocked") == 10 && defense.getInt("damage") == 33 && defense.getInt("healed") == 0);
+        check(fighter.getInt("food") == 1 && encounter.getBoolean("fed") && countered(encounter));
+        CultivationRules.endBattle(fighter);
+        CultivationRules.beginBattle(fighter, "0:elite:11", 999);
+        defense = counterattack(fighter, encounter, 43, true, true);
+        check(!defense.getBoolean("foodUsed") && defense.getInt("blocked") == 0 && defense.getInt("healed") == 76);
+        check(fighter.getInt("food") == 1);
+        encounter = contribute(new JSONObject(), "21", 1, 0, null);
+        check(!counterattack(fighter, encounter, 40, false, true).getBoolean("foodUsed"));
+        check(!counterattack(fighter, encounter, 40, true, true).getBoolean("foodUsed") && fighter.getInt("food") == 1);
+
+        var members = List.of(new Contributor("8", 69, 0), new Contributor("21", 30, 400), new Contributor("9", 1, 10));
+        check(Arrays.equals(split(members, 100, "draw"), new int[]{69, 30, 1}));
+        check(Arrays.equals(split(members, 5, "draw"), new int[]{3, 2, 0}));
+        var tied = List.of(new Contributor("41", 50, 0), new Contributor("42", 50, 0));
+        var tieOutcomes = new HashSet<String>();
+        for (int generation = 1; generation < 40; generation++) {
+            String key = "2:elite:" + generation + ":common";
+            int[] shares = split(tied, 3, key);
+            check(shares[0] + shares[1] == 3 && Arrays.equals(shares, split(tied, 3, key)));
+            tieOutcomes.add(Arrays.toString(shares));
         }
-        System.out.println("PASS: nine regions, generation expiry, proportional shares, weighted treasure and independent elite pool");
+        check(tieOutcomes.size() == 2);
+
+        var half = new JSONObject();
+        contribute(half, "1", 50, 40, "reward");
+        contribute(half, "2", 50, 0, "assist");
+        Random ordinaryRandom = new Random(908511), eliteRandom = new Random(14791), eliteReference = new Random(14791);
+        var noLuck = new JSONObject(half.toString());
+        noLuck.getJSONObject("1").put("luckWeight", 0);
+        int extraDraws = 0, foodDrops = 0;
+        int[] rare = new int[4];
+        for (int i = 0; i < 3000; i++) {
+            var ordinary = distribute(half, 0, false, "0:normal:" + i, ordinaryRandom);
+            var firstLoot = ordinary.get(0).loot();
+            var secondLoot = ordinary.get(1).loot();
+            check(firstLoot.herb() == 0 && secondLoot.herb() == 0 && secondLoot.beast() == 2);
+            check(firstLoot.beast() == 2 || firstLoot.beast() == 5);
+            check(firstLoot.stones() == 50 && secondLoot.stones() == 50 && firstLoot.catalysts()[0] + secondLoot.catalysts()[0] == 1);
+            int food = firstLoot.food() + secondLoot.food();
+            check(food <= 1);
+            foodDrops += food;
+            if (firstLoot.beast() == 5) extraDraws++;
+
+            String fight = "8:elite:" + i;
+            var elite = distribute(half, 8, true, fight, eliteRandom);
+            var previous = distribute(noLuck, 8, true, fight, eliteReference);
+            var left = elite.get(0).loot();
+            var right = elite.get(1).loot();
+            check(left.food() + right.food() == 1 && left.herb() + right.herb() == 4 && left.beast() + right.beast() == 12);
+            check(left.stones() + right.stones() == 21600 && left.catalysts()[0] + right.catalysts()[0] == 3);
+            int extras = Arrays.stream(left.catalysts(), 1, 4).sum() + Arrays.stream(right.catalysts(), 1, 4).sum();
+            check(extras <= 1);
+            if (extras == 0) rare[0]++;
+            for (int grade = 1; grade < 4; grade++) rare[grade] += left.catalysts()[grade] + right.catalysts()[grade];
+            check(Arrays.equals(left.catalysts(), previous.get(0).loot().catalysts()) && Arrays.equals(right.catalysts(), previous.get(1).loot().catalysts()));
+        }
+        check(extraDraws > 510 && extraDraws < 690 && foodDrops > 510 && foodDrops < 690);
+        check(rare[0] > 1500 && rare[0] < 1800 && rare[1] > 850 && rare[1] < 1150
+                && rare[2] > 230 && rare[2] < 370 && rare[3] > 30 && rare[3] < 90);
+        System.out.println("PASS: nine regions, Beijing midnight, locked choices, exploration, seeded ties and team loot");
     }
 }

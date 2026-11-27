@@ -22,6 +22,7 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.repository.CultivationWorldDailyRepository;
 import org.b3log.symphony.repository.CultivationWorldGuildRepository;
 import org.b3log.symphony.repository.CultivationWorldMonsterRepository;
 import org.b3log.symphony.repository.CultivationWorldPositionRepository;
@@ -30,6 +31,7 @@ import org.b3log.symphony.repository.ParkingGarageRepository;
 import org.b3log.symphony.repository.PartnerMemberRepository;
 import org.b3log.symphony.repository.UserPetRepository;
 import org.b3log.symphony.repository.UserRepository;
+import org.b3log.symphony.util.ApiV3TransactionStatements;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -42,6 +44,7 @@ import static org.b3log.symphony.service.CultivationWorld.*;
 /** 以下读写均在修仙账号事务内执行。公共战斗结算只写各人的待领奖励，不反向锁其他账号。 */
 @Service
 public class CultivationWorldService {
+    @Inject private CultivationWorldDailyRepository daily;
     @Inject private CultivationWorldMonsterRepository monsters;
     @Inject private CultivationWorldRewardRepository rewards;
     @Inject private CultivationWorldPositionRepository positions;
@@ -72,7 +75,12 @@ public class CultivationWorldService {
             int realm = row.getInt("realm");
             final JSONArray grades = loot.getJSONArray("catalysts");
             int[] catalysts = {grades.getInt(0), grades.getInt(1), grades.getInt(2), grades.getInt(3)};
-            CultivationRules.award(p, realm, loot.getInt("main"), catalysts, loot.getLong("stones"));
+            if (loot.has("herb")) {
+                CultivationRules.award(p, realm, loot.getInt("herb"), loot.getInt("beast"), catalysts,
+                        loot.getLong("stones"), loot.getInt("food"));
+            } else {
+                CultivationRules.awardLegacy(p, realm, loot.getInt("main"), catalysts, loot.getLong("stones"));
+            }
             record(p, loot, realm, row.getLong("earnedAt"));
             rewards.remove(row.getString("oId"));
         }
@@ -104,11 +112,11 @@ public class CultivationWorldService {
                 + "` WHERE members>0 AND members<? ORDER BY members DESC,oId LIMIT 30", GUILD_LIMIT);
         final JSONArray available = new JSONArray();
         directory.forEach(row -> available.put(guildView(row)));
-        final JSONArray inhabitants = new JSONArray().put(currentMonster(realm, "normal", now)).put(currentMonster(realm, "elite", now));
+        final JSONArray inhabitants = new JSONArray().put(currentMonster(actor, realm, "normal", now)).put(currentMonster(actor, realm, "elite", now));
         return new JSONObject().put("region", realm).put("x", x).put("y", y).put("nearby", nearby)
                 .put("monsters", inhabitants).put("guild", guild.isEmpty() ? JSONObject.NULL : guildView(requireGuild(guild, false)))
                 .put("guilds", available).put("collection", list(p, "worldCollection"))
-                .put("recent", list(p, "worldRecent")).put("fusion", fusion(actor))
+                .put("recent", recentView(p)).put("fusion", fusion(actor)).put("daily", dailyView(actor, now))
                 .put("nextAttackAt", p.optLong("worldNextAttack")).put("nextExploreAt", p.optLong("worldNextExplore"));
     }
 
@@ -121,7 +129,13 @@ public class CultivationWorldService {
             case "explore", "guild-leave", "guild-craft" -> Set.of();
             default -> throw ApiV3WriteInputs.invalid();
         };
-        if (!fields.equals(input.keySet())) throw ApiV3WriteInputs.invalid();
+        var optional = switch (action) {
+            case "attack" -> Set.of("mode", "feed");
+            case "guild-craft" -> Set.of("realm");
+            default -> Set.<String>of();
+        };
+        if (!input.keySet().containsAll(fields) || input.keySet().stream().anyMatch(k -> !fields.contains(k) && !optional.contains(k)))
+            throw ApiV3WriteInputs.invalid();
         return switch (action) {
             case "travel" -> {
                 int realm = number(input, "region", 8), x = number(input, "x", SIZE - 1), y = number(input, "y", SIZE - 1);
@@ -131,42 +145,51 @@ public class CultivationWorldService {
                 markPresence(actor, realm, x, y, now);
                 yield new JSONObject().put("message", "已前往" + regionName(realm)).put("region", realm).put("x", x).put("y", y);
             }
-            case "attack" -> attack(actor, p, input, now);
-            case "explore" -> explore(actor, p, now);
+            case "attack" -> attack(actor, p, input);
+            case "explore" -> explore(actor, p);
             case "guild-create", "guild-join", "guild-leave" -> membership(p, action, input);
-            case "guild-craft" -> craft(p);
+            case "guild-craft" -> craft(p, input);
             default -> throw ApiV3WriteInputs.invalid();
         };
     }
 
-    private JSONObject attack(String actor, JSONObject p, JSONObject input, long now) throws RepositoryException {
+    private JSONObject attack(String actor, JSONObject p, JSONObject input) throws RepositoryException {
         final int realm = number(input, "region", 8);
         final String target = ApiV3WriteInputs.string(input, "target", 8, false);
         if (!Set.of("normal", "elite").contains(target)) throw ApiV3WriteInputs.invalid();
+        final String mode = input.has("mode") ? ApiV3WriteInputs.string(input, "mode", 6, false) : null;
+        if (mode != null && !Set.of("assist", "reward").contains(mode)) throw ApiV3WriteInputs.invalid();
+        final boolean feed = ApiV3WriteInputs.bool(input, "feed", false);
         final boolean elite = target.equals("elite");
         int generation = number(input, "generation", Integer.MAX_VALUE);
         if (region(p) != realm || x(p) != (elite ? 3 : 1) || y(p) != (elite ? 3 : 1)) throw denied("请先移动到魔兽所在的位置");
-        if (now < p.optLong("worldNextAttack") || p.getInt("hp") <= 0) throw denied("还在调息，稍后再出招");
         final String slot = realm + ":" + target;
         final JSONObject row = monsterRow(slot, true);
+        // 请求可能在午夜前进入并在午夜后才取得魔兽锁，整队按这次实际出招时间结算。
+        final long now = System.currentTimeMillis();
+        if (now < p.optLong("worldNextAttack") || p.getInt("hp") <= 0) throw denied("还在调息，稍后再出招");
         final JSONObject live = monster(row, realm, elite, now);
         if (generation != live.getInt("generation") || live.getInt("hp") <= 0) throw denied("这场战斗已结束，请刷新地图");
         final int baseDamage = (24 + 2 * Math.min(8, p.getInt("realm") - realm)) * (realm + 1);
-        int strength = hasPet(actor) ? baseDamage * 110 / 100 : baseDamage;
+        final boolean pet = hasPet(actor);
+        int strength = pet ? baseDamage * 110 / 100 : baseDamage;
         final int damage = Math.min(live.getInt("hp"), strength);
         final int hp = live.getInt("hp") - damage;
         JSONObject contributions = new JSONObject(row.getString("damageJson"));
-        contribute(contributions, actor, damage, elite ? 0 : CultivationRules.treasureChance(p));
+        final JSONObject hit = contribute(contributions, actor, damage, elite ? 0 : CultivationRules.treasureChance(p), mode);
         final String fightId = slot + ":" + generation;
         long validUntil = now + 3 * MINUTE;
         CultivationRules.beginBattle(p, fightId, validUntil);
         p.put("worldFight", new JSONObject().put("region", realm).put("target", target).put("generation", generation).put("until", validUntil));
         p.put("worldNextAttack", now + 3_000);
-        final JSONObject result = new JSONObject().put("damage", damage).put("remaining", hp).put("generation", generation);
+        final JSONObject result = new JSONObject().put("at", now).put("damage", damage).put("remaining", hp).put("generation", generation);
         long respawn = 0;
         if (hp == 0) {
-            for (Share share : distribute(contributions, realm, elite, ThreadLocalRandom.current())) {
-                JSONObject loot = share.json().put("event", (elite ? ELITE : NORMAL)[realm] + "战利品");
+            final var quota = elite ? Quota.elite : Quota.normal;
+            // 奖池先决出全体份额，再按账号顺序占用当日额度，弃领的份额作废。
+            for (Share share : distribute(contributions, realm, elite, fightId, ThreadLocalRandom.current())) {
+                if ("assist".equals(mode(contributions.getJSONObject(share.actor()))) || !reserve(share.actor(), quota, now)) continue;
+                JSONObject loot = share.loot().json().put("event", (elite ? ELITE : NORMAL)[realm] + "战利品");
                 rewards.add(new JSONObject().put("oId", fightId + ":" + share.actor()).put("actor", share.actor())
                         .put("realm", realm).put("earnedAt", now).put("lootJson", loot.toString()));
                 if (actor.equals(share.actor())) result.put("reward", loot);
@@ -177,8 +200,7 @@ public class CultivationWorldService {
             result.put("message", "魔兽已击败，按有效伤害分配了战利品");
         } else {
             int backlash = Math.max(1, p.getInt("maxHp") * (elite ? 9 : 4) / 100);
-            var outcome = CultivationRules.takeDamage(p, backlash);
-            result.put("counterattack", outcome);
+            result.put("counterattack", counterattack(p, hit, backlash, pet, feed));
             if (p.getInt("hp") == 0) {
                 leaveBattle(p);
                 p.put("worldNextAttack", now + 10 * MINUTE);
@@ -190,27 +212,22 @@ public class CultivationWorldService {
         return result;
     }
 
-    private JSONObject explore(String actor, JSONObject p, long now) throws RepositoryException {
-        if (now < p.optLong("worldNextExplore")) throw denied("这次历练尚未结束");
+    private JSONObject explore(String actor, JSONObject p) throws RepositoryException {
         int realm = region(p);
         final var equipment = fusion(actor);
-        int main = equipment.getBoolean("partners") ? 2 : 1;
-        int[] catalysts = new int[4];
-        int stones = 0;
-        String event;
-        int roll = ThreadLocalRandom.current().nextInt(100);
-        if (roll < 45) {
-            event = "遇见灵草药脉"; catalysts[0] = 2; main += 2;
-        } else if (roll < 80) {
-            event = "发现灵石矿脉"; stones = 30 * (realm + 1);
-        } else {
-            event = "帮助山间药师"; catalysts[0] = 1; main += 4;
-        }
-        CultivationRules.award(p, realm, main, catalysts, stones);
-        JSONObject loot = new JSONObject().put("event", event).put("main", main).put("catalysts", new JSONArray(catalysts)).put("stones", stones);
+        final long now = System.currentTimeMillis();
+        if (now < p.optLong("worldNextExplore")) throw denied("这次历练尚未结束");
+        if (!reserve(actor, Quota.explore, now)) throw denied("今日三次探索奖励已领完，明天再来历练");
+        final var draw = Exploration.forRoll(ThreadLocalRandom.current().nextInt(100));
+        int herb = draw.herb + (equipment.getBoolean("partners") ? 1 : 0);
+        final var loot = new Loot(herb, draw.beast, new int[]{draw.common, 0, 0, 0},
+                draw.stoneUnits * CultivationRules.stoneRate(realm), draw.food);
+        CultivationRules.award(p, realm, loot.herb(), loot.beast(), loot.catalysts(), loot.stones(), loot.food());
+        JSONObject result = loot.json().put("event", draw.event).put("at", now);
         p.put("worldNextExplore", now + (equipment.getBoolean("garage") ? 15 : 20) * MINUTE);
-        record(p, loot, realm, now);
-        return loot.put("message", event + "，获得同阶主材 " + main + "、普通药引 " + catalysts[0] + "、灵石 " + stones);
+        record(p, result, realm, now);
+        return result.put("message", draw.event + "，获得灵植 " + herb + "、兽材 " + loot.beast()
+                + "、普通药引 " + draw.common + "、灵石 " + loot.stones() + "、兽粮 " + loot.food());
     }
 
     private JSONObject membership(JSONObject p, String action, JSONObject input) throws RepositoryException {
@@ -243,17 +260,19 @@ public class CultivationWorldService {
         return new JSONObject().put("message", "已加入" + guild.getString("name")).put("guildId", id);
     }
 
-    private JSONObject craft(JSONObject p) throws RepositoryException {
+    private JSONObject craft(JSONObject p, JSONObject input) throws RepositoryException {
         String id = p.optString("guildId");
         if (id.isEmpty()) throw denied("须先加入宗门才能使用宗门丹坊");
         int theme = requireGuild(id, false).getInt("theme");
-        int realm = Math.min(8, p.getInt("realm"));
+        int unlocked = Math.min(8, p.getInt("realm"));
+        int realm = input.has("realm") ? number(input, "realm", 8) : unlocked;
+        if (realm > unlocked) throw denied("当前境界尚未解锁这张地图");
         var collection = list(p, "worldCollection");
         for (int i = 0; i < collection.length(); i++) {
             var obtained = collection.getJSONObject(i);
             if (realm == obtained.getInt("realm") && theme == obtained.getInt("theme")) throw denied("这一境阶的宗门丹方已收藏");
         }
-        var cost = CultivationRules.spend(p, realm, THEME_MAIN, THEME_STONES);
+        var cost = CultivationRules.spend(p, realm, THEME_HERB, THEME_BEAST, (long) THEME_FEE * CultivationRules.stoneRate(realm));
         final var item = new JSONObject().put("name", RECIPES[theme]).put("theme", theme).put("realm", realm);
         p.put("worldCollection", collection.put(item));
         return new JSONObject().put("item", item).put("cost", cost).put("message", "宗门丹坊已炼成" + RECIPES[theme]);
@@ -277,8 +296,29 @@ public class CultivationWorldService {
         return rows.getFirst();
     }
 
-    private JSONObject currentMonster(int realm, String target, long now) throws RepositoryException {
-        return monster(monsterRow(realm + ":" + target, false), realm, "elite".equals(target), now);
+    private JSONObject currentMonster(String actor, int realm, String target, long now) throws RepositoryException {
+        var row = monsterRow(realm + ":" + target, false);
+        var live = monster(row, realm, "elite".equals(target), now);
+        var hit = new JSONObject(row.getString("damageJson")).optJSONObject(actor);
+        return live.put("mode", hit == null ? JSONObject.NULL : mode(hit))
+                .put("countered", hit != null && countered(hit)).put("fed", hit != null && hit.optBoolean("fed"));
+    }
+
+    private JSONObject dailyView(String actor, long now) throws RepositoryException {
+        String date = rewardDate(now);
+        var rows = daily.select("SELECT `normal`,`elite`,`explore` FROM `" + daily.getName() + "` WHERE oId=?", date + ":" + actor);
+        var result = rows.isEmpty() ? new JSONObject().put("normal", 0).put("elite", 0).put("explore", 0) : rows.getFirst();
+        return result.put("date", date);
+    }
+
+    /** 在当前战斗事务内按账号和击杀日期记账。领取旧战利品不会再次占用额度。 */
+    private boolean reserve(String actor, Quota quota, long now) throws RepositoryException {
+        String id = rewardDate(now) + ":" + actor;
+        String table = "`" + daily.getName() + "`", column = "`" + quota.name() + "`";
+        ApiV3TransactionStatements.execute("INSERT INTO " + table + " (oId,`normal`,`elite`,`explore`) VALUES (?,0,0,0)"
+                + " ON DUPLICATE KEY UPDATE oId=oId", id);
+        return ApiV3TransactionStatements.execute("UPDATE " + table + " SET " + column + "=" + column + "+1"
+                + " WHERE oId=? AND " + column + "<?", id, quota.limit) == 1;
     }
 
     private void markPresence(String actor, int realm, int x, int y, long now) throws RepositoryException {
@@ -310,6 +350,20 @@ public class CultivationWorldService {
         JSONArray recent = list(p, "worldRecent");
         if (recent.length() >= 16) recent.remove(0);
         p.put("worldRecent", recent.put(new JSONObject(reward.toString()).put("realm", realm).put("at", now)));
+    }
+
+    private static JSONArray recentView(JSONObject p) {
+        var result = new JSONArray();
+        var old = list(p, "worldRecent");
+        for (int i = 0; i < old.length(); i++) {
+            var entry = old.getJSONObject(i);
+            boolean legacy = !entry.has("herb");
+            result.put(new JSONObject().put("event", entry.getString("event")).put("at", entry.getLong("at"))
+                    .put("realm", entry.getInt("realm")).put("stones", entry.getLong("stones")).put("catalysts", entry.getJSONArray("catalysts"))
+                    .put("legacyMain", legacy ? entry.getInt("main") : 0).put("herb", legacy ? 0 : entry.getInt("herb"))
+                    .put("beast", legacy ? 0 : entry.getInt("beast")).put("food", legacy ? 0 : entry.getInt("food")));
+        }
+        return result;
     }
 
     private static JSONArray list(JSONObject p, String key) {

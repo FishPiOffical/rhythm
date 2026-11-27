@@ -23,19 +23,26 @@
         "event": {"type": "string"},
         "realm": {"type": "integer", "minimum": 0, "maximum": 8},
         "at": {"type": "integer", "format": "int64"},
-        "main": {"type": "integer", "format": "int64"},
+        "main": {"type": "integer", "format": "int64", "description": "仅旧版已结算回执，记录当时单一主材。"},
         "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4},
-        "stones": {"type": "integer", "format": "int64"}
+        "stones": {"type": "integer", "format": "int64"},
+        "herb": {"type": "integer", "format": "int64"},
+        "beast": {"type": "integer", "format": "int64"},
+        "food": {"type": "integer", "format": "int64"},
+        "legacyMain": {"type": "integer", "format": "int64"}
       }
     },
     "CultivationCost": {
       "type": "object",
       "properties": {
         "realm": {"type": "integer", "minimum": 0, "maximum": 8},
-        "main": {"type": "integer", "format": "int64"},
+        "main": {"type": "integer", "format": "int64", "description": "仅旧版回执。新回执按灵植、兽材和所用旧主材记录实际扣除。"},
         "stones": {"type": "integer", "format": "int64"},
         "catalystGrade": {"type": "integer", "minimum": 0, "maximum": 3},
-        "catalystsUsed": {"type": "integer", "format": "int64"}
+        "catalystsUsed": {"type": "integer", "format": "int64"},
+        "herb": {"type": "integer", "format": "int64"},
+        "beast": {"type": "integer", "format": "int64"},
+        "legacyMain": {"type": "integer", "format": "int64"}
       }
     },
     "CultivationCatalog": {
@@ -54,7 +61,10 @@
               "daily": {"type": "integer", "format": "int64"},
               "stages": {"type": "integer", "format": "int64"},
               "base": {"type": "integer", "minimum": 0, "maximum": 100},
-              "entryName": {"type": "string"}
+              "entryName": {"type": "string"},
+              "herbName": {"type": "string"},
+              "beastName": {"type": "string"},
+              "stoneRate": {"type": "integer", "format": "int64", "description": "本境每小时保底灵石，也是炉费和收藏费用的计算基准。"}
             }
           },
           "minItems": 9,
@@ -74,8 +84,9 @@
               "unit": {"type": "string"},
               "effects": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
               "effectLabels": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
-              "main": {"type": "integer", "format": "int64"},
-              "stones": {"type": "integer", "format": "int64"}
+              "herb": {"type": "integer", "format": "int64"},
+              "beast": {"type": "integer", "format": "int64"},
+              "feeUnits": {"type": "integer", "format": "int64", "description": "实际炉费为出发境界 stoneRate 乘以此倍数。"}
             }
           },
           "minItems": 9,
@@ -110,7 +121,29 @@
                   "height": {"type": "integer", "format": "int64"},
                   "ordinaryName": {"type": "string"},
                   "eliteName": {"type": "string"},
-                  "source": {"type": "string"}
+                  "source": {"type": "string"},
+                  "ordinaryLoot": {
+                    "type": "object",
+                    "properties": {
+                      "herb": {"type": "integer", "format": "int64"},
+                      "beast": {"type": "integer", "format": "int64"},
+                      "stones": {"type": "integer", "format": "int64"},
+                      "food": {"type": "integer", "format": "int64"},
+                      "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4}
+                    },
+                    "description": "整队公共基础奖池。普通怪的随机兽粮和寻珍兽材另算。"
+                  },
+                  "eliteLoot": {
+                    "type": "object",
+                    "properties": {
+                      "herb": {"type": "integer", "format": "int64"},
+                      "beast": {"type": "integer", "format": "int64"},
+                      "stones": {"type": "integer", "format": "int64"},
+                      "food": {"type": "integer", "format": "int64"},
+                      "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4}
+                    },
+                    "description": "整队公共基础奖池，含保底兽粮；额外高品药引另掷。"
+                  }
                 }
               }
             },
@@ -122,11 +155,67 @@
                   "id": {"type": "integer", "format": "int64"},
                   "name": {"type": "string"},
                   "recipe": {"type": "string"},
-                  "costMain": {"type": "integer", "format": "int64"},
-                  "costStones": {"type": "integer", "format": "int64"}
+                  "costHerb": {"type": "integer", "format": "int64"},
+                  "costBeast": {"type": "integer", "format": "int64"},
+                  "feeUnits": {"type": "integer", "format": "int64"}
+                }
+              }
+            },
+            "limits": {
+              "type": "object",
+              "properties": {
+                "normal": {"type": "integer", "format": "int64"},
+                "elite": {"type": "integer", "format": "int64"},
+                "explore": {"type": "integer", "format": "int64"}
+              }
+            },
+            "normalFoodChance": {"type": "integer", "minimum": 0, "maximum": 100},
+            "eliteCatalystOdds": {
+              "type": "array",
+              "items": {"type": "integer", "minimum": 0, "maximum": 100},
+              "minItems": 4,
+              "maxItems": 4,
+              "description": "依次为无额外掉落、精制、珍稀、极品药引的百分比。"
+            },
+            "treasureBeast": {"type": "integer", "format": "int64"},
+            "exploration": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "event": {"type": "string"},
+                  "chance": {"type": "integer", "minimum": 0, "maximum": 100},
+                  "herb": {"type": "integer", "format": "int64"},
+                  "beast": {"type": "integer", "format": "int64"},
+                  "common": {"type": "integer", "format": "int64"},
+                  "stoneUnits": {"type": "integer", "format": "int64"},
+                  "food": {"type": "integer", "format": "int64"}
                 }
               }
             }
+          }
+        },
+        "rubbing": {
+          "type": "object",
+          "properties": {
+            "herb": {"type": "integer", "format": "int64"},
+            "beast": {"type": "integer", "format": "int64"},
+            "catalysts": {"type": "integer", "format": "int64"},
+            "plainFeeUnits": {"type": "integer", "format": "int64"},
+            "colorFeeUnits": {"type": "integer", "format": "int64"}
+          }
+        },
+        "hunt": {
+          "type": "object",
+          "properties": {
+            "herb": {"type": "integer", "format": "int64"},
+            "beast": {"type": "integer", "format": "int64"},
+            "common": {"type": "integer", "format": "int64"},
+            "veinHerb": {"type": "integer", "format": "int64"},
+            "veinCommon": {"type": "integer", "format": "int64"},
+            "treasureBeast": {"type": "integer", "format": "int64"},
+            "foodHours": {"type": "integer", "format": "int64"},
+            "veinChance": {"type": "integer", "minimum": 0, "maximum": 100}
           }
         }
       }
@@ -188,7 +277,13 @@
               "generation": {"type": "integer", "format": "int64"},
               "hp": {"type": "integer", "format": "int64"},
               "maxHp": {"type": "integer", "format": "int64"},
-              "respawnAt": {"type": "integer", "format": "int64"}
+              "respawnAt": {"type": "integer", "format": "int64"},
+              "mode": {
+                "anyOf": [{"type": "string", "enum": ["reward", "assist"]}, {"type": "null"}],
+                "description": "本人在本世代首次有效出手时锁定的选择；尚未出手时为 null。"
+              },
+              "countered": {"type": "boolean", "description": "本人本场已经遭遇首次反击。"},
+              "fed": {"type": "boolean", "description": "本人本场已经消耗过一份兽粮。"}
             }
           }
         },
@@ -201,7 +296,17 @@
           "properties": {"pet": {"type": "boolean"}, "garage": {"type": "boolean"}, "partners": {"type": "boolean"}}
         },
         "nextAttackAt": {"type": "integer", "format": "int64"},
-        "nextExploreAt": {"type": "integer", "format": "int64"}
+        "nextExploreAt": {"type": "integer", "format": "int64"},
+        "daily": {
+          "type": "object",
+          "properties": {
+            "date": {"type": "string", "format": "date"},
+            "normal": {"type": "integer", "format": "int64"},
+            "elite": {"type": "integer", "format": "int64"},
+            "explore": {"type": "integer", "format": "int64"}
+          },
+          "description": "北京时间指定日已使用的次数，所有地图合计；上限见目录 world.limits。"
+        }
       }
     },
     "CultivationReceipt": {
@@ -264,9 +369,15 @@
             "damage": {"type": "integer", "format": "int64"},
             "healed": {"type": "integer", "format": "int64"},
             "grade": {"type": "integer", "format": "int64"},
-            "hp": {"type": "integer", "format": "int64"}
+            "hp": {"type": "integer", "format": "int64"},
+            "foodUsed": {"type": "boolean"},
+            "blocked": {"type": "integer", "format": "int64", "description": "兽粮对本次反击实际减免的伤害。"}
           }
-        }
+        },
+        "ink": {"type": "string", "enum": ["plain", "color"]},
+        "herb": {"type": "integer", "format": "int64"},
+        "beast": {"type": "integer", "format": "int64"},
+        "food": {"type": "integer", "format": "int64"}
       },
       "required": ["at", "action", "message"]
     },
@@ -309,8 +420,10 @@
             "type": "object",
             "properties": {
               "realm": {"type": "integer", "minimum": 0, "maximum": 8},
-              "main": {"type": "integer", "format": "int64"},
-              "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4}
+              "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4},
+              "herb": {"type": "integer", "format": "int64"},
+              "beast": {"type": "integer", "format": "int64"},
+              "legacyMain": {"type": "integer", "format": "int64", "description": "同阶旧主材余额，每份可抵扣缺少的一份灵植或兽材。"}
             }
           }
         },
@@ -360,6 +473,20 @@
               "result": {"$ref": "#/components/schemas/CultivationReceipt"}
             }
           }
+        },
+        "food": {"type": "integer", "format": "int64", "description": "本人九图共用的灵宠兽粮。"},
+        "rubbings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "plain": {"type": "integer", "format": "int64"},
+              "color": {"type": "integer", "format": "int64"}
+            }
+          },
+          "minItems": 9,
+          "maxItems": 9
         }
       }
     },
@@ -4397,7 +4524,7 @@
             "required": ["grade"]
           },
           {
-            "description": "breakthrough：不使用护劫丹。空对象也用于 explore、guild-leave、guild-craft，后三者不接受 realm。",
+            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。explore、guild-leave 只接受空对象。",
             "type": "object",
             "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}},
             "additionalProperties": false
@@ -4443,12 +4570,14 @@
             "required": ["region", "x", "y"]
           },
           {
-            "description": "attack：攻击所在的魔兽世代。",
+            "description": "attack：mode 仅首次有效出手时选择，同一世代沿用。feed 表示允许在本场首次反击时消耗兽粮。",
             "type": "object",
             "properties": {
               "region": {"type": "integer", "minimum": 0, "maximum": 8},
               "target": {"type": "string", "enum": ["normal", "elite"]},
-              "generation": {"type": "integer", "format": "int64"}
+              "generation": {"type": "integer", "format": "int64"},
+              "mode": {"type": "string", "enum": ["reward", "assist"]},
+              "feed": {"type": "boolean"}
             },
             "additionalProperties": false,
             "required": ["region", "target", "generation"]
@@ -4466,6 +4595,16 @@
             "properties": {"guildId": {"type": "string"}},
             "additionalProperties": false,
             "required": ["guildId"]
+          },
+          {
+            "description": "rubbing：将已解锁地图的同阶材料制成一张素墨或彩墨拓印。",
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "ink": {"type": "string", "enum": ["plain", "color"]}
+            },
+            "additionalProperties": false,
+            "required": ["realm", "ink"]
           }
         ]
       },

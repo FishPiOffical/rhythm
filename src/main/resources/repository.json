@@ -65,6 +65,16 @@
       ]
     },
     {
+      "name": "cultivation_daily",
+      "description": "按账号与北京时间日期共享的地图奖励额度",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 30 },
+        { "name": "normal", "type": "int" },
+        { "name": "elite", "type": "int" },
+        { "name": "explore", "type": "int" }
+      ]
+    },
+    {
       "name": "cultivation_reward",
       "description": "按有效伤害结算的待领取材料",
       "keys": [

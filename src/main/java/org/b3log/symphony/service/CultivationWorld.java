@@ -22,10 +22,14 @@ import org.b3log.symphony.util.ApiV3Exception;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 import java.util.random.RandomGenerator;
 
 /** 地图、魔兽世代和共享奖池规则；调用方负责当前战斗的行锁和发奖事务。 */
@@ -37,7 +41,52 @@ final class CultivationWorld {
     static final String[] ELITE = {"碧鬃狼王","云顶金猿","焰冠鸾鸟","碧水蛟","流光麟","太虚蜃龙","星渊鲸","九霄雷鹏","天门雷麒"};
     static final String[] THEMES = {"百草堂","听涛阁","观星台"};
     static final String[] RECIPES = {"青叶留香丹","沧浪凝珠丹","星纹夜明丹"};
-    static final int THEME_STONES = 120, THEME_MAIN = 6;
+    static final int THEME_HERB = 48, THEME_BEAST = 24, THEME_FEE = 24;
+    static final int NORMAL_FOOD_CHANCE = 20, TREASURE_BEAST = CultivationRules.TREASURE_BEAST;
+    static final int[] ELITE_ODDS = {55, 33, 10, 2};
+    private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
+
+    enum Quota {
+        normal(6), elite(2), explore(3);
+        final int limit;
+        Quota(int limit) { this.limit = limit; }
+    }
+
+    static String rewardDate(long now) {
+        return Instant.ofEpochMilli(now).atZone(BEIJING).toLocalDate().toString();
+    }
+
+    enum Exploration {
+        HERBS("遇见灵草药脉", 45, 8, 0, 1, 0, 0),
+        ORE("发现灵石矿脉", 35, 2, 0, 0, 2, 0),
+        HEALER("帮助山间药师", 20, 4, 2, 1, 1, 1);
+
+        final String event;
+        final int chance, herb, beast, common, stoneUnits, food;
+
+        Exploration(String event, int chance, int herb, int beast, int common, int stoneUnits, int food) {
+            this.event = event;
+            this.chance = chance;
+            this.herb = herb;
+            this.beast = beast;
+            this.common = common;
+            this.stoneUnits = stoneUnits;
+            this.food = food;
+        }
+
+        static Exploration forRoll(int roll) {
+            for (var encounter : values()) {
+                if (roll < encounter.chance) return encounter;
+                roll -= encounter.chance;
+            }
+            throw new IllegalArgumentException("探索抽签超出范围");
+        }
+
+        JSONObject catalog() {
+            return new JSONObject().put("event", event).put("chance", chance).put("herb", herb).put("beast", beast)
+                    .put("common", common).put("stoneUnits", stoneUnits).put("food", food);
+        }
+    }
 
     private CultivationWorld() { }
 
@@ -50,13 +99,20 @@ final class CultivationWorld {
         for (int id = 0; id < NORMAL.length; id++) {
             regions.put(new JSONObject().put("id", id).put("name", regionName(id))
                     .put("width", SIZE).put("height", SIZE).put("ordinaryName", NORMAL[id]).put("eliteName", ELITE[id])
-                    .put("source", "普通魔兽和药脉产同阶主材、普通药引，区域精英还有机会掉落精制、珍稀或极品药引"));
+                    .put("ordinaryLoot", basePool(id, false).json()).put("eliteLoot", basePool(id, true).json())
+                    .put("source", "普通魔兽掉本图兽材，区域精英另产灵植、兽粮并有机会掉落高品药引。"));
         }
         for (int id = 0; id < THEMES.length; id++) {
             themes.put(new JSONObject().put("id", id).put("name", THEMES[id]).put("recipe", RECIPES[id])
-                    .put("costStones", THEME_STONES).put("costMain", THEME_MAIN));
+                    .put("costHerb", THEME_HERB).put("costBeast", THEME_BEAST).put("feeUnits", THEME_FEE));
         }
-        return new JSONObject().put("regions", regions).put("themes", themes);
+        final var exploration = new JSONArray();
+        for (var event : Exploration.values()) exploration.put(event.catalog());
+        final var limits = new JSONObject();
+        for (var quota : Quota.values()) limits.put(quota.name(), quota.limit);
+        return new JSONObject().put("regions", regions).put("themes", themes).put("limits", limits)
+                .put("normalFoodChance", NORMAL_FOOD_CHANCE).put("eliteCatalystOdds", new JSONArray(ELITE_ODDS))
+                .put("treasureBeast", TREASURE_BEAST).put("exploration", exploration);
     }
 
     static int maxHp(final int region, final boolean elite) {
@@ -72,72 +128,108 @@ final class CultivationWorld {
                 .put("hp", respawn ? full : row.getInt("hp")).put("maxHp", full).put("respawnAt", respawn ? 0 : row.getLong("respawnAt"));
     }
 
-    static void contribute(JSONObject contributions, String actor, int effectiveDamage, int luck) {
-        final JSONObject prior = contributions.optJSONObject(actor);
-        int previousDamage = prior == null ? 0 : prior.getInt("damage");
-        int previousLuck = prior == null ? 0 : prior.getInt("luckWeight");
-        contributions.put(actor, new JSONObject().put("damage", previousDamage + effectiveDamage)
-                .put("luckWeight", previousLuck + effectiveDamage * luck));
+    /** 旧战斗已出手者按领奖模式保留；存量未结束的攻击均已遭过反击。 */
+    static String mode(JSONObject hit) { return hit.optString("mode", "reward"); }
+    static boolean countered(JSONObject hit) { return hit.optBoolean("countered", hit.optInt("damage") > 0); }
+
+    static JSONObject contribute(JSONObject contributions, String actor, int damage, int luck, String requestedMode) {
+        JSONObject hit = contributions.optJSONObject(actor);
+        if (hit == null) {
+            hit = new JSONObject().put("mode", requestedMode == null ? "reward" : requestedMode).put("countered", false);
+            contributions.put(actor, hit);
+        } else if (requestedMode != null && !requestedMode.equals(mode(hit))) {
+            throw denied("首次出手后，本场的领奖或助战选择已锁定");
+        }
+        return hit.put("damage", hit.optInt("damage") + damage).put("luckWeight", hit.optInt("luckWeight") + damage * luck);
+    }
+
+    /** 本代首次反击时结算兽粮；回春丹随后按已经减伤的气血判定。 */
+    static JSONObject counterattack(JSONObject player, JSONObject hit, int backlash, boolean pet, boolean feed) {
+        boolean usedFood = !countered(hit) && pet && feed && player.getLong("food") > 0;
+        int blocked = 0;
+        if (usedFood) {
+            player.put("food", player.getLong("food") - 1);
+            hit.put("fed", true);
+            blocked = backlash / 4;
+        }
+        hit.put("countered", true);
+        return CultivationRules.takeDamage(player, backlash - blocked).put("foodUsed", usedFood).put("blocked", blocked);
     }
 
     record Contributor(String actor, int damage, int luckWeight) { }
-    record Share(String actor, int main, int[] catalysts, int stones) {
+    record Loot(int herb, int beast, int[] catalysts, int stones, int food) {
         JSONObject json() {
-            return new JSONObject().put("main", main).put("catalysts", new JSONArray(catalysts)).put("stones", stones);
+            return new JSONObject().put("herb", herb).put("beast", beast).put("catalysts", new JSONArray(catalysts))
+                    .put("stones", stones).put("food", food);
         }
     }
+    record Share(String actor, Loot loot) { }
 
-    /** 最大余数法分光整个公池；同余数时按账号稳定排序。 */
-    static int[] split(List<Contributor> members, int pool) {
-        int total = members.stream().mapToInt(Contributor::damage).sum();
-        int[] counts = new int[members.size()];
-        int[] remainder = new int[members.size()];
-        List<Integer> order = new ArrayList<>();
+    static Loot basePool(int realm, boolean elite) {
+        return new Loot(elite ? 4 : 0, elite ? 12 : 4, new int[]{elite ? 3 : 1, 0, 0, 0},
+                (elite ? 3 : 1) * CultivationRules.stoneRate(realm), elite ? 1 : 0);
+    }
+
+    /** 先按伤害取整，再分尾数。同余数按战斗、物品和账号共同生成的稳定顺序分配。 */
+    static int[] split(List<Contributor> members, int pool, String draw) {
+        final int total = members.stream().mapToInt(Contributor::damage).sum();
+        final int[] counts = new int[members.size()], remainder = new int[members.size()];
+        final UUID[] tie = new UUID[members.size()];
+        final List<Integer> order = new ArrayList<>();
         for (int i = 0; i < members.size(); i++) {
-            int scaled = members.get(i).damage * pool;
+            Contributor member = members.get(i);
+            int scaled = Math.multiplyExact(member.damage, pool);
             counts[i] = scaled / total;
             remainder[i] = scaled % total;
+            tie[i] = UUID.nameUUIDFromBytes((draw + ":" + member.actor).getBytes(StandardCharsets.UTF_8));
             order.add(i);
         }
-        order.sort(Comparator.<Integer>comparingInt(i -> remainder[i]).reversed().thenComparing(i -> members.get(i).actor));
+        order.sort(Comparator.<Integer>comparingInt(i -> remainder[i]).reversed().thenComparing(i -> tie[i])
+                .thenComparing(i -> members.get(i).actor));
         int leftover = pool - Arrays.stream(counts).sum();
         for (int i = 0; i < leftover; i++) counts[order.get(i)]++;
         return counts;
     }
 
-    /** 精英稀有药引从独立公共掉落池按有效伤害抽一次，不接受寻珍加成。 */
-    static List<Share> distribute(JSONObject contributions, int realm, boolean elite, RandomGenerator random) {
+    /** 普通寻珍的抽签区间含无奖部分，所有人合计最多一包。精英药引和兽粮各抽一人。 */
+    private static int recipient(List<Contributor> members, int total, boolean treasure, RandomGenerator random) {
+        int ticket = random.nextInt(treasure ? total * 100 : total);
+        for (int i = 0; i < members.size(); i++) {
+            Contributor member = members.get(i);
+            ticket -= treasure ? member.luckWeight : member.damage;
+            if (ticket < 0) return i;
+        }
+        return -1;
+    }
+
+    private static int eliteGrade(int roll) {
+        for (int grade = 0; grade < ELITE_ODDS.length; grade++) {
+            if (roll < ELITE_ODDS[grade]) return grade;
+            roll -= ELITE_ODDS[grade];
+        }
+        throw new IllegalArgumentException("精英药引抽签超出范围");
+    }
+
+    static List<Share> distribute(JSONObject contributions, int realm, boolean elite, String fightId, RandomGenerator random) {
         List<Contributor> members = contributions.keySet().stream().sorted().map(actor -> {
             var row = contributions.getJSONObject(actor);
             return new Contributor(actor, row.getInt("damage"), row.getInt("luckWeight"));
         }).toList();
         if (members.isEmpty()) throw new IllegalStateException("无有效伤害");
-        int[] main = split(members, elite ? 16 : 5);
-        int[] ordinary = split(members, elite ? 8 : 2);
-        int[] stones = split(members, (elite ? 200 : 60) * (realm + 1));
-        int specialGrade = 0;
-        if (elite) {
-            int roll = random.nextInt(100);
-            specialGrade = roll < 2 ? 3 : roll < 12 ? 2 : roll < 45 ? 1 : 0;
-        }
-        int winningIndex = -1;
-        if (specialGrade > 0) {
-            int ticket = random.nextInt(members.stream().mapToInt(Contributor::damage).sum());
-            for (int i = 0; i < members.size(); i++) {
-                ticket -= members.get(i).damage;
-                if (ticket < 0) { winningIndex = i; break; }
-            }
-        }
+        final var pool = basePool(realm, elite);
+        final int total = members.stream().mapToInt(Contributor::damage).sum();
+        int[] herb = split(members, pool.herb, fightId + ":herb"), beast = split(members, pool.beast, fightId + ":beast");
+        int[] common = split(members, pool.catalysts[0], fightId + ":common"), stones = split(members, pool.stones, fightId + ":stones");
+        int grade = elite ? eliteGrade(random.nextInt(100)) : 0;
+        int rareOwner = grade > 0 ? recipient(members, total, false, random) : -1;
+        int foodOwner = elite || random.nextInt(100) < NORMAL_FOOD_CHANCE ? recipient(members, total, false, random) : -1;
+        int treasureOwner = elite ? -1 : recipient(members, total, true, random);
         final List<Share> shares = new ArrayList<>();
         for (int i = 0; i < members.size(); i++) {
-            Contributor member = members.get(i);
-            int[] catalysts = {ordinary[i], 0, 0, 0};
-            if (!elite && member.luckWeight > 0) {
-                // 普通材料结算只有一次个人追抽，按其有效攻击期间的药效加权。
-                if (random.nextInt(member.damage * 100) < member.luckWeight) catalysts[0]++;
-            }
-            if (i == winningIndex) catalysts[specialGrade]++;
-            shares.add(new Share(member.actor, main[i], catalysts, stones[i]));
+            int[] catalysts = {common[i], 0, 0, 0};
+            if (i == rareOwner) catalysts[grade]++;
+            shares.add(new Share(members.get(i).actor, new Loot(herb[i], beast[i] + (i == treasureOwner ? TREASURE_BEAST : 0),
+                    catalysts, stones[i], i == foodOwner ? 1 : 0)));
         }
         return shares;
     }

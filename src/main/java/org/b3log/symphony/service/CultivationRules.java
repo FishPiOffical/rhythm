@@ -33,6 +33,14 @@ public final class CultivationRules {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String[] REALMS = {"炼气", "筑基", "结丹", "元婴", "化神", "炼虚", "合体", "大乘", "渡劫"};
     private static final String[] MAPS = {"青竹谷", "云栖山", "赤霞岭", "碧落泽", "流光原", "太虚境", "星罗海", "九霄台", "天门墟"};
+    private static final String[] HERBS = {"青节竹髓", "卧云芝", "丹霞花", "碧潭莲", "逐日葵", "空明藤", "星砂藻", "霜雷芝", "天门金穗"};
+    private static final String[] BEASTS = {"青狼牙", "云纹灵骨", "赤焰翎", "碧水鳞", "流光兽血", "蜃雾晶", "潮音珠", "引雷翎", "镇阙灵核"};
+    private static final int[] STONE_RATES = {100, 200, 400, 700, 1200, 2000, 3200, 4800, 7200};
+    private static final int RUB_HERB = 48, RUB_BEAST = 24, RUB_CATALYSTS = 12;
+    private static final int PLAIN_FEE = 12, COLOR_FEE = 30;
+    static final int TREASURE_BEAST = 3;
+    private static final int HOURLY_HERB = 4, HOURLY_BEAST = 2, HOURLY_COMMON = 1, FOOD_HOURS = 8;
+    private static final int VEIN_CHANCE = 12, VEIN_HERB = 2, VEIN_COMMON = 1;
     private static final String[] ENTRIES = {"筑基丹", "结金丹", "凝婴丹", "化神丹", "炼虚丹", "合体丹", "大乘丹", "渡劫丹", "飞升丹"};
     private static final long[] THRESHOLDS = {100_000, 1_600_000, 13_200_000, 96_000_000, 480_000_000, 2_070_000_000L,
             7_750_000_000L, 27_750_000_000L, 112_500_000_000L};
@@ -45,23 +53,24 @@ public final class CultivationRules {
 
     // Percentages with fractional values are stored as basis points for exact integer accounting.
     private enum Pill {
-        qi("聚气丹", "本境门槛的百分比", 2, 4, "立即增加修为，与聚灵丹和破障丹的额外修为共用本境 3% 额度。", 25,50,75,100),
-        spirit("聚灵丹", "修炼速度加成百分比", 3, 6, "加速八个有效巡猎小时。暂停巡猎时保留剩余药效。", 10,20,30,40),
-        barrier("破障丹", "升层后额外增加本境修为的百分比", 8, 12, "直达下一小层起点，每境一次。额外修为受本境额度限制。", 0,10,25,50),
-        entry("引境丹", "成功率加成（百分点）", 5, 8, "大圆满后开关，品质加成保留至本关通过。", 0,2,4,6),
-        guard("护劫丹", "成功率加成（百分点）", 3, 6, "渡劫时选择，每次最多一枚。", 5,10,15,20),
-        violet("紫霄护劫丹", "成功率加成（百分点）", 12, 20, "强化护劫丹，每次渡劫只可选择一种护劫丹。", 15,20,25,30),
-        recovery("归元丹", "剩余调息时间缩短百分比", 3, 6, "按服药时的剩余时长计算，每次失败限一枚。", 25,50,65,75),
-        heal("回春丹", "最大气血恢复百分比", 2, 4, "每场战斗可手动或自动服用一次。", 20,30,40,50),
-        treasure("寻珍丹", "额外抽取率百分比", 5, 8, "四个有效巡猎小时内，普通魔兽材料可额外抽取一次。", 10,20,30,40);
+        qi("聚气丹", "本境门槛的百分比", 6, 2, 2, "立即增加修为，与聚灵丹和破障丹的额外修为共用本境 3% 额度。", 25,50,75,100),
+        spirit("聚灵丹", "修炼速度加成百分比", 12, 4, 5, "加速八个有效巡猎小时。暂停巡猎时保留剩余药效。", 10,20,30,40),
+        barrier("破障丹", "升层后额外增加本境修为的百分比", 24, 12, 12, "直达下一小层起点，每境一次。额外修为受本境额度限制。", 0,10,25,50),
+        entry("引境丹", "成功率加成（百分点）", 16, 8, 8, "大圆满后开关，品质加成保留至本关通过。", 0,2,4,6),
+        guard("护劫丹", "成功率加成（百分点）", 8, 8, 5, "渡劫时选择，每次最多一枚。", 5,10,15,20),
+        violet("紫霄护劫丹", "成功率加成（百分点）", 20, 18, 12, "强化护劫丹，每次渡劫只可选择一种护劫丹。", 15,20,25,30),
+        recovery("归元丹", "剩余调息时间缩短百分比", 12, 6, 6, "按服药时的剩余时长计算，每次失败限一枚。", 25,50,65,75),
+        heal("回春丹", "最大气血恢复百分比", 4, 2, 2, "每场战斗可手动或自动服用一次。", 20,30,40,50),
+        treasure("寻珍丹", "额外抽取率百分比", 4, 0, 2, "四个有效巡猎小时内，普通魔兽材料结算有机会额外获得三份本图兽材。", 10,20,30,40);
         final String label, unit, description;
-        final int main, stones;
+        final int herb, beast, feeUnits;
         final int[] effects;
-        Pill(String label, String unit, int main, int stones, String description, int... effects) {
+        Pill(String label, String unit, int herb, int beast, int feeUnits, String description, int... effects) {
             this.label = label;
             this.unit = unit;
-            this.main = main;
-            this.stones = stones;
+            this.herb = herb;
+            this.beast = beast;
+            this.feeUnits = feeUnits;
             this.description = description;
             this.effects = effects;
         }
@@ -71,38 +80,69 @@ public final class CultivationRules {
 
     public static String mapName(int realm) { return MAPS[realm]; }
 
+    public static int stoneRate(int realm) { return STONE_RATES[realm]; }
+
     public static JSONObject catalog() {
         final JSONArray realms = new JSONArray();
         for (int i = 0; i < REALMS.length; i++) {
             realms.put(new JSONObject().put("id", i).put("name", REALMS[i]).put("map", mapName(i))
                     .put("threshold", THRESHOLDS[i]).put("daily", DAILY[i]).put("stages", stages(i))
                     .put("base", BASE[i]).put("entryName", ENTRIES[i])
-                    .put("source", mapName(i) + "的普通魔兽和药脉可得主材与普通药引，区域精英可得高品质药引。"));
+                    .put("herbName", HERBS[i]).put("beastName", BEASTS[i]).put("stoneRate", stoneRate(i))
+                    .put("source", mapName(i) + "可得" + HERBS[i] + "和" + BEASTS[i] + "，区域精英有机会掉落高品药引。"));
         }
         final JSONArray pills = new JSONArray();
         for (Pill pill : Pill.values()) {
             final JSONArray effects = new JSONArray(), labels = new JSONArray();
             for (int grade = 0; grade < 4; grade++) labels.put(effectLabel(pill, grade));
             for (int effect : pill.effects) effects.put(pill == Pill.qi || pill == Pill.barrier ? effect / 100.0 : effect);
-            pills.put(new JSONObject().put("id", pill.name()).put("name", pill.label).put("main", pill.main)
-                    .put("stones", pill.stones).put("unit", pill.unit).put("effects", effects).put("effectLabels", labels).put("description", pill.description));
+            pills.put(new JSONObject().put("id", pill.name()).put("name", pill.label).put("herb", pill.herb)
+                    .put("beast", pill.beast).put("feeUnits", pill.feeUnits).put("unit", pill.unit).put("effects", effects).put("effectLabels", labels).put("description", pill.description));
         }
         return new JSONObject().put("realms", realms).put("grades", GRADES).put("pills", pills)
                 .put("catalysts", List.of("普通药引", "精制药引", "珍稀药引", "极品药引"))
+                .put("rubbing", new JSONObject().put("herb", RUB_HERB).put("beast", RUB_BEAST).put("catalysts", RUB_CATALYSTS)
+                        .put("plainFeeUnits", PLAIN_FEE).put("colorFeeUnits", COLOR_FEE))
+                .put("hunt", new JSONObject().put("herb", HOURLY_HERB).put("beast", HOURLY_BEAST).put("common", HOURLY_COMMON)
+                        .put("veinChance", VEIN_CHANCE).put("veinHerb", VEIN_HERB).put("veinCommon", VEIN_COMMON)
+                        .put("treasureBeast", TREASURE_BEAST).put("foodHours", FOOD_HOURS))
                 .put("odds", new JSONArray(ODDS)).put("synthesisRatio", 4).put("offlineHours", 24);
     }
 
     public static JSONObject initial(long now) {
         final JSONArray materials = new JSONArray();
         for (int r = 0; r < REALMS.length; r++) {
-            materials.put(new JSONObject().put("realm", r).put("main", r == 0 ? 12 : 0)
+            materials.put(new JSONObject().put("realm", r).put("herb", r == 0 ? 12 : 0)
+                    .put("beast", r == 0 ? 6 : 0).put("legacyMain", 0)
                     .put("catalysts", new JSONArray(new int[]{r == 0 ? 4 : 0,0,0,0})));
         }
-        return new JSONObject().put("realm", 0).put("xp", 0).put("bonusUsed", 0).put("stones", 32)
+        return new JSONObject().put("realm", 0).put("xp", 0).put("bonusUsed", 0).put("stones", 600)
+                .put("food", 0).put("rubbings", emptyRubbings())
                 .put("hp", 1000).put("maxHp", 1000).put("ascended", false).put("hunting", false)
                 .put("lastAt", now).put("stacks", new JSONObject()).put("materials", materials)
                 .put("entryGrade", -1).put("autoGrade", 0).put("autoThreshold", 0)
                 .put("lootSeed", RANDOM.nextLong());
+    }
+
+    private static JSONArray emptyRubbings() {
+        final JSONArray rubbings = new JSONArray();
+        for (int r = 0; r < REALMS.length; r++) {
+            rubbings.put(new JSONObject().put("realm", r).put("plain", 0).put("color", 0));
+        }
+        return rubbings;
+    }
+
+    /** Called under the same account lock as settlement. Old main remains a one-for-one, tier-bound substitute. */
+    static void migrateEconomy(JSONObject p) {
+        for (Object row : p.getJSONArray("materials")) {
+            final JSONObject m = (JSONObject) row;
+            if (m.has("main")) {
+                m.put("legacyMain", m.getLong("main")).put("herb", 0).put("beast", 0);
+                m.remove("main");
+            }
+        }
+        if (!p.has("food")) p.put("food", 0);
+        if (!p.has("rubbings")) p.put("rubbings", emptyRubbings());
     }
 
     private static int stages(int r) { return r == 0 ? 9 : 12; }
@@ -131,23 +171,40 @@ public final class CultivationRules {
 
     private static JSONObject material(JSONObject p, int realm) { return p.getJSONArray("materials").getJSONObject(realm); }
 
-    public static JSONObject spend(JSONObject p, int realm, int main, long stones) {
+    public static JSONObject spend(JSONObject p, int realm, int herb, int beast, long stones) {
+        require(herb >= 0 && beast >= 0 && stones >= 0, "消耗无效");
         final JSONObject m = material(p, realm);
-        require(main >= 0 && stones >= 0 && m.getLong("main") >= main && p.getLong("stones") >= stones, "同阶主材或灵石不足");
-        m.put("main", m.getLong("main") - main);
+        final long usedHerb = Math.min(m.getLong("herb"), herb), usedBeast = Math.min(m.getLong("beast"), beast);
+        final long legacy = (herb - usedHerb) + (beast - usedBeast);
+        require(legacy <= m.getLong("legacyMain"), "同阶灵植或兽材不足");
+        require(stones <= p.getLong("stones"), "灵石不足");
+        m.put("herb", m.getLong("herb") - usedHerb).put("beast", m.getLong("beast") - usedBeast)
+                .put("legacyMain", m.getLong("legacyMain") - legacy);
         p.put("stones", p.getLong("stones") - stones);
-        return new JSONObject().put("realm",realm).put("main",main).put("stones",stones);
+        return new JSONObject().put("realm", realm).put("herb", usedHerb).put("beast", usedBeast)
+                .put("legacyMain", legacy).put("stones", stones);
     }
 
-    public static JSONObject award(JSONObject p, int realm, int main, int[] catalysts, long stones) {
-        require(main >= 0 && stones >= 0 && catalysts.length == 4, "奖励无效");
+    public static JSONObject award(JSONObject p, int realm, int herb, int beast, int[] catalysts, long stones, int food) {
+        require(herb >= 0 && beast >= 0 && food >= 0 && stones >= 0 && catalysts.length == 4, "奖励无效");
         final JSONObject m = material(p, realm);
         final JSONArray c = m.getJSONArray("catalysts");
         for (int n : catalysts) require(n >= 0, "药引奖励无效");
-        m.put("main", Math.addExact(m.getLong("main"), main));
-        p.put("stones", Math.addExact(p.getLong("stones"), stones));
+        m.put("herb", Math.addExact(m.getLong("herb"), herb)).put("beast", Math.addExact(m.getLong("beast"), beast));
+        p.put("stones", Math.addExact(p.getLong("stones"), stones)).put("food", Math.addExact(p.getLong("food"), food));
         for (int n = 0; n < 4; n++) c.put(n, Math.addExact(c.getLong(n), catalysts[n]));
-        return new JSONObject().put("realm", realm).put("main", main).put("catalysts", new JSONArray(catalysts)).put("stones", stones);
+        return new JSONObject().put("realm", realm).put("herb", herb).put("beast", beast)
+                .put("catalysts", new JSONArray(catalysts)).put("stones", stones).put("food", food);
+    }
+
+    /** Historical, as-yet unclaimed world loot keeps the original number and tier of fungible main materials. */
+    public static JSONObject awardLegacy(JSONObject p, int realm, int main, int[] catalysts, long stones) {
+        require(main >= 0, "奖励无效");
+        final JSONObject m = material(p, realm);
+        final long next = Math.addExact(m.getLong("legacyMain"), main);
+        final JSONObject result = award(p, realm, 0, 0, catalysts, stones, 0);
+        m.put("legacyMain", next);
+        return result.put("legacyMain", main);
     }
 
     private static String key(int r, Pill pill, int grade) { return r + "/" + pill.name() + "/" + grade; }
@@ -218,24 +275,27 @@ public final class CultivationRules {
                 .put("bonusRemainder", (rate * activeSpirit * percent + p.optLong("bonusRemainder")) % (100 * DAY));
         final long remainder = p.optLong("lootMs");
         final int drops = (int)((remainder + elapsed) / HOUR);
-        int main = 0, catalyst = 0, vein = 0, extraDraws = 0;
+        int vein = 0, extraDraws = 0;
         long ordinal = p.optLong("lootIndex");
         for (int i = 0; i < drops; i++) {
             // Separate seed per encounter so a previous buff cannot shift later encounter outcomes.
             final SplittableRandom rng = new SplittableRandom(p.getLong("lootSeed") + ++ordinal);
-            main += 2 + rng.nextInt(2);
-            catalyst++;
-            if (rng.nextInt(100) < 12) { vein++; main += 2; catalyst += 2; }
+            if (rng.nextInt(100) < VEIN_CHANCE) vein++;
             if ((i + 1L) * HOUR - remainder <= activeTreasure && rng.nextInt(100) < treasureChance(p)) {
-                main += 2 + rng.nextInt(2);
                 extraDraws++;
             }
         }
+        // Count completed effective hours; the existing loot clock owns the fractional hour across pauses and promotions.
+        final int foodHours = p.optInt("foodProgressHours") + drops;
+        final int food = foodHours / FOOD_HOURS;
+        p.put("foodProgressHours", foodHours % FOOD_HOURS);
         p.put("spiritMs", p.optLong("spiritMs") - activeSpirit).put("treasureMs", p.optLong("treasureMs") - activeTreasure)
                 .put("lootMs", (remainder + elapsed) % HOUR).put("lootIndex", ordinal);
         return result.put("elapsedMs", elapsed).put("naturalXp", earned).put("bonusXp", extra)
                 .put("encounters", drops).put("herbVeins", vein).put("extraDraws", extraDraws)
-                .put("rewards", award(p, r, main, new int[]{catalyst,0,0,0}, drops * 6L));
+                .put("rewards", award(p, r, drops * HOURLY_HERB + VEIN_HERB * vein,
+                        drops * HOURLY_BEAST + TREASURE_BEAST * extraDraws,
+                        new int[]{drops * HOURLY_COMMON + vein * VEIN_COMMON,0,0,0}, (long)drops * stoneRate(r), food));
     }
 
     private static int chance(JSONObject p, int guardBonus) {
@@ -287,6 +347,7 @@ public final class CultivationRules {
                 .put("bonusUsed", p.getLong("bonusUsed")).put("bonusLimit", THRESHOLDS[r] * 3 / 100)
                 .put("stones", p.getLong("stones")).put("hp", p.getInt("hp")).put("maxHp", p.getInt("maxHp"))
                 .put("hunting", p.getBoolean("hunting")).put("inventory", inventory).put("materials", p.getJSONArray("materials"))
+                .put("food", p.getLong("food")).put("rubbings", p.getJSONArray("rubbings"))
                 .put("trial", trial(p)).put("previews", previews)
                 .put("buffs", new JSONObject().put("spiritMs", p.optLong("spiritMs")).put("treasureMs", p.optLong("treasureMs"))
                         .put("spiritPct", p.optLong("spiritMs") == 0 ? 0 : p.optInt("spiritPct")).put("treasurePct", p.optLong("treasureMs") == 0 ? 0 : p.getInt("treasurePct")))
@@ -398,7 +459,7 @@ public final class CultivationRules {
             case treasure -> {
                 unit = "%";
                 if (p.optLong("treasureMs") > 0) reason = "已有寻珍丹生效";
-                detail = "四个巡猎小时内，普通材料每次有 " + effect + "% 概率多抽一次";
+                detail = "四个巡猎小时内，普通魔兽材料结算有 " + effect + "% 概率额外获得三份本图兽材";
             }
             default -> throw new IllegalStateException();
         }
@@ -428,9 +489,10 @@ public final class CultivationRules {
 
     static JSONObject command(JSONObject p, String action, JSONObject input, long now, RandomGenerator rng) {
         final int r = p.getInt("realm");
-        if (input.has("realm")) require(integer(input, "realm", 0, 8) == r, "适用境界已变化，请重新查看");
+        if (input.has("realm") && !"rubbing".equals(action)) require(integer(input, "realm", 0, 8) == r, "适用境界已变化，请重新查看");
         final JSONObject receipt = switch (action) {
             case "refine" -> refine(p, pill(input, "pill"), integer(input, "grade", 0, 3), rng);
+            case "rubbing" -> rubbing(p, integer(input, "realm", 0, r), input.optString("ink"));
             case "synthesize" -> synthesize(p, integer(input, "grade", 0, 2));
             case "use" -> use(p, pill(input, "pill"), integer(input, "grade", 0, 3), now);
             case "breakthrough" -> breakthrough(p, input, now, rng);
@@ -448,14 +510,14 @@ public final class CultivationRules {
             }
             default -> throw new IllegalArgumentException("未知修仙操作");
         };
-        return receipt.put("action", action).put("realm", r);
+        return receipt.put("action", action).put("realm", receipt.optInt("realm", r));
     }
 
     private static JSONObject refine(JSONObject p, Pill pill, int grade, RandomGenerator rng) {
         final int r = p.getInt("realm");
         final JSONArray c = material(p, r).getJSONArray("catalysts");
         require(c.getLong(grade) > 0, "所选品质的同阶药引不足");
-        final JSONObject cost = spend(p, r, pill.main, pill.stones).put("catalystGrade", grade).put("catalystsUsed", 1);
+        final JSONObject cost = spend(p, r, pill.herb, pill.beast, (long)pill.feeUnits * stoneRate(r)).put("catalystGrade", grade).put("catalystsUsed", 1);
         c.put(grade, c.getLong(grade) - 1);
         final int roll = rng.nextInt(100);
         int quality = 0, cumulative = ODDS[grade][0];
@@ -464,6 +526,21 @@ public final class CultivationRules {
         final String name = pill == Pill.entry ? ENTRIES[r] : pill.label;
         return new JSONObject().put("pill", pill.name()).put("grade", quality).put("cost", cost)
                 .put("quantity", 1).put("message", "炼成" + REALMS[r] + "阶·" + GRADES.get(quality) + name);
+    }
+
+    private static JSONObject rubbing(JSONObject p, int realm, String ink) {
+        require("plain".equals(ink) || "color".equals(ink), "请选择素墨或彩墨");
+        final JSONObject held = p.getJSONArray("rubbings").getJSONObject(realm);
+        final long next = Math.addExact(held.getLong(ink), 1);
+        final JSONArray catalysts = material(p, realm).getJSONArray("catalysts");
+        require(catalysts.getLong(0) >= RUB_CATALYSTS, "拓印需要同阶普通药引十二份");
+        final long fee = (long)("plain".equals(ink) ? PLAIN_FEE : COLOR_FEE) * stoneRate(realm);
+        final JSONObject cost = spend(p, realm, RUB_HERB, RUB_BEAST, fee)
+                .put("catalystGrade", 0).put("catalystsUsed", RUB_CATALYSTS);
+        catalysts.put(0, catalysts.getLong(0) - RUB_CATALYSTS);
+        held.put(ink, next);
+        return new JSONObject().put("realm", realm).put("ink", ink).put("quantity", 1).put("cost", cost)
+                .put("message", "已收藏" + mapName(realm) + ("plain".equals(ink) ? "素墨" : "彩墨") + "图录拓印");
     }
 
     private static JSONObject synthesize(JSONObject p, int grade) {
@@ -536,7 +613,7 @@ public final class CultivationRules {
         }
         // Ingestion is tier-bound. Already active timed medicines still own their remaining effective hours.
         p.put("realm", r + 1).put("xp", 0).put("bonusUsed", 0).put("naturalRemainder", 0).put("bonusRemainder", 0)
-                .put("barrierUsed", false).put("lootMs", 0);
+                .put("barrierUsed", false);
         endBattle(p);
         final int maxHp = 1000 * (r + 2);
         p.put("hp", maxHp).put("maxHp", maxHp);
