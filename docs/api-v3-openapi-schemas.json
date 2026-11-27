@@ -1,5 +1,30 @@
 {
   "schemas": {
+    "CultivationSparReport": {
+      "type": "object",
+      "properties": {
+        "hits": {"type": "integer", "format": "int64"},
+        "counters": {"type": "integer", "format": "int64"},
+        "remainingHp": {"type": "integer", "format": "int64"},
+        "monsterRemainingHp": {"type": "integer", "format": "int64"},
+        "won": {"type": "boolean"},
+        "totalDamage": {"type": "integer", "format": "int64"},
+        "damageTaken": {"type": "integer", "format": "int64"}
+      },
+      "required": ["hits", "counters", "remainingHp", "monsterRemainingHp", "won", "totalDamage", "damageTaken"]
+    },
+    "CultivationJourneyInvite": {
+      "type": "object",
+      "properties": {
+        "ticket": {"type": "string"},
+        "fromName": {"type": "string"},
+        "toName": {"type": "string"},
+        "region": {"type": "integer", "minimum": 0, "maximum": 8},
+        "route": {"type": "string", "enum": ["foot", "pet", "cart"]},
+        "expiresAt": {"type": "integer", "format": "int64"}
+      },
+      "required": ["ticket", "fromName", "toName", "region", "route", "expiresAt"]
+    },
     "CultivationGuild": {
       "type": "object",
       "properties": {
@@ -217,6 +242,76 @@
             "foodHours": {"type": "integer", "format": "int64"},
             "veinChance": {"type": "integer", "minimum": 0, "maximum": 100}
           }
+        },
+        "gear": {
+          "type": "object",
+          "properties": {
+            "items": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "string"},
+                  "name": {"type": "string"},
+                  "slot": {"type": "string", "enum": ["weapon", "robe", "relic", "outfit", "dye"]},
+                  "source": {"type": "string", "enum": ["craft", "points", "garden"]},
+                  "minRealm": {"type": "integer", "minimum": 0, "maximum": 8},
+                  "price": {"type": "integer", "format": "int64", "description": "points 商品当前社区积分售价。其他来源为 0。"},
+                  "revision": {"type": "integer", "format": "int64", "description": "兑换时与 price 一起提交确认。其他来源为 0。"},
+                  "requires": {"type": "string", "description": "需要持有的前置物品 ID，无则为空串。"},
+                  "description": {"type": "string"},
+                  "technique": {"type": "string", "description": "专属战技 ID，无则为空串。"}
+                },
+                "required": [
+                  "id",
+                  "name",
+                  "slot",
+                  "source",
+                  "minRealm",
+                  "price",
+                  "revision",
+                  "requires",
+                  "description",
+                  "technique"
+                ]
+              }
+            },
+            "herb": {"type": "integer", "format": "int64"},
+            "beast": {"type": "integer", "format": "int64"},
+            "feeUnits": {"type": "integer", "format": "int64", "description": "同阶炼器的灵石费用为对应地图 stoneRate 乘以此数。"}
+          },
+          "required": ["items", "herb", "beast", "feeUnits"]
+        },
+        "journey": {
+          "type": "object",
+          "properties": {
+            "routes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "string", "enum": ["foot", "pet", "cart"]},
+                  "name": {"type": "string"},
+                  "description": {"type": "string"}
+                },
+                "required": ["id", "name", "description"]
+              }
+            },
+            "growHours": {"type": "integer", "format": "int64"},
+            "seeds": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "region": {"type": "integer", "minimum": 0, "maximum": 8},
+                  "name": {"type": "string"},
+                  "dye": {"type": "string"}
+                },
+                "required": ["region", "name", "dye"]
+              }
+            }
+          },
+          "required": ["routes", "growHours", "seeds"]
         }
       }
     },
@@ -261,7 +356,9 @@
             "properties": {
               "x": {"type": "integer", "format": "int64"},
               "y": {"type": "integer", "format": "int64"},
-              "name": {"type": "string"}
+              "name": {"type": "string"},
+              "outfit": {"type": "string"},
+              "dye": {"type": "string"}
             }
           }
         },
@@ -283,7 +380,11 @@
                 "description": "本人在本世代首次有效出手时锁定的选择；尚未出手时为 null。"
               },
               "countered": {"type": "boolean", "description": "本人本场已经遭遇首次反击。"},
-              "fed": {"type": "boolean", "description": "本人本场已经消耗过一份兽粮。"}
+              "fed": {"type": "boolean", "description": "本人本场已经消耗过一份兽粮。"},
+              "technique": {"type": "string"},
+              "hits": {"type": "integer", "format": "int64"},
+              "counters": {"type": "integer", "format": "int64"},
+              "charge": {"type": "integer", "minimum": 0, "maximum": 4}
             }
           }
         },
@@ -359,7 +460,10 @@
         },
         "guard": {"type": "string", "enum": ["guard", "violet"]},
         "cost": {"$ref": "#/components/schemas/CultivationCost"},
-        "item": {"$ref": "#/components/schemas/CultivationCollectible"},
+        "item": {
+          "anyOf": [{"$ref": "#/components/schemas/CultivationCollectible"}, {"type": "string"}],
+          "description": "宗门制作时为藏品对象；装备兑换、打造、重铸时为物品 ID。"
+        },
         "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4},
         "reward": {"$ref": "#/components/schemas/CultivationReward"},
         "rewards": {"$ref": "#/components/schemas/CultivationReward"},
@@ -371,13 +475,19 @@
             "grade": {"type": "integer", "format": "int64"},
             "hp": {"type": "integer", "format": "int64"},
             "foodUsed": {"type": "boolean"},
-            "blocked": {"type": "integer", "format": "int64", "description": "兽粮对本次反击实际减免的伤害。"}
+            "blocked": {"type": "integer", "format": "int64", "description": "兽粮对本次反击实际减免的伤害。"},
+            "gearBlocked": {"type": "integer", "format": "int64", "description": "本次由装备实际减免的反击伤害。"}
           }
         },
         "ink": {"type": "string", "enum": ["plain", "color"]},
         "herb": {"type": "integer", "format": "int64"},
         "beast": {"type": "integer", "format": "int64"},
-        "food": {"type": "integer", "format": "int64"}
+        "food": {"type": "integer", "format": "int64"},
+        "paidPoints": {"type": "integer", "format": "int64"},
+        "transferId": {"type": "string"},
+        "id": {"type": "string", "description": "永久物品兑换单号。"},
+        "revision": {"type": "integer", "format": "int64"},
+        "extraDamage": {"type": "integer", "format": "int64", "description": "扣除溢出后实际造成的战技附加伤害。"}
       },
       "required": ["at", "action", "message"]
     },
@@ -487,6 +597,78 @@
           },
           "minItems": 9,
           "maxItems": 9
+        },
+        "gear": {
+          "type": "object",
+          "properties": {
+            "points": {"type": "integer", "format": "int64", "description": "当前社区积分余额。"},
+            "owned": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {"id": {"type": "string"}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}},
+                "required": ["id", "realm"]
+              }
+            },
+            "equipped": {
+              "type": "object",
+              "properties": {
+                "weapon": {"type": "string"},
+                "robe": {"type": "string"},
+                "relic": {"type": "string"},
+                "outfit": {"type": "string"},
+                "dye": {"type": "string"}
+              },
+              "required": ["weapon", "robe", "relic", "outfit", "dye"]
+            },
+            "active": {"type": "string", "description": "已选共鸣装备 ID，无则为空串。"}
+          },
+          "required": ["points", "owned", "equipped", "active"]
+        },
+        "journey": {
+          "type": "object",
+          "properties": {
+            "partners": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+                "required": ["id", "name"]
+              }
+            },
+            "incoming": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationJourneyInvite"}},
+            "outgoing": {"anyOf": [{"$ref": "#/components/schemas/CultivationJourneyInvite"}, {"type": "null"}]},
+            "pages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "region": {"type": "integer", "minimum": 0, "maximum": 8},
+                  "route": {"type": "string", "enum": ["foot", "pet", "cart"]},
+                  "story": {"type": "string"},
+                  "pet": {"type": "string"},
+                  "mount": {"type": "string"}
+                },
+                "required": ["region", "route", "story", "pet", "mount"]
+              }
+            },
+            "framed": {"type": "string", "description": "已装裱的 region/route，未装裱为空串。"},
+            "seeds": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 8}},
+            "plot": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "region": {"type": "integer", "minimum": 0, "maximum": 8},
+                    "readyAt": {"type": "integer", "format": "int64", "description": "可收取染方的 Unix 毫秒时间。"}
+                  },
+                  "required": ["region", "readyAt"]
+                },
+                {"type": "null"}
+              ]
+            }
+          },
+          "required": ["partners", "incoming", "outgoing", "pages", "framed", "seeds", "plot"]
         }
       }
     },
@@ -4493,6 +4675,21 @@
     }
   },
   "operations": {
+    "GET /api/v3/me/cultivation/spar": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "itemId": {"type": "string"},
+          "region": {"type": "integer", "minimum": 0, "maximum": 8},
+          "target": {"type": "string", "enum": ["normal", "elite"]},
+          "monsterName": {"type": "string"},
+          "monsterHp": {"type": "integer", "format": "int64"},
+          "current": {"$ref": "#/components/schemas/CultivationSparReport"},
+          "candidate": {"$ref": "#/components/schemas/CultivationSparReport"}
+        },
+        "required": ["itemId", "region", "target", "monsterName", "monsterHp", "current", "candidate"]
+      }
+    },
     "GET /api/v3/cultivation/catalog": {"data": {"$ref": "#/components/schemas/CultivationCatalog"}},
     "GET /api/v3/me/cultivation": {"data": {"$ref": "#/components/schemas/CultivationState"}},
     "POST /api/v3/me/cultivation/{action}": {
@@ -4524,7 +4721,7 @@
             "required": ["grade"]
           },
           {
-            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。explore、guild-leave 只接受空对象。",
+            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。explore、guild-leave、garden-harvest 只接受空对象。",
             "type": "object",
             "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}},
             "additionalProperties": false
@@ -4570,14 +4767,15 @@
             "required": ["region", "x", "y"]
           },
           {
-            "description": "attack：mode 仅首次有效出手时选择，同一世代沿用。feed 表示允许在本场首次反击时消耗兽粮。",
+            "description": "attack：mode 仅首次有效出手时选择，同一世代沿用。feed 表示允许在本场首次反击时消耗兽粮。 seal 仅在已选归潮印且蓄满时提交，缺省保留蓄力。",
             "type": "object",
             "properties": {
               "region": {"type": "integer", "minimum": 0, "maximum": 8},
               "target": {"type": "string", "enum": ["normal", "elite"]},
               "generation": {"type": "integer", "format": "int64"},
               "mode": {"type": "string", "enum": ["reward", "assist"]},
-              "feed": {"type": "boolean"}
+              "feed": {"type": "boolean"},
+              "seal": {"type": "string", "enum": ["attack", "guard"]}
             },
             "additionalProperties": false,
             "required": ["region", "target", "generation"]
@@ -4605,6 +4803,83 @@
             },
             "additionalProperties": false,
             "required": ["realm", "ink"]
+          },
+          {
+            "description": "gear-buy 需要目录中确认时的物品、价格版本和积分价格。",
+            "type": "object",
+            "properties": {
+              "item": {"type": "string"},
+              "revision": {"type": "integer", "minimum": 1},
+              "price": {"type": "integer", "minimum": 1}
+            },
+            "required": ["item", "revision", "price"],
+            "additionalProperties": false
+          },
+          {
+            "description": "gear-forge 打造普通装备，gear-reforge 重铸已有装备至下一阶。",
+            "type": "object",
+            "properties": {"item": {"type": "string"}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}},
+            "required": ["item", "realm"],
+            "additionalProperties": false
+          },
+          {
+            "description": "gear-equip 穿戴指定部位；item 为空串时卸下。",
+            "type": "object",
+            "properties": {
+              "slot": {"type": "string", "enum": ["weapon", "robe", "relic", "outfit", "dye"]},
+              "item": {"type": "string"}
+            },
+            "required": ["slot", "item"],
+            "additionalProperties": false
+          },
+          {
+            "description": "gear-attune 选择已穿戴的专属装备；item 为空串时取消共鸣。",
+            "type": "object",
+            "properties": {"item": {"type": "string"}},
+            "required": ["item"],
+            "additionalProperties": false
+          },
+          {
+            "description": "trip-go 独自完成路线。",
+            "type": "object",
+            "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "route": {"type": "string", "enum": ["foot", "pet", "cart"]}
+            },
+            "required": ["region", "route"],
+            "additionalProperties": false
+          },
+          {
+            "description": "trip-invite 邀请一位搭子。",
+            "type": "object",
+            "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "route": {"type": "string", "enum": ["foot", "pet", "cart"]},
+              "peer": {"type": "string"}
+            },
+            "required": ["region", "route", "peer"],
+            "additionalProperties": false
+          },
+          {
+            "description": "trip-accept 接受邀请；trip-cancel 结束邀请。",
+            "type": "object",
+            "properties": {"ticket": {"type": "string"}},
+            "required": ["ticket"],
+            "additionalProperties": false
+          },
+          {
+            "description": "trip-frame 装裱或收起手记。",
+            "type": "object",
+            "properties": {"page": {"type": "string"}},
+            "required": ["page"],
+            "additionalProperties": false
+          },
+          {
+            "description": "garden-gather 采集所在地图种样；garden-plant 种下已获种样。",
+            "type": "object",
+            "properties": {"region": {"type": "integer", "minimum": 0, "maximum": 8}},
+            "required": ["region"],
+            "additionalProperties": false
           }
         ]
       },

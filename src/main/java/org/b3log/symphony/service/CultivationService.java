@@ -22,32 +22,53 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
+import org.b3log.latke.util.Ids;
+import org.b3log.symphony.model.Pointtransfer;
+import org.b3log.symphony.model.PointtransferSource;
+import org.b3log.symphony.repository.CultivationPriceRepository;
+import org.b3log.symphony.repository.PointtransferRedcRepository;
+import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.CultivationPlayerRepository;
+import org.b3log.symphony.util.ArticlePublicationCaches;
 import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ApiV3Transactions;
 import org.b3log.symphony.util.ApiV3MutationStore;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.HashMap;
+import java.util.List;
 import java.util.Set;
 
 @Service
 public class CultivationService {
     private static final Set<String> PERSONAL_ACTIONS = Set.of(
             "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing");
+    private static final Set<String> EQUIPMENT_ACTIONS = Set.of("gear-buy", "gear-forge", "gear-reforge", "gear-equip", "gear-attune");
     private static final int RECENT_LIMIT = 20;
     @Inject private ApiV3RequestRepository requests;
     @Inject private CultivationPlayerRepository players;
     @Inject private ApiV3SecurityProofService proofs;
     @Inject private CultivationWorldService world;
+    @Inject private CultivationJourneyService journey;
+    @Inject private CultivationPriceRepository prices;
+    @Inject private PointtransferMgmtService points;
+    @Inject private PointtransferRedcRepository transferIndex;
+    @Inject private UserRepository users;
 
     public JSONObject catalog(final JSONObject identity) throws Exception {
-        final Transaction tx = requests.beginTransaction();
+        final Transaction tx = ApiV3Transactions.strict(requests.beginTransaction());
         try {
             proofs.authorizePartnerInCurrentTransaction(identity, "profile.read");
-            final JSONObject catalog = CultivationRules.catalog().put("world", world.catalog());
+            var quotes = new HashMap<String, JSONObject>();
+            for (var row : prices.select("SELECT oId,price,revision FROM `" + prices.getName() + "`")) {
+                quotes.put(row.getString("oId"), row);
+            }
+            final JSONObject catalog = CultivationRules.catalog().put("world", world.catalog())
+                    .put("gear", CultivationEquipment.catalog(quotes)).put("journey", journey.catalog());
             tx.commit();
             return catalog;
         } finally {
@@ -56,13 +77,14 @@ public class CultivationService {
     }
 
     public JSONObject state(final JSONObject identity) throws Exception {
-        final Transaction tx = requests.beginTransaction();
+        final Transaction tx = ApiV3Transactions.strict(requests.beginTransaction());
         try {
             final String actor = proofs.authorizePartnerInCurrentTransaction(identity, "profile.read").getString("oId");
             final long now = System.currentTimeMillis();
             final JSONObject player = settledPlayer(actor, now);
             final JSONObject view = CultivationRules.view(player, now).put("world", world.view(actor, player, now))
-                    .put("recent", player.getJSONArray("recent")).put("serverNow", now);
+                    .put("recent", player.getJSONArray("recent")).put("serverNow", now)
+                    .put("gear", CultivationEquipment.view(player, pointBalance(actor))).put("journey", journey.view(actor, player, now));
             save(actor, player);
             final JSONArray recent = view.getJSONArray("recent");
             for (int i = 0; i < recent.length(); i++) {
@@ -94,6 +116,7 @@ public class CultivationService {
             record(player, settlement);
         }
         world.settle(actor, player, now);
+        journey.settle(actor, player);
         return player;
     }
 
@@ -103,17 +126,32 @@ public class CultivationService {
 
     public JSONObject command(final JSONObject identity, final String action, final String key, final JSONObject input)
             throws Exception {
-        if (!PERSONAL_ACTIONS.contains(action) && !world.supports(action)) throw ApiV3Requests.notFound();
+        if (!PERSONAL_ACTIONS.contains(action) && !world.supports(action) && !EQUIPMENT_ACTIONS.contains(action) && !journey.supports(action))
+            throw ApiV3Requests.notFound();
         if (PERSONAL_ACTIONS.contains(action)) validatePersonalInput(action, input);
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         final String actor = identity.getJSONObject("user").getString("oId");
+        if ("gear-buy".equals(action)) {
+            return points.executeWithTransferLocks(actor, List.of(Pointtransfer.ID_C_SYS), () -> {
+                try (var boundary = ArticlePublicationCaches.open(requests::hasTransactionBegun)) {
+                    return execute(identity, actor, action, key, input);
+                }
+            });
+        }
+        return execute(identity, actor, action, key, input);
+    }
+
+    private JSONObject execute(JSONObject identity, String actor, String action, String key, JSONObject input) throws Exception {
         final JSONObject receipt = ApiV3IdempotencyMgmtService.runAtomic(guarded(identity), actor, "cultivation." + action, key, input, () -> {
             final long now = System.currentTimeMillis();
             final JSONObject player = settledPlayer(actor, now);
             final JSONObject result;
             try {
-                result = world.supports(action) ? world.command(actor, player, action, input, now)
-                        : CultivationRules.command(player, action, input, now);
+                if (action.equals("gear-buy")) result = buy(actor, player, input, now);
+                else if (EQUIPMENT_ACTIONS.contains(action)) result = CultivationEquipment.command(player, action, input);
+                else if (journey.supports(action)) result = journey.command(actor, player, action, input, now);
+                else if (world.supports(action)) result = world.command(actor, player, action, input, now);
+                else result = CultivationRules.command(player, action, input, now);
             } catch (final IllegalArgumentException conflict) {
                 throw new ApiV3Exception(409, "cultivation_unavailable", conflict.getMessage());
             }
@@ -123,6 +161,37 @@ public class CultivationService {
             return result;
         });
         return CultivationRules.presentReceipt(receipt);
+    }
+
+    private long pointBalance(String actor) throws RepositoryException {
+        var row = users.select("SELECT userPoint FROM `" + users.getName() + "` WHERE oId=? FOR UPDATE", actor);
+        if (row.size() != 1) throw ApiV3Requests.forbidden();
+        return row.getFirst().getLong("userPoint");
+    }
+
+    /** 用户行及报价行均已加锁；积分、流水索引、永久持有、回执在同一事务中生效。 */
+    private JSONObject buy(String actor, JSONObject player, JSONObject input, long now) throws Exception {
+        CultivationEquipment.inputs(input, "item", "revision", "price");
+        var item = CultivationEquipment.item(ApiV3WriteInputs.string(input, "item", 32, false));
+        int revision = ApiV3WriteInputs.integer(input, "revision", -1, 1, Integer.MAX_VALUE);
+        int confirmedPrice = ApiV3WriteInputs.integer(input, "price", -1, 1, Integer.MAX_VALUE);
+        CultivationEquipment.requirePurchasable(player, item);
+        var rows = prices.select("SELECT price,revision FROM `" + prices.getName() + "` WHERE oId=? FOR UPDATE", item.id);
+        if (rows.size() != 1 || rows.getFirst().getInt("price") < 1) throw new IllegalStateException("修仙坊市缺少有效报价");
+        var quote = rows.getFirst();
+        if (quote.getInt("revision") != revision || quote.getInt("price") != confirmedPrice) throw new ApiV3Exception(409, "quote_changed", "价格已更新，请重新确认");
+        int price = quote.getInt("price");
+        if (pointBalance(actor) < price) throw new ApiV3Exception(409, "insufficient_points", "社区积分不足");
+        String purchase = Ids.genTimeMillisId();
+        String transfer = points.transferInCurrentTransaction(actor, Pointtransfer.ID_C_SYS,
+                Pointtransfer.TRANSFER_TYPE_C_CULTIVATION_PURCHASE, price, "修仙坊市兑换" + item.name,
+                now, "", new PointtransferSource("", "", "cultivation.gear-buy", purchase), false);
+        if (transfer == null) throw new IllegalStateException("修仙积分消费未完成");
+        for (String account : List.of(actor, Pointtransfer.ID_C_SYS))
+            transferIndex.add(new JSONObject().put("oId", Ids.genTimeMillisId()).put("userId", account).put("rawId", transfer));
+        CultivationEquipment.grantPurchase(player, item);
+        return new JSONObject().put("item", item.id).put("paidPoints", price).put("transferId", transfer).put("id", purchase)
+                .put("revision", revision).put("message", "已花费 " + price + " 社区积分永久兑换" + item.name);
     }
 
     private static void record(final JSONObject player, final JSONObject receipt) {
@@ -165,7 +234,7 @@ public class CultivationService {
     private ApiV3MutationStore guarded(final JSONObject identity) {
         return new ApiV3MutationStore() {
             public boolean hasTransactionBegun() { return requests.hasTransactionBegun(); }
-            public Transaction beginTransaction() { return requests.beginTransaction(); }
+            public Transaction beginTransaction() { return ApiV3Transactions.strict(requests.beginTransaction()); }
             public JSONObject getForUpdate(final String id) throws RepositoryException {
                 proofs.authorizePartnerInCurrentTransaction(identity, "settings.write");
                 return requests.getForUpdate(id);

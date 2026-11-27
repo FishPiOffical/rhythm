@@ -1,0 +1,92 @@
+/*
+ * Rhythm - A modern community (forum/BBS/SNS/blog) platform written in Java.
+ * Modified version from Symphony, Thanks Symphony :)
+ * Copyright (C) 2012-present, b3log.org
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.b3log.symphony.service;
+
+import org.json.JSONObject;
+
+/** 手动历练和试剑台共用的一次出招；同一代魔兽为每个参与者保存装备和战技进度。 */
+final class CultivationCombat {
+    private CultivationCombat() { }
+
+    static JSONObject bare() {
+        return new JSONObject().put("weaponRealm", -1).put("robeRealm", -1).put("relicRealm", -1).put("active", "");
+    }
+
+    private static int bonus(int map, int tier, int peak, int loss, int minimum) {
+        return tier < 0 ? 0 : Math.max(minimum, peak - Math.max(0, map - tier) * loss);
+    }
+
+    static JSONObject turn(JSONObject player, JSONObject hit, int map, boolean elite, boolean pet, boolean feed,
+                           int enemyHp, String seal) {
+        JSONObject gear = hit.getJSONObject("loadout");
+        String active = gear.getString("active");
+        int hits = hit.optInt("hits") + 1;
+        int charge = hit.optInt("charge");
+        if (seal != null && (!"tide-seal".equals(active) || charge != 4
+                || !("attack".equals(seal) || "guard".equals(seal)))) {
+            throw CultivationWorld.denied("归潮印须蓄满四次，方可选择攻或守");
+        }
+
+        int base = (24 + 2 * Math.min(8, player.getInt("realm") - map)) * (map + 1);
+        int weaponPct = bonus(map, gear.getInt("weaponRealm"), 10, 2, 2);
+        int strength = base * (100 + weaponPct) / 100;
+        if (pet) strength = strength * 110 / 100;
+        int extra = 0;
+        if ("tide-sword".equals(active) && hits % 3 == 0) extra = strength * 15 / 100;
+        if ("attack".equals(seal)) extra = strength / 4;
+        if ("tide-seal".equals(active)) charge = seal == null ? Math.min(4, charge + 1) : 0;
+        hit.put("hits", hits).put("charge", charge);
+        int damage = Math.min(enemyHp, strength + extra);
+        int remaining = enemyHp - damage;
+        JSONObject outcome = new JSONObject().put("damage", damage).put("remaining", remaining)
+                .put("extraDamage", Math.max(0, damage - strength));
+        if (remaining > 0) {
+            int counters = hit.optInt("counters") + 1;
+            hit.put("counters", counters);
+            int raw = Math.max(1, player.getInt("maxHp") * (elite ? 9 : 4) / 100);
+            int defense = bonus(map, gear.getInt("robeRealm"), 6, 1, 1) + bonus(map, gear.getInt("relicRealm"), 2, 1, 1);
+            int reduced = raw - raw * defense / 100;
+            if ("rain-robe".equals(active) && counters % 2 == 0) reduced -= reduced / 10;
+            if ("guard".equals(seal)) reduced -= reduced / 4;
+            var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed);
+            outcome.put("counterattack", counter.put("gearBlocked", raw - reduced));
+        }
+        return outcome;
+    }
+
+    static JSONObject spar(JSONObject player, JSONObject loadout, int map, boolean elite, boolean pet, String seal) {
+        // 两份战报均从满血开始。自动回春可用本人已有库存，各自消耗的都是快照副本。
+        JSONObject fighter = new JSONObject(player.toString());
+        fighter.put("hp", fighter.getInt("maxHp"));
+        CultivationRules.beginBattle(fighter, "spar:0", Long.MAX_VALUE);
+        JSONObject hit = new JSONObject().put("countered", false).put("loadout", loadout);
+        int monsterHp = CultivationWorld.maxHp(map, elite);
+        int remaining = monsterHp, damageTaken = 0;
+        while (remaining > 0 && fighter.getInt("hp") > 0) {
+            String release = hit.optInt("charge") == 4 ? seal : null;
+            JSONObject strike = turn(fighter, hit, map, elite, pet, false, remaining, release);
+            remaining = strike.getInt("remaining");
+            JSONObject counter = strike.optJSONObject("counterattack");
+            if (counter != null) damageTaken += counter.getInt("damage");
+        }
+        return new JSONObject().put("hits", hit.getInt("hits")).put("counters", hit.optInt("counters"))
+                .put("remainingHp", fighter.getInt("hp")).put("monsterRemainingHp", remaining).put("won", remaining == 0)
+                .put("totalDamage", monsterHp - remaining).put("damageTaken", damageTaken);
+    }
+}

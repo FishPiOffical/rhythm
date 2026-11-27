@@ -10,6 +10,15 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "cultivation_price",
+      "description": "修仙坊市永久物品的生效报价",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 32 },
+        { "name": "price", "type": "int" },
+        { "name": "revision", "type": "int" }
+      ]
+    },
+    {
       "name": "cultivation_monster",
       "description": "区域公共魔兽及有效伤害",
       "keys": [
@@ -33,7 +42,7 @@
         {
           "name": "damageJson",
           "type": "String",
-          "length": 4096
+          "length": 65535
         }
       ]
     },
@@ -62,6 +71,18 @@
           "name": "seenAt",
           "type": "long"
         }
+      ]
+    },
+    {
+      "name": "cultivation_trip_invite",
+      "description": "修仙驿站的自愿同行邀请",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "peer", "type": "String", "length": 19 },
+        { "name": "ticket", "type": "String", "length": 36 },
+        { "name": "expiresAt", "type": "long" },
+        { "name": "accepted", "type": "int" },
+        { "name": "pageJson", "type": "String", "length": 1024 }
       ]
     },
     {

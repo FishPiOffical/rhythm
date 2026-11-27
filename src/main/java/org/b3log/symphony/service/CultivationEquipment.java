@@ -1,0 +1,218 @@
+/*
+ * Rhythm - A modern community (forum/BBS/SNS/blog) platform written in Java.
+ * Modified version from Symphony, Thanks Symphony :)
+ * Copyright (C) 2012-present, b3log.org
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.b3log.symphony.service;
+
+import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ApiV3WriteInputs;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** 永久器物的目录、持有和穿戴规则；买卖与战斗都从同一份角色装配读取。 */
+final class CultivationEquipment {
+    static final int HERB = 12, BEAST = 8, FEE_UNITS = 4;
+    private static final List<String> SLOTS = List.of("weapon", "robe", "relic", "outfit", "dye");
+
+    enum Item {
+        SWORD("bamboo-sword", "青竹飞剑", "weapon", "craft", 0, "", "同阶手动出招增伤 10%，每低一阶减少 2 个百分点，最低 2%。"),
+        ROBE("linen-robe", "素纹法衣", "robe", "craft", 0, "", "同阶减少 6% 反击伤害，每低一阶减少 1 个百分点，最低 1%。"),
+        SEAL("wood-seal", "青木印", "relic", "craft", 2, "", "同阶减少 2% 反击伤害，低阶减免 1%。"),
+        TIDE_SWORD("tide-sword", "潮生剑", "weapon", "points", 0, "", "普通属性同青竹飞剑。激活后，每第三次有效出招追加本击 15% 剑气伤害。"),
+        RAIN_ROBE("rain-robe", "听雨法衣", "robe", "points", 1, "", "普通属性同素纹法衣。激活后，每第二次遭遇反击时减免本次 10% 伤害。"),
+        TIDE_SEAL("tide-seal", "归潮印", "relic", "points", 2, "", "普通属性同青木印。激活后，四次有效出招蓄满，下一击可追加 25% 伤害或抵消下一次反击的 25%。"),
+        FISHER("fisher", "烟波钓客", "outfit", "points", 0, "", "斗笠、蓑衣和鱼篓组成的永久时装，可独立于法衣展示。"),
+        LEAF("leaf-dye", "竹青", "dye", "points", 0, "fisher", "烟波钓客专用的竹青色，可反复换用。"),
+        ROSE("rose-dye", "霞红", "dye", "points", 0, "fisher", "烟波钓客专用的霞红色，可反复换用。"),
+        MIST("mist-dye", "青竹霜", "dye", "garden", 0, "", "培育青竹所得，可染基础道袍和钓客服。"),
+        EMBER("ember-dye", "丹霞金", "dye", "garden", 2, "", "培育丹霞花所得，可染基础道袍和钓客服。");
+
+        final String id, name, slot, source, requires, description;
+        final int minRealm;
+        Item(String id, String name, String slot, String source, int minRealm, String requires, String description) {
+            this.id = id;
+            this.name = name;
+            this.slot = slot;
+            this.source = source;
+            this.minRealm = minRealm;
+            this.requires = requires;
+            this.description = description;
+        }
+        boolean combat() { return slot.equals("weapon") || slot.equals("robe") || slot.equals("relic"); }
+        boolean exclusive() { return combat() && source.equals("points"); }
+    }
+
+    private CultivationEquipment() {}
+
+    static Item item(String id) {
+        for (Item item : Item.values()) if (item.id.equals(id)) return item;
+        throw ApiV3WriteInputs.invalid();
+    }
+
+    static JSONObject catalog(Map<String, JSONObject> prices) {
+        var list = new JSONArray();
+        for (Item item : Item.values()) {
+            boolean paid = item.source.equals("points");
+            JSONObject quote = prices.get(item.id);
+            if (paid && (quote == null || quote.getInt("price") <= 0 || quote.getInt("revision") <= 0))
+                throw new IllegalStateException("修仙坊市缺少有效报价");
+            list.put(new JSONObject().put("id", item.id).put("name", item.name).put("slot", item.slot)
+                    .put("source", item.source).put("minRealm", item.minRealm).put("requires", item.requires)
+                    .put("description", item.description).put("technique", item.exclusive() ? item.id : "")
+                    .put("price", paid ? quote.getInt("price") : 0).put("revision", paid ? quote.getInt("revision") : 0));
+        }
+        return new JSONObject().put("items", list).put("herb", HERB).put("beast", BEAST).put("feeUnits", FEE_UNITS);
+    }
+
+    private static JSONObject gear(JSONObject player) {
+        if (!player.has("gear")) {
+            var equipped = new JSONObject();
+            for (String slot : SLOTS) equipped.put(slot, "");
+            player.put("gear", new JSONObject().put("owned", new JSONObject()).put("equipped", equipped).put("active", ""));
+        }
+        return player.getJSONObject("gear");
+    }
+
+    static boolean owns(JSONObject player, String id) {
+        return gear(player).getJSONObject("owned").has(id);
+    }
+
+    static JSONObject view(JSONObject player, long points) {
+        JSONObject gear = gear(player), owned = gear.getJSONObject("owned"), equipped = gear.getJSONObject("equipped");
+        var inventory = new JSONArray();
+        for (var item : Item.values()) if (owned.has(item.id))
+            inventory.put(new JSONObject().put("id", item.id).put("realm", owned.getInt(item.id)));
+        var wearing = new JSONObject();
+        for (var slot : SLOTS) wearing.put(slot, equipped.getString(slot));
+        return new JSONObject().put("owned", inventory).put("equipped", wearing)
+                .put("active", gear.getString("active")).put("points", points);
+    }
+
+    static JSONObject publicAppearance(String outfit, String dye) {
+        String dress = Item.FISHER.id.equals(outfit) ? outfit : "";
+        for (Item item : Item.values()) {
+            if (item.slot.equals("dye") && item.id.equals(dye) && (item.requires.isEmpty() || item.requires.equals(dress)))
+                return new JSONObject().put("outfit", dress).put("dye", item.id);
+        }
+        return new JSONObject().put("outfit", dress).put("dye", "");
+    }
+
+    static JSONObject loadout(JSONObject player) {
+        JSONObject gear = gear(player), equipped = gear.getJSONObject("equipped"), owned = gear.getJSONObject("owned");
+        var loadout = new JSONObject().put("active", gear.getString("active"));
+        for (String slot : List.of("weapon", "robe", "relic")) {
+            String id = equipped.getString(slot);
+            loadout.put(slot, id).put(slot + "Realm", id.isEmpty() ? -1 : owned.getInt(id));
+        }
+        return loadout;
+    }
+
+    static JSONObject trialLoadout(JSONObject player, String id, int realm) {
+        Item item = item(id);
+        if (!item.combat()) throw ApiV3WriteInputs.invalid();
+        int unlocked = player.getInt("realm");
+        check(unlocked >= item.minRealm, "境界尚未解锁");
+        if (realm == -1) realm = gear(player).getJSONObject("owned").optInt(id, item.source.equals("craft") ? unlocked : item.minRealm);
+        check(realm >= item.minRealm && realm <= unlocked, "试用境阶尚未解锁");
+        JSONObject loadout = loadout(player);
+        String active = loadout.getString("active");
+        if (item.exclusive()) loadout.put("active", id);
+        else if (!active.isEmpty() && item(active).slot.equals(item.slot)) loadout.put("active", "");
+        return loadout.put(item.slot, id).put(item.slot + "Realm", realm);
+    }
+
+    static void requirePurchasable(JSONObject player, Item item) {
+        if (!item.source.equals("points")) throw ApiV3WriteInputs.invalid();
+        check(player.getInt("realm") >= item.minRealm, "境界尚未解锁");
+        JSONObject owned = gear(player).getJSONObject("owned");
+        if (owned.has(item.id)) throw new ApiV3Exception(409, "already_owned", "已永久持有此物品");
+        check(item.requires.isEmpty() || owned.has(item.requires), "请先取得对应时装");
+    }
+
+    static void grantPurchase(JSONObject player, Item item) {
+        requirePurchasable(player, item);
+        gear(player).getJSONObject("owned").put(item.id, item.minRealm);
+    }
+
+    static void grantGardenDye(JSONObject player, String id) {
+        Item item = item(id);
+        if (!item.source.equals("garden") || item.minRealm > player.getInt("realm")) throw ApiV3WriteInputs.invalid();
+        gear(player).getJSONObject("owned").put(id, item.minRealm);
+    }
+
+    static void inputs(JSONObject input, String... keys) {
+        if (!input.keySet().equals(Set.of(keys))) throw ApiV3WriteInputs.invalid();
+    }
+
+    static JSONObject command(JSONObject player, String action, JSONObject input) {
+        String id = ApiV3WriteInputs.string(input, "item", 32, false);
+        JSONObject gear = gear(player), equipped = gear.getJSONObject("equipped"), owned = gear.getJSONObject("owned");
+        switch (action) {
+            case "gear-equip" -> {
+                inputs(input, "slot", "item");
+                String slot = ApiV3WriteInputs.string(input, "slot", 16, false);
+                if (!SLOTS.contains(slot)) throw ApiV3WriteInputs.invalid();
+                if (!id.isEmpty()) {
+                    Item item = item(id);
+                    if (!slot.equals(item.slot)) throw ApiV3WriteInputs.invalid();
+                    check(owned.has(id), "尚未持有此物品");
+                    if (slot.equals("dye")) check(item.requires.isEmpty() || item.requires.equals(equipped.getString("outfit")), "请先穿上对应时装");
+                }
+                String old = equipped.getString(slot);
+                if (!old.equals(id) && old.equals(gear.getString("active"))) gear.put("active", "");
+                equipped.put(slot, id);
+                if (slot.equals("outfit")) equipped.put("dye", publicAppearance(id, equipped.getString("dye")).getString("dye"));
+                return new JSONObject().put("message", id.isEmpty() ? "已卸下" : "已穿戴" + item(id).name);
+            }
+            case "gear-attune" -> {
+                inputs(input, "item");
+                if (!id.isEmpty()) {
+                    Item item = item(id);
+                    if (!item.exclusive()) throw ApiV3WriteInputs.invalid();
+                    check(owned.has(id) && equipped.getString(item.slot).equals(id), "请先穿戴对应装备");
+                }
+                gear.put("active", id);
+                return new JSONObject().put("message", id.isEmpty() ? "已关闭专属战技" : "已激活" + item(id).name + "战技");
+            }
+            case "gear-forge", "gear-reforge" -> {
+                inputs(input, "item", "realm");
+                Item item = item(id);
+                if (!item.combat()) throw ApiV3WriteInputs.invalid();
+                int realm = ApiV3WriteInputs.integer(input, "realm", -1, 0, 8);
+                check(realm >= item.minRealm && realm <= player.getInt("realm"), "尚未解锁该境阶");
+                if (action.equals("gear-forge")) {
+                    check(item.source.equals("craft") && !owned.has(id), "此物品不可首次打造");
+                } else {
+                    check(owned.has(id) && realm == owned.getInt(id) + 1, "重铸须选择持有装备的下一境阶");
+                }
+                JSONObject cost = CultivationRules.spend(player, realm, HERB, BEAST, (long) FEE_UNITS * CultivationRules.stoneRate(realm));
+                owned.put(id, realm);
+                return new JSONObject().put("item", id).put("realm", realm).put("cost", cost)
+                        .put("message", (action.equals("gear-forge") ? "已打造" : "已重铸") + item.name);
+            }
+            default -> throw ApiV3WriteInputs.invalid();
+        }
+    }
+
+    private static void check(boolean valid, String message) {
+        if (!valid) throw new ApiV3Exception(409, "cultivation_unavailable", message);
+    }
+}

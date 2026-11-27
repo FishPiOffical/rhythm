@@ -132,7 +132,7 @@ final class CultivationWorld {
     static String mode(JSONObject hit) { return hit.optString("mode", "reward"); }
     static boolean countered(JSONObject hit) { return hit.optBoolean("countered", hit.optInt("damage") > 0); }
 
-    static JSONObject contribute(JSONObject contributions, String actor, int damage, int luck, String requestedMode) {
+    static JSONObject participant(JSONObject contributions, String actor, String requestedMode) {
         JSONObject hit = contributions.optJSONObject(actor);
         if (hit == null) {
             hit = new JSONObject().put("mode", requestedMode == null ? "reward" : requestedMode).put("countered", false);
@@ -140,7 +140,17 @@ final class CultivationWorld {
         } else if (requestedMode != null && !requestedMode.equals(mode(hit))) {
             throw denied("首次出手后，本场的领奖或助战选择已锁定");
         }
-        return hit.put("damage", hit.optInt("damage") + damage).put("luckWeight", hit.optInt("luckWeight") + damage * luck);
+        return hit;
+    }
+
+    static JSONObject contribute(JSONObject contributions, String actor, int damage, int luck, String requestedMode) {
+        JSONObject hit = participant(contributions, actor, requestedMode);
+        credit(hit, damage, luck);
+        return hit;
+    }
+
+    static void credit(JSONObject hit, int damage, int luck) {
+        hit.put("damage", hit.optInt("damage") + damage).put("luckWeight", hit.optInt("luckWeight") + damage * luck);
     }
 
     /** 本代首次反击时结算兽粮；回春丹随后按已经减伤的气血判定。 */

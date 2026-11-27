@@ -527,6 +527,9 @@ public final class Pointtransfer {
     /** 宠物咖啡即时补充精力。 */
     public static final int TRANSFER_TYPE_C_PET_COFFEE = 59;
 
+    /** 修仙积分坊市永久权益 */
+    public static final int TRANSFER_TYPE_C_CULTIVATION_PURCHASE = 60;
+
 
     /**
      * Private constructor.

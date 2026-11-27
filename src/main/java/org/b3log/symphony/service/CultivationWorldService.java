@@ -22,6 +22,7 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.repository.CultivationPlayerRepository;
 import org.b3log.symphony.repository.CultivationWorldDailyRepository;
 import org.b3log.symphony.repository.CultivationWorldGuildRepository;
 import org.b3log.symphony.repository.CultivationWorldMonsterRepository;
@@ -45,6 +46,7 @@ import static org.b3log.symphony.service.CultivationWorld.*;
 @Service
 public class CultivationWorldService {
     @Inject private CultivationWorldDailyRepository daily;
+    @Inject private CultivationPlayerRepository players;
     @Inject private CultivationWorldMonsterRepository monsters;
     @Inject private CultivationWorldRewardRepository rewards;
     @Inject private CultivationWorldPositionRepository positions;
@@ -99,12 +101,15 @@ public class CultivationWorldService {
         int realm = region(p), x = x(p), y = y(p);
         markPresence(actor, realm, x, y, now);
         final JSONArray nearby = new JSONArray();
-        for (var row : positions.select("SELECT u.userName,u.userNickname,p.tileX,p.tileY FROM `" + positions.getName()
-                + "` p JOIN `" + users.getName() + "` u ON u.oId COLLATE utf8mb4_0900_ai_ci=p.oId"
+        for (var row : positions.select("SELECT u.userName,u.userNickname,p.tileX,p.tileY,"
+                + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.equipped.outfit')) outfit,"
+                + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.equipped.dye')) dye FROM `" + positions.getName()
+                + "` p LEFT JOIN `" + players.getName() + "` c ON c.oId=p.oId JOIN `" + users.getName() + "` u ON u.oId COLLATE utf8mb4_0900_ai_ci=p.oId"
                 + " WHERE p.region=? AND p.seenAt>? AND p.oId<>? AND u.userStatus=0 ORDER BY p.seenAt DESC,p.oId",
                 realm, now - 5 * MINUTE, actor)) {
             String nickname = row.optString("userNickname");
-            nearby.put(new JSONObject().put("name", nickname.isBlank() ? row.getString("userName") : nickname)
+            nearby.put(CultivationEquipment.publicAppearance(row.optString("outfit"), row.optString("dye"))
+                    .put("name", nickname.isBlank() ? row.getString("userName") : nickname)
                     .put("x", row.getInt("tileX")).put("y", row.getInt("tileY")));
         }
         final String guild = p.optString("guildId");
@@ -130,7 +135,7 @@ public class CultivationWorldService {
             default -> throw ApiV3WriteInputs.invalid();
         };
         var optional = switch (action) {
-            case "attack" -> Set.of("mode", "feed");
+            case "attack" -> Set.of("mode", "feed", "seal");
             case "guild-craft" -> Set.of("realm");
             default -> Set.<String>of();
         };
@@ -170,19 +175,23 @@ public class CultivationWorldService {
         if (now < p.optLong("worldNextAttack") || p.getInt("hp") <= 0) throw denied("还在调息，稍后再出招");
         final JSONObject live = monster(row, realm, elite, now);
         if (generation != live.getInt("generation") || live.getInt("hp") <= 0) throw denied("这场战斗已结束，请刷新地图");
-        final int baseDamage = (24 + 2 * Math.min(8, p.getInt("realm") - realm)) * (realm + 1);
         final boolean pet = hasPet(actor);
-        int strength = pet ? baseDamage * 110 / 100 : baseDamage;
-        final int damage = Math.min(live.getInt("hp"), strength);
-        final int hp = live.getInt("hp") - damage;
+        final String seal = input.has("seal") ? ApiV3WriteInputs.string(input, "seal", 6, false) : null;
         JSONObject contributions = new JSONObject(row.getString("damageJson"));
-        final JSONObject hit = contribute(contributions, actor, damage, elite ? 0 : CultivationRules.treasureChance(p), mode);
+        final JSONObject hit = participant(contributions, actor, mode);
+        if (!hit.has("loadout")) {
+            // 升级前就出过手的旧参战记录，本场保持原来的徒手属性。
+            hit.put("loadout", hit.optInt("damage") == 0 ? CultivationEquipment.loadout(p) : CultivationCombat.bare());
+        }
         final String fightId = slot + ":" + generation;
         long validUntil = now + 3 * MINUTE;
         CultivationRules.beginBattle(p, fightId, validUntil);
         p.put("worldFight", new JSONObject().put("region", realm).put("target", target).put("generation", generation).put("until", validUntil));
         p.put("worldNextAttack", now + 3_000);
-        final JSONObject result = new JSONObject().put("at", now).put("damage", damage).put("remaining", hp).put("generation", generation);
+        final JSONObject result = CultivationCombat.turn(p, hit, realm, elite, pet, feed, live.getInt("hp"), seal)
+                .put("at", now).put("generation", generation);
+        final int damage = result.getInt("damage"), hp = result.getInt("remaining");
+        credit(hit, damage, elite ? 0 : CultivationRules.treasureChance(p));
         long respawn = 0;
         if (hp == 0) {
             final var quota = elite ? Quota.elite : Quota.normal;
@@ -199,8 +208,6 @@ public class CultivationWorldService {
             leaveBattle(p);
             result.put("message", "魔兽已击败，按有效伤害分配了战利品");
         } else {
-            int backlash = Math.max(1, p.getInt("maxHp") * (elite ? 9 : 4) / 100);
-            result.put("counterattack", counterattack(p, hit, backlash, pet, feed));
             if (p.getInt("hp") == 0) {
                 leaveBattle(p);
                 p.put("worldNextAttack", now + 10 * MINUTE);
@@ -299,8 +306,12 @@ public class CultivationWorldService {
     private JSONObject currentMonster(String actor, int realm, String target, long now) throws RepositoryException {
         var row = monsterRow(realm + ":" + target, false);
         var live = monster(row, realm, "elite".equals(target), now);
-        var hit = new JSONObject(row.getString("damageJson")).optJSONObject(actor);
-        return live.put("mode", hit == null ? JSONObject.NULL : mode(hit))
+        var hit = live.getInt("generation") == row.getInt("generation")
+                ? new JSONObject(row.getString("damageJson")).optJSONObject(actor) : null;
+        var gear = hit == null ? null : hit.optJSONObject("loadout");
+        return live.put("technique", gear == null ? "" : gear.optString("active"))
+                .put("hits", hit == null ? 0 : hit.optInt("hits")).put("counters", hit == null ? 0 : hit.optInt("counters"))
+                .put("charge", hit == null ? 0 : hit.optInt("charge")).put("mode", hit == null ? JSONObject.NULL : mode(hit))
                 .put("countered", hit != null && countered(hit)).put("fed", hit != null && hit.optBoolean("fed"));
     }
 
@@ -331,7 +342,7 @@ public class CultivationWorldService {
         }
     }
 
-    private boolean hasPet(String actor) throws RepositoryException {
+    boolean hasPet(String actor) throws RepositoryException {
         return !pets.select("SELECT oId FROM `" + pets.getName() + "` WHERE userId=? LIMIT 1", actor).isEmpty();
     }
 
