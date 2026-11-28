@@ -12124,6 +12124,12 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 `petReport.growthDamage` 与 `growthBlocked` 分别是当次特长实际伤害和挡伤中来自家园养成的部分。已确认没有额外收益时为 0，历史没有记录时可缺省。
 
+有奖携宠历练会同步写入家园。普怪胜利加 1 点宠物总经验，有奖奇遇加 1 点总经验并尝试给奇遇技能加 1 点，获得首领个人奖励加 3 点总经验并尝试给战斗主技能加 1 点。沿用全图共享的每日普怪 6 次、奇遇 3 次和首领 2 次，以事件发生时的北京时间归日。每只宠物的每项技能，累计历练技能点上限为 `2 × floor(家园主动学习经验 / 10)`。主动学习取家园已领取的该项技能经验，扣除此前历练所得。
+
+`expedition.recent[].homeGrowth`、`world.bossReports[].homeGrowth` 返回当次实际到账的家园回执。近期有奖收获 world.recent[] 也保留同一回执，长时间离线后仍可核对。旧行程的手动携宠 explore 也可返回 homeGrowth。petId、petName 指这次的宠物，experience、skillExperience 为实际增加量，archived 表示结算时是否记入旧宠档案。skillId 仅在尝试巩固技能时返回。技能增加为 0 且当前仍需补学时，neededHomeExperience 表示距下个可用名额还差的主动经验。独行、仅帮打、试剑、无奖励及旧战报可省略整个回执。重复读取沿用同一份结算。
+
+成长快照的可选 combatHomeExperience、fieldHomeExperience 分别记录当时已到账的两项主动学习经验，combatExperience、fieldExperience 包含已巩固的历练点。离线行程和首领按当时锁定的宠物与成长结算，发给已离家旧宠的经验不会计入新宠。
+
 ##### 试剑台对战比较
 
 `GET /api/v3/me/cultivation/spar`

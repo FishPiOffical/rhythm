@@ -125,7 +125,7 @@ public class ApiV3PetTest {
             sql(db, "CREATE TABLE pet_inventory(oId TEXT PRIMARY KEY,userId TEXT,itemId TEXT,quantity INT,updatedAt BIGINT,UNIQUE(userId,itemId))");
             sql(db, "CREATE TABLE pet_ledger(oId TEXT PRIMARY KEY,userId TEXT,petId TEXT,operation TEXT,coinDelta INT,foodDelta INT,createdAt BIGINT)");
             sql(db, "CREATE TABLE pet_activity(oId TEXT PRIMARY KEY,userId TEXT,petId TEXT,kind TEXT,entryId TEXT,slotKey TEXT UNIQUE,startedAt BIGINT,endsAt BIGINT,claimedAt BIGINT,snapshotJson TEXT)");
-            sql(db, "CREATE TABLE pet_skill(oId TEXT PRIMARY KEY,userId TEXT,petId TEXT,skillId TEXT,experience INT,updatedAt BIGINT,UNIQUE(petId,skillId))");
+            sql(db, "CREATE TABLE pet_skill(oId TEXT PRIMARY KEY,userId TEXT,petId TEXT,skillId TEXT,experience INT,updatedAt BIGINT,practiceExperience INT NOT NULL DEFAULT 0,UNIQUE(petId,skillId))");
             sql(db, "CREATE TABLE pet_job_progress(oId TEXT PRIMARY KEY,userId TEXT,petId TEXT,jobId TEXT,experience INT,completed INT,updatedAt BIGINT,UNIQUE(petId,jobId))");
             sql(db, "CREATE TABLE pet_income_account(oId TEXT PRIMARY KEY,date TEXT,earned INT,lastSettlementAt BIGINT)");
             sql(db, "CREATE TABLE pet_activity_result(oId TEXT PRIMARY KEY,userId TEXT,petId TEXT,actualJson TEXT)");

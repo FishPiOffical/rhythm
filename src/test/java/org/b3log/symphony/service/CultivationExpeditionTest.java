@@ -44,8 +44,9 @@ public final class CultivationExpeditionTest {
             quotas.put(key, prior + 1);
             return true;
         }
-        public void income(int region, Quota kind, Loot loot, String name, long at) {
-            receipts.put(loot.json().put("region", region).put("kind", kind.name()).put("at", at));
+        public JSONObject income(int region, Quota kind, Loot loot, String name, long at, long ordinal, JSONObject pet) {
+            receipts.put(loot.json().put("region", region).put("kind", kind.name()).put("at", at).put("ordinal", ordinal));
+            return pet == null ? null : new JSONObject().put("petId", pet.getString("id")).put("ordinal", ordinal);
         }
         public boolean hasGarage() { return false; }
         public boolean hasPartners() { return false; }
@@ -120,13 +121,15 @@ public final class CultivationExpeditionTest {
                     && sortedStock.getInt("beast") == rawStock.getInt("beast") - 1, "背包与净奖励数一致");
             var tripLog = CultivationExpedition.view(sorted).getJSONArray("recent");
             var report = tripLog.getJSONObject(0).getJSONObject("petReport");
+            check(tripLog.getJSONObject(0).getJSONObject("homeGrowth").getLong("ordinal") == 1
+                    && "2".equals(tripLog.getJSONObject(0).getJSONObject("homeGrowth").getString("petId")), "带宠有奖场次按原宠和行程序号归属");
             check(report.getInt("convertedBeast") == 1 && report.getInt("convertedHerb") == 2
                     && tripLog.getJSONObject(0).getJSONObject("reward").getInt("beast") == 3, "战报逐项记录实际转换");
             sorted.put("tripRemainingMs", 1);
             sortedLedger.quotas.put(rewardDate(START) + Quota.normal, Quota.normal.limit);
             advance(sorted, sortedLedger, START + 2);
             var unpaid = CultivationExpedition.view(sorted).getJSONArray("recent").getJSONObject(1);
-            check(!unpaid.has("reward") && unpaid.getJSONObject("petReport").getInt("convertedHerb") == 0,
+            check(!unpaid.has("reward") && !unpaid.has("homeGrowth") && unpaid.getJSONObject("petReport").getInt("convertedHerb") == 0,
                     "无奖场次不凭空整理物资");
         }
         var none = new Loot(2, 0, new int[4], 4, 0);

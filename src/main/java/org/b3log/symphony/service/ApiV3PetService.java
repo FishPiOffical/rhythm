@@ -872,7 +872,8 @@ public class ApiV3PetService {
                 final JSONObject progress = existingSkills.stream().filter(row -> row.getString("skillId").equals(skillId)).findFirst().orElse(null);
                 if (progress == null) {
                     skills.add(new JSONObject().put("oId", id + ":" + skillId).put("userId", actor).put("petId", id)
-                            .put("skillId", skillId).put("experience", gain.getInt("experience")).put("updatedAt", current));
+                            .put("skillId", skillId).put("experience", gain.getInt("experience"))
+                            .put("practiceExperience", 0).put("updatedAt", current));
                 } else {
                     progress.put("experience", Math.addExact(progress.getInt("experience"), gain.getInt("experience"))).put("updatedAt", current);
                     skills.update(progress.getString("oId"), progress, "experience", "updatedAt");

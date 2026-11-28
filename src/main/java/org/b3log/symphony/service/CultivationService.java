@@ -87,8 +87,8 @@ public class CultivationService {
         try {
             final String actor = proofs.authorizePartnerInCurrentTransaction(identity, "profile.read").getString("oId");
             final long now = System.currentTimeMillis();
-            final JSONObject homePet = world.currentHomeCompanion(actor);
-            final JSONObject player = settledPlayer(actor, now, homePet);
+            final var arrival = settledPlayer(actor, now);
+            final JSONObject player = arrival.player(), homePet = arrival.homePet();
             final JSONObject view = CultivationRules.view(player, now).put("world", world.view(actor, player, now, homePet))
                     .put("recent", player.getJSONArray("recent")).put("serverNow", now)
                     .put("gear", CultivationEquipment.view(player, pointBalance(actor))).put("journey", journey.view(actor, player, now));
@@ -107,8 +107,11 @@ public class CultivationService {
         }
     }
 
+    private record Arrival(JSONObject player, JSONObject homePet) {}
+
     /** 本人授权已经锁住用户行。首次进入与后续离线结算采用同一锁序。 */
-    private JSONObject settledPlayer(final String actor, final long now, final JSONObject homePet) throws Exception {
+    private Arrival settledPlayer(final String actor, final long now) throws Exception {
+        JSONObject homePet = world.currentHomeCompanion(actor);
         final var rows = players.select("SELECT stateJson FROM `" + players.getName() + "` WHERE oId=? FOR UPDATE", actor);
         final JSONObject player;
         if (rows.isEmpty()) {
@@ -123,14 +126,17 @@ public class CultivationService {
         final long last = player.getLong("lastAt");
         final long end = Math.min(now, last + CultivationRules.DAY);
         final long occupied = world.settleBoss(actor, player, now);
-        world.settleExpedition(actor, player, Math.max(last, occupied), end, now, homePet,
+        boolean changedHome = world.settleExpedition(actor, player, Math.max(last, occupied), end, now, homePet,
                 at -> settleHunt(actor, player, at));
         settleHunt(actor, player, end);
         // 一次离线最多 24 个有效小时；未结算的间隔不带入下一次读取。
         player.put("lastAt", Math.max(last, now));
-        world.settle(actor, player, now);
+        changedHome |= world.settle(actor, player, now);
+        // 本批离线事件和首领回执完全结清后，才把最新家园养成用于下一段行程。
+        if (changedHome) homePet = world.currentHomeCompanion(actor);
+        if (CultivationExpedition.companion(player) != null) player.getJSONObject("expedition").put("companion", homePet);
         journey.settle(actor, player);
-        return player;
+        return new Arrival(player, homePet);
     }
 
     private void settleHunt(String actor, JSONObject player, long now) throws RepositoryException {
@@ -166,8 +172,8 @@ public class CultivationService {
     private JSONObject execute(JSONObject identity, String actor, String action, String key, JSONObject input) throws Exception {
         final JSONObject receipt = ApiV3IdempotencyMgmtService.runAtomic(guarded(identity), actor, "cultivation." + action, key, input, () -> {
             final long now = System.currentTimeMillis();
-            final JSONObject homePet = world.currentHomeCompanion(actor);
-            final JSONObject player = settledPlayer(actor, now, homePet);
+            final var arrival = settledPlayer(actor, now);
+            final JSONObject player = arrival.player(), homePet = arrival.homePet();
             final JSONObject result;
             try {
                 if (action.equals("hunt")) result = world.configureExpedition(actor, player, input, now, homePet);

@@ -45,13 +45,29 @@
     },
     "CultivationHomeSkill": {"type": "string", "enum": ["vitality", "exploration", "knowledge", "expression", "crafting", "kindness"]},
     "CultivationEncounterOdds": {"type": "object", "required": ["herbs", "ore", "healer"], "properties": {"herbs": {"type": "integer", "minimum": 0, "maximum": 100}, "ore": {"type": "integer", "minimum": 0, "maximum": 100}, "healer": {"type": "integer", "minimum": 0, "maximum": 100}}},
+    "CultivationHomeGrowthReceipt": {
+      "type": "object",
+      "description": "本次有奖历练实际写回家园的增量。旧记录及无资格事件省略整个回执。",
+      "required": ["petId", "petName", "experience", "skillExperience", "archived"],
+      "properties": {
+        "petId": {"type": "string"},
+        "petName": {"type": "string", "description": "参加这次事件时的宠名"},
+        "experience": {"type": "integer", "enum": [1, 3], "description": "实际增加的宠物总经验"},
+        "skillExperience": {"type": "integer", "enum": [0, 1], "description": "实际增加的家园技能经验"},
+        "skillId": {"$ref": "#/components/schemas/CultivationHomeSkill"},
+        "neededHomeExperience": {"type": "integer", "minimum": 1, "description": "本次技能未增长，且结算时仍需补学的家园主动经验"},
+        "archived": {"type": "boolean", "description": "结算时记入已离家的旧宠档案"}
+      }
+    },
     "CultivationPetGrowth": {
       "type": "object",
       "properties": {
         "level": {"type": "integer", "minimum": 1, "maximum": 40},
         "combatSkill": {"$ref": "#/components/schemas/CultivationHomeSkill"},
+        "combatHomeExperience": {"type": "integer", "minimum": 0, "description": "本段开始时该技能已到账的主动养成点数"},
         "combatExperience": {"type": "integer", "minimum": 0, "description": "主技能已到账的经验"},
         "fieldSkill": {"$ref": "#/components/schemas/CultivationHomeSkill"},
+        "fieldHomeExperience": {"type": "integer", "minimum": 0, "description": "本段开始时该技能已到账的主动养成点数"},
         "fieldExperience": {"type": "integer", "minimum": 0, "description": "奇遇技能已到账的经验"},
         "combatBonus": {"type": "integer", "minimum": 0, "maximum": 4, "description": "等级和主技能给战斗特长增加的百分点"},
         "fieldBonus": {"type": "integer", "minimum": 0, "maximum": 4, "description": "摸摸獭、荷小豚和鱼饼喵用此数值调整奇遇概率。派小鱼用作预存水势首浪的额外百分点"},
@@ -129,6 +145,7 @@
     "CultivationReward": {
       "type": "object",
       "properties": {
+        "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "本人近期有奖收获的实际家园增量"},
         "event": {"type": "string"},
         "realm": {"type": "integer", "minimum": 0, "maximum": 8},
         "at": {"type": "integer", "format": "int64"},
@@ -527,6 +544,7 @@
           "properties": {
             "region": {"type": "integer", "minimum": 0, "maximum": 8}, "generation": {"type": "integer"},
             "at": {"type": "integer", "format": "int64"}, "outcome": {"type": "string", "enum": ["victory", "exhausted"]},
+            "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt"},
             "rewarded": {"type": "boolean"}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
           }
         }},
@@ -584,6 +602,7 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
+        "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "旧行程手动携宠探索当次实际到账的经验"},
         "grove": {"$ref": "#/components/schemas/CultivationEncounterPage", "description": "路线探索当次的故事。历史青竹谷回执的地区按 0 返回；普通探索省略。"},
         "at": {"type": "integer", "format": "int64"},
         "quantity": {"type": "integer", "format": "int64"},
@@ -687,6 +706,7 @@
                 "kind": {"type": "string", "enum": ["battle", "encounter"]},
                 "message": {"type": "string", "description": "可直接展示的战报或奇遇经过。"},
                 "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+                "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt"},
                 "rewarded": {"type": "boolean", "description": "是否取得本次事件奖励。"},
                 "reward": {"$ref": "#/components/schemas/CultivationReward", "description": "本条已入账的实际灵植、兽材、四档药引、灵石和兽粮。未获奖或旧记录省略。"},
                 "region": {"type": "integer", "minimum": 0, "maximum": 8}

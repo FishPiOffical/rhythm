@@ -126,11 +126,16 @@ public final class CultivationPetTalentTest {
         for (int generation = 1; generation <= 9; generation++) {
             CultivationWorldService.rememberBoss(p, 0, generation, generation, "exhausted", false, otter);
         }
-        CultivationWorldService.rememberBoss(p, 0, 9, 20, "exhausted", true, otter);
+        var paid = new JSONObject(otter.toString());
+        var growth = new JSONObject().put("petId", "49").put("experience", 3).put("skillExperience", 1);
+        paid.put("homeGrowth", growth).put("practicePet", new JSONObject().put("id", "49"));
+        CultivationWorldService.rememberBoss(p, 0, 9, 20, "exhausted", true, paid);
         CultivationWorldService.rememberBoss(p, 0, 9, 8, "exhausted", false, otter);
         var history = p.getJSONArray("bossReports");
         check(history.length() == 8 && history.getJSONObject(0).getInt("generation") == 2
                 && history.getJSONObject(7).getBoolean("rewarded"), "力竭与最终战利品同代去重、迟领保留新报告");
+        check(!history.getJSONObject(0).has("homeGrowth") && history.getJSONObject(7).getJSONObject("homeGrowth").similar(growth)
+                && !history.getJSONObject(7).has("practicePet"), "旧战报保留缺省，已到账的战报只展示实际成长");
         System.out.println("PASS: 青竹谷普通/480/120气血狼王四宠精确战报、九图、预蓄、溢伤、减伤归因与首领历史");
     }
 }

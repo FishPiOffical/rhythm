@@ -41,7 +41,7 @@ import static org.b3log.symphony.service.ApiV3SecurityTest.*;
 /** 第三批持久化回归：技能解锁、账号收入预算、实际成果日志和旧快照兼容。 */
 public class ApiV3PetWorkTest {
     static void unlock(final Fixture f, final String id, final String skillId) throws Exception {
-        sql(f.db, "INSERT INTO pet_skill VALUES(?,?,?,?,?,?)", id + ":" + skillId, "1", id, skillId, 10, f.clock);
+        sql(f.db, "INSERT INTO pet_skill(oId,userId,petId,skillId,experience,updatedAt) VALUES(?,?,?,?,?,?)", id + ":" + skillId, "1", id, skillId, 10, f.clock);
     }
     static void budget(final Fixture f, final int earned) throws Exception {
         sql(f.db, "INSERT INTO pet_income_account VALUES(?,?,?,?)", "1", ApiV3PetRules.today(f.clock), earned, f.clock);

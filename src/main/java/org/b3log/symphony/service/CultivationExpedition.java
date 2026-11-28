@@ -71,7 +71,7 @@ final class CultivationExpedition {
     interface Events {
         void settleHunt(long at) throws RepositoryException;
         boolean reserve(Quota quota, long at) throws RepositoryException;
-        void income(int region, Quota quota, Loot loot, String name, long at) throws RepositoryException;
+        JSONObject income(int region, Quota quota, Loot loot, String name, long at, long ordinal, JSONObject pet) throws RepositoryException;
         boolean hasGarage() throws RepositoryException;
         boolean hasPartners() throws RepositoryException;
     }
@@ -106,17 +106,18 @@ final class CultivationExpedition {
                 p.put("worldX", x).put("worldY", y);
             }
             if (random.nextInt(3) == 0 && cursor >= p.optLong("worldNextExplore")) {
-                encounter(p, trip, region, cursor, random, events);
+                encounter(p, trip, region, cursor, ordinal, random, events);
             } else {
                 battle(p, trip, region, cursor, ordinal, random, events);
             }
         }
     }
 
-    private static void encounter(JSONObject p, JSONObject trip, int region, long at,
+    private static void encounter(JSONObject p, JSONObject trip, int region, long at, long ordinal,
                                   SplittableRandom random, Events events) throws RepositoryException {
         int roll = random.nextInt(100);
         Loot loot = null;
+        JSONObject growth = null;
         var pet = companion(p);
         var draw = CultivationPetSpecialty.draw(pet, roll);
         var path = pet == null ? CultivationEncounters.Path.footprints : CultivationEncounters.Path.scent;
@@ -124,7 +125,7 @@ final class CultivationExpedition {
         if (events.reserve(Quota.explore, at)) {
             loot = explorationLoot(region, draw, events.hasPartners());
             award(p, region, loot);
-            events.income(region, Quota.explore, loot, draw.event, at);
+            growth = events.income(region, Quota.explore, loot, draw.event, at, ordinal, pet);
             message = CultivationEncounters.visit(p, region, path, pet, draw, at).getString("story");
         } else {
             message = CultivationEncounters.trailLead(region, path, pet) + draw.event + "，留下了新的见闻。";
@@ -132,7 +133,7 @@ final class CultivationExpedition {
         message += encounterHelp(p, pet, draw, roll, loot != null);
         p.put("worldNextExplore", at + (events.hasGarage() ? 15 : 20) * MINUTE);
         trip.put("encounters", trip.getLong("encounters") + 1);
-        log(trip, "encounter", message, loot, null, at);
+        log(trip, "encounter", message, loot, null, growth, at);
     }
 
     static String encounterHelp(JSONObject p, JSONObject pet, Exploration draw, int roll, boolean rewarded) {
@@ -181,12 +182,13 @@ final class CultivationExpedition {
         boolean won = enemyHp == 0;
         if (!won) p.put("worldNextAttack", at + 10 * MINUTE);
         Loot loot = null;
+        JSONObject growth = null;
         if (won && events.reserve(Quota.normal, at)) {
             Loot earned = distribute(new JSONObject().put("self", hit), region, false, fight, random).getFirst().loot();
             loot = sortLoot(earned, CultivationPetSpecialty.of(pet) == CultivationPetSpecialty.momota && trip.optBoolean("preferHerbs"));
             if (loot != earned) CultivationPetTalent.converted(hit);
             award(p, region, loot);
-            events.income(region, Quota.normal, loot, NORMAL[region] + "战利品", at);
+            growth = events.income(region, Quota.normal, loot, NORMAL[region] + "战利品", at, ordinal, pet);
         }
         String who = pet == null ? "你" : "你和" + pet.getString("name");
         String message = who + "遇见" + NORMAL[region] + "，交手 " + hit.getInt("hits") + " 回合，"
@@ -194,20 +196,20 @@ final class CultivationExpedition {
         if (hit.optBoolean("fed")) message += " 首次反击时消耗了一份兽粮。";
         if (healed) message += " 按设置服用了一枚回春丹。";
         trip.put("battles", trip.getLong("battles") + 1);
-        log(trip, "battle", message, loot, CultivationPetTalent.report(hit), at);
+        log(trip, "battle", message, loot, CultivationPetTalent.report(hit), growth, at);
     }
 
     static void award(JSONObject p, int region, Loot loot) {
         CultivationRules.award(p, region, loot.herb(), loot.beast(), loot.catalysts(), loot.stones(), loot.food());
     }
 
-    private static void log(JSONObject trip, String kind, String message, Loot loot, JSONObject petReport, long at) {
+    private static void log(JSONObject trip, String kind, String message, Loot loot, JSONObject petReport, JSONObject growth, long at) {
         var log = trip.getJSONArray("recent");
         if (log.length() >= 16) log.remove(0);
         var entry = new JSONObject().put("region", trip.getInt("region")).put("kind", kind)
                 .put("message", message).put("rewarded", loot != null).put("at", at);
         if (loot != null) entry.put("reward", loot.json());
         if (petReport != null) entry.put("petReport", petReport);
-        log.put(entry);
+        log.put(entry.put("homeGrowth", growth));
     }
 }

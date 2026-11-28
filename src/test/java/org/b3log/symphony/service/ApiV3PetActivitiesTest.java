@@ -252,10 +252,11 @@ public class ApiV3PetActivitiesTest {
     static void overflowAndProgress() throws Exception {
         try (var f = new Fixture()) {
             final String id = f.adopt(), activity = begin(f, id, "course", "fitness-basics");
-            sql(f.db, "INSERT INTO pet_skill VALUES(?,?,?,?,?,?)", id + ":vitality", "1", id, "vitality", 95, f.clock);
+            sql(f.db, "INSERT INTO pet_skill VALUES(?,?,?,?,?,?,?)", id + ":vitality", "1", id, "vitality", 95, f.clock, 2);
             f.clock += 600_000L;
             f.pets.claimActivity(identity(), claim(id, activity), "claim");
             Assert.assertEquals(skill(f, "vitality"), 105);
+            Assert.assertEquals(rows(f.db, "SELECT practiceExperience FROM pet_skill").getFirst().getInt("practiceExperience"), 2);
             Assert.assertEquals(pet(f).getJSONArray("skills").getJSONObject(0).getInt("level"), 2);
             final String next = f.pets.startActivity(identity(), start(id, "course", "fitness-basics"), "next").getString("activityId");
             f.clock += 600_000L;

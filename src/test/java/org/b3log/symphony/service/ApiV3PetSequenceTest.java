@@ -142,7 +142,7 @@ public class ApiV3PetSequenceTest {
         sql(f.db, "UPDATE game_wallet SET coins=100000");
         for (Object value : catalog.getJSONArray("skills")) {
             final String skill = ((JSONObject) value).getString("id");
-            sql(f.db, "INSERT INTO pet_skill VALUES(?,?,?,?,?,?)", initial + ":" + skill, "1", initial, skill, 20, f.clock);
+            sql(f.db, "INSERT INTO pet_skill(oId,userId,petId,skillId,experience,updatedAt) VALUES(?,?,?,?,?,?)", initial + ":" + skill, "1", initial, skill, 20, f.clock);
         }
         execute(f, "purchase", buy(initial, "food", 20), true);
         execute(f, "purchase", buy(initial, "food", 20), true);

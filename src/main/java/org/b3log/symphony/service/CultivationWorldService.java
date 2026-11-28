@@ -50,6 +50,7 @@ import static org.b3log.symphony.service.CultivationWorld.*;
 @Service
 public class CultivationWorldService {
     @Inject private CultivationEconomyService economy;
+    @Inject private CultivationPetPracticeService practice;
     @Inject private CultivationWorldDailyRepository daily;
     @Inject private CultivationPlayerRepository players;
     @Inject private CultivationWorldMonsterRepository monsters;
@@ -110,14 +111,15 @@ public class CultivationWorldService {
                 .put("message", active ? "已在" + regionName(trip.getInt("region")) + "开始后台历练" : "已暂停历练");
     }
 
-    void settleExpedition(String actor, JSONObject p, long from, long until, long now, JSONObject homePet, HuntClock hunt) throws RepositoryException {
+    boolean settleExpedition(String actor, JSONObject p, long from, long until, long now, JSONObject homePet, HuntClock hunt) throws RepositoryException {
         if (!p.has("expedition")) {
             // 升级前的巡猎仍结算全部应得基础物资，额外地图事件从首次读取后开始。
             if (p.getBoolean("hunting") && until > p.getLong("lastAt")) {
                 p.put("expedition", CultivationExpedition.fresh(region(p), homePet, false, now));
             }
-            return;
+            return false;
         }
+        boolean changedHome = false;
         var trip = p.getJSONObject("expedition");
         var savedPet = CultivationExpedition.companion(p);
         boolean advancing = p.getBoolean("hunting") && from < until && !p.has("worldFight");
@@ -129,7 +131,7 @@ public class CultivationWorldService {
                 if (!retired.isEmpty()) {
                     long lastWithPet = Math.min(until, retired.getFirst().getLong("retiredAt") - 1);
                     if (from < lastWithPet) {
-                        advanceExpedition(actor, p, from, lastWithPet, hunt);
+                        changedHome = advanceExpedition(actor, p, from, lastWithPet, hunt);
                         from = lastWithPet;
                     }
                 }
@@ -138,14 +140,14 @@ public class CultivationWorldService {
             p.remove("tidePetId");
         }
         if (advancing && from < until) {
-            advanceExpedition(actor, p, from, until, hunt);
+            changedHome |= advanceExpedition(actor, p, from, until, hunt);
         }
-        // 旧行程（含升级前存档）先按原快照结清。当前已领取的养成从下个区间开始。
-        if (CultivationExpedition.companion(p) != null) trip.put("companion", homePet);
+        return changedHome;
     }
 
-    private void advanceExpedition(String actor, JSONObject p, long from, long until, HuntClock hunt) throws RepositoryException {
-        CultivationExpedition.advance(p, from, until, new CultivationExpedition.Events() {
+    private boolean advanceExpedition(String actor, JSONObject p, long from, long until, HuntClock hunt) throws RepositoryException {
+        var events = new CultivationExpedition.Events() {
+            boolean changedHome;
             // 已满的日配额在同次补算中不会减少，避免离线跨日时逐场查询满额行。
             final java.util.Set<String> full = new java.util.HashSet<>();
             Boolean garage, partners;
@@ -157,11 +159,14 @@ public class CultivationWorldService {
                 full.add(key);
                 return false;
             }
-            public void income(int region, Quota quota, Loot loot, String name, long at) throws RepositoryException {
-                var receipt = loot.json().put("event", name).put("at", at);
+            public JSONObject income(int region, Quota quota, Loot loot, String name, long at, long ordinal, JSONObject pet) throws RepositoryException {
+                var growth = pet == null ? null : practice.award(actor, "out:" + ordinal, pet, quota, at);
+                var receipt = loot.json().put("event", name).put("at", at).put("homeGrowth", growth);
                 record(p, receipt, region, at);
                 if (quota == Quota.normal) economy.battle(actor, region, receipt, at);
                 else economy.explore(actor, region, receipt, at);
+                if (growth != null && !growth.getBoolean("archived")) changedHome = true;
+                return growth;
             }
             public boolean hasGarage() throws RepositoryException {
                 if (garage == null) garage = CultivationWorldService.this.hasGarage(actor);
@@ -171,7 +176,9 @@ public class CultivationWorldService {
                 if (partners == null) partners = CultivationWorldService.this.hasPartners(actor);
                 return partners;
             }
-        });
+        };
+        CultivationExpedition.advance(p, from, until, events);
+        return events.changedHome;
     }
 
     public JSONObject catalog() { return CultivationWorld.catalog(); }
@@ -183,7 +190,8 @@ public class CultivationWorldService {
         };
     }
 
-    public void settle(final String actor, final JSONObject p, final long now) throws RepositoryException {
+    boolean settle(final String actor, final JSONObject p, final long now) throws RepositoryException {
+        boolean changedHome = false;
         // 账号锁已保证只有一个领取者。此处不锁待领索引范围，其他战斗可以继续插入新奖励。
         for (var candidate : rewards.select("SELECT oId FROM `" + rewards.getName()
                 + "` WHERE actor=? ORDER BY earnedAt,oId LIMIT 100", actor)) {
@@ -194,6 +202,13 @@ public class CultivationWorldService {
             final var loot = new JSONObject(row.getString("lootJson"));
             final int realm = row.getInt("realm");
             final boolean rewarded = !loot.optBoolean("bossEnded");
+            var participantPet = (JSONObject) loot.remove("practicePet");
+            if (rewarded && participantPet != null) {
+                var growth = practice.award(actor, "boss:" + realm + ":" + loot.getInt("generation"),
+                        participantPet, Quota.elite, row.getLong("earnedAt"));
+                loot.put("homeGrowth", growth);
+                if (growth != null && !growth.getBoolean("archived")) changedHome = true;
+            }
             if (loot.has("petTalent")) {
                 rememberBoss(p, realm, loot.getInt("generation"), row.getLong("earnedAt"),
                         loot.optBoolean("exhausted") ? "exhausted" : "victory", rewarded, loot);
@@ -227,6 +242,7 @@ public class CultivationWorldService {
                     || now >= battle.getLong("until")) leaveBattle(p);
         }
         if (p.getInt("hp") == 0 && now >= p.optLong("worldNextAttack")) p.put("hp", p.getInt("maxHp"));
+        return changedHome;
     }
 
     public JSONObject view(String actor, JSONObject p, long now, JSONObject companion) throws RepositoryException {
@@ -430,6 +446,13 @@ public class CultivationWorldService {
             var pet = fight.optJSONObject("companion");
             if (pet != null) {
                 CultivationPetTalent.begin(hit, pet, CultivationExpedition.takeTide(p, pet));
+                if (hit.has("petTalent")) {
+                    var payoutPet = new JSONObject(pet, new String[]{"id", "name", "species"});
+                    var growth = pet.optJSONObject("growth");
+                    if (growth != null) payoutPet.put("growth", new JSONObject(growth,
+                            new String[]{"combatHomeExperience", "combatExperience"}));
+                    hit.put("practicePet", payoutPet);
+                }
                 var trip = p.optJSONObject("expedition");
                 if ("momota".equals(pet.optString("species")) && trip != null && trip.optBoolean("preferHerbs")) {
                     hit.put("preferHerbs", true);
@@ -467,6 +490,7 @@ public class CultivationWorldService {
                 if (eligible && actor.equals(share.actor())) result.put("reward", new JSONObject(loot.toString()));
                 // 与该参与者的唯一胜利回执同行，保留助战者的报告；只存该物种实际触发的字段。
                 if (talent != null) loot.put("petTalent", talent).put("generation", generation);
+                if (eligible) loot.put("practicePet", participant.optJSONObject("practicePet"));
                 if (participant.optBoolean("exhausted")) loot.put("exhausted", true);
                 rewards.add(new JSONObject().put("oId", fightId + ":" + share.actor()).put("actor", share.actor())
                         .put("realm", realm).put("earnedAt", killedAt).put("lootJson", loot.toString()));
@@ -492,7 +516,8 @@ public class CultivationWorldService {
         var report = CultivationPetTalent.report(details);
         if (report == null) return;
         var entry = new JSONObject().put("region", realm).put("generation", generation).put("at", at)
-                .put("outcome", outcome).put("rewarded", rewarded).put("petReport", report);
+                .put("outcome", outcome).put("rewarded", rewarded).put("petReport", report)
+                .put("homeGrowth", details.optJSONObject("homeGrowth"));
         var history = new java.util.ArrayList<JSONObject>();
         for (Object previous : list(p, "bossReports")) {
             var row = (JSONObject) previous;
@@ -522,6 +547,7 @@ public class CultivationWorldService {
         final var loot = CultivationExpedition.explorationLoot(realm, draw, partner);
         CultivationExpedition.award(p, realm, loot);
         JSONObject result = loot.json().put("event", draw.event).put("at", now);
+        if (pet != null) result.put("homeGrowth", practice.award(actor, "explore:" + now, pet, Quota.explore, now));
         p.put("worldNextExplore", now + (garage ? 15 : 20) * MINUTE);
         record(p, result, realm, now);
         String message = draw.event + "，获得灵植 " + loot.herb() + "、兽材 " + loot.beast()
@@ -648,7 +674,7 @@ public class CultivationWorldService {
 
     /** 只在已授权的本人事务内查询，一次取走当前宠物与已入账技能，整段离线结算复用此快照。 */
     JSONObject currentHomeCompanion(String actor) throws RepositoryException {
-        var rows = pets.select("SELECT p.oId,p.name,p.speciesId,p.experience,s.skillId,s.experience AS skillExperience FROM `"
+        var rows = pets.select("SELECT p.oId,p.name,p.speciesId,p.experience,s.skillId,s.experience AS skillExperience,s.practiceExperience FROM `"
                 + pets.getName() + "` p LEFT JOIN `" + skills.getName() + "` s ON s.petId=p.oId AND s.userId=p.userId"
                 + " WHERE p.userId=? FOR SHARE", actor);
         if (rows.isEmpty()) return null;
@@ -657,16 +683,26 @@ public class CultivationWorldService {
                 .put("species", pet.getString("speciesId"));
         var specialty = CultivationPetSpecialty.of(companion);
         if (specialty != null) {
-            int combatExperience = 0, fieldExperience = 0;
+            int combatExperience = 0, fieldExperience = 0, combatHome = 0, fieldHome = 0;
             for (var row : rows) {
                 String skill = row.optString("skillId");
-                if (specialty.combatSkill.equals(skill)) combatExperience = row.getInt("skillExperience");
-                if (specialty.fieldSkill.equals(skill)) fieldExperience = row.getInt("skillExperience");
+                if (!specialty.combatSkill.equals(skill) && !specialty.fieldSkill.equals(skill)) continue;
+                int total = row.getInt("skillExperience"), applied = row.getInt("practiceExperience");
+                if (applied < 0 || total < applied)
+                    throw new ApiV3Exception(503, "temporarily_unavailable", "宠物成长记录暂不可用，请稍后再试");
+                if (specialty.combatSkill.equals(skill)) {
+                    combatExperience = total;
+                    combatHome = total - applied;
+                } else {
+                    fieldExperience = total;
+                    fieldHome = total - applied;
+                }
             }
             int experience = pet.getInt("experience");
-            if (experience < 0 || combatExperience < 0 || fieldExperience < 0)
+            if (experience < 0)
                 throw new ApiV3Exception(503, "temporarily_unavailable", "宠物成长记录暂不可用，请稍后再试");
-            companion.put("growth", specialty.growth(ApiV3PetRules.level(experience), combatExperience, fieldExperience));
+            companion.put("growth", specialty.growth(ApiV3PetRules.level(experience), combatExperience, fieldExperience)
+                    .put("combatHomeExperience", combatHome).put("fieldHomeExperience", fieldHome));
         }
         return companion;
     }
@@ -699,7 +735,8 @@ public class CultivationWorldService {
             result.put(new JSONObject().put("event", entry.getString("event")).put("at", entry.getLong("at"))
                     .put("realm", entry.getInt("realm")).put("stones", entry.getLong("stones")).put("catalysts", entry.getJSONArray("catalysts"))
                     .put("legacyMain", legacy ? entry.getInt("main") : 0).put("herb", legacy ? 0 : entry.getInt("herb"))
-                    .put("beast", legacy ? 0 : entry.getInt("beast")).put("food", legacy ? 0 : entry.getInt("food")));
+                    .put("beast", legacy ? 0 : entry.getInt("beast")).put("food", legacy ? 0 : entry.getInt("food"))
+                    .put("homeGrowth", entry.optJSONObject("homeGrowth")));
         }
         return result;
     }

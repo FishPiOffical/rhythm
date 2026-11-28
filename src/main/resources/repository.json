@@ -30,6 +30,17 @@
       ]
     },
     {
+      "name": "cultivation_pet_practice",
+      "description": "按账号和修仙事件去重的家园宠物实际成长",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 64 },
+        { "name": "userId", "type": "String", "length": 19 },
+        { "name": "petId", "type": "String", "length": 19 },
+        { "name": "earnedAt", "type": "long" },
+        { "name": "receiptJson", "type": "String", "length": 2048 }
+      ]
+    },
+    {
       "name": "cultivation_price",
       "description": "修仙坊市永久物品的生效报价",
       "keys": [
@@ -140,7 +151,7 @@
         {
           "name": "lootJson",
           "type": "String",
-          "length": 512
+          "length": 65535
         }
       ]
     },
@@ -948,6 +959,10 @@
         },
         {
           "name": "experience",
+          "type": "int"
+        },
+        {
+          "name": "practiceExperience",
           "type": "int"
         },
         {
