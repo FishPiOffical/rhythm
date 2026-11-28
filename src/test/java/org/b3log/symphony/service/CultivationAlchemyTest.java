@@ -185,7 +185,7 @@ public final class CultivationAlchemyTest {
     private static void doses(int region, int grade) {
         JSONObject p = player(region, false).put("realm", region).put("hp", 1);
         stock(p, "mend", grade);
-        int hp = (15 + 10 * grade) * 10;
+        int hp = (grade == 4 ? 65 : 15 + 10 * grade) * 10;
         equal(dose(p, "mend", grade).getInt("actual"), hp, "养元丹各品级");
         equal(p.getInt("hp"), 1 + hp, "实际气血");
         p.put("hp", 999);
@@ -201,7 +201,7 @@ public final class CultivationAlchemyTest {
         CultivationRules.endBattle(p);
         stock(p, "ward", grade);
         dose(p, "ward", grade);
-        int reduction = 10 + 10 * grade;
+        int reduction = grade == 4 ? 60 : 10 + 10 * grade;
         var ward = new JSONObject().put("pill", "ward").put("grade", grade);
         rejected(p, "use", ward);
         CultivationRules.beginBattle(p, "boss:1", START + HOUR);
@@ -230,7 +230,7 @@ public final class CultivationAlchemyTest {
         stock(p, "forage", grade);
         dose(p, "forage", grade);
         rejected(p, "use", new JSONObject().put("pill", "forage").put("grade", grade));
-        int extra = 2 + 2 * grade;
+        int extra = grade == 4 ? 12 : 2 + 2 * grade;
         advance(p, ledger, START + 3 * HOUR);
         advance(plain, control, START + 3 * HOUR);
         equal(ledger.receipts.length(), control.receipts.length(), "领奖次数一致");

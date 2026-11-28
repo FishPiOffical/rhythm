@@ -155,7 +155,7 @@
       "type": "object",
       "properties": {
         "reagentRealm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "有效巡猎副材入账地图；可与修行境阶不同。"},
-        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10], "description": "采芝丹对本次奇遇的额外灵植，已包含在 herb 中。"},
+        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10, 12], "description": "采芝丹对本次奇遇的额外灵植，已包含在 herb 中。"},
         "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
         "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "本人近期有奖收获的实际家园增量"},
         "event": {"type": "string"},
@@ -716,7 +716,7 @@
         "spentQuantity": {"type": "integer", "format": "int64"},
         "level": {"type": "integer", "minimum": 1, "maximum": 9, "description": "升阵成功后的阵法重数。"},
         "percent": {"type": "integer", "format": "int64", "description": "聚灵阵升阵后的自然修为加速、寻珍丹额外抽取率或历史聚灵丹的修炼速度加成百分比。"},
-        "realmPercent": {"type": "number", "enum": [0.6, 1.2, 1.8, 2.4, 3], "description": "新聚灵丹八个有效巡猎小时总药力占服用时本境门槛的百分数。"},
+        "realmPercent": {"type": "number", "enum": [0.6, 1.2, 1.8, 2.4, 3], "description": "聚灵丹在 durationMs 个有效巡猎毫秒内释放的总药力，占服用境界门槛的百分数。"},
         "durationMs": {"type": "integer", "format": "int64"},
         "projectedBonusXp": {"type": "integer", "format": "int64", "description": "服药时预计可逐步获得的额外修为，已考虑本境与共享额度的剩余空间。"},
         "xpGranted": {"type": "integer", "format": "int64"},
@@ -776,7 +776,7 @@
         },
         "ink": {"type": "string", "enum": ["plain", "color"]},
         "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
-        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10], "description": "旧行程手动探索本次采芝丹加成，已包含在 herb 中。"},
+        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10, 12], "description": "旧行程手动探索本次采芝丹加成，已包含在 herb 中。"},
         "herb": {"type": "integer", "format": "int64"},
         "beast": {"type": "integer", "format": "int64"},
         "food": {"type": "integer", "format": "int64"},
@@ -931,13 +931,14 @@
         "buffs": {
           "type": "object",
           "properties": {
-            "spiritMs": {"type": "integer", "format": "int64"},
+            "spiritMs": {"type": "integer", "format": "int64", "description": "聚灵丹剩余有效巡猎毫秒。"},
+            "spiritDurationMs": {"type": "integer", "enum": [0, 21600000, 28800000], "description": "按服用时规则计算的完整有效巡猎时长（毫秒），没有生效药物时为 0。"},
             "treasureMs": {"type": "integer", "format": "int64"},
             "spiritPct": {"type": "integer", "minimum": 0, "maximum": 100, "description": "旧药效正在生效时的自然修炼速度加成百分比，其余为 0。"},
             "spiritRealmPercent": {"type": "number", "enum": [0, 0.6, 1.2, 1.8, 2.4, 3], "description": "当前新聚灵丹整颗名义药力占本境门槛的百分数。无新药生效时为 0。"},
             "treasurePct": {"type": "integer", "minimum": 0, "maximum": 100},
-            "wardPercent": {"type": "integer", "enum": [0, 10, 20, 30, 40, 50], "description": "下次本境首领反击的减伤百分数，0 表示未服。"},
-            "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10], "description": "下次本境有奖奇遇额外收获的灵植份数，0 表示未服。"}
+            "wardPercent": {"type": "integer", "enum": [0, 10, 20, 30, 40, 50, 60], "description": "下次本境首领反击的减伤百分数，0 表示未服。"},
+            "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10, 12], "description": "下次本境有奖奇遇额外收获的灵植份数，0 表示未服。"}
           }
         },
         "trial": {"$ref": "#/components/schemas/CultivationTrial"},
