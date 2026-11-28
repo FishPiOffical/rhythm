@@ -184,9 +184,24 @@
         "legacyMain": {"type": "integer", "format": "int64"}
       }
     },
+    "CultivationFormationLevel": {
+      "type": "object", "required": ["level", "realm", "percent", "cost"],
+      "properties": {
+        "level": {"type": "integer", "minimum": 1, "maximum": 9, "description": "目标阵法重数。"},
+        "realm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "解锁本重所需的最低人物境界。"},
+        "percent": {"type": "integer", "description": "每日阵时内总自然修为加速百分数。"},
+        "cost": {"type": "integer", "format": "int64", "minimum": 0, "description": "从前一重升至本重需花费的灵石。"}
+      }
+    },
     "CultivationCatalog": {
       "type": "object",
       "properties": {
+        "formation": {
+          "type": "object", "required": ["dailyMs", "levels"], "properties": {
+            "dailyMs": {"type": "integer", "format": "int64", "description": "打坐、巡猎共用的每日阵时上限，单位毫秒。"},
+            "levels": {"type": "array", "minItems": 9, "maxItems": 9, "items": {"$ref": "#/components/schemas/CultivationFormationLevel"}}
+          }
+        },
         "petSpecialties": {"type": "array", "items": {
           "type": "object", "required": ["species", "speciesName", "name", "normal", "encounter", "boss", "encounterOdds"],
           "properties": {
@@ -652,7 +667,8 @@
         "readyAt": {"type": "integer", "format": "int64"},
         "spentGrade": {"type": "integer", "format": "int64"},
         "spentQuantity": {"type": "integer", "format": "int64"},
-        "percent": {"type": "integer", "format": "int64", "description": "寻珍丹额外抽取率，或历史聚灵丹的修炼速度加成百分比。"},
+        "level": {"type": "integer", "minimum": 1, "maximum": 9, "description": "升阵成功后的阵法重数。"},
+        "percent": {"type": "integer", "format": "int64", "description": "聚灵阵升阵后的自然修为加速、寻珍丹额外抽取率或历史聚灵丹的修炼速度加成百分比。"},
         "realmPercent": {"type": "number", "enum": [0.6, 1.2, 1.8, 2.4], "description": "新聚灵丹八个有效巡猎小时总药力占服用时本境门槛的百分数。"},
         "durationMs": {"type": "integer", "format": "int64"},
         "projectedBonusXp": {"type": "integer", "format": "int64", "description": "服药时预计可逐步获得的额外修为，已考虑本境与共享额度的剩余空间。"},
@@ -669,6 +685,7 @@
         "main": {"type": "integer", "format": "int64"},
         "elapsedMs": {"type": "integer", "format": "int64"},
         "naturalXp": {"type": "integer", "format": "int64"},
+        "formationXp": {"type": "integer", "format": "int64", "description": "本次修炼结算由阵法额外获得的修为。"},
         "bonusXp": {"type": "integer", "format": "int64"},
         "encounters": {"type": "integer", "format": "int64"},
         "herbVeins": {"type": "integer", "format": "int64"},
@@ -727,6 +744,25 @@
     "CultivationState": {
       "type": "object",
       "properties": {
+        "formation": {
+          "type": "object", "required": ["level", "mode", "percent", "remainingMs", "next"],
+          "properties": {
+            "level": {"type": "integer", "minimum": 0, "maximum": 9, "description": "本人已布阵的重数，0 表示尚未布阵。"},
+            "mode": {"type": "string", "enum": ["idle", "hunt", "meditate"], "description": "当前修行状态，依次为暂停、巡猎、打坐。"},
+            "percent": {"type": "integer", "minimum": 0, "description": "已布阵时，在每日阵时内增加的基础修为百分数。"},
+            "remainingMs": {"type": "integer", "format": "int64", "minimum": 0, "maximum": 7200000, "description": "当前北京时间自然日剩余阵时，单位毫秒。未布阵时为 0。"},
+            "next": {"description": "下一重的报价，满九重时为 null。", "anyOf": [
+              {"type": "null"},
+              {"allOf": [
+                {"$ref": "#/components/schemas/CultivationFormationLevel"},
+                {"type": "object", "required": ["dailyGain", "unlocked"], "properties": {
+                  "dailyGain": {"type": "integer", "format": "int64", "description": "按当前人物境界，每日阵时用满时比现级多得的修为。"},
+                  "unlocked": {"type": "boolean", "description": "是否达到下一重所需的境界。"}
+                }}
+              ]}
+            ]}
+          }
+        },
         "expedition": {
           "type": "object", "description": "本人的后台历练设置与本次行程。是否开启见 hunting。",
           "required": ["region", "path", "companion", "feed", "startedAt", "elapsedMs", "battles", "encounters", "recent"],
@@ -5101,6 +5137,21 @@
             },
             "additionalProperties": false,
             "required": ["guard", "grade"]
+          },
+          {
+            "description": "meditate：开始或停止洞府打坐。开始时与巡猎互斥。",
+            "type": "object", "additionalProperties": false, "required": ["active"], "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "active": {"type": "boolean"}
+            }
+          },
+          {
+            "description": "formation-upgrade：确认目标重数及本次灵石报价，再升一重。",
+            "type": "object", "additionalProperties": false, "required": ["level", "cost"], "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "level": {"type": "integer", "minimum": 1, "maximum": 9},
+              "cost": {"type": "integer", "minimum": 1, "maximum": 2147483647}
+            }
           },
           {
             "description": "hunt：开始、调整或暂停后台历练。配置路线时 region 和 path 一起传，scent 须传当前 petId，独行时省略。暂停只需 active=false。",

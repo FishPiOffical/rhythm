@@ -46,7 +46,7 @@ import java.util.Set;
 @Service
 public class CultivationService {
     private static final Set<String> PERSONAL_ACTIONS = Set.of(
-            "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing");
+            "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing", "meditate", "formation-upgrade");
     private static final Set<String> EQUIPMENT_ACTIONS = Set.of("gear-buy", "gear-forge", "gear-reforge", "gear-equip", "gear-look", "gear-attune");
     private static final int RECENT_LIMIT = 20;
     @Inject private ApiV3RequestRepository requests;
@@ -249,7 +249,8 @@ public class CultivationService {
             case "synthesize" -> Set.of("grade");
             case "rubbing" -> Set.of("realm", "ink");
             case "autoheal" -> Set.of("grade", "threshold");
-            case "hunt" -> Set.of("active");
+            case "hunt", "meditate" -> Set.of("active");
+            case "formation-upgrade" -> Set.of("level", "cost");
             case "breakthrough" -> input.has("guard") ? Set.of("guard", "grade") : Set.of();
             default -> throw ApiV3Requests.notFound();
         };
@@ -261,6 +262,8 @@ public class CultivationService {
         if (!input.keySet().containsAll(required)) throw ApiV3WriteInputs.invalid();
         if (input.has("realm")) ApiV3WriteInputs.integer(input, "realm", -1, 0, 8);
         if (input.has("grade")) ApiV3WriteInputs.integer(input, "grade", -1, 0, "synthesize".equals(action) ? 2 : 3);
+        if (input.has("level")) ApiV3WriteInputs.integer(input, "level", -1, 1, 9);
+        if (input.has("cost")) ApiV3WriteInputs.integer(input, "cost", -1, 1, Integer.MAX_VALUE);
         if (input.has("threshold")) ApiV3WriteInputs.integer(input, "threshold", -1, 0, 99);
         if (input.has("active")) ApiV3WriteInputs.bool(input, "active", false);
         if (input.has("guard") && !Set.of("guard", "violet").contains(ApiV3WriteInputs.string(input, "guard", 16, false))) {

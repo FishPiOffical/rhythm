@@ -109,7 +109,7 @@ public class CultivationWorldService {
                 markPresence(actor, destination, 2, 2, now);
             }
         }
-        p.put("hunting", active);
+        CultivationFormation.setHunting(p, active);
         return new JSONObject().put("active", active).put("realm", p.getInt("realm"))
                 .put("message", active ? "已在" + regionName(trip.getInt("region")) + "开始后台历练" : "已暂停历练");
     }
@@ -409,6 +409,7 @@ public class CultivationWorldService {
         var pet = selectedCompanion(p, homePet);
         var fight = new JSONObject().put("region", realm).put("target", "elite").put("generation", generation)
                 .put("auto", join).put("pet", pet != null).put("companion", pet).put("feed", feed);
+        p.remove("meditating");
         return strikeBoss(actor, p, realm, row, live, fight, mode, seal, now);
     }
 

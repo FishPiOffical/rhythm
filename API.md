@@ -12028,6 +12028,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
+| formation | 聚灵阵每日加速毫秒数 dailyMs。levels 按升阵顺序给出目标重数 level、最低人物境界 realm、累计自然修为加速百分数 percent 和本次所需灵石 cost。每次升一重，付费一次后永久保留 | `{"dailyMs":7200000,"levels":[{"level":1,"realm":0,"percent":3,"cost":1200}]}` |
 | realms | 按顺序排列的九境，含编号、境界名称、地图、日修为、整境门槛、小层数、大突破基础成功率、引境丹名称、本图灵植、兽材、三味副材名称 reagents（dew 灵露、grit 灵砂、marrow 兽髓）及灵石基准 stoneRate | `[{"id":0,"name":"炼气","map":"青竹谷","daily":50000,"threshold":100000,"stages":9,"base":100,"entryName":"筑基丹","source":"青竹谷可得青节竹髓和青狼牙，区域精英有机会掉落高品药引。","herbName":"青节竹髓","beastName":"青狼牙","stoneRate":100,"reagents":{"dew":"竹叶清露","grit":"青溪细砂","marrow":"竹狼灵髓"}}]` |
 | grades | 四档成丹品质名 | `["下品","中品","上品","极品"]` |
 | catalysts | 四档同阶药引名 | `["普通药引","精制药引","珍稀药引","极品药引"]` |
@@ -12077,13 +12078,14 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | stageName | 完整小境界名 | 筑基初期一重 |
 | xp | 本境已修修为 | 10000 |
 | threshold | 本境总门槛 | 1600000 |
-| daily | 满效率自然巡猎日修为 | 200000 |
+| daily | 连续修炼 24 小时的基础日修为。打坐与巡猎使用同一本境速率，聚灵阵额外加成由 formation 给出 | 200000 |
 | bonusUsed | 已使用的本境丹药额外修为 | 4000 |
 | bonusLimit | 本境丹药额外修为额度 | 48000 |
 | ascended | 已飞升 | false |
 | stones | 九境共用的灵石余额 | 600 |
 | hp | 当前气血 | 1000 |
 | maxHp | 气血上限 | 1000 |
+| formation | level 为当前阵法重数（0 表示尚未布阵），percent 为当前加速百分数，mode 为 idle（暂停）、hunt（巡猎）或 meditate（打坐）。remainingMs 为本账号在当前北京时间自然日剩余的阵时（阵法未建时为 0）；next 提供下一重的 level、所需 realm、percent、单次 cost、按当前人物境界用满两小时比现级多出的修为 dailyGain 及是否满足境界 unlocked，九重时为 null。unlocked 只表示境界，余额见 stones | `{"level":2,"mode":"hunt","percent":5,"remainingMs":3600000,"next":{"level":3,"realm":2,"percent":7,"cost":19200,"dailyGain":1000,"unlocked":true}}` |
 | hunting | 是否正在后台历练 | true |
 | expedition | 本次历练地点、路线、同行灵宠、普通战喂食设置、开始时间、有效历练时长、累计遇怪和奇遇次数、最近 16 条见闻。每条有奖见闻的可选 reward 记录实际掉落，材料名称按该条的 region 解释。旧服务可省略 | `{"region":0,"path":"footprints","companion":null,"feed":false,"startedAt":1800000000000,"elapsedMs":7200000,"battles":5,"encounters":2,"recent":[]}` |
 | inventory | 按境界、丹名、品质堆叠的背包 | `[{"realm":1,"pill":"qi","grade":0,"quantity":2}]` |
@@ -12111,7 +12113,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | expedition.tideReady | 派小鱼是否存有一次有奖奇遇带来的水势，供同一只派小鱼下次允许使用补给的普通战或首领战使用，暂时独行可保留 | false |
 | world.bossReports | 本人最近首领战的实际灵宠贡献及金甲丹总减伤 wardBlocked。独行服丹的记录省略 petReport，旧记录可省略 wardBlocked；当前代已出手的个人统计见 world.monsters[].petReport | `[]` |
 | world | 当前位置、同图玩家、共享首领的当前世代、随机坐标、本人的自动迎战标记 autoBattle 与本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
-| recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
+| recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果。新版巡猎结算的 formationXp 为阵法实际增加的修为，naturalXp 为基础修为，bonusXp 为丹药修为 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
 
 旧画页只含 `region`、`route`、`story`、`pet`、`mount` 也可直接展示。缺少的时间、人名、宠名和车型保持缺省。更新前已经发出、之后才成功应邀的邀请，会在完成时记录完成时间及能核实的双方展示名，宠物与车的信息沿用发约时已经保存的内容。
 
@@ -12172,7 +12174,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 `POST /api/v3/me/cultivation/{action}`
 
-使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。下表中的前六个个人操作可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时使用相同的路径、键和请求体查询原回执。收到成功回执后，重新读取本人当前状态。
+使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时使用相同的路径、键和请求体查询原回执。收到成功回执后，重新读取本人当前状态。
 
 | action | JSON 字段 | 用途 |
 | --- | --- | --- |
@@ -12181,6 +12183,8 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
 | hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed、preferHerbs、suppliesOnlyWhenRewarded | 摸摸獭的 preferHerbs 默认为 false，开启后以本人的 1 份兽材换回 2 份同图灵植。开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。普通战补给保护 suppliesOnlyWhenRewarded 可随独行或携宠路线设置，省略时保留上次选择，首次默认 true。只传 active 时沿用已保存的设置 |
+| meditate | active | true 开始打坐并结束巡猎，false 停止打坐。主动开始巡猎会离开打坐，两种活动共用每日阵时 |
+| formation-upgrade | level、cost | 将阵法升到报价中指定的下一重。传回本人状态 next.level 和 next.cost，境界、当前重数、价格及灵石余额由服务端重新确认 |
 | autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |
 | rubbing | realm、ink | 制作已解锁地图的图录，ink 取 plain（素墨）或 color（彩墨）；可重复制作 |
 | gear-buy | item、revision、price | 按确认时的报价版本与整数价格兑换一件永久积分商品。境界、前置物品、余额与重复持有在结算时核对 |
@@ -12218,6 +12222,8 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 每个北京时间自然日，九图共用普通怪 6 场、精英 2 场、探索 3 次领奖机会。按击杀、探索发生的当日扣次。助战及额度耗尽者的战利品份额作废。兽粮只在有灵宠参战且实际触发反击时扣除，一场至多一份，先减免该次反击伤害的 25%（减免量向下取整），再判定回春丹。
 
+聚灵阵按北京时间每天共享两个有效修炼小时，切换打坐与巡猎、升级阵法或突破境界均沿用当天剩余阵时。无阵时也可打坐。阵法与打坐只提供人物自然修为，满境后修为封顶，当天剩余阵时可在突破后继续使用。在首领战中请先结束战斗再开始打坐。丹药的本境 3% 额度单独结算；聚灵丹、寻珍丹、材料与历练事件仅随巡猎推进。单次离线最多结算 24 小时，重连后以本人状态为准。
+
 `pill` 取 `qi`、`spirit`、`barrier`、`entry`、`guard`、`violet`、`recovery`、`heal`、`treasure`、`mend`、`ward`、`forage`。养元丹（mend）供战外调养，依品质回复最大气血的 15%／25%／35%／45%，力竭时须先休整。金甲丹（ward）使下一次本境首领反击伤害降低 10%／20%／30%／40%，实际减免见 counterattack.wardBlocked。采芝丹（forage）在下一次本境有奖奇遇额外获得 2／4／6／8 份当地灵植，reward.forageHerb 已计入 reward.herb；旧行程的手动 explore 回执将 forageHerb、herb 直接放在 data 下。两种待触发药效均可分别保留一份，成功突破时余效结束。普通与紫霄护劫丹的加成单位都是百分点。开关、炼丹、渡劫、服药成功后可从回执读取当次结果。服药回执和既往服药记录使用服药时的境界门槛显示修为比例。新服聚灵丹在八个有效巡猎小时内均匀释放，四品合计分别为服用时本境门槛的 0.6%、1.2%、1.8%、2.4%。暂停保留剩余时长，离线按有效巡猎计，突破本境时余效结束。它与聚气丹和破障丹的额外修为共用本境 3% 额度；本境剩余修为及额度会限制实际所得。服药回执的 realmPercent 是整颗名义百分数，projectedBonusXp 是按当前状态预计可得的修为，服用时 xpGranted 为 0。历史加速丹回执使用 percent 记录原速度加成。破障丹单列升层后的额外增益。百分比向下取至小数点后两位，正收益低于 0.01% 时显示“不足 0.01%”。战斗物资和后来结算的连续巡猎药效可在状态中查看。请求内容已变化的旧键返回 409。
 
 响应：
@@ -12228,6 +12234,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | at | 结算时间戳 | 1800000000000 |
 | message | 可直接展示的结果 | 炼成炼气阶·下品聚气丹 |
 | grove | 路线探索当次的故事，字段同 world.encounterJournal 的单项。首次完成写入手记，重走同一路线可看到本次故事。旧青竹谷回执读出时补 region=0；独行 companion 为 null，普通探索省略 grove | `{"region":0,"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}` |
+| level | 升阵成功后的阵法重数，cost.stones 为此次扣费 | 3 |
 | recipe | 选地方方炼丹时回传，基础方省略 | regional |
 | forageHerb | 旧行程手动探索的当次采芝加成，已计入 herb | 4 |
 | cost | 炼丹或收藏时实扣的灵植、兽材、旧主材与灵石；reagents 按种类列出实际扣除的当地副材；消耗药引时还返回档次和份数 | `{"realm":0,"herb":6,"beast":2,"legacyMain":0,"stones":200,"catalystGrade":0,"catalystsUsed":1}` |
@@ -13897,7 +13904,7 @@ curl 'https://fishpi.cn/api/v3/admin/tasks/1234567890123' \
 | data.realm | 查询境界，所有境界时为 null | 1 |
 | data.trackingSince | 开始记录收支的 Unix 毫秒时间；仅此后的入账有统计 | 1800000000000 |
 | data.asOf | 当前快照的 Unix 毫秒时间 | 1800000009999 |
-| data.flows | 按入账日、材料境阶、来源、收支方向汇总。数量均为正数或零。catalysts 依次为普通、精制、珍稀、极品药引。reagents 按 dew、grit、marrow 汇总副材的实际收支，修行境和巡猎地图不同时，副材计入实际地图；丹方来源带丹名 ID，例如 refine:entry | `[{"date":"2026-11-28","realm":1,"source":"refine:entry","direction":"expense","stones":1600,"herb":16,"beast":8,"reagents":{"dew":0,"grit":0,"marrow":0},"legacyMain":0,"catalysts":[1,0,0,0]}]` |
+| data.flows | 按入账日、材料境阶、来源、收支方向汇总。数量均为正数或零。catalysts 依次为普通、精制、珍稀、极品药引。reagents 按 dew、grit、marrow 汇总副材的实际收支，修行境和巡猎地图不同时，副材计入实际地图；丹方来源带丹名 ID，例如 refine:entry。聚灵阵升级的灵石支出使用 formation-upgrade | `[{"date":"2026-11-28","realm":1,"source":"refine:entry","direction":"expense","stones":1600,"herb":16,"beast":8,"reagents":{"dew":0,"grit":0,"marrow":0},"legacyMain":0,"catalysts":[1,0,0,0]}]` |
 | data.gates | 按境界统计已修满且未开关的角色。分别列出已持引境丹、可以开炉和缺灵植、兽材、药引、灵石的人数；同一人可能缺多种材料 | `[{"realm":1,"waiting":2,"hasPill":0,"canRefine":1,"shortHerb":1,"shortBeast":0,"shortCatalyst":0,"shortStones":1}]` |
 
 #### 后台宠物管理

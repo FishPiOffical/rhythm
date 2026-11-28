@@ -150,6 +150,7 @@ public final class CultivationRules {
                     .put("unit", pill.unit).put("effects", effects).put("effectLabels", labels).put("description", pill.description));
         }
         return new JSONObject().put("realms", realms).put("grades", GRADES).put("pills", pills)
+                .put("formation", CultivationFormation.catalog())
                 .put("catalysts", List.of("普通药引", "精制药引", "珍稀药引", "极品药引"))
                 .put("rubbing", new JSONObject().put("herb", RUB_HERB).put("beast", RUB_BEAST).put("catalysts", RUB_CATALYSTS)
                         .put("plainFeeUnits", PLAIN_FEE).put("colorFeeUnits", COLOR_FEE))
@@ -288,7 +289,9 @@ public final class CultivationRules {
         return p.getBoolean("hunting") && p.optLong("treasureMs") > 0 ? p.getInt("treasurePct") : 0;
     }
 
-    private record Gains(long natural, long bonus) { }
+    private record Gains(long natural, long formation, long bonus, long elapsed) {
+        long total() { return natural + formation + bonus; }
+    }
 
     /** 每个分母时段释放的修为及上一段保留的分子余数。旧药按自然速度计，新药按服用境界计。 */
     private record SpiritRelease(long amount, long interval, long remainder) {
@@ -307,29 +310,37 @@ public final class CultivationRules {
         long numerator(long time) { return amount * time + remainder; }
     }
 
-    private static Gains gainsAt(JSONObject p, long time, SpiritRelease release) {
-        long yield = DAILY[p.getInt("realm")] * time;
-        return new Gains((yield + p.optLong("naturalRemainder")) / DAY,
-                Math.min(bonusRoom(p), release.numerator(time) / release.interval));
+    /** 一次只结算同一境阶和阵级；切换时先把旧区间结清。 */
+    private record Practice(long daily, long naturalCarry, long bonusRoom, long spiritMs, SpiritRelease spirit,
+                            CultivationFormation.Window array, long arrayCarry) {
+        Gains at(long time) {
+            long natural = (daily * time + naturalCarry) / DAY;
+            long formation = array.numerator(arrayCarry, daily, time) / (100 * DAY);
+            long bonus = spiritMs == 0 ? 0 : Math.min(bonusRoom, spirit.numerator(Math.min(time, spiritMs)) / spirit.interval);
+            return new Gains(natural, formation, bonus, time);
+        }
     }
 
-    /** Stop accruing both sources at the first millisecond the realm fills. Poll frequency must not change allocation. */
-    private static Gains boostedGains(JSONObject p, long duration, SpiritRelease release) {
-        final long room = THRESHOLDS[p.getInt("realm")] - p.getLong("xp");
-        Gains gains = gainsAt(p, duration, release);
-        if (gains.natural + gains.bonus <= room) return gains;
+    /** 修满的最后一毫秒依次结算自然、阵法、药力。频繁读取和整段离线得到相同的三项收益。 */
+    private static Gains gains(JSONObject p, long duration, long spiritMs, SpiritRelease release,
+                               CultivationFormation.Window array) {
+        int r = p.getInt("realm");
+        long room = THRESHOLDS[r] - p.getLong("xp");
+        if (room <= 0 || duration == 0) return new Gains(0, 0, 0, 0);
+        Practice practice = new Practice(DAILY[r], p.optLong("naturalRemainder"), bonusRoom(p), spiritMs,
+                release, array, p.optLong("formationRemainder"));
+        Gains total = practice.at(duration);
+        if (total.total() < room) return total;
         long lo = 0, hi = duration;
         while (lo < hi) {
             long mid = lo + (hi - lo) / 2;
-            gains = gainsAt(p, mid, release);
-            if (gains.natural + gains.bonus >= room) hi = mid;
+            if (practice.at(mid).total() >= room) hi = mid;
             else lo = mid + 1;
         }
-        final Gains prior = gainsAt(p, Math.max(0, lo - 1), release);
-        final Gains last = gainsAt(p, lo, release);
-        // Within a single millisecond natural progress is applied before the new bonus.
-        long natural = Math.min(room - prior.bonus, last.natural);
-        return new Gains(natural, Math.min(last.bonus, room - natural));
+        Gains prior = practice.at(Math.max(0, lo - 1)), last = practice.at(lo);
+        long natural = Math.min(room - prior.formation - prior.bonus, last.natural);
+        long formation = Math.min(room - natural - prior.bonus, last.formation);
+        return new Gains(natural, formation, Math.min(room - natural - formation, last.bonus), lo);
     }
 
     /** Time-only settlement is deterministic, including loot, when projected repeatedly from the same saved state. */
@@ -339,19 +350,23 @@ public final class CultivationRules {
         p.put("lastAt", Math.max(last, now));
         final int r = p.getInt("realm");
         final JSONObject result = new JSONObject().put("action", "settle").put("realm", r).put("elapsedMs",0)
-                .put("naturalXp",0).put("bonusXp",0);
-        if (elapsed == 0 || !p.getBoolean("hunting")) return result;
-        final long activeSpirit = Math.min(elapsed, p.optLong("spiritMs"));
-        final long activeTreasure = Math.min(elapsed, p.optLong("treasureMs"));
-        final long before = p.getLong("xp");
-        final long rate = DAILY[r];
-        final long natural = rate * elapsed + p.optLong("naturalRemainder");
+                .put("naturalXp",0).put("bonusXp",0).put("formationXp",0);
+        final boolean hunting = p.getBoolean("hunting");
+        if (elapsed == 0 || !hunting && !p.optBoolean("meditating")) return result;
+        final long activeSpirit = hunting ? Math.min(elapsed, p.optLong("spiritMs")) : 0;
         final SpiritRelease release = SpiritRelease.active(p);
-        final Gains boost = boostedGains(p, activeSpirit, release);
-        final long extra = creditBonus(p, boost.bonus);
-        final long earned = Math.min(THRESHOLDS[r] - before - extra, natural / DAY);
-        p.put("xp", before + earned + extra).put("naturalRemainder", natural % DAY)
-                .put("bonusRemainder", release.numerator(activeSpirit) % release.interval);
+        final CultivationFormation.Window array = CultivationFormation.window(p, last);
+        final Gains gain = gains(p, elapsed, activeSpirit, release, array);
+        long natural = DAILY[r] * elapsed + p.optLong("naturalRemainder");
+        long arrayYield = array.numerator(p.optLong("formationRemainder"), DAILY[r], gain.elapsed);
+        array.consume(p, gain.elapsed);
+        p.put("xp", p.getLong("xp") + gain.total()).put("bonusUsed", p.getLong("bonusUsed") + gain.bonus)
+                .put("naturalRemainder", natural % DAY);
+        if (array.percent() > 0) p.put("formationRemainder", arrayYield % (100 * DAY));
+        result.put("elapsedMs", elapsed).put("naturalXp", gain.natural).put("bonusXp", gain.bonus).put("formationXp", gain.formation);
+        if (!hunting) return result;
+        p.put("bonusRemainder", release.numerator(activeSpirit) % release.interval);
+        final long activeTreasure = Math.min(elapsed, p.optLong("treasureMs"));
         final long remainder = p.optLong("lootMs");
         final int drops = (int)((remainder + elapsed) / HOUR);
         int vein = 0, extraDraws = 0;
@@ -382,8 +397,7 @@ public final class CultivationRules {
         if (dew > 0) reagents.put("dew", dew);
         if (grit > 0) reagents.put("grit", grit);
         awardReagents(p, region, reagents);
-        return result.put("elapsedMs", elapsed).put("naturalXp", earned).put("bonusXp", extra)
-                .put("encounters", drops).put("herbVeins", vein).put("extraDraws", extraDraws)
+        return result.put("encounters", drops).put("herbVeins", vein).put("extraDraws", extraDraws)
                 .put("rewards", award(p, r, drops * HOURLY_HERB + VEIN_HERB * vein,
                         drops * HOURLY_BEAST + TREASURE_BEAST * extraDraws,
                         new int[]{drops * HOURLY_COMMON + vein * VEIN_COMMON,0,0,0}, (long)drops * stoneRate(r), food)
@@ -446,6 +460,7 @@ public final class CultivationRules {
                 .put("xp", xp).put("threshold", THRESHOLDS[r]).put("daily", DAILY[r]).put("ascended", p.getBoolean("ascended"))
                 .put("bonusUsed", p.getLong("bonusUsed")).put("bonusLimit", THRESHOLDS[r] * 3 / 100)
                 .put("stones", p.getLong("stones")).put("hp", p.getInt("hp")).put("maxHp", p.getInt("maxHp"))
+                .put("formation", CultivationFormation.view(p, now, DAILY[r]))
                 .put("hunting", p.getBoolean("hunting")).put("expedition", CultivationExpedition.view(p))
                 .put("inventory", inventory).put("materials", p.getJSONArray("materials"))
                 .put("food", p.getLong("food")).put("rubbings", p.getJSONArray("rubbings"))
@@ -565,7 +580,8 @@ public final class CultivationRules {
             }
             case spirit -> {
                 unit = "修为";
-                actual = boostedGains(p, SPIRIT_DURATION, SpiritRelease.ofRealm(r, effect, 0)).bonus;
+                actual = gains(p, SPIRIT_DURATION, SPIRIT_DURATION, SpiritRelease.ofRealm(r, effect, 0),
+                        CultivationFormation.window(p, Math.max(now, p.getLong("lastAt")))).bonus;
                 if (p.optLong("spiritMs") > 0) reason = "已有聚灵丹生效";
                 else if (actual == 0) reason = "本境已无可获得的额外修为";
                 detail = spiritDetail(r, actual);
@@ -669,10 +685,16 @@ public final class CultivationRules {
                 yield new JSONObject().put("threshold", threshold).put("grade", grade)
                         .put("message", threshold == 0 ? "已关闭自动服用回春丹" : "已保存气血阈值和回春丹品质");
             }
+            case "formation-upgrade" -> CultivationFormation.upgrade(p, integer(input, "level", 1, REALMS.length),
+                    integer(input, "cost", 1, Integer.MAX_VALUE));
+            case "meditate" -> {
+                require(input.opt("active") instanceof Boolean, "请选择是否打坐");
+                yield CultivationFormation.meditate(p, input.getBoolean("active"));
+            }
             case "hunt" -> {
                 require(input.opt("active") instanceof Boolean, "请选择是否巡猎");
                 final boolean active = input.getBoolean("active");
-                p.put("hunting", active);
+                CultivationFormation.setHunting(p, active);
                 yield new JSONObject().put("active", active).put("message", active ? "已开始巡猎" : "已暂停巡猎");
             }
             default -> throw new IllegalArgumentException("未知修仙操作");
@@ -802,7 +824,7 @@ public final class CultivationRules {
             return receipt.put("message", "天门已开，飞升成功");
         }
         p.put("realm", r + 1).put("xp", 0).put("bonusUsed", 0).put("naturalRemainder", 0).put("bonusRemainder", 0)
-                .put("barrierUsed", false);
+                .put("formationRemainder", 0).put("barrierUsed", false);
         endBattle(p);
         final int maxHp = 1000 * (r + 2);
         p.put("hp", maxHp).put("maxHp", maxHp);

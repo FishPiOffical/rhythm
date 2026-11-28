@@ -609,7 +609,7 @@ public final class CultivationRulesTest {
     }
 
     /** Drive the production commands through all nine gates. No promotion is injected by the fixture. */
-    private static int dailyAscension(int uptimePercent, int outcome) {
+    private static int dailyAscension(int uptimePercent, int outcome, boolean withFormation) {
         final JSONObject p = CultivationRules.initial(T);
         CultivationRules.command(p, "hunt", new JSONObject().put("active", true), T);
         int attempts = 0;
@@ -622,6 +622,10 @@ public final class CultivationRulesTest {
             CultivationRules.settle(p, evening);
             CultivationRules.command(p, "hunt", new JSONObject().put("active", true), evening);
             JSONObject v = CultivationRules.view(p, evening);
+            if (withFormation) {
+                long reserved = v.getJSONObject("trial").getBoolean("opened") ? 0 : 8L * CultivationRules.stoneRate(p.getInt("realm"));
+                buyAvailableLevels(p, evening, reserved);
+            }
             if (v.getLong("xp") < v.getLong("threshold")) continue;
             if (!v.getJSONObject("trial").getBoolean("opened")) {
                 JSONObject made = CultivationRules.command(p, "refine", pill("entry", 0), evening);
@@ -630,6 +634,7 @@ public final class CultivationRulesTest {
             trial(p, new JSONObject(), evening, outcome);
             attempts++;
             if (p.getBoolean("ascended")) {
+                if (withFormation) equal(CultivationRules.view(p, evening).getJSONObject("formation").getInt("level"), 9);
                 equal(attempts, outcome == 99 ? 33 : 9);
                 return day;
             }
@@ -654,7 +659,58 @@ public final class CultivationRulesTest {
         return now;
     }
 
-    private static long perfectAscension(boolean useSpirit) {
+    private static JSONObject nextLevel(JSONObject p, long now) {
+        return CultivationRules.view(p, now).getJSONObject("formation").optJSONObject("next");
+    }
+
+    private static void buyAvailableLevels(JSONObject p, long now, long reserved) {
+        JSONObject next = nextLevel(p, now);
+        while (next != null && next.getBoolean("unlocked") && p.getLong("stones") >= next.getLong("cost") + reserved) {
+            CultivationRules.command(p, "formation-upgrade", new JSONObject().put("level", next.getInt("level"))
+                    .put("cost", next.getLong("cost")), now);
+            next = nextLevel(p, now);
+        }
+    }
+
+    // 加速时先定位首次达到目标修为的毫秒，及时破障与突破；每一段收入都由真实巡猎结算。
+    private static long reachWithFormation(JSONObject p, long now, long target, long latest) {
+        while (now < latest && p.getLong("xp") < target) {
+            long end = Math.min(now + DAY, latest);
+            JSONObject estimate = new JSONObject(p.toString());
+            CultivationRules.settle(estimate, end);
+            if (estimate.getLong("xp") >= target) {
+                long lo = now + 1, hi = end;
+                while (lo < hi) {
+                    long mid = lo + (hi - lo) / 2;
+                    estimate = new JSONObject(p.toString());
+                    CultivationRules.settle(estimate, mid);
+                    if (estimate.getLong("xp") >= target) hi = mid;
+                    else lo = mid + 1;
+                }
+                end = lo;
+            }
+            CultivationRules.settle(p, end);
+            now = end;
+        }
+        return now;
+    }
+
+    private static long trainAndBuild(JSONObject p, long now, long target) {
+        int rate = CultivationRules.stoneRate(p.getInt("realm"));
+        while (p.getLong("xp") < target) {
+            buyAvailableLevels(p, now, 0);
+            JSONObject next = nextLevel(p, now);
+            long end = now + DAY;
+            if (next != null && next.getBoolean("unlocked")) {
+                long shortfall = next.getLong("cost") - p.getLong("stones");
+                end = Math.min(end, now + Math.ceilDiv(shortfall, rate) * HOUR - p.optLong("lootMs"));
+            }
+            now = reachWithFormation(p, now, target, end);
+        }
+        return now;
+    }
+
+    private static long perfectAscension(boolean useSpirit, boolean withFormation) {
         final JSONObject p = CultivationRules.initial(T).put("lootSeed",17);
         final JSONArray realms = CultivationRules.catalog().getJSONArray("realms");
         CultivationRules.command(p, "hunt", new JSONObject().put("active", true), T);
@@ -675,7 +731,7 @@ public final class CultivationRulesTest {
             now = settleTo(p,now,now + 12 * HOUR);
             CultivationRules.command(p,"refine",pill("barrier",0),now,roll(0));
             final long nextLayer = Math.ceilDiv((p.getLong("xp") * stages / threshold + 1) * threshold, stages);
-            now = reachXp(p,now,nextLayer,daily);
+            now = withFormation ? reachWithFormation(p, now, nextLayer, now + Math.ceilDiv(threshold, daily) * DAY) : reachXp(p,now,nextLayer,daily);
             use(p,"barrier",0,now);
             if (spirits > 0) {
                 now = settleTo(p, now, entered + (r == 0 ? 24 : hours) * HOUR);
@@ -692,20 +748,28 @@ public final class CultivationRulesTest {
             }
             equal(p.getLong("bonusUsed"), threshold * 3 / 100);
             CultivationRules.command(p,"refine",pill("entry",0),now,roll(0));
-            now = reachXp(p,now,threshold,daily);
+            now = withFormation ? trainAndBuild(p, now, threshold) : reachXp(p,now,threshold,daily);
             use(p,"entry",0,now);
             trial(p,new JSONObject(),now,0);
         }
         check(p.getBoolean("ascended"), "perfect ascension from actual starter stock");
+        if (withFormation) equal(CultivationRules.view(p, now).getJSONObject("formation").getInt("level"), 9);
         return now - T;
     }
 
     private static void ascensionSchedules() {
-        equal(dailyAscension(80,99),1077);
-        equal(dailyAscension(80,0),1053);
-        equal(dailyAscension(100,99),864);
-        equal(dailyAscension(100,0),840);
-        long instant = perfectAscension(false), spirit = perfectAscension(true);
+        equal(dailyAscension(80,99,false),1077);
+        equal(dailyAscension(80,0,false),1053);
+        equal(dailyAscension(100,99,false),864);
+        equal(dailyAscension(100,0,false),840);
+        long instant = perfectAscension(false, false), spirit = perfectAscension(true, false);
+        long array = perfectAscension(false, true), arraySpirit = perfectAscension(true, true);
+        int firstPass = dailyAscension(80,0,true), guarantee = dailyAscension(80,99,true);
+        System.out.println("九重阵法实付路线：满勤 " + (double)array / DAY + " 天（聚气），" + (double)arraySpirit / DAY + " 天（聚灵）；每日19.2小时首过 " + firstPass + " 天，全部保底 " + guarantee + " 天");
+        equal(Math.ceilDiv(array, DAY), 736);
+        equal(Math.ceilDiv(arraySpirit, DAY), 736);
+        equal(firstPass, 1037);
+        equal(guarantee, 1061);
         equal(Math.ceilDiv(instant, DAY), 745);
         equal(Math.ceilDiv(spirit, DAY), 745);
         System.out.println("Nine gates, production rules: qi " + (double)instant / DAY + ", spirit " + (double)spirit / DAY
