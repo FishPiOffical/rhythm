@@ -174,6 +174,10 @@ final class CultivationWorld {
 
     /** 本代首次反击时结算兽粮；回春丹随后按已经减伤的气血判定。 */
     static JSONObject counterattack(JSONObject player, JSONObject hit, int backlash, boolean pet, boolean feed) {
+        return counterattack(player, hit, backlash, pet, feed, false);
+    }
+
+    static JSONObject counterattack(JSONObject player, JSONObject hit, int backlash, boolean pet, boolean feed, boolean elite) {
         boolean usedFood = !countered(hit) && pet && feed && player.getLong("food") > 0;
         int blocked = 0;
         if (usedFood) {
@@ -182,7 +186,8 @@ final class CultivationWorld {
             blocked = backlash / 4;
         }
         hit.put("countered", true);
-        return CultivationRules.takeDamage(player, backlash - blocked).put("foodUsed", usedFood).put("blocked", blocked);
+        return CultivationRules.takeDamage(player, CultivationPetTalent.protect(player, hit, elite, backlash - blocked))
+                .put("foodUsed", usedFood).put("blocked", blocked);
     }
 
     record Contributor(String actor, int damage, int luckWeight) { }

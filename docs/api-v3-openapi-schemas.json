@@ -43,9 +43,25 @@
       "required": ["robe", "hat", "basket", "sword"],
       "additionalProperties": false
     },
+    "CultivationPetReport": {
+      "type": "object", "required": ["species", "name", "opening", "pursuit", "armorBreak", "wave", "blocked", "convertedBeast", "convertedHerb", "usedTide"],
+      "properties": {
+        "species": {"type": "string", "enum": ["momota", "hexiaotun", "yubingmiao", "paixiaoyu"]},
+        "name": {"type": "string", "description": "出战时的宠名"},
+        "opening": {"type": "integer", "minimum": 0, "description": "先手额外伤害"},
+        "pursuit": {"type": "integer", "minimum": 0, "description": "追击额外伤害"},
+        "armorBreak": {"type": "integer", "minimum": 0, "description": "甲缝额外伤害"},
+        "wave": {"type": "integer", "minimum": 0, "description": "踏浪额外伤害"},
+        "blocked": {"type": "integer", "minimum": 0, "description": "荷叶保住的实际气血"},
+        "convertedBeast": {"type": "integer", "minimum": 0, "description": "实际换出的兽材"},
+        "convertedHerb": {"type": "integer", "minimum": 0, "description": "实际换回的本图灵植"},
+        "usedTide": {"type": "boolean", "description": "本场是否使用了奇遇预存水势"}
+      }
+    },
     "CultivationSparReport": {
       "type": "object",
       "properties": {
+        "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
         "hits": {"type": "integer", "format": "int64"},
         "counters": {"type": "integer", "format": "int64"},
         "remainingHp": {"type": "integer", "format": "int64"},
@@ -116,6 +132,18 @@
     "CultivationCatalog": {
       "type": "object",
       "properties": {
+        "petSpecialties": {"type": "array", "items": {
+          "type": "object", "required": ["species", "speciesName", "name", "normal", "encounter", "boss", "encounterOdds"],
+          "properties": {
+            "species": {"type": "string", "enum": ["momota", "hexiaotun", "yubingmiao", "paixiaoyu"]},
+            "speciesName": {"type": "string", "description": "灵宠物种中文名"},
+            "name": {"type": "string", "description": "特长名"},
+            "normal": {"type": "string"},
+            "encounter": {"type": "string"},
+            "boss": {"type": "string"},
+            "encounterOdds": {"type": "object", "required": ["herbs", "ore", "healer"], "properties": {"herbs": {"type": "integer", "minimum": 0, "maximum": 100}, "ore": {"type": "integer", "minimum": 0, "maximum": 100}, "healer": {"type": "integer", "minimum": 0, "maximum": 100}}}
+          }
+        }},
         "realms": {
           "type": "array",
           "items": {
@@ -467,6 +495,14 @@
             }
           }
         },
+        "bossReports": {"type": "array", "maxItems": 8, "items": {
+          "type": "object", "required": ["region", "generation", "at", "outcome", "rewarded", "petReport"],
+          "properties": {
+            "region": {"type": "integer", "minimum": 0, "maximum": 8}, "generation": {"type": "integer"},
+            "at": {"type": "integer", "format": "int64"}, "outcome": {"type": "string", "enum": ["victory", "exhausted"]},
+            "rewarded": {"type": "boolean"}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
+          }
+        }},
         "monsters": {
           "type": "array",
           "items": {
@@ -484,6 +520,7 @@
                 "anyOf": [{"type": "string", "enum": ["reward", "assist"]}, {"type": "null"}],
                 "description": "本人在本世代首次有效出手时锁定的选择；尚未出手时为 null。"
               },
+              "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
               "queuedSeal": {"type": ["string", "null"], "enum": ["attack", "guard", null], "description": "预定下次满蓄归潮印的方向，没有预定时为 null。"},
               "autoBattle": {"type": "boolean", "description": "本人是否正在自动迎战本代首领。"},
               "countered": {"type": "boolean", "description": "本人本场已经遭遇首次反击。"},
@@ -614,12 +651,15 @@
             "elapsedMs": {"type": "integer", "format": "int64", "description": "本次累计有效历练毫秒数。"},
             "battles": {"type": "integer", "minimum": 0, "description": "本次累计普通遇怪场数。"},
             "encounters": {"type": "integer", "minimum": 0, "description": "本次累计奇遇次数。"},
+            "preferHerbs": {"type": "boolean", "description": "启用摸摸獭换料"},
+            "tideReady": {"type": "boolean", "description": "携带一层奇遇水势"},
             "recent": {"type": "array", "maxItems": 16, "description": "最近 16 条历练见闻，按发生时间从早到晚排列。", "items": {
               "type": "object", "required": ["at", "kind", "message", "rewarded", "region"],
               "properties": {
                 "at": {"type": "integer", "format": "int64", "description": "事件发生的 Unix 毫秒时间。"},
                 "kind": {"type": "string", "enum": ["battle", "encounter"]},
                 "message": {"type": "string", "description": "可直接展示的战报或奇遇经过。"},
+                "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
                 "rewarded": {"type": "boolean", "description": "是否取得本次事件奖励。"},
                 "reward": {"$ref": "#/components/schemas/CultivationReward", "description": "本条已入账的实际灵植、兽材、四档药引、灵石和兽粮。未获奖或旧记录省略。"},
                 "region": {"type": "integer", "minimum": 0, "maximum": 8}
@@ -4862,15 +4902,27 @@
       "data": {
         "type": "object",
         "properties": {
-          "itemId": {"type": "string"},
           "region": {"type": "integer", "minimum": 0, "maximum": 8},
-          "target": {"type": "string", "enum": ["elite"]},
-          "monsterName": {"type": "string"},
-          "monsterHp": {"type": "integer", "format": "int64"},
-          "current": {"$ref": "#/components/schemas/CultivationSparReport"},
-          "candidate": {"$ref": "#/components/schemas/CultivationSparReport"}
+          "target": {"type": "string", "enum": ["normal", "elite"]},
+          "monsterName": {"type": "string"}, "monsterHp": {"type": "integer", "minimum": 1}
         },
-        "required": ["itemId", "region", "target", "monsterName", "monsterHp", "current", "candidate"]
+        "required": ["region", "target", "monsterName", "monsterHp"],
+        "oneOf": [
+          {"type": "object", "properties": {
+            "itemId": {"type": "string"}, "current": {"$ref": "#/components/schemas/CultivationSparReport"},
+            "candidate": {"$ref": "#/components/schemas/CultivationSparReport"}
+          }, "required": ["itemId", "current", "candidate"]},
+          {"type": "object", "properties": {
+            "scenario": {"type": "string", "enum": ["normal", "full", "wounded"]},
+            "monsterMaxHp": {"type": "integer", "minimum": 1},
+            "reports": {"type": "array", "minItems": 5, "maxItems": 5, "items": {"allOf": [
+              {"$ref": "#/components/schemas/CultivationSparReport"},
+              {"type": "object", "required": ["species"], "properties": {
+                "species": {"type": "string", "enum": ["solo", "momota", "hexiaotun", "yubingmiao", "paixiaoyu"]}
+              }}
+            ]}}
+          }, "required": ["scenario", "monsterMaxHp", "reports"]}
+        ]
       }
     },
     "GET /api/v3/cultivation/catalog": {"data": {"$ref": "#/components/schemas/CultivationCatalog"}},
@@ -4929,11 +4981,12 @@
               "region": {"type": "integer", "minimum": 0, "maximum": 8},
               "path": {"type": "string", "enum": ["footprints", "scent"]},
               "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+              "preferHerbs": {"type": "boolean", "description": "摸摸獭携宠时可设 true；有奖战斗可用一份兽材换两份灵植。"},
               "feed": {"type": "boolean", "description": "允许灵宠在普通遇怪时使用兽粮。"}
             },
             "additionalProperties": false,
             "required": ["active"],
-            "dependentRequired": {"region": ["path"], "path": ["region"], "petId": ["path"], "feed": ["path"]},
+            "dependentRequired": {"region": ["path"], "path": ["region"], "petId": ["path"], "feed": ["path"], "preferHerbs": ["path"]},
             "allOf": [
               {"if": {"required": ["region"]}, "then": {"properties": {"active": {"const": true}}}},
               {"if": {"required": ["path"], "properties": {"path": {"const": "scent"}}},

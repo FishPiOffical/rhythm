@@ -39,7 +39,8 @@ final class CultivationExpedition {
         var trip = p.optJSONObject("expedition");
         if (trip == null) trip = fresh(p.optInt("worldRegion"), null, false, 0);
         return new JSONObject(trip, new String[]{"region", "path", "companion", "feed", "startedAt",
-                "elapsedMs", "battles", "encounters", "recent"});
+                "elapsedMs", "battles", "encounters", "recent"})
+                .put("preferHerbs", trip.optBoolean("preferHerbs")).put("tideReady", tideReady(p, companion(p)));
     }
 
     static JSONObject fresh(int region, JSONObject pet, boolean feed, long now) {
@@ -47,6 +48,24 @@ final class CultivationExpedition {
                 .put("companion", pet == null ? JSONObject.NULL : pet).put("feed", feed)
                 .put("startedAt", now).put("elapsedMs", 0L).put("battles", 0L).put("encounters", 0L)
                 .put("recent", new JSONArray());
+    }
+
+    private static boolean tideReady(JSONObject p, JSONObject pet) {
+        String owner = p.optString("tidePetId");
+        return !owner.isEmpty() && CultivationPetSpecialty.of(pet) == CultivationPetSpecialty.paixiaoyu
+                && owner.equals(pet.optString("id"));
+    }
+
+    /** 储备归同一只派小鱼。只在实际战斗创建战技快照时消费。 */
+    static boolean takeTide(JSONObject p, JSONObject pet) {
+        if (!tideReady(p, pet)) return false;
+        p.remove("tidePetId");
+        return true;
+    }
+
+    static Loot sortLoot(Loot original, boolean preferHerbs) {
+        if (!preferHerbs || original.beast() < 1) return original;
+        return new Loot(original.herb() + 2, original.beast() - 1, original.catalysts(), original.stones(), original.food());
     }
 
     interface Events {
@@ -96,9 +115,10 @@ final class CultivationExpedition {
 
     private static void encounter(JSONObject p, JSONObject trip, int region, long at,
                                   SplittableRandom random, Events events) throws RepositoryException {
-        var draw = Exploration.forRoll(random.nextInt(100));
+        int roll = random.nextInt(100);
         Loot loot = null;
         var pet = companion(p);
+        var draw = CultivationPetSpecialty.draw(pet, roll);
         var path = pet == null ? CultivationEncounters.Path.footprints : CultivationEncounters.Path.scent;
         String message;
         if (events.reserve(Quota.explore, at)) {
@@ -109,9 +129,27 @@ final class CultivationExpedition {
         } else {
             message = CultivationEncounters.trailLead(region, path, pet) + draw.event + "，留下了新的见闻。";
         }
+        message += encounterHelp(p, pet, draw, roll, loot != null);
         p.put("worldNextExplore", at + (events.hasGarage() ? 15 : 20) * MINUTE);
         trip.put("encounters", trip.getLong("encounters") + 1);
-        log(trip, "encounter", message, loot, at);
+        log(trip, "encounter", message, loot, null, at);
+    }
+
+    static String encounterHelp(JSONObject p, JSONObject pet, Exploration draw, int roll, boolean rewarded) {
+        if (pet == null) return "";
+        String name = pet.getString("name");
+        if (draw != Exploration.forRoll(roll)) {
+            return switch (draw) {
+                case HERBS -> " " + name + "顺着草根的抓痕改道，找到了灵草药脉。";
+                case ORE -> " " + name + "翻开溪石带你改道，找到了灵石矿脉。";
+                case HEALER -> " " + name + "循着药香改道，找到了歇脚的山间药师。";
+            };
+        }
+        if (rewarded && CultivationPetSpecialty.of(pet) == CultivationPetSpecialty.paixiaoyu && !tideReady(p, pet)) {
+            p.put("tidePetId", pet.getString("id"));
+            return " " + name + "为下一场战斗存下了1层水势。";
+        }
+        return "";
     }
 
     static Loot explorationLoot(int region, Exploration draw, boolean partner) {
@@ -125,6 +163,7 @@ final class CultivationExpedition {
         String fight = "expedition:" + ordinal;
         CultivationRules.beginBattle(p, fight, at);
         var hit = new JSONObject().put("loadout", CultivationEquipment.loadout(p));
+        CultivationPetTalent.begin(hit, pet, takeTide(p, pet));
         int enemyHp = maxHp(region, false);
         boolean healed = false;
         while (enemyHp > 0 && p.getInt("hp") > 0) {
@@ -139,7 +178,9 @@ final class CultivationExpedition {
         if (!won) p.put("worldNextAttack", at + 10 * MINUTE);
         Loot loot = null;
         if (won && events.reserve(Quota.normal, at)) {
-            loot = distribute(new JSONObject().put("self", hit), region, false, fight, random).getFirst().loot();
+            Loot earned = distribute(new JSONObject().put("self", hit), region, false, fight, random).getFirst().loot();
+            loot = sortLoot(earned, CultivationPetSpecialty.of(pet) == CultivationPetSpecialty.momota && trip.optBoolean("preferHerbs"));
+            if (loot != earned) CultivationPetTalent.converted(hit);
             award(p, region, loot);
             events.income(region, Quota.normal, loot, NORMAL[region] + "战利品", at);
         }
@@ -149,19 +190,20 @@ final class CultivationExpedition {
         if (hit.optBoolean("fed")) message += " 首次反击时消耗了一份兽粮。";
         if (healed) message += " 按设置服用了一枚回春丹。";
         trip.put("battles", trip.getLong("battles") + 1);
-        log(trip, "battle", message, loot, at);
+        log(trip, "battle", message, loot, CultivationPetTalent.report(hit), at);
     }
 
     static void award(JSONObject p, int region, Loot loot) {
         CultivationRules.award(p, region, loot.herb(), loot.beast(), loot.catalysts(), loot.stones(), loot.food());
     }
 
-    private static void log(JSONObject trip, String kind, String message, Loot loot, long at) {
+    private static void log(JSONObject trip, String kind, String message, Loot loot, JSONObject petReport, long at) {
         var log = trip.getJSONArray("recent");
         if (log.length() >= 16) log.remove(0);
         var entry = new JSONObject().put("region", trip.getInt("region")).put("kind", kind)
                 .put("message", message).put("rewarded", loot != null).put("at", at);
         if (loot != null) entry.put("reward", loot.json());
+        if (petReport != null) entry.put("petReport", petReport);
         log.put(entry);
     }
 }

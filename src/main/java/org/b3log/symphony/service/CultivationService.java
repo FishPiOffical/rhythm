@@ -69,7 +69,8 @@ public class CultivationService {
                 quotes.put(row.getString("oId"), row);
             }
             final JSONObject catalog = CultivationRules.catalog().put("world", world.catalog())
-                    .put("gear", CultivationEquipment.catalog(quotes)).put("journey", journey.catalog());
+                    .put("gear", CultivationEquipment.catalog(quotes)).put("journey", journey.catalog())
+                    .put("petSpecialties", CultivationPetSpecialty.catalog());
             tx.commit();
             return catalog;
         } finally {
@@ -238,7 +239,7 @@ public class CultivationService {
             default -> throw ApiV3Requests.notFound();
         };
         for (String field : input.keySet()) {
-            if ("hunt".equals(action) && Set.of("region", "path", "petId", "feed").contains(field)) continue;
+            if ("hunt".equals(action) && Set.of("region", "path", "petId", "feed", "preferHerbs").contains(field)) continue;
             if (!"realm".equals(field) && !required.contains(field)) throw ApiV3WriteInputs.invalid();
         }
         if (!input.keySet().containsAll(required)) throw ApiV3WriteInputs.invalid();

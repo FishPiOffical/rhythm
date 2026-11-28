@@ -12037,6 +12037,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | rubbing | 每张拓印所需同阶灵植、兽材、普通药引及两种墨的灵石倍数 | `{"herb":48,"beast":24,"catalysts":12,"plainFeeUnits":12,"colorFeeUnits":30}` |
 | gear | 装备与衣橱目录。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
 | journey | 驿站路线与说明、地图染种 seeds、培育小时数 growHours。每张地图一种染种，region 对应 world.regions 的 id，dye 对应 gear.items 的配色 ID，swatch 为含井号的六位 RGB 色值 | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹谷霜竹","dye":"mist-dye","swatch":"#87A9A2"}],"growHours":8}` |
+| petSpecialties | 四种灵宠的 species、speciesName（物种中文名）、name（特长名）、normal、encounter、boss（三种场景说明）和 encounterOdds（herbs / ore / healer 的百分数）。旧服务可省略 | `[{"species":"momota","speciesName":"摸摸獭","name":"备料","normal":"可优先收集灵植","encounter":"擅找矿脉","boss":"第四击敲甲","encounterOdds":{"herbs":40,"ore":40,"healer":20}}]` |
 | world.regions[].encounter | 当地两条奇遇路线的名称。键 footprints 表示独行，scent 表示携宠；按钮显示名称，请求传键 | `{"footprints":"雾梯上的鹿蹄","scent":"松烟里的干草香"}` |
 | world | regions 包含普通遇怪基础掉落与公共首领奖池 ordinaryLoot / eliteLoot，themes 列出宗门收藏费用；limits 是每日跨图额度，exploration 是三种探索的概率与奖励 | `{"limits":{"normal":6,"elite":2,"explore":3},"normalFoodChance":20,"eliteCatalystOdds":[55,33,10,2],"treasureBeast":3}` |
 
@@ -12103,6 +12104,9 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | journey.pages[].vehicle | 可选。驿车路线取发起人出发或发约时最近一次停车的已知车型，含车型 id 和当时的名称。pet 和 mount 分别对应同一单的副驾物种与坐骑外观。没有停车记录或车型未知时省略 vehicle | `{"id":"creek","name":"摸摸獭·溪岸皮卡"}` |
 | gear.face | 本人上次保存的捏脸选择，首次选择前可省略。显式恢复原立绘后仍可在下次捏脸时使用，同图道友只能看到当前公开的纸娃娃 | `{"shape":"square","skin":"umber","hair":"silver","eyes":"keen"}` |
 | gear.paperDoll | 当前纸娃娃的整套衣服、佩剑和可选捏脸。旧存档保留原有图层值，套装映射见 gear-look。null 时使用当前时装立绘，旧版服务可省略此字段 | `{"robe":true,"hat":true,"basket":true,"sword":true}` |
+| expedition.preferHerbs | 摸摸獭是否优先收集灵植。勾选后仅从本人当场实际所得的兽材中取 1 份换 2 份同图灵植 | false |
+| expedition.tideReady | 派小鱼是否存有一次有奖奇遇带来的水势，供同一只派小鱼的下场普通战或首领战使用，暂时独行可保留 | false |
+| world.bossReports | 本人最近首领战的实际灵宠贡献。旧记录可能缺省；当前代已出手的个人统计见 world.monsters[].petReport | `[]` |
 | world | 当前位置、同图玩家、共享首领的当前世代、随机坐标、本人的自动迎战标记 autoBattle 与本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
 
@@ -12114,25 +12118,32 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: Bearer {accessToken}'
 ```
 
+战报的可选 `petReport` 含同行物种与宠名。opening、pursuit、armorBreak、wave 是先手、追击、甲缝和踏浪分别额外扣除的实际气血；blocked 是荷叶实际为主人保住的气血。convertedBeast 和 convertedHerb 为换出的兽材和得到的灵植份数，usedTide 表示用了奇遇预存的水势。数值已经包含在战报和实际到账奖励中。独行和历史战报可省略这些贡献。普通战看 `expedition.recent[].petReport`，首领看 `world.monsters[].petReport` 和 `world.bossReports`。
+
 ##### 试剑台对战比较
 
 `GET /api/v3/me/cultivation/spar`
 
-使用 `profile.read`。两组从满血出发，在本人当前境界面对同一只满血魔兽。已拥有的候选战斗装备用个人持有境阶；尚未拥有的积分装备用商品入门境阶，普通装备用当前境阶。候选专属装备自动激活其战技。自动回春按本人设置与库存副本结算，试打结束后背包、战利品、领奖次数均与开始前相同。
+使用 `profile.read`。提供 scenario 时，以当前装备、人物满血、相同回春设置与背包副本，对比独行及四种灵宠。默认无预存水势，不喂兽粮。wounded 以首领最大气血的 25% 开战，其他场景从魔兽满血开始。省略 scenario 时比较装备，两组从满血出发，在本人当前境界面对同一只满血魔兽。已拥有的候选战斗装备用个人持有境阶；尚未拥有的积分装备用商品入门境阶，普通装备用当前境阶。候选专属装备自动激活其战技。自动回春按本人设置与库存副本结算，试打结束后背包、战利品、领奖次数均与开始前相同。
 
 请求：
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| itemId | 必填。目录中的候选战斗装备 ID | tide-sword |
-| target | 必填。normal 为普通魔兽，elite 为精英 | elite |
+| itemId | 装备试打时提供候选装备 ID，灵宠比较时省略 | tide-sword |
+| target | 装备比较时提供 normal（普通魔兽）或 elite（首领）。灵宠比较时可省略，传入时须与 scenario 相符 | elite |
+| scenario | 可选字符串。normal、full、wounded 分别比较普通魔兽、满血首领和剩四分之一气血的首领 | wounded |
+| region | 灵宠比较可选整数，已解锁的地图 0 至 8，省略取当前境界 | 0 |
 | seal | 可选。归潮印蓄满后的使用方向，attack 攻击、guard 护身，默认 attack | attack |
 
 响应：
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| itemId | 候选装备 ID | tide-sword |
+| scenario | 灵宠比较时原样返回所选场景 | wounded |
+| monsterMaxHp | 灵宠比较时返回魔兽气血上限，monsterHp 为本场开局气血 | 480 |
+| reports | 灵宠比较返回五行。species 为 solo 或目录中的物种代号，其他字段沿用战报，petReport 给出实际生效的特长。此处示例节选独行一行。装备比较返回 current 与 candidate | `[{"species":"solo","hits":5,"counters":4,"remainingHp":640,"monsterRemainingHp":0,"won":true,"totalDamage":120,"damageTaken":360}]` |
+| itemId | 装备比较返回的候选装备 ID | tide-sword |
 | region | 模拟地图境阶 | 0 |
 | target | 模拟魔兽类型 | elite |
 | monsterName | 模拟魔兽名 | 碧鬃狼王 |
@@ -12152,7 +12163,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
 | use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
-| hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed | 开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。只传 active 时沿用已保存的设置 |
+| hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed、preferHerbs | 摸摸獭的 preferHerbs 默认为 false，开启后以本人的 1 份兽材换回 2 份同图灵植。开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。只传 active 时沿用已保存的设置 |
 | autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |
 | rubbing | realm、ink | 制作已解锁地图的图录，ink 取 plain（素墨）或 color（彩墨）；可重复制作 |
 | gear-buy | item、revision、price | 按确认时的报价版本与整数价格兑换一件永久积分商品。境界、前置物品、余额与重复持有在结算时核对 |

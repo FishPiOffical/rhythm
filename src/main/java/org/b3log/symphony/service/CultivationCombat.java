@@ -20,7 +20,7 @@ package org.b3log.symphony.service;
 
 import org.json.JSONObject;
 
-/** 手动历练和试剑台共用的一次出招；同一代魔兽为每个参与者保存装备和战技进度。 */
+/** 历练、首领战和试剑台共用的一次出招；同一代魔兽为每个参与者保存装备和战技进度。 */
 final class CultivationCombat {
     private CultivationCombat() { }
 
@@ -52,10 +52,12 @@ final class CultivationCombat {
         if ("attack".equals(seal)) extra = strength / 4;
         if ("tide-seal".equals(active)) charge = seal == null ? Math.min(4, charge + 1) : 0;
         hit.put("hits", hits).put("charge", charge);
-        int damage = Math.min(enemyHp, strength + extra);
+        int equippedDamage = Math.min(enemyHp, strength + extra);
+        int damage = equippedDamage + CultivationPetTalent.attack(hit, hits, elite, CultivationWorld.maxHp(map, elite),
+                enemyHp, strength, equippedDamage);
         int remaining = enemyHp - damage;
         JSONObject outcome = new JSONObject().put("damage", damage).put("remaining", remaining)
-                .put("extraDamage", Math.max(0, damage - strength));
+                .put("extraDamage", Math.max(0, equippedDamage - strength));
         if (remaining > 0) {
             int counters = hit.optInt("counters") + 1;
             hit.put("counters", counters);
@@ -64,19 +66,24 @@ final class CultivationCombat {
             int reduced = raw - raw * defense / 100;
             if ("rain-robe".equals(active) && counters % 2 == 0) reduced -= reduced / 10;
             if ("guard".equals(seal)) reduced -= reduced / 4;
-            var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed);
+            var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed, elite);
             outcome.put("counterattack", counter.put("gearBlocked", raw - reduced));
         }
         return outcome;
     }
 
     static JSONObject spar(JSONObject player, JSONObject loadout, int map, boolean elite, boolean pet, String seal) {
-        // 两份战报均从满血开始。自动回春可用本人已有库存，各自消耗的都是快照副本。
+        return spar(player, loadout, map, elite, pet, seal, null, CultivationWorld.maxHp(map, elite));
+    }
+
+    static JSONObject spar(JSONObject player, JSONObject loadout, int map, boolean elite, boolean pet, String seal,
+                           JSONObject companion, int monsterHp) {
+        // 两份战报的主人均从满血开始。自动回春可用本人已有库存，各自消耗的都是快照副本。
         JSONObject fighter = new JSONObject(player.toString());
         fighter.put("hp", fighter.getInt("maxHp"));
         CultivationRules.beginBattle(fighter, "spar:0", Long.MAX_VALUE);
         JSONObject hit = new JSONObject().put("countered", false).put("loadout", loadout);
-        int monsterHp = CultivationWorld.maxHp(map, elite);
+        if (pet) CultivationPetTalent.begin(hit, companion, false);
         int remaining = monsterHp, damageTaken = 0;
         while (remaining > 0 && fighter.getInt("hp") > 0) {
             String release = hit.optInt("charge") == 4 ? seal : null;
@@ -87,6 +94,7 @@ final class CultivationCombat {
         }
         return new JSONObject().put("hits", hit.getInt("hits")).put("counters", hit.optInt("counters"))
                 .put("remainingHp", fighter.getInt("hp")).put("monsterRemainingHp", remaining).put("won", remaining == 0)
-                .put("totalDamage", monsterHp - remaining).put("damageTaken", damageTaken);
+                .put("totalDamage", monsterHp - remaining).put("damageTaken", damageTaken)
+                .put("petReport", CultivationPetTalent.report(hit));
     }
 }

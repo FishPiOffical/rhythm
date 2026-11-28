@@ -66,7 +66,102 @@ public final class CultivationExpeditionTest {
     static void check(boolean ok, String desc) {
         if (!ok) throw new AssertionError(desc);
     }
+    private static void specialtyOdds() {
+        int[][] expected = {{40,40,20},{45,30,25},{50,30,20},{45,35,20}};
+        JSONArray catalog = CultivationPetSpecialty.catalog();
+        for (var specialty : CultivationPetSpecialty.values()) {
+            var pet = new JSONObject().put("species", specialty.name()).put("id", "2").put("name", "小竹");
+            int[] observed = new int[3];
+            int redirects = 0;
+            for (int roll = 0; roll < 100; roll++) {
+                var base = Exploration.forRoll(roll);
+                var draw = CultivationPetSpecialty.draw(pet, roll);
+                observed[draw.ordinal()]++;
+                String help = CultivationExpedition.encounterHelp(new JSONObject(), pet, draw, roll, false);
+                if (draw != base) {
+                    redirects++;
+                    check(help.contains("小竹") && help.contains("改道"), "只在实际改变结果时记录特长");
+                } else check(help.isEmpty(), "不把基础奇遇写成特长帮助");
+            }
+            check(redirects == (specialty == CultivationPetSpecialty.paixiaoyu ? 0 : 5), "偏好只转移五个概率点");
+            var odds = catalog.getJSONObject(specialty.ordinal()).getJSONObject("encounterOdds");
+            check(java.util.Arrays.equals(observed, expected[specialty.ordinal()])
+                    && java.util.Arrays.equals(observed, new int[]{odds.getInt("herbs"), odds.getInt("ore"), odds.getInt("healer")}),
+                    "四种灵宠的实际百种抽签结果与目录一致");
+        }
+        var unknown = new JSONObject().put("id", "8").put("species", "future-pet");
+        for (int roll = 0; roll < 100; roll++) {
+            check(CultivationPetSpecialty.draw(null, roll) == Exploration.forRoll(roll)
+                    && CultivationPetSpecialty.draw(unknown, roll) == Exploration.forRoll(roll), "独行与未知物种保留原权重");
+        }
+    }
+
+    private static void otterRewards() throws Exception {
+        for (int region = 0; region < 9; region++) {
+            var raw = player(region, true);
+            raw.getJSONObject("expedition").getJSONObject("companion").put("species", "momota");
+            raw.put("worldNextExplore", START + HOUR).put("tripRemainingMs", 1);
+            var sorted = new JSONObject(raw.toString());
+            sorted.getJSONObject("expedition").put("preferHerbs", true);
+            var rawLedger = new Ledger(raw);
+            var sortedLedger = new Ledger(sorted);
+            advance(raw, rawLedger, START + 1);
+            advance(sorted, sortedLedger, START + 1);
+            var unconverted = rawLedger.receipts.getJSONObject(0);
+            var converted = sortedLedger.receipts.getJSONObject(0);
+            check(unconverted.getInt("beast") == 4 && unconverted.getInt("herb") == 0
+                    && converted.getInt("beast") == 3 && converted.getInt("herb") == 2, "各图仅从本人有奖战斗整理一份兽材");
+            check(unconverted.getJSONArray("catalysts").similar(converted.getJSONArray("catalysts"))
+                    && unconverted.getLong("stones") == converted.getLong("stones")
+                    && unconverted.getLong("food") == converted.getLong("food"), "整理材料保持其他实际掉落");
+            var rawStock = raw.getJSONArray("materials").getJSONObject(region);
+            var sortedStock = sorted.getJSONArray("materials").getJSONObject(region);
+            check(sortedStock.getInt("herb") == rawStock.getInt("herb") + 2
+                    && sortedStock.getInt("beast") == rawStock.getInt("beast") - 1, "背包与净奖励数一致");
+            var tripLog = CultivationExpedition.view(sorted).getJSONArray("recent");
+            var report = tripLog.getJSONObject(0).getJSONObject("petReport");
+            check(report.getInt("convertedBeast") == 1 && report.getInt("convertedHerb") == 2
+                    && tripLog.getJSONObject(0).getJSONObject("reward").getInt("beast") == 3, "战报逐项记录实际转换");
+            sorted.put("tripRemainingMs", 1);
+            sortedLedger.quotas.put(rewardDate(START) + Quota.normal, Quota.normal.limit);
+            advance(sorted, sortedLedger, START + 2);
+            var unpaid = CultivationExpedition.view(sorted).getJSONArray("recent").getJSONObject(1);
+            check(!unpaid.has("reward") && unpaid.getJSONObject("petReport").getInt("convertedHerb") == 0,
+                    "无奖场次不凭空整理物资");
+        }
+        var none = new Loot(2, 0, new int[4], 4, 0);
+        check(CultivationExpedition.sortLoot(none, true) == none, "首领个人份额无兽材时不转换");
+    }
+
+    private static void storedTide() throws Exception {
+        var p = player(0, true);
+        var pet = CultivationExpedition.companion(p).put("species", "paixiaoyu");
+        var other = new JSONObject(pet.toString()).put("id", "88");
+        var draw = Exploration.forRoll(3);
+        check(CultivationExpedition.encounterHelp(p, pet, draw, 3, false).isEmpty()
+                && !CultivationExpedition.view(p).getBoolean("tideReady"), "无奖奇遇不蓄势");
+        check(CultivationExpedition.encounterHelp(p, pet, draw, 3, true).contains("1层水势")
+                && CultivationExpedition.view(p).getBoolean("tideReady"), "首次有奖奇遇存水势");
+        check(CultivationExpedition.encounterHelp(p, pet, draw, 3, true).isEmpty()
+                && !CultivationExpedition.takeTide(p, other), "水势不叠加，也不能给另一只同种宠");
+        p.put("expedition", CultivationExpedition.fresh(0, null, false, START));
+        check(!CultivationExpedition.takeTide(p, null) && !CultivationExpedition.view(p).getBoolean("tideReady"),
+                "改选独行时不会动用留在原宠身上的水势");
+        p.put("expedition", CultivationExpedition.fresh(0, pet, false, START));
+        check(CultivationExpedition.view(p).getBoolean("tideReady"), "同一只派小鱼再次同行时保留水势");
+        p.put("realm", 0).put("worldNextExplore", START + HOUR).put("tripRemainingMs", 1);
+        var ledger = new Ledger(p);
+        advance(p, ledger, START + 1);
+        var report = CultivationExpedition.view(p).getJSONArray("recent").getJSONObject(0).getJSONObject("petReport");
+        check(report.getBoolean("usedTide") && report.getInt("wave") == 5
+                && !CultivationExpedition.view(p).getBoolean("tideReady") && !CultivationExpedition.takeTide(p, pet),
+                "带水势出发第三击实际追加五点，一次使用");
+    }
+
     public static void main(String[] args) throws Exception {
+        specialtyOdds();
+        otterRewards();
+        storedTide();
         for (int region = 0; region < 9; region++) {
             for (boolean withPet : new boolean[]{false, true}) {
                 var bulk = player(region, withPet);

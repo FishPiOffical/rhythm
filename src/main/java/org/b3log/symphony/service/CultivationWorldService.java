@@ -66,7 +66,7 @@ public class CultivationWorldService {
         boolean active = input.getBoolean("active");
         if (input.has("realm") && number(input, "realm", 8) != p.getInt("realm")) throw denied("适用境界已变化，请重新查看");
         boolean choose = input.has("region");
-        if (choose != input.has("path") || !choose && (input.has("petId") || input.has("feed")) || choose && !active) {
+        if (choose != input.has("path") || !choose && (input.has("petId") || input.has("feed") || input.has("preferHerbs")) || choose && !active) {
             throw ApiV3WriteInputs.invalid();
         }
         JSONObject trip = p.optJSONObject("expedition");
@@ -83,11 +83,16 @@ public class CultivationWorldService {
             var previousPet = CultivationExpedition.companion(p);
             String previousId = previousPet == null ? "" : previousPet.getString("id");
             String petId = pet == null ? "" : pet.getString("id");
+            boolean preferHerbs = ApiV3WriteInputs.bool(input, "preferHerbs",
+                    trip != null && !petId.isEmpty() && petId.equals(previousId) && trip.optBoolean("preferHerbs"));
+            if (preferHerbs && CultivationPetSpecialty.of(pet) != CultivationPetSpecialty.momota)
+                throw denied("只有摸摸獭能整理战利品");
+            if (pet != null && !petId.equals(p.optString("tidePetId"))) p.remove("tidePetId");
             if (trip == null || destination != trip.getInt("region") || !petId.equals(previousId)) {
                 trip = CultivationExpedition.fresh(destination, pet, feed, now);
                 p.put("expedition", trip);
             }
-            trip.put("feed", feed);
+            trip.put("feed", feed).put("preferHerbs", preferHerbs);
             if (choose && region(p) != destination) {
                 leaveWorldFight(actor, p);
                 p.put("worldRegion", destination).put("worldX", 2).put("worldY", 2);
@@ -111,7 +116,8 @@ public class CultivationWorldService {
         if (savedPet != null) {
             var current = companion(actor, false);
             if (current == null || !savedPet.getString("id").equals(current.getString("id"))) {
-                trip.put("companion", JSONObject.NULL).put("path", "footprints").put("feed", false);
+                trip.put("companion", JSONObject.NULL).put("path", "footprints").put("feed", false).put("preferHerbs", false);
+                p.remove("tidePetId");
             }
         }
         CultivationExpedition.advance(p, from, until, new CultivationExpedition.Events() {
@@ -161,12 +167,17 @@ public class CultivationWorldService {
             if (current.isEmpty()) continue;
             final var row = current.getFirst();
             final var loot = new JSONObject(row.getString("lootJson"));
-            if (loot.optBoolean("bossEnded")) {
+            final int realm = row.getInt("realm");
+            final boolean rewarded = !loot.optBoolean("bossEnded");
+            if (loot.has("petTalent")) {
+                rememberBoss(p, realm, loot.getInt("generation"), row.getLong("earnedAt"),
+                        loot.optBoolean("exhausted") ? "exhausted" : "victory", rewarded, loot);
+            }
+            if (!rewarded) {
                 // 弃领或次数已满的同行者也能确认准确离场时刻，无奖励、无收支流水。
                 rewards.remove(row.getString("oId"));
                 continue;
             }
-            int realm = row.getInt("realm");
             final JSONArray grades = loot.getJSONArray("catalysts");
             int[] catalysts = {grades.getInt(0), grades.getInt(1), grades.getInt(2), grades.getInt(3)};
             if (loot.has("herb")) {
@@ -175,6 +186,9 @@ public class CultivationWorldService {
             } else {
                 CultivationRules.awardLegacy(p, realm, loot.getInt("main"), catalysts, loot.getLong("stones"));
             }
+            loot.remove("petTalent");
+            loot.remove("exhausted");
+            loot.remove("generation");
             record(p, loot, realm, row.getLong("earnedAt"));
             economy.battle(actor, realm, loot, now);
             rewards.remove(row.getString("oId"));
@@ -220,7 +234,7 @@ public class CultivationWorldService {
         return new JSONObject().put("region", realm).put("x", x).put("y", y).put("nearby", nearby)
                 .put("companion", companion == null ? JSONObject.NULL : companion).put("groveJournal", CultivationEncounters.groveJournal(p))
                 .put("encounterJournal", CultivationEncounters.journal(p))
-                .put("monsters", inhabitants).put("guild", guild.isEmpty() ? JSONObject.NULL : guildView(requireGuild(guild, false)))
+                .put("monsters", inhabitants).put("bossReports", list(p, "bossReports")).put("guild", guild.isEmpty() ? JSONObject.NULL : guildView(requireGuild(guild, false)))
                 .put("guilds", available).put("collection", list(p, "worldCollection"))
                 .put("recent", recentView(p)).put("fusion", new JSONObject().put("pet", companion != null)
                         .put("garage", hasGarage(actor)).put("partners", hasPartners(actor))).put("daily", dailyView(actor, now))
@@ -294,12 +308,12 @@ public class CultivationWorldService {
         leaveBattle(p);
     }
 
-    private boolean bossPet(String actor, JSONObject p) throws RepositoryException {
-        if (!p.has("expedition")) return hasPet(actor);
-        var chosen = p.getJSONObject("expedition").optJSONObject("companion");
-        if (chosen == null) return false;
+    JSONObject battleCompanion(String actor, JSONObject p) throws RepositoryException {
+        if (!p.has("expedition")) return companion(actor, true);
+        var chosen = CultivationExpedition.companion(p);
+        if (chosen == null) return null;
         var current = companion(actor, true);
-        return current != null && chosen.getString("id").equals(current.getString("id"));
+        return current != null && chosen.getString("id").equals(current.getString("id")) ? current : null;
     }
 
     private JSONObject attack(String actor, JSONObject p, JSONObject input, boolean join) throws RepositoryException {
@@ -334,8 +348,9 @@ public class CultivationWorldService {
             p.put("worldX", live.getInt("x")).put("worldY", live.getInt("y"));
             CultivationBossTicker.wake(now);
         }
+        var pet = battleCompanion(actor, p);
         var fight = new JSONObject().put("region", realm).put("target", "elite").put("generation", generation)
-                .put("auto", join).put("pet", bossPet(actor, p)).put("feed", feed);
+                .put("auto", join).put("pet", pet != null).put("companion", pet).put("feed", feed);
         return strikeBoss(actor, p, realm, row, live, fight, mode, seal, now);
     }
 
@@ -385,6 +400,18 @@ public class CultivationWorldService {
         }
         // 沿用同一世代第一次出手时的同行与装备。中途换宠、离开再加入都不改变已造成的贡献。
         if (!hit.has("pet")) hit.put("pet", fight.getBoolean("pet"));
+        if (hit.optInt("damage") == 0 && hit.optInt("hits") == 0) {
+            var pet = fight.optJSONObject("companion");
+            if (pet != null) {
+                CultivationPetTalent.begin(hit, pet, CultivationExpedition.takeTide(p, pet));
+                var trip = p.optJSONObject("expedition");
+                if ("momota".equals(pet.optString("species")) && trip != null && trip.optBoolean("preferHerbs")) {
+                    hit.put("preferHerbs", true);
+                }
+            }
+        }
+        fight.remove("companion"); // 首击后只有本代公共贡献行决定特长，即使中途换宠也不会再预蓄。
+        hit.remove("exhausted");
         long validUntil = at + 3 * MINUTE;
         CultivationRules.beginBattle(p, fightId, validUntil);
         p.put("worldFight", fight.put("until", validUntil)).put("worldNextAttack", at + BOSS_TURN_MS);
@@ -401,25 +428,55 @@ public class CultivationWorldService {
             for (Share share : distribute(contributions, realm, true, fightId, ThreadLocalRandom.current())) {
                 var participant = contributions.getJSONObject(share.actor());
                 boolean eligible = !"assist".equals(mode(participant)) && reserve(share.actor(), Quota.elite, killedAt);
-                if (!eligible && !participant.optBoolean("auto")) continue;
-                JSONObject loot = eligible ? share.loot().json().put("event", ELITE[realm] + "战利品")
-                        : new JSONObject().put("bossEnded", true);
+                var talent = participant.optJSONObject("petTalent");
+                if (!eligible && !participant.optBoolean("auto") && talent == null) continue;
+                JSONObject loot;
+                if (eligible) {
+                    Loot sorted = CultivationExpedition.sortLoot(share.loot(), participant.optBoolean("preferHerbs"));
+                    if (sorted != share.loot()) CultivationPetTalent.converted(participant);
+                    loot = sorted.json().put("event", ELITE[realm] + "战利品");
+                } else {
+                    loot = new JSONObject().put("bossEnded", true);
+                }
+                if (eligible && actor.equals(share.actor())) result.put("reward", new JSONObject(loot.toString()));
+                // 与该参与者的唯一胜利回执同行，保留助战者的报告；只存该物种实际触发的字段。
+                if (talent != null) loot.put("petTalent", talent).put("generation", generation);
+                if (participant.optBoolean("exhausted")) loot.put("exhausted", true);
                 rewards.add(new JSONObject().put("oId", fightId + ":" + share.actor()).put("actor", share.actor())
                         .put("realm", realm).put("earnedAt", killedAt).put("lootJson", loot.toString()));
-                if (eligible && actor.equals(share.actor())) result.put("reward", loot);
             }
             contributions = new JSONObject();
             respawn = killedAt + BOSS_RESPAWN_MS;
             leaveBattle(p);
             result.put("message", "首领已击败，按有效伤害分配了战利品");
         } else if (p.getInt("hp") == 0) {
+            hit.put("exhausted", true);
+            rememberBoss(p, realm, generation, at, "exhausted", false, hit);
             leaveBattle(p);
             p.put("worldNextAttack", at + 10 * MINUTE);
             result.put("message", "力竭退场，十分钟后恢复气血；已造成的伤害仍参与分配");
         } else result.put("message", "造成 " + damage + " 点有效伤害");
         monsters.update(slot, row.put("generation", generation).put("respawnAt", respawn).put("hp", hp)
                 .put("damageJson", contributions.toString()), "generation", "respawnAt", "hp", "damageJson");
-        return result;
+        return result.put("petReport", CultivationPetTalent.report(hit));
+    }
+
+    /** 力竭后若仍分到战利品，用同一代的完整结算替换旧报告。迟领的旧代不会冲掉新战报。 */
+    static void rememberBoss(JSONObject p, int realm, int generation, long at, String outcome, boolean rewarded, JSONObject details) {
+        var report = CultivationPetTalent.report(details);
+        if (report == null) return;
+        var entry = new JSONObject().put("region", realm).put("generation", generation).put("at", at)
+                .put("outcome", outcome).put("rewarded", rewarded).put("petReport", report);
+        var history = new java.util.ArrayList<JSONObject>();
+        for (Object previous : list(p, "bossReports")) {
+            var row = (JSONObject) previous;
+            if (row.getInt("region") == realm && row.getInt("generation") == generation) {
+                if (row.getLong("at") > at) return;
+            } else history.add(row);
+        }
+        history.add(entry);
+        history.sort(java.util.Comparator.comparingLong(row -> row.getLong("at")));
+        p.put("bossReports", new JSONArray(history.subList(Math.max(0, history.size() - 8), history.size())));
     }
 
     private JSONObject explore(String actor, JSONObject p, JSONObject input) throws RepositoryException {
@@ -434,7 +491,8 @@ public class CultivationWorldService {
         final long now = System.currentTimeMillis();
         if (now < p.optLong("worldNextExplore")) throw denied("这次历练尚未结束");
         if (!reserve(actor, Quota.explore, now)) throw denied("今日三次探索奖励已领完，明天再来历练");
-        final var draw = Exploration.forRoll(ThreadLocalRandom.current().nextInt(100));
+        final int roll = ThreadLocalRandom.current().nextInt(100);
+        final var draw = CultivationPetSpecialty.draw(pet, roll);
         final var loot = CultivationExpedition.explorationLoot(realm, draw, partner);
         CultivationExpedition.award(p, realm, loot);
         JSONObject result = loot.json().put("event", draw.event).put("at", now);
@@ -447,7 +505,7 @@ public class CultivationWorldService {
             result.put("grove", page);
             message = page.getString("story") + " " + message;
         }
-        return result.put("message", message);
+        return result.put("message", message + CultivationExpedition.encounterHelp(p, pet, draw, roll, true));
     }
 
     private JSONObject membership(JSONObject p, String action, JSONObject input) throws RepositoryException {
@@ -524,7 +582,7 @@ public class CultivationWorldService {
         var hit = live.getInt("generation") == row.getInt("generation")
                 ? new JSONObject(row.getString("damageJson")).optJSONObject(actor) : null;
         var gear = hit == null ? null : hit.optJSONObject("loadout");
-        return live.put("autoBattle", active).put("queuedSeal", active && fight.has("seal") ? fight.getString("seal") : JSONObject.NULL)
+        return live.put("petReport", CultivationPetTalent.report(hit)).put("autoBattle", active).put("queuedSeal", active && fight.has("seal") ? fight.getString("seal") : JSONObject.NULL)
                 .put("technique", gear == null ? "" : gear.optString("active"))
                 .put("hits", hit == null ? 0 : hit.optInt("hits")).put("counters", hit == null ? 0 : hit.optInt("counters"))
                 .put("charge", hit == null ? 0 : hit.optInt("charge")).put("mode", hit == null ? JSONObject.NULL : mode(hit))
