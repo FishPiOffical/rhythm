@@ -37,6 +37,9 @@ public final class CultivationExpeditionTest {
         final JSONArray receipts = new JSONArray();
         Ledger(JSONObject p) { this.p = p; }
         public void settleHunt(long at) { CultivationRules.settle(p, at); }
+        public boolean normalRewardAvailable(long at) {
+            return quotas.getOrDefault(rewardDate(at) + Quota.normal, 0) < Quota.normal.limit;
+        }
         public boolean reserve(Quota kind, long at) {
             String key = rewardDate(at) + kind;
             int prior = quotas.getOrDefault(key, 0);
@@ -161,7 +164,126 @@ public final class CultivationExpeditionTest {
                 "带水势出发第三击实际追加五点，一次使用");
     }
 
+    private static void firstEncounterAfterLimit(int region) throws Exception {
+        long morning = START - 8 * HOUR;
+        var p = player(region, false).put("lastAt", morning);
+        p.put("expedition", CultivationExpedition.fresh(region, null, false, morning));
+        var ledger = new Ledger(p);
+        String explore = rewardDate(morning) + Quota.explore, normal = rewardDate(morning) + Quota.normal;
+        long at = morning;
+        while (at < morning + 8 * HOUR && (ledger.quotas.getOrDefault(explore, 0) < Quota.explore.limit
+                || ledger.normalRewardAvailable(at))) {
+            at += HOUR / 4;
+            advance(p, ledger, at);
+        }
+        int paid = ledger.receipts.length();
+        check(paid == 9 && ledger.quotas.get(explore) == 3 && ledger.quotas.get(normal) == 6, "独行实际领满两类奖励");
+        var soloPages = CultivationEncounters.journal(p);
+        check(soloPages.length() == 1 && "footprints".equals(soloPages.getJSONObject(0).getString("path")), "保留独行首见");
+        var fish = new JSONObject().put("id", "2").put("name", "小鱼").put("species", "paixiaoyu");
+        var trip = CultivationExpedition.fresh(region, fish, false, at);
+        p.put("expedition", trip);
+        var fixedHunt = new JSONObject(p.toString());
+        long end = at + 3 * HOUR;
+        while (at < end && trip.getLong("encounters") < 2) {
+            at += HOUR / 4;
+            advance(p, ledger, at);
+            CultivationRules.settle(fixedHunt, at);
+        }
+        var pages = CultivationEncounters.journal(p);
+        check(trip.getLong("encounters") >= 2 && pages.length() == 2
+                && pages.getJSONObject(0).similar(soloPages.getJSONObject(0)), "满额换路线仍入册，重遇不重复写页");
+        var page = pages.getJSONObject(1);
+        check(page.getInt("region") == region && page.getString("path").equals("scent")
+                && page.getJSONObject("companion").getString("id").equals("2"), "新页属于实际地图和同行灵宠");
+        for (Object record : trip.getJSONArray("recent")) {
+            var entry = (JSONObject) record;
+            check(!entry.getBoolean("rewarded") && !entry.has("reward") && !entry.has("homeGrowth"), "满额见闻没有发奖或练习回执");
+        }
+        // 按存档的 JSON 数值比较，旧版 JSON 库会区分内存里的 Integer 和 Long。
+        var actualMaterials = new JSONArray(p.getJSONArray("materials").toString());
+        var fixedMaterials = new JSONArray(fixedHunt.getJSONArray("materials").toString());
+        check(ledger.receipts.length() == paid && !CultivationExpedition.view(p).getBoolean("tideReady")
+                && actualMaterials.similar(fixedMaterials)
+                && p.getLong("stones") == fixedHunt.getLong("stones") && p.getLong("food") == fixedHunt.getLong("food"),
+                "资源只涨固定巡猎产出，满额新页不计材料、家园经验与蓄势");
+        advance(p, ledger, at);
+        check(CultivationEncounters.journal(p).similar(pages) && ledger.receipts.length() == paid, "同刻重读保留首篇与原次数");
+    }
+
+    private static JSONObject supplied(int region) {
+        var p = player(region, true).put("realm", region).put("hp", 500).put("autoThreshold", 99).put("food", 2);
+        CultivationExpedition.companion(p).put("species", "paixiaoyu");
+        p.put("tidePetId", "2").getJSONObject("stacks").put(region + "/heal/0", 2);
+        p.getJSONObject("expedition").put("feed", true);
+        p.put("worldNextExplore", START + DAY).put("tripRemainingMs", 1);
+        return p;
+    }
+
+    private static void suppliesAfterLimit(int region, boolean protectedMode) throws Exception {
+        var p = supplied(region);
+        if (protectedMode) p.getJSONObject("expedition").remove("suppliesOnlyWhenRewarded");
+        else p.getJSONObject("expedition").put("suppliesOnlyWhenRewarded", false);
+        check(CultivationExpedition.view(p).getBoolean("suppliesOnlyWhenRewarded") == protectedMode, "旧存档沿用默认保护，主动取消能回读");
+        var ledger = new Ledger(p);
+        ledger.quotas.put(rewardDate(START) + Quota.normal, Quota.normal.limit);
+        advance(p, ledger, START + 1);
+        var event = CultivationExpedition.view(p).getJSONArray("recent").getJSONObject(0);
+        int expectedStock = protectedMode ? 2 : 1;
+        check(event.getString("kind").equals("battle") && !event.getBoolean("rewarded") && !event.has("homeGrowth")
+                && ledger.receipts.length() == 0 && p.getInt("autoThreshold") == 99, "超额普怪照常战斗，自动回春设置保留");
+        check(p.getLong("food") == expectedStock && p.getJSONObject("stacks").getLong(region + "/heal/0") == expectedStock
+                && event.getJSONObject("petReport").getBoolean("usedTide") != protectedMode
+                && CultivationExpedition.view(p).getBoolean("tideReady") == protectedMode, "无奖普通战按设置保留回春、兽粮和水势");
+        if (!protectedMode) return;
+
+        var pet = CultivationExpedition.companion(p);
+        var hit = new JSONObject().put("loadout", CultivationEquipment.loadout(p));
+        CultivationPetTalent.begin(hit, pet, CultivationExpedition.takeTide(p, pet));
+        CultivationRules.beginBattle(p, "boss:1", START + HOUR);
+        int bossHp = maxHp(region, true);
+        for (int turn = 1; turn <= 3; turn++) {
+            var outcome = CultivationCombat.turn(p, hit, region, true, true, true, bossHp, null);
+            bossHp = outcome.getInt("remaining");
+            var counter = outcome.getJSONObject("counterattack");
+            check(counter.getBoolean("foodUsed") == (turn == 1) && (counter.getInt("healed") > 0) == (turn == 1),
+                    "首领首个反击用预留兽粮和回春，后续回合不重复");
+        }
+        var report = CultivationPetTalent.report(hit);
+        check(report.getBoolean("usedTide") && report.getInt("wave") > 0 && !CultivationExpedition.view(p).getBoolean("tideReady")
+                && p.getLong("food") == 1 && p.getJSONObject("stacks").getLong(region + "/heal/0") == 1,
+                "预留水势在本代首领第三击产生逐浪伤害");
+    }
+
+    private static void suppliesAcrossMidnight() throws Exception {
+        long midnight = Instant.parse("2026-11-28T16:00:00Z").toEpochMilli();
+        var p = supplied(0).put("lastAt", midnight - 2);
+        var ledger = new Ledger(p);
+        ledger.quotas.put(rewardDate(midnight - 1) + Quota.normal, Quota.normal.limit);
+        advance(p, ledger, midnight - 1);
+        check(p.getLong("food") == 2 && CultivationExpedition.view(p).getBoolean("tideReady"), "午夜前满额保护三份补给");
+        p.put("tripRemainingMs", 1);
+        advance(p, ledger, midnight);
+        check(ledger.receipts.length() == 1 && ledger.quotas.get(rewardDate(midnight) + Quota.normal) == 1
+                && p.getLong("food") == 1 && p.getJSONObject("stacks").getLong("0/heal/0") == 1
+                && !CultivationExpedition.view(p).getBoolean("tideReady"), "北京时间跨日第一场重新按有奖设置使用补给");
+        advance(p, ledger, midnight);
+        check(ledger.receipts.length() == 1 && p.getLong("food") == 1, "重连重读同一战斗不再耗用补给");
+        var defeated = supplied(0).put("hp", 1);
+        var losses = new Ledger(defeated);
+        advance(defeated, losses, START + 1);
+        check(defeated.getInt("hp") == 0 && losses.quotas.isEmpty() && losses.receipts.isEmpty(),
+                "有奖励次数时战败，保留该次领奖机会");
+    }
+
     public static void main(String[] args) throws Exception {
+        for (int region = 0; region < 9; region++) {
+            firstEncounterAfterLimit(region);
+            suppliesAfterLimit(region, true);
+            suppliesAfterLimit(region, false);
+        }
+        suppliesAcrossMidnight();
+        System.out.println("PASS 青竹谷至天门墟首次见闻、三类补给满额保护与首领使用，跨日与旧存档");
         specialtyOdds();
         otterRewards();
         storedTide();

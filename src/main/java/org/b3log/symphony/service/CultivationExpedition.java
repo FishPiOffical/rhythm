@@ -28,6 +28,8 @@ import static org.b3log.symphony.service.CultivationWorld.*;
 
 /** 账号存档保存有效行程与下一次遭遇的剩余时间，切换页面或补算时不会重新抽签。 */
 final class CultivationExpedition {
+    static final String NO_ENCOUNTER_REWARD = "今日奇遇奖励已领满，本次只记见闻，未领取物资。";
+
     private CultivationExpedition() { }
 
     static JSONObject companion(JSONObject player) {
@@ -40,12 +42,13 @@ final class CultivationExpedition {
         if (trip == null) trip = fresh(p.optInt("worldRegion"), null, false, 0);
         return new JSONObject(trip, new String[]{"region", "path", "companion", "feed", "startedAt",
                 "elapsedMs", "battles", "encounters", "recent"})
+                .put("suppliesOnlyWhenRewarded", trip.optBoolean("suppliesOnlyWhenRewarded", true))
                 .put("preferHerbs", trip.optBoolean("preferHerbs")).put("tideReady", tideReady(p, companion(p)));
     }
 
     static JSONObject fresh(int region, JSONObject pet, boolean feed, long now) {
         return new JSONObject().put("region", region).put("path", pet == null ? "footprints" : "scent")
-                .put("companion", pet == null ? JSONObject.NULL : pet).put("feed", feed)
+                .put("companion", pet == null ? JSONObject.NULL : pet).put("feed", feed).put("suppliesOnlyWhenRewarded", true)
                 .put("startedAt", now).put("elapsedMs", 0L).put("battles", 0L).put("encounters", 0L)
                 .put("recent", new JSONArray());
     }
@@ -70,6 +73,7 @@ final class CultivationExpedition {
 
     interface Events {
         void settleHunt(long at) throws RepositoryException;
+        boolean normalRewardAvailable(long at) throws RepositoryException;
         boolean reserve(Quota quota, long at) throws RepositoryException;
         JSONObject income(int region, Quota quota, Loot loot, String name, long at, long ordinal, JSONObject pet) throws RepositoryException;
         boolean hasGarage() throws RepositoryException;
@@ -121,14 +125,13 @@ final class CultivationExpedition {
         var pet = companion(p);
         var draw = CultivationPetSpecialty.draw(pet, roll);
         var path = pet == null ? CultivationEncounters.Path.footprints : CultivationEncounters.Path.scent;
-        String message;
+        String message = CultivationEncounters.visit(p, region, path, pet, draw, at).getString("story");
         if (events.reserve(Quota.explore, at)) {
             loot = explorationLoot(region, draw, events.hasPartners());
             award(p, region, loot);
             growth = events.income(region, Quota.explore, loot, draw.event, at, ordinal, pet);
-            message = CultivationEncounters.visit(p, region, path, pet, draw, at).getString("story");
         } else {
-            message = CultivationEncounters.trailLead(region, path, pet) + draw.event + "，留下了新的见闻。";
+            message += " " + NO_ENCOUNTER_REWARD;
         }
         message += encounterHelp(p, pet, draw, roll, loot != null);
         p.put("worldNextExplore", at + (events.hasGarage() ? 15 : 20) * MINUTE);
@@ -167,8 +170,9 @@ final class CultivationExpedition {
         var pet = companion(p);
         String fight = "expedition:" + ordinal;
         CultivationRules.beginBattle(p, fight, at);
-        var hit = new JSONObject().put("loadout", CultivationEquipment.loadout(p));
-        CultivationPetTalent.begin(hit, pet, takeTide(p, pet));
+        boolean useSupplies = !trip.optBoolean("suppliesOnlyWhenRewarded", true) || events.normalRewardAvailable(at);
+        var hit = new JSONObject().put("loadout", CultivationEquipment.loadout(p)).put("useSupplies", useSupplies);
+        CultivationPetTalent.begin(hit, pet, useSupplies && takeTide(p, pet));
         int enemyHp = maxHp(region, false);
         boolean healed = false;
         while (enemyHp > 0 && p.getInt("hp") > 0) {

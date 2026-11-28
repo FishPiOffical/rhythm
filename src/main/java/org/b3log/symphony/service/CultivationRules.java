@@ -714,13 +714,17 @@ public final class CultivationRules {
     }
 
     public static JSONObject takeDamage(JSONObject p, int amount) {
+        return takeDamage(p, amount, true);
+    }
+
+    static JSONObject takeDamage(JSONObject p, int amount, boolean allowAutoHeal) {
         require(amount >= 0 && !p.optString("battleId").isEmpty(), "没有进行中的战斗");
         final int damage = Math.min(amount, p.getInt("hp"));
         final int hp = p.getInt("hp") - damage;
         p.put("hp", hp);
         int healed = 0;
         final int grade = p.getInt("autoGrade"), r = p.getInt("realm"), max = p.getInt("maxHp");
-        if (hp > 0 && hp < max && hp * 100L <= max * (long)p.getInt("autoThreshold")
+        if (allowAutoHeal && hp > 0 && hp < max && hp * 100L <= max * (long)p.getInt("autoThreshold")
                 && !healed(p) && quantity(p, r, Pill.heal, grade) > 0) {
             healed = Math.min(max - hp, max * Pill.heal.effects[grade] / 100);
             changeStack(p, r, Pill.heal, grade, -1);

@@ -178,7 +178,8 @@ final class CultivationWorld {
     }
 
     static JSONObject counterattack(JSONObject player, JSONObject hit, int backlash, boolean pet, boolean feed, boolean elite) {
-        boolean usedFood = !countered(hit) && pet && feed && player.getLong("food") > 0;
+        boolean useSupplies = hit.optBoolean("useSupplies", true);
+        boolean usedFood = useSupplies && !countered(hit) && pet && feed && player.getLong("food") > 0;
         int blocked = 0;
         if (usedFood) {
             player.put("food", player.getLong("food") - 1);
@@ -186,7 +187,7 @@ final class CultivationWorld {
             blocked = backlash / 4;
         }
         hit.put("countered", true);
-        return CultivationRules.takeDamage(player, CultivationPetTalent.protect(player, hit, elite, backlash - blocked))
+        return CultivationRules.takeDamage(player, CultivationPetTalent.protect(player, hit, elite, backlash - blocked), useSupplies)
                 .put("foodUsed", usedFood).put("blocked", blocked);
     }
 

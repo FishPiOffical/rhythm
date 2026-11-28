@@ -12096,7 +12096,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | trial | 下次突破目标、基础率、失败加成、保底、调息截止时间及各护劫丹选项。`entryBonus` 为本次不使用护劫丹时，引境丹相对下品实际增加的成功率百分点。首次筑基与第四次保底均为 0 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
 | gear | points 是当前社区积分；owned 是已获得物品及当前境阶。equipped 列出武器 weapon、法衣 robe、法宝 relic、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
 | world.companion | 本人当前灵宠，含 id、name、species；尚未领养时为 null | `{"id":"1800000000000","name":"小竹","species":"yubingmiao"}` |
-| world.encounterJournal | 九图奇遇手记，依首次收录时间排列，最多 18 页。region（0–8）和 path 共同标识一页。title、story、at 及同行灵宠快照 companion 保留首次出游的值；旧青竹谷手记归入 region=0 | `[{"region":1,"path":"scent","title":"松烟里的干草香","story":"小竹循着干草香穿过山雾。","at":1800000000000,"companion":{"id":"1800000000000","name":"小竹","species":"yubingmiao"}}]` |
+| world.encounterJournal | 九图奇遇手记，依首次收录时间排列，最多 18 页。region（0–8）和 path 共同标识一页。首次遇见即收录，当日奇遇奖励已满也可补页。title、story、at 及同行灵宠快照 companion 保留首次出游的值；旧青竹谷手记归入 region=0 | `[{"region":1,"path":"scent","title":"松烟里的干草香","story":"小竹循着干草香穿过山雾。","at":1800000000000,"companion":{"id":"1800000000000","name":"小竹","species":"yubingmiao"}}]` |
 | world.groveJournal | 兼容原来的青竹谷手记。只含地区 0 的零至两页，仍返回 path、title、story、at、companion 五个字段 | `[{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}]` |
 | journey | 本人可邀请的搭子 partners、待处理的来邀 incoming 和发邀 outgoing、发邀答复 outgoingResult、手记 pages、装裱页 framed、种样 seeds 与灵圃 plot。每个 region 与 route 只收藏首张画页。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"outgoingResult":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
 | journey.outgoingResult | 本人发出的这封邀请收到的答复，首次同行和重游均可读取。ticket 为原邀请编号，toName 为受邀搭子的展示名，region 和 route 为邀请的目的地和路线。status 为 accepted（接受）或 declined（婉拒） | `{"ticket":"{inviteTicket}","toName":"望潮","region":1,"route":"cart","status":"declined"}` |
@@ -12107,7 +12107,8 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | gear.face | 本人上次保存的捏脸选择，首次选择前可省略。显式恢复原立绘后仍可在下次捏脸时使用，同图道友只能看到当前公开的纸娃娃 | `{"shape":"square","skin":"umber","hair":"silver","eyes":"keen"}` |
 | gear.paperDoll | 当前纸娃娃的整套衣服、佩剑和可选捏脸。旧存档保留原有图层值，套装映射见 gear-look。null 时使用当前时装立绘，旧版服务可省略此字段 | `{"robe":true,"hat":true,"basket":true,"sword":true}` |
 | expedition.preferHerbs | 摸摸獭是否优先收集灵植。勾选后仅从本人当场实际所得的兽材中取 1 份换 2 份同图灵植 | false |
-| expedition.tideReady | 派小鱼是否存有一次有奖奇遇带来的水势，供同一只派小鱼的下场普通战或首领战使用，暂时独行可保留 | false |
+| expedition.suppliesOnlyWhenRewarded | 默认 true。普通怪开战时若当天 6 次普通奖励已领满，保留自动回春丹、兽粮与派小鱼已蓄的水势。false 时按现有战斗设置使用补给。首领战使用自己的喂食选择和自动回春设置 | true |
+| expedition.tideReady | 派小鱼是否存有一次有奖奇遇带来的水势，供同一只派小鱼下次允许使用补给的普通战或首领战使用，暂时独行可保留 | false |
 | world.bossReports | 本人最近首领战的实际灵宠贡献。旧记录可能缺省；当前代已出手的个人统计见 world.monsters[].petReport | `[]` |
 | world | 当前位置、同图玩家、共享首领的当前世代、随机坐标、本人的自动迎战标记 autoBattle 与本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
@@ -12128,7 +12129,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 有奖携宠历练会同步写入家园。普怪胜利加 1 点宠物总经验，有奖奇遇加 1 点总经验并尝试给奇遇技能加 1 点，获得首领个人奖励加 3 点总经验并尝试给战斗主技能加 1 点。沿用全图共享的每日普怪 6 次、奇遇 3 次和首领 2 次，以事件发生时的北京时间归日。每只宠物的每项技能，累计历练技能点上限为 `2 × floor(家园主动学习经验 / 10)`。主动学习取家园已领取的该项技能经验，扣除此前历练所得。
 
-`expedition.recent[].homeGrowth`、`world.bossReports[].homeGrowth` 返回当次实际到账的家园回执。近期有奖收获 world.recent[] 也保留同一回执，长时间离线后仍可核对。旧行程的手动携宠 explore 也可返回 homeGrowth。petId、petName 指这次的宠物，experience、skillExperience 为实际增加量，archived 表示结算时是否记入旧宠档案。skillId 仅在尝试巩固技能时返回。技能增加为 0 且当前仍需补学时，neededHomeExperience 表示距下个可用名额还差的主动经验。独行、仅帮打、试剑、无奖励及旧战报可省略整个回执。重复读取沿用同一份结算。
+`expedition.recent[].homeGrowth`、`world.bossReports[].homeGrowth` 返回当次实际到账的家园回执。近期有奖收获 world.recent[] 也保留同一回执，长时间离线后仍可核对。旧行程的手动携宠 explore 也可返回 homeGrowth。旧行程指定路线探访时，rewarded 表示本次是否取得奖励；次数已满时仍可遇见故事、补录缺页，回执省略物资和经验。petId、petName 指这次的宠物，experience、skillExperience 为实际增加量，archived 表示结算时是否记入旧宠档案。skillId 仅在尝试巩固技能时返回。技能增加为 0 且当前仍需补学时，neededHomeExperience 表示距下个可用名额还差的主动经验。独行、仅帮打、试剑、无奖励及旧战报可省略整个回执。重复读取沿用同一份结算。
 
 成长快照的可选 combatHomeExperience、fieldHomeExperience 分别记录当时已到账的两项主动学习经验，combatExperience、fieldExperience 包含已巩固的历练点。离线行程和首领按当时锁定的宠物与成长结算，发给已离家旧宠的经验不会计入新宠。
 
@@ -12179,7 +12180,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
 | use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
-| hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed、preferHerbs | 摸摸獭的 preferHerbs 默认为 false，开启后以本人的 1 份兽材换回 2 份同图灵植。开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。只传 active 时沿用已保存的设置 |
+| hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed、preferHerbs、suppliesOnlyWhenRewarded | 摸摸獭的 preferHerbs 默认为 false，开启后以本人的 1 份兽材换回 2 份同图灵植。开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。普通战补给保护 suppliesOnlyWhenRewarded 可随独行或携宠路线设置，省略时保留上次选择，首次默认 true。只传 active 时沿用已保存的设置 |
 | autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |
 | rubbing | realm、ink | 制作已解锁地图的图录，ink 取 plain（素墨）或 color（彩墨）；可重复制作 |
 | gear-buy | item、revision、price | 按确认时的报价版本与整数价格兑换一件永久积分商品。境界、前置物品、余额与重复持有在结算时核对 |
@@ -12199,6 +12200,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | attack | region、target、generation；可选 mode、feed、seal | 仅当前代首领（elite）。已参战且归潮印蓄满时可选攻印 attack 或护印 guard。普通遇怪由历练自动处理 |
 | boss-join | region、generation；可选 mode、feed | 前往当前代首领所在地并参战。mode 为 reward（领奖）或 assist（仅助战），feed 允许携宠在首次反击时消耗一份兽粮。击败、力竭或撤出后结束本次迎战 |
 | boss-leave | 空对象 | 撤出本次首领战 |
+| explore | 旧行程传空对象或 path；走指定路线时可传 region，携宠必须传 petId | 仅适用于尚未配置后台历练的角色。空对象按当前地图普通探索；指定路线时 region 须为当前地图，省略仅适用于青竹谷。指定路线的首遇可在领满后收录。 |
 | guild-create | name、theme | 创建宗门并成为成员，theme 取目录的主题编号 |
 | guild-join | guildId | 加入有空位的宗门 |
 | guild-leave | 空对象 | 离开当前宗门 |

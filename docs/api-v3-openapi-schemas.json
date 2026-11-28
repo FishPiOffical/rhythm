@@ -518,7 +518,7 @@
       "properties": {
         "encounterJournal": {
           "type": "array", "maxItems": 18, "items": {"$ref": "#/components/schemas/CultivationEncounterPage"},
-          "description": "九张地图各两条路线，按首次收录时间先后返回。每个 region 与 path 组合最多一页。旧青竹谷手记的 region 为 0，原文、时间和宠物快照保留。"
+          "description": "九张地图各两条路线，按首次收录时间先后返回。每个 region 与 path 组合首次遇见即收录，不受每日奇遇奖励次数限制。旧青竹谷手记的 region 为 0，原文、时间和宠物快照保留。"
         },
         "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationTrainedCompanion"}, {"type": "null"}]},
         "groveJournal": {"type": "array", "maxItems": 2, "items": {"$ref": "#/components/schemas/CultivationGrovePage"}, "description": "兼容旧客户端，仅返回青竹谷两条路线的首次完成记录，沿用原五个字段。"},
@@ -603,6 +603,7 @@
       "type": "object",
       "properties": {
         "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "旧行程手动携宠探索当次实际到账的经验"},
+        "rewarded": {"type": "boolean", "description": "旧行程手动探索是否获奖。领满后走指定路线可收录首篇，省略奖励和经验。"},
         "grove": {"$ref": "#/components/schemas/CultivationEncounterPage", "description": "路线探索当次的故事。历史青竹谷回执的地区按 0 返回；普通探索省略。"},
         "at": {"type": "integer", "format": "int64"},
         "quantity": {"type": "integer", "format": "int64"},
@@ -698,6 +699,7 @@
             "battles": {"type": "integer", "minimum": 0, "description": "本次累计普通遇怪场数。"},
             "encounters": {"type": "integer", "minimum": 0, "description": "本次累计奇遇次数。"},
             "preferHerbs": {"type": "boolean", "description": "启用摸摸獭换料"},
+            "suppliesOnlyWhenRewarded": {"type": "boolean", "description": "默认开启。普通战奖励领满后保留回春丹、兽粮和派小鱼的水势。"},
             "tideReady": {"type": "boolean", "description": "携带一层奇遇水势"},
             "recent": {"type": "array", "maxItems": 16, "description": "最近 16 条历练见闻，按发生时间从早到晚排列。", "items": {
               "type": "object", "required": ["at", "kind", "message", "rewarded", "region"],
@@ -5026,7 +5028,7 @@
             "required": ["grade"]
           },
           {
-            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。boss-leave、guild-leave、garden-harvest 使用空对象。",
+            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。boss-leave、guild-leave、garden-harvest 及旧行程的普通 explore 使用空对象。",
             "type": "object",
             "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}},
             "additionalProperties": false
@@ -5052,11 +5054,12 @@
               "path": {"type": "string", "enum": ["footprints", "scent"]},
               "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
               "preferHerbs": {"type": "boolean", "description": "摸摸獭携宠时可设 true；有奖战斗可用一份兽材换两份灵植。"},
-              "feed": {"type": "boolean", "description": "允许灵宠在普通遇怪时使用兽粮。"}
+              "feed": {"type": "boolean", "description": "允许灵宠在普通遇怪时使用兽粮。"},
+              "suppliesOnlyWhenRewarded": {"type": "boolean", "description": "独行及携宠均可设置。普通战有领奖次数时才允许消耗回春丹、兽粮与派小鱼水势。省略则保留原选择，旧存档及首次默认 true。"}
             },
             "additionalProperties": false,
             "required": ["active"],
-            "dependentRequired": {"region": ["path"], "path": ["region"], "petId": ["path"], "feed": ["path"], "preferHerbs": ["path"]},
+            "dependentRequired": {"region": ["path"], "path": ["region"], "petId": ["path"], "feed": ["path"], "preferHerbs": ["path"], "suppliesOnlyWhenRewarded": ["path"]},
             "allOf": [
               {"if": {"required": ["region"]}, "then": {"properties": {"active": {"const": true}}}},
               {"if": {"required": ["path"], "properties": {"path": {"const": "scent"}}},
@@ -5064,6 +5067,20 @@
               {"if": {"required": ["path"], "properties": {"path": {"const": "footprints"}}},
                "then": {"properties": {"feed": {"const": false}}}}
             ]
+          },
+          {
+            "description": "explore：尚未配置后台历练的旧行程按指定路线探索，省略 region 时仅适用青竹谷。每条路线首次遇见即收录。",
+            "type": "object",
+            "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "path": {"type": "string", "enum": ["footprints", "scent"]},
+              "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}
+            },
+            "required": ["path"],
+            "additionalProperties": false,
+            "if": {"properties": {"path": {"const": "scent"}}},
+            "then": {"required": ["petId"]},
+            "else": {"not": {"required": ["petId"]}}
           },
           {
             "description": "autoheal：自动服用阈值为 0 时关闭。",

@@ -245,7 +245,7 @@ public class CultivationService {
             default -> throw ApiV3Requests.notFound();
         };
         for (String field : input.keySet()) {
-            if ("hunt".equals(action) && Set.of("region", "path", "petId", "feed", "preferHerbs").contains(field)) continue;
+            if ("hunt".equals(action) && Set.of("region", "path", "petId", "feed", "preferHerbs", "suppliesOnlyWhenRewarded").contains(field)) continue;
             if (!"realm".equals(field) && !required.contains(field)) throw ApiV3WriteInputs.invalid();
         }
         if (!input.keySet().containsAll(required)) throw ApiV3WriteInputs.invalid();

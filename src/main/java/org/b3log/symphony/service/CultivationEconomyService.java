@@ -69,7 +69,9 @@ public class CultivationEconomyService {
 
     void command(String actor, String action, JSONObject player, JSONObject result, long now) throws RepositoryException {
         switch (action) {
-            case "explore" -> explore(actor, player.optInt("worldRegion", 0), result, result.getLong("at"));
+            case "explore" -> {
+                if (result.getBoolean("rewarded")) explore(actor, player.optInt("worldRegion", 0), result, result.getLong("at"));
+            }
             case "synthesize" -> {
                 int realm = result.getInt("realm");
                 var empty = new JSONObject();
