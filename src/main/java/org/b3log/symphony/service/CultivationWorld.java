@@ -35,6 +35,8 @@ import java.util.random.RandomGenerator;
 /** 地图、魔兽世代和共享奖池规则；调用方负责当前战斗的行锁和发奖事务。 */
 final class CultivationWorld {
     static final int SIZE = 5;
+    static final long BOSS_TURN_MS = 3_000L;
+    static final long BOSS_RESPAWN_MS = 15 * 60_000L;
     static final int GUILD_LIMIT = 20;
     static final long MINUTE = 60_000L;
     static final String[] NORMAL = {"竹影狼","云纹鹿","赤羽鸮","沼泽鳞鳄","逐光豹","虚空蝠","星沙鳐","霜翎鹤","守阙石兽"};
@@ -124,9 +126,25 @@ final class CultivationWorld {
     static JSONObject monster(final JSONObject row, final int realm, final boolean elite, final long now) {
         final int full = maxHp(realm, elite);
         final boolean respawn = row.getInt("hp") == 0 && row.getLong("respawnAt") <= now;
+        int generation = row.getInt("generation") + (respawn ? 1 : 0);
+        // 相同地图与世代的投影在多节点、重连和首次出招前均须一致。
+        int tile = elite ? Math.floorMod(UUID.nameUUIDFromBytes(("cultivation:boss:" + realm + ":" + generation)
+                .getBytes(StandardCharsets.UTF_8)).hashCode(), SIZE * SIZE) : SIZE + 1;
         return new JSONObject().put("target", elite ? "elite" : "normal").put("name", elite ? ELITE[realm] : NORMAL[realm])
-                .put("x", elite ? 3 : 1).put("y", elite ? 3 : 1).put("generation", row.getInt("generation") + (respawn ? 1 : 0))
+                .put("x", tile % SIZE).put("y", tile / SIZE).put("generation", generation)
                 .put("hp", respawn ? full : row.getInt("hp")).put("maxHp", full).put("respawnAt", respawn ? 0 : row.getLong("respawnAt"));
+    }
+
+    /** 离线补算按到期顺序轮替；只参加手动战、已撤出、或旧版未记录时刻的贡献不阻挡其他人。 */
+    static long bossTurnCutoff(JSONObject contributions, String actor, long now) {
+        long cutoff = now;
+        for (String other : contributions.keySet()) {
+            if (other.equals(actor)) continue;
+            var hit = contributions.getJSONObject(other);
+            long last = hit.optLong("lastHitAt");
+            if (hit.optBoolean("auto") && last > 0) cutoff = Math.min(cutoff, last + BOSS_TURN_MS);
+        }
+        return cutoff;
     }
 
     /** 旧战斗已出手者按领奖模式保留；存量未结束的攻击均已遭过反击。 */

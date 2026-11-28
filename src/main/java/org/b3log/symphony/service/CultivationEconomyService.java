@@ -59,13 +59,17 @@ public class CultivationEconomyService {
         income(actor, realm, "battle", reward, now);
     }
 
+    void explore(String actor, int realm, JSONObject reward, long now) throws RepositoryException {
+        income(actor, realm, "explore", reward, now);
+    }
+
     private void income(String actor, int realm, String source, JSONObject reward, long now) throws RepositoryException {
         add(actor, realm, source, "income", reward, reward.getLong("stones"), reward.getJSONArray("catalysts"), now);
     }
 
     void command(String actor, String action, JSONObject player, JSONObject result, long now) throws RepositoryException {
         switch (action) {
-            case "explore" -> income(actor, player.optInt("worldRegion", 0), "explore", result, result.getLong("at"));
+            case "explore" -> explore(actor, player.optInt("worldRegion", 0), result, result.getLong("at"));
             case "synthesize" -> {
                 int realm = result.getInt("realm");
                 var empty = new JSONObject();

@@ -208,7 +208,7 @@
                       "food": {"type": "integer", "format": "int64"},
                       "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4}
                     },
-                    "description": "整队公共基础奖池。普通怪的随机兽粮和寻珍兽材另算。"
+                    "description": "个人遇怪的基础掉落。随机兽粮和寻珍兽材另算。"
                   },
                   "eliteLoot": {
                     "type": "object",
@@ -472,7 +472,7 @@
           "items": {
             "type": "object",
             "properties": {
-              "target": {"type": "string", "enum": ["normal", "elite"]},
+              "target": {"type": "string", "enum": ["elite"]},
               "name": {"type": "string"},
               "x": {"type": "integer", "format": "int64"},
               "y": {"type": "integer", "format": "int64"},
@@ -484,6 +484,8 @@
                 "anyOf": [{"type": "string", "enum": ["reward", "assist"]}, {"type": "null"}],
                 "description": "本人在本世代首次有效出手时锁定的选择；尚未出手时为 null。"
               },
+              "queuedSeal": {"type": ["string", "null"], "enum": ["attack", "guard", null], "description": "预定下次满蓄归潮印的方向，没有预定时为 null。"},
+              "autoBattle": {"type": "boolean", "description": "本人是否正在自动迎战本代首领。"},
               "countered": {"type": "boolean", "description": "本人本场已经遭遇首次反击。"},
               "fed": {"type": "boolean", "description": "本人本场已经消耗过一份兽粮。"},
               "technique": {"type": "string"},
@@ -600,6 +602,31 @@
     "CultivationState": {
       "type": "object",
       "properties": {
+        "expedition": {
+          "type": "object", "description": "本人的后台历练设置与本次行程。是否开启见 hunting。",
+          "required": ["region", "path", "companion", "feed", "startedAt", "elapsedMs", "battles", "encounters", "recent"],
+          "properties": {
+            "region": {"type": "integer", "minimum": 0, "maximum": 8, "description": "选定的历练地图。"},
+            "path": {"type": "string", "enum": ["footprints", "scent"], "description": "独行或携宠。"},
+            "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationCompanion"}, {"type": "null"}], "description": "同行灵宠，独行时为 null。"},
+            "feed": {"type": "boolean", "description": "是否允许在普通遇怪时使用兽粮。"},
+            "startedAt": {"type": "integer", "format": "int64", "description": "本次历练开始时间，Unix 毫秒。"},
+            "elapsedMs": {"type": "integer", "format": "int64", "description": "本次累计有效历练毫秒数。"},
+            "battles": {"type": "integer", "minimum": 0, "description": "本次累计普通遇怪场数。"},
+            "encounters": {"type": "integer", "minimum": 0, "description": "本次累计奇遇次数。"},
+            "recent": {"type": "array", "maxItems": 16, "description": "最近 16 条历练见闻，按发生时间从早到晚排列。", "items": {
+              "type": "object", "required": ["at", "kind", "message", "rewarded", "region"],
+              "properties": {
+                "at": {"type": "integer", "format": "int64", "description": "事件发生的 Unix 毫秒时间。"},
+                "kind": {"type": "string", "enum": ["battle", "encounter"]},
+                "message": {"type": "string", "description": "可直接展示的战报或奇遇经过。"},
+                "rewarded": {"type": "boolean", "description": "是否取得本次事件奖励。"},
+                "reward": {"$ref": "#/components/schemas/CultivationReward", "description": "本条已入账的实际灵植、兽材、四档药引、灵石和兽粮。未获奖或旧记录省略。"},
+                "region": {"type": "integer", "minimum": 0, "maximum": 8}
+              }
+            }}
+          }
+        },
         "realmName": {"type": "string"},
         "realmHistory": {
           "type": "array", "minItems": 1, "maxItems": 10,
@@ -4837,7 +4864,7 @@
         "properties": {
           "itemId": {"type": "string"},
           "region": {"type": "integer", "minimum": 0, "maximum": 8},
-          "target": {"type": "string", "enum": ["normal", "elite"]},
+          "target": {"type": "string", "enum": ["elite"]},
           "monsterName": {"type": "string"},
           "monsterHp": {"type": "integer", "format": "int64"},
           "current": {"$ref": "#/components/schemas/CultivationSparReport"},
@@ -4877,41 +4904,10 @@
             "required": ["grade"]
           },
           {
-            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。普通 explore、guild-leave、garden-harvest 使用空对象。",
+            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。boss-leave、guild-leave、garden-harvest 使用空对象。",
             "type": "object",
             "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}},
             "additionalProperties": false
-          },
-          {
-            "description": "explore：在指定的当前地图沿足印独行。region 必须与实际所在地图一致。",
-            "type": "object",
-            "properties": {
-              "region": {"type": "integer", "minimum": 0, "maximum": 8},
-              "path": {"type": "string", "enum": ["footprints"]}
-            },
-            "required": ["region", "path"], "additionalProperties": false
-          },
-          {
-            "description": "explore：在指定的当前地图带灵宠循气味寻踪，携宠时确认当前宠物实例。",
-            "type": "object",
-            "properties": {
-              "region": {"type": "integer", "minimum": 0, "maximum": 8},
-              "path": {"type": "string", "enum": ["scent"]},
-              "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "本人当前灵宠的实例 ID。"}
-            },
-            "required": ["region", "path", "petId"], "additionalProperties": false
-          },
-          {
-            "description": "explore 旧请求：省略 region 的独行路线仅限当前在青竹谷。",
-            "type": "object",
-            "properties": {"path": {"type": "string", "enum": ["footprints"]}},
-            "required": ["path"], "additionalProperties": false
-          },
-          {
-            "description": "explore 旧请求：省略 region 的携宠路线仅限当前在青竹谷，仍须提交本人的当前灵宠。",
-            "type": "object",
-            "properties": {"path": {"type": "string", "enum": ["scent"]}, "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "当前洞府灵宠的实例 ID。"}},
-            "required": ["path", "petId"], "additionalProperties": false
           },
           {
             "description": "breakthrough：同时选择护劫丹及其品质。",
@@ -4925,11 +4921,26 @@
             "required": ["guard", "grade"]
           },
           {
-            "description": "hunt：开启或暂停巡猎。",
+            "description": "hunt：开始、调整或暂停后台历练。配置路线时 region 和 path 一起传，scent 须传当前 petId，独行时省略。暂停只需 active=false。",
             "type": "object",
-            "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}, "active": {"type": "boolean"}},
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "active": {"type": "boolean"},
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "path": {"type": "string", "enum": ["footprints", "scent"]},
+              "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+              "feed": {"type": "boolean", "description": "允许灵宠在普通遇怪时使用兽粮。"}
+            },
             "additionalProperties": false,
-            "required": ["active"]
+            "required": ["active"],
+            "dependentRequired": {"region": ["path"], "path": ["region"], "petId": ["path"], "feed": ["path"]},
+            "allOf": [
+              {"if": {"required": ["region"]}, "then": {"properties": {"active": {"const": true}}}},
+              {"if": {"required": ["path"], "properties": {"path": {"const": "scent"}}},
+               "then": {"required": ["petId"]}, "else": {"not": {"required": ["petId"]}}},
+              {"if": {"required": ["path"], "properties": {"path": {"const": "footprints"}}},
+               "then": {"properties": {"feed": {"const": false}}}}
+            ]
           },
           {
             "description": "autoheal：自动服用阈值为 0 时关闭。",
@@ -4954,11 +4965,22 @@
             "required": ["region", "x", "y"]
           },
           {
+            "description": "boss-join：主动赶到本代首领的格子，开始自动迎战。",
+            "type": "object",
+            "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8},
+              "generation": {"type": "integer", "format": "int64"},
+              "mode": {"type": "string", "enum": ["reward", "assist"]},
+              "feed": {"type": "boolean"}
+            },
+            "required": ["region", "generation"], "additionalProperties": false
+          },
+          {
             "description": "attack：mode 仅首次有效出手时选择，同一世代沿用。feed 表示允许在本场首次反击时消耗兽粮。 seal 仅在已选归潮印且蓄满时提交，缺省保留蓄力。",
             "type": "object",
             "properties": {
               "region": {"type": "integer", "minimum": 0, "maximum": 8},
-              "target": {"type": "string", "enum": ["normal", "elite"]},
+              "target": {"type": "string", "enum": ["elite"]},
               "generation": {"type": "integer", "format": "int64"},
               "mode": {"type": "string", "enum": ["reward", "assist"]},
               "feed": {"type": "boolean"},

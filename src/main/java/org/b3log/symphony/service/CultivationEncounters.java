@@ -145,12 +145,15 @@ final class CultivationEncounters {
         return new JSONArray(all);
     }
 
+    static String trailLead(int region, Path path, JSONObject pet) {
+        Trails trails = REGIONS[region];
+        if (path == Path.footprints) return trails.alone();
+        return pet.getString("name") + (region == 0 ? bambooScent(pet.getString("species")) : "") + trails.withPet();
+    }
+
     static JSONObject visit(JSONObject player, int region, Path path, JSONObject pet, CultivationWorld.Exploration draw, long now) {
         Trails trails = REGIONS[region];
-        String lead = trails.alone();
-        if (path == Path.scent) {
-            lead = pet.getString("name") + (region == 0 ? bambooScent(pet.getString("species")) : "") + trails.withPet();
-        }
+        String lead = trailLead(region, path, pet);
         JSONObject page = new JSONObject().put("region", region).put("path", path.name()).put("at", now)
                 .put("title", trails.title(path)).put("story", lead + trails.ending(draw)).put("companion", pet == null ? JSONObject.NULL : pet);
         String key = region == 0 ? "groveJournal" : "encounterJournal";

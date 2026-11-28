@@ -1,0 +1,130 @@
+/*
+ * Rhythm - A modern community (forum/BBS/SNS/blog) platform written in Java.
+ * Modified version from Symphony, Thanks Symphony :)
+ * Copyright (C) 2012-present, b3log.org
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.b3log.symphony.service;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.Map;
+
+import static org.b3log.symphony.service.CultivationWorld.*;
+
+public final class CultivationExpeditionTest {
+    static final long START = Instant.parse("2026-11-28T11:00:00Z").toEpochMilli();
+    static final long HOUR = CultivationRules.HOUR, DAY = CultivationRules.DAY;
+
+    static final class Ledger implements CultivationExpedition.Events {
+        final JSONObject p;
+        final Map<String, Integer> quotas = new HashMap<>();
+        final JSONArray receipts = new JSONArray();
+        Ledger(JSONObject p) { this.p = p; }
+        public void settleHunt(long at) { CultivationRules.settle(p, at); }
+        public boolean reserve(Quota kind, long at) {
+            String key = rewardDate(at) + kind;
+            int prior = quotas.getOrDefault(key, 0);
+            if (prior >= kind.limit) return false;
+            quotas.put(key, prior + 1);
+            return true;
+        }
+        public void income(int region, Quota kind, Loot loot, String name, long at) {
+            receipts.put(loot.json().put("region", region).put("kind", kind.name()).put("at", at));
+        }
+        public boolean hasGarage() { return false; }
+        public boolean hasPartners() { return false; }
+    }
+
+    static JSONObject player(int region, boolean withPet) {
+        var pet = withPet ? new JSONObject().put("id", "2").put("name", "阿团").put("species", "yubingmiao") : null;
+        return CultivationRules.initial(START).put("realm", 8).put("lootSeed", 71946L)
+                .put("worldRegion", region).put("hunting", true)
+                .put("expedition", CultivationExpedition.fresh(region, pet, false, START));
+    }
+    static void advance(JSONObject p, Ledger ledger, long until) throws Exception {
+        long from = p.getLong("lastAt"), end = Math.min(until, from + DAY);
+        CultivationExpedition.advance(p, from, end, ledger);
+        ledger.settleHunt(end);
+        p.put("lastAt", until);
+    }
+    static void check(boolean ok, String desc) {
+        if (!ok) throw new AssertionError(desc);
+    }
+    public static void main(String[] args) throws Exception {
+        for (int region = 0; region < 9; region++) {
+            for (boolean withPet : new boolean[]{false, true}) {
+                var bulk = player(region, withPet);
+                var split = new JSONObject(bulk.toString());
+                var away = new JSONObject(bulk.toString()).put("worldRegion", (region + 1) % 9);
+                var a = new Ledger(bulk); var b = new Ledger(split); var c = new Ledger(away);
+                advance(bulk, a, START + DAY);
+                advance(away, c, START + DAY);
+                for (int i = 1; i <= 96; i++) advance(split, b, START + i * HOUR / 4);
+                check(new JSONObject(bulk.toString()).similar(new JSONObject(split.toString())) && a.receipts.similar(b.receipts), "离线与每十五分钟重读必须一致");
+                check(a.receipts.similar(c.receipts), "查看其他区域不影响奖励和随机数");
+                var trip = CultivationExpedition.view(bulk);
+                check(trip.getLong("elapsedMs") == DAY && trip.getLong("battles") > 12 && trip.getLong("encounters") > 6,
+                        "领奖次数用尽后仍继续历练");
+                check(trip.getJSONArray("recent").length() == 16 && a.quotas.size() == 4, "见闻有界，依次消耗两天的两类额度");
+                check(a.receipts.length() == 18, "跨北京时间午夜最多十二场普通怪与六次奇遇");
+                for (Object receipt : a.receipts) check(((JSONObject)receipt).getInt("region") == region, "按出行地图发奖");
+                var pages = CultivationEncounters.journal(bulk);
+                check(pages.length() == 1 && pages.getJSONObject(0).getString("path").equals(withPet ? "scent" : "footprints"), "只收藏首次路线");
+                if (withPet) check(pages.getJSONObject(0).getJSONObject("companion").getString("name").equals("阿团"), "手记保留同行快照");
+                String snapshot = bulk.toString();
+                advance(bulk, a, START + DAY);
+                check(new JSONObject(snapshot).similar(new JSONObject(bulk.toString())) && a.receipts.length() == 18, "重复读取同一时刻不发奖");
+            }
+        }
+        var solo = player(0, false); var pet = player(0, true); var fed = player(0, true);
+        fed.getJSONObject("expedition").put("feed", true);
+        for (var p : new JSONObject[]{solo, pet, fed}) {
+            p.put("realm", 0).put("food", 10).put("worldNextExplore", START + HOUR).put("tripRemainingMs", 1);
+            advance(p, new Ledger(p), START + 1);
+        }
+        check(solo.getInt("hp") == 840 && pet.getInt("hp") == 880 && fed.getInt("hp") == 890,
+                "普通狼五击独行、四击携宠，主动喂食只减免首次反击");
+        check(fed.getLong("food") + 1 == pet.getLong("food"), "留粮给首领时不会在小怪战消耗");
+        check(CultivationExpedition.view(fed).getJSONArray("recent").getJSONObject(0).getString("message").contains("一份兽粮"),
+                "普通战按实际消耗留记录");
+        var report = player(0, false); var book = new Ledger(report);
+        advance(report, book, START + 2 * HOUR);
+        boolean paidBattle = false, paidEncounter = false, unpaid = false;
+        for (Object item : CultivationExpedition.view(report).getJSONArray("recent")) {
+            var event = (JSONObject)item;
+            if (!event.getBoolean("rewarded")) {
+                unpaid = true;
+                check(!event.has("reward"), "无奖励的见闻不添加空战利品");
+                continue;
+            }
+            var loot = event.getJSONObject("reward");
+            var receipt = java.util.stream.IntStream.range(0, book.receipts.length()).mapToObj(book.receipts::getJSONObject)
+                    .filter(r -> r.getLong("at") == event.getLong("at")).findFirst().orElseThrow();
+            check(loot.similar(new JSONObject(receipt, new String[]{"herb", "beast", "catalysts", "stones", "food"})),
+                    "见闻中的数量和实际这一次的物资流水相同");
+            if ("battle".equals(event.getString("kind"))) paidBattle = true;
+            else paidEncounter = true;
+        }
+        check(paidBattle && paidEncounter && unpaid, "同一趟实际覆盖普通战、奇遇和无奖见闻");
+        var limited = player(0, false); var ledger = new Ledger(limited);
+        advance(limited, ledger, START + 6 * DAY);
+        check(CultivationExpedition.view(limited).getLong("elapsedMs") == DAY && ledger.receipts.length() == 18, "离线六天只计算最初二十四小时");
+        System.out.println("PASS 九图独行与携宠，随机战斗、奇遇、跨日配额、挂机补算、翻页与重试");
+    }
+}

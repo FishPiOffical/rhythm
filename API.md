@@ -12038,13 +12038,13 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | gear | 装备与衣橱目录。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
 | journey | 驿站路线与说明、地图染种 seeds、培育小时数 growHours。每张地图一种染种，region 对应 world.regions 的 id，dye 对应 gear.items 的配色 ID，swatch 为含井号的六位 RGB 色值 | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹谷霜竹","dye":"mist-dye","swatch":"#87A9A2"}],"growHours":8}` |
 | world.regions[].encounter | 当地两条奇遇路线的名称。键 footprints 表示独行，scent 表示携宠；按钮显示名称，请求传键 | `{"footprints":"雾梯上的鹿蹄","scent":"松烟里的干草香"}` |
-| world | regions 包含普通与精英的全队基础奖池 ordinaryLoot / eliteLoot，themes 列出宗门收藏费用；limits 是每日跨图额度，exploration 是三种探索的概率与奖励 | `{"limits":{"normal":6,"elite":2,"explore":3},"normalFoodChance":20,"eliteCatalystOdds":[55,33,10,2],"treasureBeast":3}` |
+| world | regions 包含普通遇怪基础掉落与公共首领奖池 ordinaryLoot / eliteLoot，themes 列出宗门收藏费用；limits 是每日跨图额度，exploration 是三种探索的概率与奖励 | `{"limits":{"normal":6,"elite":2,"explore":3},"normalFoodChance":20,"eliteCatalystOdds":[55,33,10,2],"treasureBeast":3}` |
 
 新版衣橱目录另提供 `gear.faceOptions`，其中 `shape`、`skin`、`hair`、`eyes` 分别是本服务可保存的脸型、肤色、发型与眼形 ID 数组。客户端可取目录与本地素材的交集供玩家保存。旧目录没有这个字段时沿用初版 36 种面容。`gear.customFaceColors` 为 true 时还可保存独立发色与瞳色，旧目录缺省时沿用发型与眼形自带的颜色。
 
 炼丹每炉固定消耗一份指定品质的同阶药引，实际灵石费用为丹方的 `feeUnits × realms[境界].stoneRate`。引境丹使用出发境界的材料和炉费。例如在筑基境炼聚气丹，花费卧云芝 6 份、云纹灵骨 2 份、药引 1 份及灵石 400 枚。
 
-普通怪和精英的基础奖池由全队按有效伤害分配。普通怪有 20% 几率额外掉落一份兽粮。寻珍丹按普通怪各次有效伤害和出手时的药效结算，全队最多追加一包三份兽材。精英固定掉一份兽粮，另有 33% / 10% / 2% 几率掉一份精制 / 珍稀 / 极品药引。探索的 `stoneUnits`、宗门主题的 `feeUnits` 和拓印的费用倍数均乘所选地图的 `stoneRate`。
+后台遇到的普通怪是本人的战斗，首领的基础奖池由所有参与者按有效伤害分配。普通怪有 20% 几率额外掉落一份兽粮。寻珍丹按普通怪各次有效伤害和出手时的药效结算，全队最多追加一包三份兽材。精英固定掉一份兽粮，另有 33% / 10% / 2% 几率掉一份精制 / 珍稀 / 极品药引。探索的 `stoneUnits`、宗门主题的 `feeUnits` 和拓印的费用倍数均乘所选地图的 `stoneRate`。
 
 ```bash
 curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {accessToken}'
@@ -12054,7 +12054,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 
 `GET /api/v3/me/cultivation`
 
-使用 `profile.read`。新角色获炼气灵植 12、兽材 6、普通药引 4 和灵石 600。读取时刷新巡猎收益、公共战利品、同图玩家和渡劫条件。服药应显示当前 `previews` 中对应丹名与品质的实际收益、单位及可用原因。
+使用 `profile.read`。新角色获炼气灵植 12、兽材 6、普通药引 4 和灵石 600。旧存档首次衔接时保留原巡猎基础收益，新地图事件从接入后开始。读取时结算有效历练时间、随机遇怪与奇遇、公共战利品、同图玩家和渡劫条件。普通遇怪与奇遇由服务端推进，切页和离线均可。单次离线最多累计 24 小时。随机产出按选定地图结算，每个北京时间自然日跨图共享 6 场普通怪、3 次奇遇、2 场首领奖励。服药应显示当前 `previews` 中对应丹名与品质的实际收益、单位及可用原因。
 
 请求：
 
@@ -12081,7 +12081,8 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | stones | 九境共用的灵石余额 | 600 |
 | hp | 当前气血 | 1000 |
 | maxHp | 气血上限 | 1000 |
-| hunting | 正在巡猎 | true |
+| hunting | 是否正在后台历练 | true |
+| expedition | 本次历练地点、路线、同行灵宠、普通战喂食设置、开始时间、有效历练时长、累计遇怪和奇遇次数、最近 16 条见闻。每条有奖见闻的可选 reward 记录实际掉落，材料名称按该条的 region 解释。旧服务可省略 | `{"region":0,"path":"footprints","companion":null,"feed":false,"startedAt":1800000000000,"elapsedMs":7200000,"battles":5,"encounters":2,"recent":[]}` |
 | inventory | 按境界、丹名、品质堆叠的背包 | `[{"realm":1,"pill":"qi","grade":0,"quantity":2}]` |
 | materials | 各境灵植、兽材、同阶旧主材及四档药引。缺少灵植或兽材时可用旧主材逐份抵扣 | `[{"realm":0,"herb":12,"beast":6,"legacyMain":0,"catalysts":[4,0,0,0]}]` |
 | food | 九图共用的灵宠兽粮数量 | 0 |
@@ -12102,7 +12103,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | journey.pages[].vehicle | 可选。驿车路线取发起人出发或发约时最近一次停车的已知车型，含车型 id 和当时的名称。pet 和 mount 分别对应同一单的副驾物种与坐骑外观。没有停车记录或车型未知时省略 vehicle | `{"id":"creek","name":"摸摸獭·溪岸皮卡"}` |
 | gear.face | 本人上次保存的捏脸选择，首次选择前可省略。显式恢复原立绘后仍可在下次捏脸时使用，同图道友只能看到当前公开的纸娃娃 | `{"shape":"square","skin":"umber","hair":"silver","eyes":"keen"}` |
 | gear.paperDoll | 当前纸娃娃的整套衣服、佩剑和可选捏脸。旧存档保留原有图层值，套装映射见 gear-look。null 时使用当前时装立绘，旧版服务可省略此字段 | `{"robe":true,"hat":true,"basket":true,"sword":true}` |
-| world | 当前位置、同图玩家、魔兽当前世代与本人本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
+| world | 当前位置、同图玩家、共享首领的当前世代、随机坐标、本人的自动迎战标记 autoBattle 与本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
 
 旧画页只含 `region`、`route`、`story`、`pet`、`mount` 也可直接展示。缺少的时间、人名、宠名和车型保持缺省。更新前已经发出、之后才成功应邀的邀请，会在完成时记录完成时间及能核实的双方展示名，宠物与车的信息沿用发约时已经保存的内容。
@@ -12151,7 +12152,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
 | use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
-| hunt | active | true 开始、false 暂停巡猎 |
+| hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed | 开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。只传 active 时沿用已保存的设置 |
 | autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |
 | rubbing | realm、ink | 制作已解锁地图的图录，ink 取 plain（素墨）或 color（彩墨）；可重复制作 |
 | gear-buy | item、revision、price | 按确认时的报价版本与整数价格兑换一件永久积分商品。境界、前置物品、余额与重复持有在结算时核对 |
@@ -12168,8 +12169,9 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | garden-gather、garden-plant | region | 采集对应地图种样，或在本人灵圃种植 |
 | garden-harvest | 空对象 | 在成熟后收取染方，配色从衣橱选择 |
 | travel | region、x、y | 移到已解锁地图格子，坐标从 0 开始 |
-| attack | region、target、generation；可选 mode、feed、seal | 攻击所在格的 normal 或 elite。mode 可选 reward（领奖，默认）或 assist（助战），本人本世代的首次有效伤害锁定选择；feed 为布尔值，允许自己的灵宠在本场首次反击前使用一份兽粮。归潮印满蓄时可用 seal=attack 或 guard 释放，不传保留蓄力 |
-| explore | 普通探索传 `{}`。指定路线传当前 region（0–8）与 path；独行用 footprints，携宠用 scent 并传当前 petId | 九图共用原探索次数、冷却和奖池。提交地区须与所在地图相符，地图或灵宠已变化时，重读状态再确认。旧客户端只传 path（携宠时仍传 petId）的请求限在青竹谷使用。 |
+| attack | region、target、generation；可选 mode、feed、seal | 仅当前代首领（elite）。已参战且归潮印蓄满时可选攻印 attack 或护印 guard。普通遇怪由历练自动处理 |
+| boss-join | region、generation；可选 mode、feed | 前往当前代首领所在地并参战。mode 为 reward（领奖）或 assist（仅助战），feed 允许携宠在首次反击时消耗一份兽粮。击败、力竭或撤出后结束本次迎战 |
+| boss-leave | 空对象 | 撤出本次首领战 |
 | guild-create | name、theme | 创建宗门并成为成员，theme 取目录的主题编号 |
 | guild-join | guildId | 加入有空位的宗门 |
 | guild-leave | 空对象 | 离开当前宗门 |
@@ -12181,9 +12183,9 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 目录支持自定颜色时，face 可另带 `hairColor`（发色）、`irisColor`（瞳色）。每项独立处理。传 `"#35A8C2"` 这类六位十六进制颜色可覆盖原色，传 JSON `null` 可恢复当前造型原色，省略则保留该项上一次的选择。例如 `{"shape":"heart","skin":"rose","hair":"wave","eyes":"peach","hairColor":"#35A8C2","irisColor":null}` 会保留波浪发型、更新发色并恢复桃花眼本色。本人保存的 `gear.face` 和启用搭配的 `paperDoll.face` 以小写 `#rrggbb` 返回自定色，使用原色的项会省略。同图道友读取当前启用的搭配时使用相同结构。
 
-首次有效出手锁定本人与该世代魔兽的出战装配。怪物视图中的 technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。
+首次有效出手锁定本人与该世代魔兽的出战装配。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。
 
-积分兑换成功后用相同幂等键和相同请求体可核对原回执。报价变化后重读目录并再次确认；已拥有的永久商品不能重复兑换。装备从其入门境界开始，重铸逐阶花目标地图灵植 12、兽材 8 和四倍基准灵石。专属战技只在手动历练与试剑台结算。
+积分兑换成功后用相同幂等键和相同请求体可核对原回执。报价变化后重读目录并再次确认；已拥有的永久商品不能重复兑换。装备从其入门境界开始，重铸逐阶花目标地图灵植 12、兽材 8 和四倍基准灵石。专属战技在随机普通战、首领战与试剑台按实际回合结算。
 
 每个北京时间自然日，九图共用普通怪 6 场、精英 2 场、探索 3 次领奖机会。按击杀、探索发生的当日扣次。助战及额度耗尽者的战利品份额作废。兽粮只在有灵宠参战且实际触发反击时扣除，一场至多一份，先减免该次反击伤害的 25%（减免量向下取整），再判定回春丹。
 

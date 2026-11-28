@@ -1,0 +1,167 @@
+/*
+ * Rhythm - A modern community (forum/BBS/SNS/blog) platform written in Java.
+ * Modified version from Symphony, Thanks Symphony :)
+ * Copyright (C) 2012-present, b3log.org
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package org.b3log.symphony.service;
+
+import org.b3log.latke.repository.RepositoryException;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.SplittableRandom;
+
+import static org.b3log.symphony.service.CultivationWorld.*;
+
+/** 账号存档保存有效行程与下一次遭遇的剩余时间，切换页面或补算时不会重新抽签。 */
+final class CultivationExpedition {
+    private CultivationExpedition() { }
+
+    static JSONObject companion(JSONObject player) {
+        var trip = player.optJSONObject("expedition");
+        return trip == null ? null : trip.optJSONObject("companion");
+    }
+
+    static JSONObject view(JSONObject p) {
+        var trip = p.optJSONObject("expedition");
+        if (trip == null) trip = fresh(p.optInt("worldRegion"), null, false, 0);
+        return new JSONObject(trip, new String[]{"region", "path", "companion", "feed", "startedAt",
+                "elapsedMs", "battles", "encounters", "recent"});
+    }
+
+    static JSONObject fresh(int region, JSONObject pet, boolean feed, long now) {
+        return new JSONObject().put("region", region).put("path", pet == null ? "footprints" : "scent")
+                .put("companion", pet == null ? JSONObject.NULL : pet).put("feed", feed)
+                .put("startedAt", now).put("elapsedMs", 0L).put("battles", 0L).put("encounters", 0L)
+                .put("recent", new JSONArray());
+    }
+
+    interface Events {
+        void settleHunt(long at) throws RepositoryException;
+        boolean reserve(Quota quota, long at) throws RepositoryException;
+        void income(int region, Quota quota, Loot loot, String name, long at) throws RepositoryException;
+        boolean hasGarage() throws RepositoryException;
+        boolean hasPartners() throws RepositoryException;
+    }
+
+    static void advance(JSONObject p, long from, long until, Events events) throws RepositoryException {
+        JSONObject trip = p.getJSONObject("expedition");
+        final long elapsed = until - from;
+        if (elapsed <= 0) return;
+        trip.put("elapsedMs", trip.getLong("elapsedMs") + elapsed);
+        int region = trip.getInt("region");
+        long ordinal = p.optLong("tripOrdinal");
+        long cursor = from;
+        while (cursor < until) {
+            // 行程序号跨图、暂停和换宠保留。一次补算最长 24 小时，最多 180 次遭遇。
+            var random = new SplittableRandom(p.getLong("lootSeed") ^ (~ordinal * 0x9e3779b97f4a7c15L));
+            long interval = random.nextLong(8 * MINUTE, 16 * MINUTE + 1);
+            long remaining = p.optLong("tripRemainingMs", interval);
+            if (until - cursor < remaining) {
+                p.put("tripRemainingMs", remaining - (until - cursor));
+                break;
+            }
+            cursor += remaining;
+            p.put("tripOrdinal", ++ordinal);
+            p.remove("tripRemainingMs");
+            events.settleHunt(cursor);
+            if (p.getInt("hp") <= 0) {
+                if (cursor < p.optLong("worldNextAttack")) continue;
+                p.put("hp", p.getInt("maxHp"));
+            }
+            int x = random.nextInt(SIZE), y = random.nextInt(SIZE);
+            if (p.optInt("worldRegion") == region) {
+                p.put("worldX", x).put("worldY", y);
+            }
+            if (random.nextInt(3) == 0 && cursor >= p.optLong("worldNextExplore")) {
+                encounter(p, trip, region, cursor, random, events);
+            } else {
+                battle(p, trip, region, cursor, ordinal, random, events);
+            }
+        }
+    }
+
+    private static void encounter(JSONObject p, JSONObject trip, int region, long at,
+                                  SplittableRandom random, Events events) throws RepositoryException {
+        var draw = Exploration.forRoll(random.nextInt(100));
+        Loot loot = null;
+        var pet = companion(p);
+        var path = pet == null ? CultivationEncounters.Path.footprints : CultivationEncounters.Path.scent;
+        String message;
+        if (events.reserve(Quota.explore, at)) {
+            loot = explorationLoot(region, draw, events.hasPartners());
+            award(p, region, loot);
+            events.income(region, Quota.explore, loot, draw.event, at);
+            message = CultivationEncounters.visit(p, region, path, pet, draw, at).getString("story");
+        } else {
+            message = CultivationEncounters.trailLead(region, path, pet) + draw.event + "，留下了新的见闻。";
+        }
+        p.put("worldNextExplore", at + (events.hasGarage() ? 15 : 20) * MINUTE);
+        trip.put("encounters", trip.getLong("encounters") + 1);
+        log(trip, "encounter", message, loot, at);
+    }
+
+    static Loot explorationLoot(int region, Exploration draw, boolean partner) {
+        return new Loot(draw.herb + (partner ? 1 : 0), draw.beast, new int[]{draw.common,0,0,0},
+                draw.stoneUnits * CultivationRules.stoneRate(region), draw.food);
+    }
+
+    private static void battle(JSONObject p, JSONObject trip, int region, long at, long ordinal,
+                               SplittableRandom random, Events events) throws RepositoryException {
+        var pet = companion(p);
+        String fight = "expedition:" + ordinal;
+        CultivationRules.beginBattle(p, fight, at);
+        var hit = new JSONObject().put("loadout", CultivationEquipment.loadout(p));
+        int enemyHp = maxHp(region, false);
+        boolean healed = false;
+        while (enemyHp > 0 && p.getInt("hp") > 0) {
+            var turn = CultivationCombat.turn(p, hit, region, false, pet != null, trip.getBoolean("feed"), enemyHp, null);
+            enemyHp = turn.getInt("remaining");
+            var counter = turn.optJSONObject("counterattack");
+            if (counter != null && counter.optInt("healed") > 0) healed = true;
+            credit(hit, turn.getInt("damage"), CultivationRules.treasureChance(p));
+        }
+        CultivationRules.endBattle(p);
+        boolean won = enemyHp == 0;
+        if (!won) p.put("worldNextAttack", at + 10 * MINUTE);
+        Loot loot = null;
+        if (won && events.reserve(Quota.normal, at)) {
+            loot = distribute(new JSONObject().put("self", hit), region, false, fight, random).getFirst().loot();
+            award(p, region, loot);
+            events.income(region, Quota.normal, loot, NORMAL[region] + "战利品", at);
+        }
+        String who = pet == null ? "你" : "你和" + pet.getString("name");
+        String message = who + "遇见" + NORMAL[region] + "，交手 " + hit.getInt("hits") + " 回合，"
+                + (won ? "击退了它。" : "力竭退开，调息十分钟。");
+        if (hit.optBoolean("fed")) message += " 首次反击时消耗了一份兽粮。";
+        if (healed) message += " 按设置服用了一枚回春丹。";
+        trip.put("battles", trip.getLong("battles") + 1);
+        log(trip, "battle", message, loot, at);
+    }
+
+    static void award(JSONObject p, int region, Loot loot) {
+        CultivationRules.award(p, region, loot.herb(), loot.beast(), loot.catalysts(), loot.stones(), loot.food());
+    }
+
+    private static void log(JSONObject trip, String kind, String message, Loot loot, long at) {
+        var log = trip.getJSONArray("recent");
+        if (log.length() >= 16) log.remove(0);
+        var entry = new JSONObject().put("region", trip.getInt("region")).put("kind", kind)
+                .put("message", message).put("rewarded", loot != null).put("at", at);
+        if (loot != null) entry.put("reward", loot.json());
+        log.put(entry);
+    }
+}

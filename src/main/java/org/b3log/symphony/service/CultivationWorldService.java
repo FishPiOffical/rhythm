@@ -57,11 +57,97 @@ public class CultivationWorldService {
     @Inject private ParkingGarageRepository garages;
     @Inject private PartnerMemberRepository partners;
 
+    @FunctionalInterface
+    interface HuntClock {
+        void settle(long at) throws RepositoryException;
+    }
+
+    JSONObject configureExpedition(String actor, JSONObject p, JSONObject input, long now) throws RepositoryException {
+        boolean active = input.getBoolean("active");
+        if (input.has("realm") && number(input, "realm", 8) != p.getInt("realm")) throw denied("适用境界已变化，请重新查看");
+        boolean choose = input.has("region");
+        if (choose != input.has("path") || !choose && (input.has("petId") || input.has("feed")) || choose && !active) {
+            throw ApiV3WriteInputs.invalid();
+        }
+        JSONObject trip = p.optJSONObject("expedition");
+        if (active && (choose || trip == null)) {
+            int destination = choose ? number(input, "region", 8) : region(p);
+            if (destination > p.getInt("realm")) throw denied("当前境界尚未解锁这张地图");
+            var path = choose ? CultivationEncounters.path(input, destination) : null;
+            JSONObject pet = path == CultivationEncounters.Path.footprints ? null : companion(actor, true);
+            if (path == CultivationEncounters.Path.scent && (pet == null || !pet.getString("id").equals(input.getString("petId")))) {
+                throw denied("出游灵宠已变更，请重新选择");
+            }
+            boolean feed = ApiV3WriteInputs.bool(input, "feed", false);
+            if (feed && pet == null) throw denied("独行时不能喂食兽粮");
+            var previousPet = CultivationExpedition.companion(p);
+            String previousId = previousPet == null ? "" : previousPet.getString("id");
+            String petId = pet == null ? "" : pet.getString("id");
+            if (trip == null || destination != trip.getInt("region") || !petId.equals(previousId)) {
+                trip = CultivationExpedition.fresh(destination, pet, feed, now);
+                p.put("expedition", trip);
+            }
+            trip.put("feed", feed);
+            if (choose && region(p) != destination) {
+                leaveWorldFight(actor, p);
+                p.put("worldRegion", destination).put("worldX", 2).put("worldY", 2);
+                markPresence(actor, destination, 2, 2, now);
+            }
+        }
+        p.put("hunting", active);
+        return new JSONObject().put("active", active).put("realm", p.getInt("realm"))
+                .put("message", active ? "已在" + regionName(trip.getInt("region")) + "开始后台历练" : "已暂停历练");
+    }
+
+    void settleExpedition(String actor, JSONObject p, long from, long until, long now, HuntClock hunt) throws RepositoryException {
+        if (!p.has("expedition")) {
+            // 升级前的巡猎仍结算全部应得基础物资，额外地图事件从首次读取后开始。
+            p.put("expedition", CultivationExpedition.fresh(region(p), companion(actor, true), false, now));
+            return;
+        }
+        if (from >= until || p.has("worldFight")) return;
+        var trip = p.getJSONObject("expedition");
+        var savedPet = CultivationExpedition.companion(p);
+        if (savedPet != null) {
+            var current = companion(actor, false);
+            if (current == null || !savedPet.getString("id").equals(current.getString("id"))) {
+                trip.put("companion", JSONObject.NULL).put("path", "footprints").put("feed", false);
+            }
+        }
+        CultivationExpedition.advance(p, from, until, new CultivationExpedition.Events() {
+            // 已满的日配额在同次补算中不会减少，避免离线跨日时逐场查询满额行。
+            final java.util.Set<String> full = new java.util.HashSet<>();
+            Boolean garage, partners;
+            public void settleHunt(long at) throws RepositoryException { hunt.settle(at); }
+            public boolean reserve(Quota quota, long at) throws RepositoryException {
+                String key = rewardDate(at) + quota;
+                if (full.contains(key)) return false;
+                if (CultivationWorldService.this.reserve(actor, quota, at)) return true;
+                full.add(key);
+                return false;
+            }
+            public void income(int region, Quota quota, Loot loot, String name, long at) throws RepositoryException {
+                var receipt = loot.json().put("event", name).put("at", at);
+                record(p, receipt, region, at);
+                if (quota == Quota.normal) economy.battle(actor, region, receipt, at);
+                else economy.explore(actor, region, receipt, at);
+            }
+            public boolean hasGarage() throws RepositoryException {
+                if (garage == null) garage = CultivationWorldService.this.hasGarage(actor);
+                return garage;
+            }
+            public boolean hasPartners() throws RepositoryException {
+                if (partners == null) partners = CultivationWorldService.this.hasPartners(actor);
+                return partners;
+            }
+        });
+    }
+
     public JSONObject catalog() { return CultivationWorld.catalog(); }
 
     public boolean supports(String action) {
         return switch (action) {
-            case "travel","attack","explore","guild-create","guild-join","guild-leave","guild-craft" -> true;
+            case "travel","attack","boss-join","boss-leave","explore","guild-create","guild-join","guild-leave","guild-craft" -> true;
             default -> false;
         };
     }
@@ -75,6 +161,11 @@ public class CultivationWorldService {
             if (current.isEmpty()) continue;
             final var row = current.getFirst();
             final var loot = new JSONObject(row.getString("lootJson"));
+            if (loot.optBoolean("bossEnded")) {
+                // 弃领或次数已满的同行者也能确认准确离场时刻，无奖励、无收支流水。
+                rewards.remove(row.getString("oId"));
+                continue;
+            }
             int realm = row.getInt("realm");
             final JSONArray grades = loot.getJSONArray("catalysts");
             int[] catalysts = {grades.getInt(0), grades.getInt(1), grades.getInt(2), grades.getInt(3)};
@@ -89,7 +180,7 @@ public class CultivationWorldService {
             rewards.remove(row.getString("oId"));
         }
         final JSONObject battle = p.optJSONObject("worldFight");
-        if (battle != null) {
+        if (battle != null && !battle.optBoolean("auto")) {
             int realm = battle.getInt("region");
             String target = battle.getString("target");
             JSONObject live = monster(monsterRow(realm + ":" + target, true), realm, "elite".equals(target), now);
@@ -124,7 +215,7 @@ public class CultivationWorldService {
                 + "` WHERE members>0 AND members<? ORDER BY members DESC,oId LIMIT 30", GUILD_LIMIT);
         final JSONArray available = new JSONArray();
         directory.forEach(row -> available.put(guildView(row)));
-        final JSONArray inhabitants = new JSONArray().put(currentMonster(actor, realm, "normal", now)).put(currentMonster(actor, realm, "elite", now));
+        final JSONArray inhabitants = new JSONArray().put(currentBoss(actor, p, realm, now));
         final JSONObject companion = companion(actor, false);
         return new JSONObject().put("region", realm).put("x", x).put("y", y).put("nearby", nearby)
                 .put("companion", companion == null ? JSONObject.NULL : companion).put("groveJournal", CultivationEncounters.groveJournal(p))
@@ -140,6 +231,8 @@ public class CultivationWorldService {
         final Set<String> fields = switch (action) {
             case "travel" -> Set.of("region", "x", "y");
             case "attack" -> Set.of("region", "target", "generation");
+            case "boss-join" -> Set.of("region", "generation");
+            case "boss-leave" -> Set.of();
             case "guild-create" -> Set.of("name", "theme");
             case "guild-join" -> Set.of("guildId");
             case "explore", "guild-leave", "guild-craft" -> Set.of();
@@ -147,6 +240,7 @@ public class CultivationWorldService {
         };
         var optional = switch (action) {
             case "attack" -> Set.of("mode", "feed", "seal");
+            case "boss-join" -> Set.of("mode", "feed");
             case "explore" -> Set.of("region", "path", "petId");
             case "guild-craft" -> Set.of("realm");
             default -> Set.<String>of();
@@ -157,12 +251,17 @@ public class CultivationWorldService {
             case "travel" -> {
                 int realm = number(input, "region", 8), x = number(input, "x", SIZE - 1), y = number(input, "y", SIZE - 1);
                 if (realm > p.getInt("realm")) throw denied("当前境界尚未解锁这张地图");
-                if (realm != region(p) || x != x(p) || y != y(p)) leaveBattle(p);
+                if (realm != region(p) || x != x(p) || y != y(p)) leaveWorldFight(actor, p);
                 p.put("worldRegion", realm).put("worldX", x).put("worldY", y);
                 markPresence(actor, realm, x, y, now);
                 yield new JSONObject().put("message", "已前往" + regionName(realm)).put("region", realm).put("x", x).put("y", y);
             }
-            case "attack" -> attack(actor, p, input);
+            case "attack", "boss-join" -> attack(actor, p, input, action.equals("boss-join"));
+            case "boss-leave" -> {
+                if (!autoFight(p)) throw denied("当前没有正在迎战的首领");
+                leaveWorldFight(actor, p);
+                yield new JSONObject().put("message", "已撤出首领战，本场有效伤害仍参与分奖");
+            }
             case "explore" -> explore(actor, p, input);
             case "guild-create", "guild-join", "guild-leave" -> membership(p, action, input);
             case "guild-craft" -> craft(p, input);
@@ -170,68 +269,161 @@ public class CultivationWorldService {
         };
     }
 
-    private JSONObject attack(String actor, JSONObject p, JSONObject input) throws RepositoryException {
+    private static boolean autoFight(JSONObject player) {
+        var fight = player.optJSONObject("worldFight");
+        return fight != null && fight.optBoolean("auto");
+    }
+
+    void disarm(String actor, String slot, int generation) throws RepositoryException {
+        var row = monsterRow(slot, true);
+        if (row.getInt("generation") != generation) return;
+        var hits = new JSONObject(row.getString("damageJson"));
+        var hit = hits.optJSONObject(actor);
+        if (hit != null && hit.optBoolean("auto")) {
+            hit.put("auto", false);
+            monsters.update(slot, new JSONObject().put("damageJson", hits.toString()), "damageJson");
+        }
+    }
+
+    private void leaveWorldFight(String actor, JSONObject p) throws RepositoryException {
+        if (autoFight(p)) {
+            var fight = p.getJSONObject("worldFight");
+            disarm(actor, fight.getInt("region") + ":elite", fight.getInt("generation"));
+            p.put("worldBossOccupiedUntil", System.currentTimeMillis());
+        }
+        leaveBattle(p);
+    }
+
+    private boolean bossPet(String actor, JSONObject p) throws RepositoryException {
+        if (!p.has("expedition")) return hasPet(actor);
+        var chosen = p.getJSONObject("expedition").optJSONObject("companion");
+        if (chosen == null) return false;
+        var current = companion(actor, true);
+        return current != null && chosen.getString("id").equals(current.getString("id"));
+    }
+
+    private JSONObject attack(String actor, JSONObject p, JSONObject input, boolean join) throws RepositoryException {
         final int realm = number(input, "region", 8);
-        final String target = ApiV3WriteInputs.string(input, "target", 8, false);
-        if (!Set.of("normal", "elite").contains(target)) throw ApiV3WriteInputs.invalid();
+        if (!join && !"elite".equals(ApiV3WriteInputs.string(input, "target", 8, false)))
+            throw denied("普通魔兽会在外出历练时随机遭遇");
+        final int generation = number(input, "generation", Integer.MAX_VALUE);
         final String mode = input.has("mode") ? ApiV3WriteInputs.string(input, "mode", 6, false) : null;
         if (mode != null && !Set.of("assist", "reward").contains(mode)) throw ApiV3WriteInputs.invalid();
         final boolean feed = ApiV3WriteInputs.bool(input, "feed", false);
-        final boolean elite = target.equals("elite");
-        int generation = number(input, "generation", Integer.MAX_VALUE);
-        if (region(p) != realm || x(p) != (elite ? 3 : 1) || y(p) != (elite ? 3 : 1)) throw denied("请先移动到魔兽所在的位置");
-        final String slot = realm + ":" + target;
-        final JSONObject row = monsterRow(slot, true);
-        // 请求可能在午夜前进入并在午夜后才取得魔兽锁，整队按这次实际出招时间结算。
-        final long now = System.currentTimeMillis();
-        if (now < p.optLong("worldNextAttack") || p.getInt("hp") <= 0) throw denied("还在调息，稍后再出招");
-        final JSONObject live = monster(row, realm, elite, now);
-        if (generation != live.getInt("generation") || live.getInt("hp") <= 0) throw denied("这场战斗已结束，请刷新地图");
-        final boolean pet = hasPet(actor);
         final String seal = input.has("seal") ? ApiV3WriteInputs.string(input, "seal", 6, false) : null;
+        if (realm != region(p) || realm > p.getInt("realm")) throw denied("请先进入首领所在地图");
+        final JSONObject row = monsterRow(realm + ":elite", true);
+        final long now = System.currentTimeMillis();
+        final JSONObject live = monster(row, realm, true, now);
+        if (generation != live.getInt("generation") || live.getInt("hp") <= 0) throw denied("这场战斗已结束，请刷新地图");
+        JSONObject existing = p.optJSONObject("worldFight");
+        if (autoFight(p)) {
+            if (join || seal == null) throw denied("本场首领战正在自动出招");
+            if (existing.getInt("region") != realm || existing.getInt("generation") != generation)
+                throw denied("这场战斗已结束，请刷新地图");
+            JSONObject hit = new JSONObject(row.getString("damageJson")).getJSONObject(actor);
+            if (!"tide-seal".equals(hit.getJSONObject("loadout").optString("active")) || hit.optInt("charge") != 4
+                    || !Set.of("attack", "guard").contains(seal) || existing.has("seal"))
+                throw denied("归潮印须蓄满四次，且每次只能选择一种战技");
+            existing.put("seal", seal);
+            return new JSONObject().put("message", "已选好归潮印战技，下一击施放");
+        }
+        if (!join && (x(p) != live.getInt("x") || y(p) != live.getInt("y"))) throw denied("请先移动到首领所在的位置");
+        if (now < p.optLong("worldNextAttack") || p.getInt("hp") <= 0) throw denied("还在调息，稍后再出招");
+        if (join) {
+            p.put("worldX", live.getInt("x")).put("worldY", live.getInt("y"));
+            CultivationBossTicker.wake(now);
+        }
+        var fight = new JSONObject().put("region", realm).put("target", "elite").put("generation", generation)
+                .put("auto", join).put("pet", bossPet(actor, p)).put("feed", feed);
+        return strikeBoss(actor, p, realm, row, live, fight, mode, seal, now);
+    }
+
+    /** 只推进本人已主动选择的首领，不追打新一代。持有本人角色行锁后才取得公共首领锁。 */
+    long settleBoss(String actor, JSONObject p, long now) throws RepositoryException {
+        long occupied = p.optLong("worldBossOccupiedUntil");
+        if (!autoFight(p)) return occupied;
+        final var fight = p.getJSONObject("worldFight");
+        final int realm = fight.getInt("region");
+        var row = monsterRow(realm + ":elite", true);
+        final long nextAt = p.getLong("worldNextAttack");
+        if (row.getInt("generation") != fight.getInt("generation") || row.getInt("hp") <= 0) {
+            long end = row.getLong("respawnAt") - BOSS_RESPAWN_MS;
+            if (row.getInt("generation") != fight.getInt("generation")) {
+                String receiptId = realm + ":elite:" + fight.getInt("generation") + ":" + actor;
+                var closed = rewards.select("SELECT earnedAt FROM `" + rewards.getName() + "` WHERE oId=? FOR SHARE", receiptId);
+                end = closed.isEmpty() ? nextAt : closed.getFirst().getLong("earnedAt");
+            }
+            occupied = Math.max(occupied, Math.min(now, end));
+            p.put("worldBossOccupiedUntil", occupied);
+            leaveBattle(p);
+            return occupied;
+        }
+        // 同境最弱徒手每击至少削去首领 1/20 气血，整战至多 20 回合。
+        long cutoff = bossTurnCutoff(new JSONObject(row.getString("damageJson")), actor, now);
+        for (long at = nextAt; at <= cutoff && autoFight(p); at += BOSS_TURN_MS) {
+            var live = monster(row, realm, true, at);
+            String seal = fight.has("seal") ? (String) fight.remove("seal") : null;
+            strikeBoss(actor, p, realm, row, live, fight, null, seal, at);
+            occupied = Math.max(occupied, row.getInt("hp") == 0 ? row.getLong("respawnAt") - BOSS_RESPAWN_MS : at);
+        }
+        // 返回值暂停正在进行的首领战期间的普通历练。持久值只记录已经发生的回合，
+        // 避免查看页面把跨日补算的实际止战时间推迟到打开页面之时。
+        p.put("worldBossOccupiedUntil", occupied);
+        return autoFight(p) ? now : occupied;
+    }
+
+    private JSONObject strikeBoss(String actor, JSONObject p, int realm, JSONObject row, JSONObject live,
+                                  JSONObject fight, String mode, String seal, long at) throws RepositoryException {
+        final String slot = realm + ":elite";
+        final int generation = fight.getInt("generation");
+        final String fightId = slot + ":" + generation;
         JSONObject contributions = new JSONObject(row.getString("damageJson"));
         final JSONObject hit = participant(contributions, actor, mode);
         if (!hit.has("loadout")) {
-            // 升级前就出过手的旧参战记录，本场保持原来的徒手属性。
             hit.put("loadout", hit.optInt("damage") == 0 ? CultivationEquipment.loadout(p) : CultivationCombat.bare());
         }
-        final String fightId = slot + ":" + generation;
-        long validUntil = now + 3 * MINUTE;
+        // 沿用同一世代第一次出手时的同行与装备。中途换宠、离开再加入都不改变已造成的贡献。
+        if (!hit.has("pet")) hit.put("pet", fight.getBoolean("pet"));
+        long validUntil = at + 3 * MINUTE;
         CultivationRules.beginBattle(p, fightId, validUntil);
-        p.put("worldFight", new JSONObject().put("region", realm).put("target", target).put("generation", generation).put("until", validUntil));
-        p.put("worldNextAttack", now + 3_000);
-        final JSONObject result = CultivationCombat.turn(p, hit, realm, elite, pet, feed, live.getInt("hp"), seal)
-                .put("at", now).put("generation", generation);
+        p.put("worldFight", fight.put("until", validUntil)).put("worldNextAttack", at + BOSS_TURN_MS);
+        final JSONObject result = CultivationCombat.turn(p, hit, realm, true, hit.getBoolean("pet"), fight.getBoolean("feed"),
+                live.getInt("hp"), seal).put("at", at).put("generation", generation);
         final int damage = result.getInt("damage"), hp = result.getInt("remaining");
-        credit(hit, damage, elite ? 0 : CultivationRules.treasureChance(p));
+        credit(hit, damage, 0);
+        hit.put("auto", fight.getBoolean("auto") && p.getInt("hp") > 0).put("lastHitAt", at);
         long respawn = 0;
         if (hp == 0) {
-            final var quota = elite ? Quota.elite : Quota.normal;
-            // 奖池先决出全体份额，再按账号顺序占用当日额度，弃领的份额作废。
-            for (Share share : distribute(contributions, realm, elite, fightId, ThreadLocalRandom.current())) {
-                if ("assist".equals(mode(contributions.getJSONObject(share.actor()))) || !reserve(share.actor(), quota, now)) continue;
-                JSONObject loot = share.loot().json().put("event", (elite ? ELITE : NORMAL)[realm] + "战利品");
+            // 离线补算不能将公共击杀记到其他玩家的真实出手之前。
+            long killedAt = at;
+            for (String id : contributions.keySet()) killedAt = Math.max(killedAt, contributions.getJSONObject(id).optLong("lastHitAt"));
+            for (Share share : distribute(contributions, realm, true, fightId, ThreadLocalRandom.current())) {
+                var participant = contributions.getJSONObject(share.actor());
+                boolean eligible = !"assist".equals(mode(participant)) && reserve(share.actor(), Quota.elite, killedAt);
+                if (!eligible && !participant.optBoolean("auto")) continue;
+                JSONObject loot = eligible ? share.loot().json().put("event", ELITE[realm] + "战利品")
+                        : new JSONObject().put("bossEnded", true);
                 rewards.add(new JSONObject().put("oId", fightId + ":" + share.actor()).put("actor", share.actor())
-                        .put("realm", realm).put("earnedAt", now).put("lootJson", loot.toString()));
-                if (actor.equals(share.actor())) result.put("reward", loot);
+                        .put("realm", realm).put("earnedAt", killedAt).put("lootJson", loot.toString()));
+                if (eligible && actor.equals(share.actor())) result.put("reward", loot);
             }
             contributions = new JSONObject();
-            respawn = now + (elite ? 15 : 1) * MINUTE;
+            respawn = killedAt + BOSS_RESPAWN_MS;
             leaveBattle(p);
-            result.put("message", "魔兽已击败，按有效伤害分配了战利品");
-        } else {
-            if (p.getInt("hp") == 0) {
-                leaveBattle(p);
-                p.put("worldNextAttack", now + 10 * MINUTE);
-                result.put("message", "力竭退场，十分钟后恢复气血；已造成的伤害仍参与分配");
-            } else result.put("message", "造成 " + damage + " 点有效伤害");
-        }
+            result.put("message", "首领已击败，按有效伤害分配了战利品");
+        } else if (p.getInt("hp") == 0) {
+            leaveBattle(p);
+            p.put("worldNextAttack", at + 10 * MINUTE);
+            result.put("message", "力竭退场，十分钟后恢复气血；已造成的伤害仍参与分配");
+        } else result.put("message", "造成 " + damage + " 点有效伤害");
         monsters.update(slot, row.put("generation", generation).put("respawnAt", respawn).put("hp", hp)
                 .put("damageJson", contributions.toString()), "generation", "respawnAt", "hp", "damageJson");
         return result;
     }
 
     private JSONObject explore(String actor, JSONObject p, JSONObject input) throws RepositoryException {
+        if (p.has("expedition")) throw denied("奇遇会在后台历练时自动触发");
         int realm = region(p);
         CultivationEncounters.Path path = CultivationEncounters.path(input, realm);
         JSONObject pet = path == CultivationEncounters.Path.scent ? companion(actor, true) : null;
@@ -243,14 +435,12 @@ public class CultivationWorldService {
         if (now < p.optLong("worldNextExplore")) throw denied("这次历练尚未结束");
         if (!reserve(actor, Quota.explore, now)) throw denied("今日三次探索奖励已领完，明天再来历练");
         final var draw = Exploration.forRoll(ThreadLocalRandom.current().nextInt(100));
-        int herb = draw.herb + (partner ? 1 : 0);
-        final var loot = new Loot(herb, draw.beast, new int[]{draw.common, 0, 0, 0},
-                draw.stoneUnits * CultivationRules.stoneRate(realm), draw.food);
-        CultivationRules.award(p, realm, loot.herb(), loot.beast(), loot.catalysts(), loot.stones(), loot.food());
+        final var loot = CultivationExpedition.explorationLoot(realm, draw, partner);
+        CultivationExpedition.award(p, realm, loot);
         JSONObject result = loot.json().put("event", draw.event).put("at", now);
         p.put("worldNextExplore", now + (garage ? 15 : 20) * MINUTE);
         record(p, result, realm, now);
-        String message = draw.event + "，获得灵植 " + herb + "、兽材 " + loot.beast()
+        String message = draw.event + "，获得灵植 " + loot.herb() + "、兽材 " + loot.beast()
                 + "、普通药引 " + draw.common + "、灵石 " + loot.stones() + "、兽粮 " + loot.food();
         if (path != null) {
             JSONObject page = CultivationEncounters.visit(p, realm, path, pet, draw, now);
@@ -326,13 +516,16 @@ public class CultivationWorldService {
         return rows.getFirst();
     }
 
-    private JSONObject currentMonster(String actor, int realm, String target, long now) throws RepositoryException {
-        var row = monsterRow(realm + ":" + target, false);
-        var live = monster(row, realm, "elite".equals(target), now);
+    private JSONObject currentBoss(String actor, JSONObject player, int realm, long now) throws RepositoryException {
+        var row = monsterRow(realm + ":elite", false);
+        var live = monster(row, realm, true, now);
+        var fight = player.optJSONObject("worldFight");
+        boolean active = autoFight(player) && fight.getInt("region") == realm && fight.getInt("generation") == live.getInt("generation") && live.getInt("hp") > 0;
         var hit = live.getInt("generation") == row.getInt("generation")
                 ? new JSONObject(row.getString("damageJson")).optJSONObject(actor) : null;
         var gear = hit == null ? null : hit.optJSONObject("loadout");
-        return live.put("technique", gear == null ? "" : gear.optString("active"))
+        return live.put("autoBattle", active).put("queuedSeal", active && fight.has("seal") ? fight.getString("seal") : JSONObject.NULL)
+                .put("technique", gear == null ? "" : gear.optString("active"))
                 .put("hits", hit == null ? 0 : hit.optInt("hits")).put("counters", hit == null ? 0 : hit.optInt("counters"))
                 .put("charge", hit == null ? 0 : hit.optInt("charge")).put("mode", hit == null ? JSONObject.NULL : mode(hit))
                 .put("countered", hit != null && countered(hit)).put("fed", hit != null && hit.optBoolean("fed"));

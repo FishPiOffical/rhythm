@@ -118,17 +118,28 @@ public class CultivationService {
             CultivationRules.migrateEconomy(player);
             CultivationRules.restoreRealmDates(player);
         }
-        final JSONObject settlement = CultivationRules.settle(player, now);
-        if (settlement.optInt("encounters") > 0) {
-            settlement.put("at", now).put("message", "巡猎遇到 " + settlement.getInt("encounters")
-                    + " 只普通魔兽，发现 " + settlement.getInt("herbVeins") + " 处药脉，额外抽取 "
-                    + settlement.getInt("extraDraws") + " 次");
-            economy.hunt(actor, settlement.getJSONObject("rewards"), now);
-            record(player, settlement);
+        final long last = player.getLong("lastAt");
+        final long end = Math.min(now, last + CultivationRules.DAY);
+        final long occupied = world.settleBoss(actor, player, now);
+        if (player.getBoolean("hunting") && end > last) {
+            world.settleExpedition(actor, player, Math.max(last, occupied), end, now,
+                    at -> settleHunt(actor, player, at));
         }
+        settleHunt(actor, player, end);
+        // 一次离线最多 24 个有效小时；未结算的间隔不带入下一次读取。
+        player.put("lastAt", Math.max(last, now));
         world.settle(actor, player, now);
         journey.settle(actor, player);
         return player;
+    }
+
+    private void settleHunt(String actor, JSONObject player, long now) throws RepositoryException {
+        final JSONObject settlement = CultivationRules.settle(player, now);
+        if (settlement.optInt("encounters") == 0) return;
+        settlement.put("at", now).put("message", "巡猎积累 " + settlement.getInt("encounters")
+                + " 小时基础物资，发现 " + settlement.getInt("herbVeins") + " 处药脉");
+        economy.hunt(actor, settlement.getJSONObject("rewards"), now);
+        record(player, settlement);
     }
 
     private void save(final String actor, final JSONObject player) throws RepositoryException {
@@ -158,7 +169,8 @@ public class CultivationService {
             final JSONObject player = settledPlayer(actor, now);
             final JSONObject result;
             try {
-                if (action.equals("gear-buy")) result = buy(actor, player, input, now);
+                if (action.equals("hunt")) result = world.configureExpedition(actor, player, input, now);
+                else if (action.equals("gear-buy")) result = buy(actor, player, input, now);
                 else if (EQUIPMENT_ACTIONS.contains(action)) result = CultivationEquipment.command(player, action, input);
                 else if (journey.supports(action)) result = journey.command(actor, player, action, input, now);
                 else if (world.supports(action)) result = world.command(actor, player, action, input, now);
@@ -226,6 +238,7 @@ public class CultivationService {
             default -> throw ApiV3Requests.notFound();
         };
         for (String field : input.keySet()) {
+            if ("hunt".equals(action) && Set.of("region", "path", "petId", "feed").contains(field)) continue;
             if (!"realm".equals(field) && !required.contains(field)) throw ApiV3WriteInputs.invalid();
         }
         if (!input.keySet().containsAll(required)) throw ApiV3WriteInputs.invalid();

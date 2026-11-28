@@ -58,6 +58,28 @@ public final class CultivationWorldTest {
             }
         }
 
+        for (int region = 0; region < 9; region++) {
+            var locations = new HashSet<Integer>();
+            for (int gen = 1; gen <= 240; gen++) {
+                var previous = new JSONObject().put("generation", gen - 1).put("hp", 0).put("respawnAt", 2000);
+                var preview = monster(previous, region, true, 2000);
+                var current = new JSONObject().put("generation", gen).put("hp", 30).put("respawnAt", 0);
+                var active = monster(current, region, true, 30_000);
+                check(active.getInt("x") == preview.getInt("x") && active.getInt("y") == preview.getInt("y"));
+                check(active.getInt("x") >= 0 && active.getInt("x") < SIZE && active.getInt("y") >= 0 && active.getInt("y") < SIZE);
+                locations.add(active.getInt("y") * SIZE + active.getInt("x"));
+            }
+            check(locations.size() == SIZE * SIZE);
+        }
+
+        var active = new JSONObject().put("a", new JSONObject().put("auto", true).put("lastHitAt", 1000))
+                .put("b", new JSONObject().put("auto", true).put("lastHitAt", 1200))
+                .put("manual", new JSONObject().put("lastHitAt", 700))
+                .put("legacy", new JSONObject().put("auto", true));
+        check(bossTurnCutoff(active, "a", 60_000) == 4200); // a 可以出 4000 的一击，不能越过 b 在 4200 的一击
+        active.getJSONObject("b").put("auto", false);
+        check(bossTurnCutoff(active, "a", 60_000) == 60_000); // 撤离、旧档或选择手动出招不会阻塞其余人
+
         int[] draws = new int[3];
         for (int roll = 0; roll < 100; roll++) draws[Exploration.forRoll(roll).ordinal()]++;
         check(Arrays.equals(draws, new int[]{45, 35, 20}));
