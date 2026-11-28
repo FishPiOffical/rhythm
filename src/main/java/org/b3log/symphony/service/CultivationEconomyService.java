@@ -52,7 +52,16 @@ public class CultivationEconomyService {
     }
 
     void hunt(String actor, JSONObject reward, long now) throws RepositoryException {
-        income(actor, reward.getInt("realm"), "hunt", reward, now);
+        int realm = reward.getInt("realm");
+        int reagentRealm = reward.optInt("reagentRealm", realm);
+        if (realm == reagentRealm || reward.optJSONObject("reagents") == null) {
+            income(actor, realm, "hunt", reward, now);
+            return;
+        }
+        JSONObject basic = new JSONObject(reward, new String[]{"herb", "beast", "catalysts", "stones"});
+        income(actor, realm, "hunt", basic, now);
+        var regional = new JSONObject().put("reagents", reward.getJSONObject("reagents"));
+        add(actor, reagentRealm, "hunt", "income", regional, 0, new JSONArray(new int[4]), now);
     }
 
     void battle(String actor, int realm, JSONObject reward, long now) throws RepositoryException {
@@ -101,17 +110,21 @@ public class CultivationEconomyService {
         String id = day + "/" + actor + "/" + realm + "/" + source + "/" + direction;
         long herb = material.optLong("herb"), beast = material.optLong("beast");
         long legacy = material.has("main") ? material.getLong("main") : material.optLong("legacyMain");
-        if (stones == 0 && herb == 0 && beast == 0 && legacy == 0
+        JSONObject reagents = material.optJSONObject("reagents");
+        long dew = reagents == null ? 0 : reagents.optLong("dew");
+        long grit = reagents == null ? 0 : reagents.optLong("grit");
+        long marrow = reagents == null ? 0 : reagents.optLong("marrow");
+        if (stones == 0 && herb == 0 && beast == 0 && legacy == 0 && dew == 0 && grit == 0 && marrow == 0
                 && grades.getLong(0) == 0 && grades.getLong(1) == 0 && grades.getLong(2) == 0 && grades.getLong(3) == 0) return;
         String table = "`" + totals.getName() + "`";
-        String update = List.of("stones", "herb", "beast", "legacyMain", "ordinary", "fine", "rare", "perfect")
+        String update = List.of("stones", "herb", "beast", "dew", "grit", "marrow", "legacyMain", "ordinary", "fine", "rare", "perfect")
                 .stream().map(field -> field + "=" + table + "." + field + "+incoming." + field)
                 .collect(Collectors.joining(","));
         // 账号已由修仙事务串行化，不让不同账号争抢当日同一条总计。
         ApiV3TransactionStatements.execute("INSERT INTO " + table + " "
-                + "(oId,bookDay,realm,source,direction,stones,herb,beast,legacyMain,ordinary,fine,rare,perfect,firstAt) "
-                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) AS incoming ON DUPLICATE KEY UPDATE " + update,
-                id, day, realm, source, direction, stones, herb, beast, legacy, grades.getLong(0), grades.getLong(1),
+                + "(oId,bookDay,realm,source,direction,stones,herb,beast,dew,grit,marrow,legacyMain,ordinary,fine,rare,perfect,firstAt) "
+                + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) AS incoming ON DUPLICATE KEY UPDATE " + update,
+                id, day, realm, source, direction, stones, herb, beast, dew, grit, marrow, legacy, grades.getLong(0), grades.getLong(1),
                 grades.getLong(2), grades.getLong(3), now);
     }
 
@@ -156,7 +169,7 @@ public class CultivationEconomyService {
         var args = new ArrayList<Object>(List.of(window.from.toString(), window.to.toString()));
         if (window.realm != null) args.add(window.realm);
         var rows = totals.select("SELECT bookDay,realm,source,direction,SUM(stones) stones,SUM(herb) herb,SUM(beast) beast,"
-                + "SUM(legacyMain) legacyMain,SUM(ordinary) g0,SUM(fine) g1,SUM(rare) g2,SUM(perfect) g3 FROM `" + totals.getName()
+                + "SUM(dew) dew,SUM(grit) grit,SUM(marrow) marrow,SUM(legacyMain) legacyMain,SUM(ordinary) g0,SUM(fine) g1,SUM(rare) g2,SUM(perfect) g3 FROM `" + totals.getName()
                 + "` WHERE bookDay BETWEEN ? AND ?" + (window.realm == null ? "" : " AND realm=?")
                 + " GROUP BY bookDay,realm,source,direction ORDER BY bookDay DESC,realm,source,direction", args.toArray());
         var out = new JSONArray();
@@ -166,6 +179,7 @@ public class CultivationEconomyService {
             out.put(new JSONObject().put("date", row.getString("bookDay")).put("realm", row.getInt("realm"))
                     .put("source", row.getString("source")).put("direction", row.getString("direction"))
                     .put("stones", row.getLong("stones")).put("herb", row.getLong("herb")).put("beast", row.getLong("beast"))
+                    .put("reagents", new JSONObject().put("dew", row.getLong("dew")).put("grit", row.getLong("grit")).put("marrow", row.getLong("marrow")))
                     .put("legacyMain", row.getLong("legacyMain")).put("catalysts", grades));
         }
         return out;

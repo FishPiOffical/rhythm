@@ -66,7 +66,7 @@ final class CultivationCombat {
             int reduced = raw - raw * defense / 100;
             if ("rain-robe".equals(active) && counters % 2 == 0) reduced -= reduced / 10;
             if ("guard".equals(seal)) reduced -= reduced / 4;
-            var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed, elite);
+            var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed, elite, map);
             outcome.put("counterattack", counter.put("gearBlocked", raw - reduced));
         }
         return outcome;

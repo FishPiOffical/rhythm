@@ -142,9 +142,21 @@
         "name": {"type": "string"}
       }
     },
+    "CultivationReagents": {
+      "type": "object",
+      "description": "当地副材份数。丹方及回执可只列用到的种类。",
+      "properties": {
+        "dew": {"type": "integer", "format": "int64", "minimum": 0},
+        "grit": {"type": "integer", "format": "int64", "minimum": 0},
+        "marrow": {"type": "integer", "format": "int64", "minimum": 0}
+      }
+    },
     "CultivationReward": {
       "type": "object",
       "properties": {
+        "reagentRealm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "有效巡猎副材入账地图；可与修行境阶不同。"},
+        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8], "description": "采芝丹对本次奇遇的额外灵植，已包含在 herb 中。"},
+        "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
         "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "本人近期有奖收获的实际家园增量"},
         "event": {"type": "string"},
         "realm": {"type": "integer", "minimum": 0, "maximum": 8},
@@ -162,6 +174,7 @@
       "type": "object",
       "properties": {
         "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+        "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
         "main": {"type": "integer", "format": "int64", "description": "仅旧版回执。新回执按灵植、兽材和所用旧主材记录实际扣除。"},
         "stones": {"type": "integer", "format": "int64"},
         "catalystGrade": {"type": "integer", "minimum": 0, "maximum": 3},
@@ -204,6 +217,11 @@
               "entryName": {"type": "string"},
               "herbName": {"type": "string"},
               "beastName": {"type": "string"},
+              "reagents": {
+                "type": "object", "required": ["dew", "grit", "marrow"],
+                "properties": {"dew": {"type": "string"}, "grit": {"type": "string"}, "marrow": {"type": "string"}},
+                "description": "本图灵露、灵砂和兽髓的显示名称。"
+              },
               "stoneRate": {"type": "integer", "format": "int64", "description": "本境每小时保底灵石，也是炉费和收藏费用的计算基准。"}
             }
           },
@@ -217,20 +235,32 @@
             "properties": {
               "id": {
                 "type": "string",
-                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
               },
               "name": {"type": "string"},
               "description": {"type": "string"},
               "unit": {"type": "string"},
               "effects": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+              "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
+              "variants": {
+                "type": "array", "items": {
+                  "type": "object", "required": ["id", "name", "herb", "beast", "feeUnits", "reagents"],
+                  "properties": {
+                    "id": {"type": "string", "enum": ["regional"]}, "name": {"type": "string"},
+                    "herb": {"type": "integer", "minimum": 0}, "beast": {"type": "integer", "minimum": 0},
+                    "feeUnits": {"type": "integer", "minimum": 0},
+                    "reagents": {"$ref": "#/components/schemas/CultivationReagents"}
+                  }
+                }
+              },
               "effectLabels": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
               "herb": {"type": "integer", "format": "int64"},
               "beast": {"type": "integer", "format": "int64"},
               "feeUnits": {"type": "integer", "format": "int64", "description": "实际炉费为出发境界 stoneRate 乘以此倍数。"}
             }
           },
-          "minItems": 9,
-          "maxItems": 9
+          "minItems": 12,
+          "maxItems": 12
         },
         "grades": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
         "catalysts": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
@@ -274,6 +304,8 @@
                   "ordinaryLoot": {
                     "type": "object",
                     "properties": {
+                      "forageHerb": {"type": "integer", "enum": [0], "description": "战斗基础掉落没有采芝丹加成。"},
+                      "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
                       "herb": {"type": "integer", "format": "int64"},
                       "beast": {"type": "integer", "format": "int64"},
                       "stones": {"type": "integer", "format": "int64"},
@@ -285,6 +317,8 @@
                   "eliteLoot": {
                     "type": "object",
                     "properties": {
+                      "forageHerb": {"type": "integer", "enum": [0], "description": "战斗基础掉落没有采芝丹加成。"},
+                      "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
                       "herb": {"type": "integer", "format": "int64"},
                       "beast": {"type": "integer", "format": "int64"},
                       "stones": {"type": "integer", "format": "int64"},
@@ -364,6 +398,7 @@
             "veinHerb": {"type": "integer", "format": "int64"},
             "veinCommon": {"type": "integer", "format": "int64"},
             "treasureBeast": {"type": "integer", "format": "int64"},
+            "dewHours": {"type": "integer", "minimum": 1}, "gritHours": {"type": "integer", "minimum": 1},
             "foodHours": {"type": "integer", "format": "int64"},
             "veinChance": {"type": "integer", "minimum": 0, "maximum": 100}
           }
@@ -540,11 +575,12 @@
           }
         },
         "bossReports": {"type": "array", "maxItems": 8, "items": {
-          "type": "object", "required": ["region", "generation", "at", "outcome", "rewarded", "petReport"],
+          "type": "object", "required": ["region", "generation", "at", "outcome", "rewarded"],
           "properties": {
             "region": {"type": "integer", "minimum": 0, "maximum": 8}, "generation": {"type": "integer"},
             "at": {"type": "integer", "format": "int64"}, "outcome": {"type": "string", "enum": ["victory", "exhausted"]},
             "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt"},
+            "wardBlocked": {"type": "integer", "minimum": 0, "description": "本代首领战金甲丹累计实际减伤。"},
             "rewarded": {"type": "boolean"}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
           }
         }},
@@ -649,9 +685,10 @@
         "grade": {"type": "integer", "minimum": 0, "maximum": 3},
         "pill": {
           "type": "string",
-          "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+          "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
         },
         "guard": {"type": "string", "enum": ["guard", "violet"]},
+        "recipe": {"type": "string", "enum": ["regional"], "description": "使用地方方时返回；基础方省略。"},
         "cost": {"$ref": "#/components/schemas/CultivationCost"},
         "item": {
           "anyOf": [{"$ref": "#/components/schemas/CultivationCollectible"}, {"type": "string"}],
@@ -669,10 +706,13 @@
             "hp": {"type": "integer", "format": "int64"},
             "foodUsed": {"type": "boolean"},
             "blocked": {"type": "integer", "format": "int64", "description": "兽粮对本次反击实际减免的伤害。"},
+            "wardBlocked": {"type": "integer", "minimum": 0, "description": "金甲丹在此次本境首领反击实际挡下的气血。"},
             "gearBlocked": {"type": "integer", "format": "int64", "description": "本次由装备实际减免的反击伤害。"}
           }
         },
         "ink": {"type": "string", "enum": ["plain", "color"]},
+        "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
+        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8], "description": "旧行程手动探索本次采芝丹加成，已包含在 herb 中。"},
         "herb": {"type": "integer", "format": "int64"},
         "beast": {"type": "integer", "format": "int64"},
         "food": {"type": "integer", "format": "int64"},
@@ -751,7 +791,7 @@
               "realm": {"type": "integer", "minimum": 0, "maximum": 8},
               "pill": {
                 "type": "string",
-                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
               },
               "grade": {"type": "integer", "minimum": 0, "maximum": 3},
               "quantity": {"type": "integer", "format": "int64"}
@@ -767,6 +807,8 @@
               "catalysts": {"type": "array", "items": {"type": "integer", "format": "int64"}, "minItems": 4, "maxItems": 4},
               "herb": {"type": "integer", "format": "int64"},
               "beast": {"type": "integer", "format": "int64"},
+              "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
+              "reagentProgressMs": {"type": "integer", "format": "int64", "minimum": 0, "maximum": 14399999, "description": "本图四个有效巡猎小时周期内已累计的毫秒数。"},
               "legacyMain": {"type": "integer", "format": "int64", "description": "同阶旧主材余额，每份可抵扣缺少的一份灵植或兽材。"}
             }
           }
@@ -778,7 +820,7 @@
             "properties": {
               "pill": {
                 "type": "string",
-                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
               },
               "grade": {"type": "integer", "minimum": 0, "maximum": 3},
               "actual": {"type": "integer", "format": "int64"},
@@ -796,7 +838,9 @@
             "treasureMs": {"type": "integer", "format": "int64"},
             "spiritPct": {"type": "integer", "minimum": 0, "maximum": 100, "description": "旧药效正在生效时的自然修炼速度加成百分比，其余为 0。"},
             "spiritRealmPercent": {"type": "number", "enum": [0, 0.6, 1.2, 1.8, 2.4], "description": "当前新聚灵丹整颗名义药力占本境门槛的百分数。无新药生效时为 0。"},
-            "treasurePct": {"type": "integer", "minimum": 0, "maximum": 100}
+            "treasurePct": {"type": "integer", "minimum": 0, "maximum": 100},
+            "wardPercent": {"type": "integer", "enum": [0, 10, 20, 30, 40], "description": "下次本境首领反击的减伤百分数，0 表示未服。"},
+            "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8], "description": "下次本境有奖奇遇额外收获的灵植份数，0 表示未服。"}
           }
         },
         "trial": {"$ref": "#/components/schemas/CultivationTrial"},
@@ -5012,12 +5056,24 @@
               "realm": {"type": "integer", "minimum": 0, "maximum": 8},
               "pill": {
                 "type": "string",
-                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure"]
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
               },
               "grade": {"type": "integer", "minimum": 0, "maximum": 3}
             },
             "additionalProperties": false,
             "required": ["pill", "grade"]
+          },
+          {
+            "description": "refine：选择聚灵丹、回春丹或寻珍丹的地方丹方。",
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "pill": {"type": "string", "enum": ["spirit", "heal", "treasure"]},
+              "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+              "recipe": {"type": "string", "enum": ["regional"]}
+            },
+            "additionalProperties": false,
+            "required": ["pill", "grade", "recipe"]
           },
           {
             "description": "synthesize：四份同阶低一品药引合一。",
@@ -5889,6 +5945,7 @@
               "stones": {"type": "integer", "format": "int64", "minimum": 0},
               "herb": {"type": "integer", "format": "int64", "minimum": 0},
               "beast": {"type": "integer", "format": "int64", "minimum": 0},
+              "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
               "legacyMain": {"type": "integer", "format": "int64", "minimum": 0},
               "catalysts": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "integer", "format": "int64", "minimum": 0}}
             },

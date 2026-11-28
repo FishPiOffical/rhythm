@@ -141,10 +141,19 @@ public class CultivationService {
 
     private void settleHunt(String actor, JSONObject player, long now) throws RepositoryException {
         final JSONObject settlement = CultivationRules.settle(player, now);
-        if (settlement.optInt("encounters") == 0) return;
-        settlement.put("at", now).put("message", "巡猎积累 " + settlement.getInt("encounters")
-                + " 小时基础物资，发现 " + settlement.getInt("herbVeins") + " 处药脉");
-        economy.hunt(actor, settlement.getJSONObject("rewards"), now);
+        var rewards = settlement.optJSONObject("rewards");
+        if (rewards == null) return;
+        int hours = settlement.getInt("encounters");
+        var collected = rewards.getJSONObject("reagents");
+        if (hours == 0 && collected.isEmpty()) return;
+        String message = hours > 0 ? "巡猎积累 " + hours + " 小时基础物资，发现 " + settlement.getInt("herbVeins") + " 处药脉" : "";
+        if (!collected.isEmpty()) {
+            if (!message.isEmpty()) message += "，";
+            message += "在" + CultivationRules.mapName(rewards.getInt("reagentRealm")) + "采得灵露 " + collected.optInt("dew");
+            if (collected.has("grit")) message += "、灵砂 " + collected.getInt("grit");
+        }
+        settlement.put("at", now).put("message", message);
+        economy.hunt(actor, rewards, now);
         record(player, settlement);
     }
 
@@ -245,6 +254,7 @@ public class CultivationService {
             default -> throw ApiV3Requests.notFound();
         };
         for (String field : input.keySet()) {
+            if ("refine".equals(action) && "recipe".equals(field) && "regional".equals(input.opt(field))) continue;
             if ("hunt".equals(action) && Set.of("region", "path", "petId", "feed", "preferHerbs", "suppliesOnlyWhenRewarded").contains(field)) continue;
             if (!"realm".equals(field) && !required.contains(field)) throw ApiV3WriteInputs.invalid();
         }

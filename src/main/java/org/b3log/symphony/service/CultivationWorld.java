@@ -178,6 +178,10 @@ final class CultivationWorld {
     }
 
     static JSONObject counterattack(JSONObject player, JSONObject hit, int backlash, boolean pet, boolean feed, boolean elite) {
+        return counterattack(player, hit, backlash, pet, feed, elite, player.getInt("realm"));
+    }
+
+    static JSONObject counterattack(JSONObject player, JSONObject hit, int backlash, boolean pet, boolean feed, boolean elite, int map) {
         boolean useSupplies = hit.optBoolean("useSupplies", true);
         boolean usedFood = useSupplies && !countered(hit) && pet && feed && player.getLong("food") > 0;
         int blocked = 0;
@@ -187,22 +191,37 @@ final class CultivationWorld {
             blocked = backlash / 4;
         }
         hit.put("countered", true);
-        return CultivationRules.takeDamage(player, CultivationPetTalent.protect(player, hit, elite, backlash - blocked), useSupplies)
-                .put("foodUsed", usedFood).put("blocked", blocked);
+        int damage = CultivationPetTalent.protect(player, hit, elite, backlash - blocked);
+        int wardBlocked = 0;
+        if (elite && map == player.getInt("realm") && player.optInt("wardPercent") > 0) {
+            int afterWard = damage - damage * player.getInt("wardPercent") / 100;
+            int hp = player.getInt("hp");
+            wardBlocked = Math.min(hp, damage) - Math.min(hp, afterWard);
+            damage = afterWard;
+            hit.put("wardBlocked", hit.optInt("wardBlocked") + wardBlocked);
+            player.remove("wardPercent");
+        }
+        return CultivationRules.takeDamage(player, damage, useSupplies)
+                .put("foodUsed", usedFood).put("blocked", blocked).put("wardBlocked", wardBlocked);
     }
 
     record Contributor(String actor, int damage, int luckWeight) { }
-    record Loot(int herb, int beast, int[] catalysts, int stones, int food) {
+    record Loot(int herb, int beast, int[] catalysts, int stones, int food, int marrow, int forageHerb) {
+        Loot(int herb, int beast, int[] catalysts, int stones, int food) {
+            this(herb, beast, catalysts, stones, food, 0, 0);
+        }
+
         JSONObject json() {
             return new JSONObject().put("herb", herb).put("beast", beast).put("catalysts", new JSONArray(catalysts))
-                    .put("stones", stones).put("food", food);
+                    .put("stones", stones).put("food", food).put("forageHerb", forageHerb)
+                    .put("reagents", marrow == 0 ? new JSONObject() : new JSONObject().put("marrow", marrow));
         }
     }
     record Share(String actor, Loot loot) { }
 
     static Loot basePool(int realm, boolean elite) {
         return new Loot(elite ? 4 : 0, elite ? 12 : 4, new int[]{elite ? 3 : 1, 0, 0, 0},
-                (elite ? 3 : 1) * CultivationRules.stoneRate(realm), elite ? 1 : 0);
+                (elite ? 3 : 1) * CultivationRules.stoneRate(realm), elite ? 1 : 0, elite ? 0 : 1, 0);
     }
 
     /** 先按伤害取整，再分尾数。同余数按战斗、物品和账号共同生成的稳定顺序分配。 */
@@ -255,6 +274,7 @@ final class CultivationWorld {
         final int total = members.stream().mapToInt(Contributor::damage).sum();
         int[] herb = split(members, pool.herb, fightId + ":herb"), beast = split(members, pool.beast, fightId + ":beast");
         int[] common = split(members, pool.catalysts[0], fightId + ":common"), stones = split(members, pool.stones, fightId + ":stones");
+        int[] marrow = split(members, pool.marrow, fightId + ":marrow");
         int grade = elite ? eliteGrade(random.nextInt(100)) : 0;
         int rareOwner = grade > 0 ? recipient(members, total, false, random) : -1;
         int foodOwner = elite || random.nextInt(100) < NORMAL_FOOD_CHANCE ? recipient(members, total, false, random) : -1;
@@ -264,7 +284,7 @@ final class CultivationWorld {
             int[] catalysts = {common[i], 0, 0, 0};
             if (i == rareOwner) catalysts[grade]++;
             shares.add(new Share(members.get(i).actor, new Loot(herb[i], beast[i] + (i == treasureOwner ? TREASURE_BEAST : 0),
-                    catalysts, stones[i], i == foodOwner ? 1 : 0)));
+                    catalysts, stones[i], i == foodOwner ? 1 : 0, marrow[i], 0)));
         }
         return shares;
     }

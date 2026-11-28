@@ -68,7 +68,8 @@ final class CultivationExpedition {
 
     static Loot sortLoot(Loot original, boolean preferHerbs) {
         if (!preferHerbs || original.beast() < 1) return original;
-        return new Loot(original.herb() + 2, original.beast() - 1, original.catalysts(), original.stones(), original.food());
+        return new Loot(original.herb() + 2, original.beast() - 1, original.catalysts(), original.stones(), original.food(),
+                original.marrow(), original.forageHerb());
     }
 
     interface Events {
@@ -127,7 +128,8 @@ final class CultivationExpedition {
         var path = pet == null ? CultivationEncounters.Path.footprints : CultivationEncounters.Path.scent;
         String message = CultivationEncounters.visit(p, region, path, pet, draw, at).getString("story");
         if (events.reserve(Quota.explore, at)) {
-            loot = explorationLoot(region, draw, events.hasPartners());
+            loot = explorationLoot(p, region, draw, events.hasPartners());
+            if (loot.forageHerb() > 0) message += " 采芝丹多采了 " + loot.forageHerb() + " 份当地灵植。";
             award(p, region, loot);
             growth = events.income(region, Quota.explore, loot, draw.event, at, ordinal, pet);
         } else {
@@ -163,6 +165,14 @@ final class CultivationExpedition {
     static Loot explorationLoot(int region, Exploration draw, boolean partner) {
         return new Loot(draw.herb + (partner ? 1 : 0), draw.beast, new int[]{draw.common,0,0,0},
                 draw.stoneUnits * CultivationRules.stoneRate(region), draw.food);
+    }
+
+    static Loot explorationLoot(JSONObject player, int region, Exploration draw, boolean partner) {
+        Loot ordinary = explorationLoot(region, draw, partner);
+        int bonus = region == player.getInt("realm") ? player.optInt("forageHerb") : 0;
+        if (bonus == 0) return ordinary;
+        player.remove("forageHerb");
+        return new Loot(ordinary.herb() + bonus, ordinary.beast(), ordinary.catalysts(), ordinary.stones(), ordinary.food(), 0, bonus);
     }
 
     private static void battle(JSONObject p, JSONObject trip, int region, long at, long ordinal,
@@ -205,6 +215,7 @@ final class CultivationExpedition {
 
     static void award(JSONObject p, int region, Loot loot) {
         CultivationRules.award(p, region, loot.herb(), loot.beast(), loot.catalysts(), loot.stones(), loot.food());
+        if (loot.marrow() > 0) CultivationRules.awardReagents(p, region, new JSONObject().put("marrow", loot.marrow()));
     }
 
     private static void log(JSONObject trip, String kind, String message, Loot loot, JSONObject petReport, JSONObject growth, long at) {

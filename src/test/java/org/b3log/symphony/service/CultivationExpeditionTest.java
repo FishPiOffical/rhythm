@@ -336,7 +336,7 @@ public final class CultivationExpeditionTest {
             var loot = event.getJSONObject("reward");
             var receipt = java.util.stream.IntStream.range(0, book.receipts.length()).mapToObj(book.receipts::getJSONObject)
                     .filter(r -> r.getLong("at") == event.getLong("at")).findFirst().orElseThrow();
-            check(loot.similar(new JSONObject(receipt, new String[]{"herb", "beast", "catalysts", "stones", "food"})),
+            check(loot.similar(new JSONObject(receipt, new String[]{"herb", "beast", "catalysts", "stones", "food", "reagents", "forageHerb"})),
                     "见闻中的数量和实际这一次的物资流水相同");
             if ("battle".equals(event.getString("kind"))) paidBattle = true;
             else paidEncounter = true;

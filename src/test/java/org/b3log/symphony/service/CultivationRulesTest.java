@@ -73,7 +73,7 @@ public final class CultivationRulesTest {
     private static void catalogsAndFurnace() {
         final JSONObject c = CultivationRules.catalog();
         equal(c.getJSONArray("grades").length(), 4);
-        equal(c.getJSONArray("pills").length(), 9);
+        equal(c.getJSONArray("pills").length(), 12);
         final JSONArray realms = c.getJSONArray("realms");
         long xp = 0, days = 0;
         int onceDaily = 0;

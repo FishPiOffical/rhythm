@@ -12028,14 +12028,14 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| realms | 按顺序排列的九境，含编号、境界名称、地图、日修为、整境门槛、小层数、大突破基础成功率、引境丹名称、本图灵植 / 兽材及灵石基准 stoneRate | `[{"id":0,"name":"炼气","map":"青竹谷","daily":50000,"threshold":100000,"stages":9,"base":100,"entryName":"筑基丹","source":"青竹谷可得青节竹髓和青狼牙，区域精英有机会掉落高品药引。","herbName":"青节竹髓","beastName":"青狼牙","stoneRate":100}]` |
+| realms | 按顺序排列的九境，含编号、境界名称、地图、日修为、整境门槛、小层数、大突破基础成功率、引境丹名称、本图灵植、兽材、三味副材名称 reagents（dew 灵露、grit 灵砂、marrow 兽髓）及灵石基准 stoneRate | `[{"id":0,"name":"炼气","map":"青竹谷","daily":50000,"threshold":100000,"stages":9,"base":100,"entryName":"筑基丹","source":"青竹谷可得青节竹髓和青狼牙，区域精英有机会掉落高品药引。","herbName":"青节竹髓","beastName":"青狼牙","stoneRate":100,"reagents":{"dew":"竹叶清露","grit":"青溪细砂","marrow":"竹狼灵髓"}}]` |
 | grades | 四档成丹品质名 | `["下品","中品","上品","极品"]` |
 | catalysts | 四档同阶药引名 | `["普通药引","精制药引","珍稀药引","极品药引"]` |
-| pills | 丹药目录，含丹名、所需同阶灵植 herb、兽材 beast、炉费倍数 feeUnits、效果单位、四档数值和说明 | `[{"id":"qi","name":"聚气丹","herb":6,"beast":2,"feeUnits":2,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1],"effectLabels":["增加本境门槛的 0.25% 修为","增加本境门槛的 0.5% 修为","增加本境门槛的 0.75% 修为","增加本境门槛的 1% 修为"],"description":"立即增加修为"}]` |
+| pills | 丹药目录，含丹名、所需同阶灵植 herb、兽材 beast、炉费倍数 feeUnits、所需副材 reagents、可选地方方 variants、效果单位、四档数值和说明 | `[{"id":"qi","name":"聚气丹","reagents":{},"variants":[],"herb":6,"beast":2,"feeUnits":2,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1],"effectLabels":["增加本境门槛的 0.25% 修为","增加本境门槛的 0.5% 修为","增加本境门槛的 0.75% 修为","增加本境门槛的 1% 修为"],"description":"立即增加修为"}]` |
 | odds | 行按所用药引，列按成丹品质排列，每行总和为 100 | `[[80,18,2,0],[0,82,16,2],[0,0,85,15],[0,0,0,100]]` |
 | synthesisRatio | 低一品药引合成上一品所需份数 | 4 |
 | offlineHours | 一次离线巡猎最长累计小时数 | 24 |
-| hunt | 每个有效整小时的灵植、兽材、普通药引，药脉概率及加成，寻珍追抽兽材数量与每份兽粮所需有效小时 | `{"herb":4,"beast":2,"common":1,"veinChance":12,"veinHerb":2,"veinCommon":1,"treasureBeast":3,"foodHours":8}` |
+| hunt | 每个有效整小时的灵植、兽材、普通药引，药脉概率及加成，寻珍追抽兽材数量、每份兽粮所需有效小时和当地灵露／灵砂的产出间隔 dewHours／gritHours | `{"herb":4,"beast":2,"common":1,"veinChance":12,"veinHerb":2,"veinCommon":1,"treasureBeast":3,"foodHours":8,"dewHours":2,"gritHours":4}` |
 | rubbing | 每张拓印所需同阶灵植、兽材、普通药引及两种墨的灵石倍数 | `{"herb":48,"beast":24,"catalysts":12,"plainFeeUnits":12,"colorFeeUnits":30}` |
 | gear | 装备与衣橱目录。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
 | journey | 驿站路线与说明、地图染种 seeds、培育小时数 growHours。每张地图一种染种，region 对应 world.regions 的 id，dye 对应 gear.items 的配色 ID，swatch 为含井号的六位 RGB 色值 | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹谷霜竹","dye":"mist-dye","swatch":"#87A9A2"}],"growHours":8}` |
@@ -12045,7 +12045,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 
 新版衣橱目录另提供 `gear.faceOptions`，其中 `shape`、`skin`、`hair`、`eyes` 分别是本服务可保存的脸型、肤色、发型与眼形 ID 数组。客户端可取目录与本地素材的交集供玩家保存。旧目录没有这个字段时沿用初版 36 种面容。`gear.customFaceColors` 为 true 时还可保存独立发色与瞳色，旧目录缺省时沿用发型与眼形自带的颜色。
 
-炼丹每炉固定消耗一份指定品质的同阶药引，实际灵石费用为丹方的 `feeUnits × realms[境界].stoneRate`。引境丹使用出发境界的材料和炉费。例如在筑基境炼聚气丹，花费卧云芝 6 份、云纹灵骨 2 份、药引 1 份及灵石 400 枚。
+炼丹每炉固定消耗一份指定品质的同阶药引，实际灵石费用为丹方的 `feeUnits × realms[境界].stoneRate`。聚灵丹、回春丹和寻珍丹另有地方方。客户端从 variants 读取每张方的完整材料和炉费；同一种丹药共用成品、四品概率和药效。当地每累计 2 个有效巡猎小时获得 1 份灵露，每 4 小时再得 1 份灵砂，每场有奖励的普通怪掉落 1 份兽髓。引境丹使用出发境界的材料和炉费。例如在筑基境炼聚气丹，花费卧云芝 6 份、云纹灵骨 2 份、药引 1 份及灵石 400 枚。
 
 后台遇到的普通怪是本人的战斗，首领的基础奖池由所有参与者按有效伤害分配。普通怪有 20% 几率额外掉落一份兽粮。寻珍丹按普通怪各次有效伤害和出手时的药效结算，全队最多追加一包三份兽材。精英固定掉一份兽粮，另有 33% / 10% / 2% 几率掉一份精制 / 珍稀 / 极品药引。探索的 `stoneUnits`、宗门主题的 `feeUnits` 和拓印的费用倍数均乘所选地图的 `stoneRate`。
 
@@ -12087,11 +12087,11 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | hunting | 是否正在后台历练 | true |
 | expedition | 本次历练地点、路线、同行灵宠、普通战喂食设置、开始时间、有效历练时长、累计遇怪和奇遇次数、最近 16 条见闻。每条有奖见闻的可选 reward 记录实际掉落，材料名称按该条的 region 解释。旧服务可省略 | `{"region":0,"path":"footprints","companion":null,"feed":false,"startedAt":1800000000000,"elapsedMs":7200000,"battles":5,"encounters":2,"recent":[]}` |
 | inventory | 按境界、丹名、品质堆叠的背包 | `[{"realm":1,"pill":"qi","grade":0,"quantity":2}]` |
-| materials | 各境灵植、兽材、同阶旧主材及四档药引。缺少灵植或兽材时可用旧主材逐份抵扣 | `[{"realm":0,"herb":12,"beast":6,"legacyMain":0,"catalysts":[4,0,0,0]}]` |
+| materials | 各境灵植、兽材、四档药引及副材 reagents。reagentProgressMs 为本地图四小时产材周期内累计的有效毫秒；切图保留各图进度。旧主材只可逐份抵扣灵植和兽材 | `[{"realm":0,"herb":12,"beast":6,"legacyMain":0,"catalysts":[4,0,0,0],"reagents":{"dew":1,"grit":0,"marrow":1},"reagentProgressMs":7200000}]` |
 | food | 九图共用的灵宠兽粮数量 | 0 |
 | rubbings | 各境本人已收藏的素墨 / 彩墨拓印张数 | `[{"realm":0,"plain":2,"color":1}]` |
 | previews | 当前境界所有丹药品质的实际收益及是否能用。修为药效说明按本境门槛显示百分比，actual 保留整数修为 | `[{"pill":"qi","grade":0,"usable":true,"actual":4000,"unit":"修为","reason":"","detail":"立即增加修为（占本境门槛 0.25%）"}]` |
-| buffs | spiritMs、treasureMs 为剩余有效巡猎毫秒。spiritRealmPercent 为本颗聚灵丹八小时合计的本境门槛百分比，无新药时为 0。旧存档中已服的加速丹继续使用 spiritPct 表示原速度加成，直至到期。treasurePct 为寻珍丹额外抽取率 | `{"spiritMs":28800000,"treasureMs":0,"spiritRealmPercent":0.6,"spiritPct":0,"treasurePct":0}` |
+| buffs | spiritMs、treasureMs 为剩余有效巡猎毫秒。spiritRealmPercent 为本颗聚灵丹八小时合计的本境门槛百分比，无新药时为 0。旧存档中已服的加速丹继续使用 spiritPct 表示原速度加成，直至到期。treasurePct 为寻珍丹额外抽取率。wardPercent 为下次本境首领反击的减伤百分数，forageHerb 为下次本境有奖奇遇额外采得的灵植份数；0 表示无药效 | `{"spiritMs":28800000,"treasureMs":0,"spiritRealmPercent":0.6,"spiritPct":0,"treasurePct":0,"wardPercent":0,"forageHerb":0}` |
 | autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
 | trial | 下次突破目标、基础率、失败加成、保底、调息截止时间及各护劫丹选项。`entryBonus` 为本次不使用护劫丹时，引境丹相对下品实际增加的成功率百分点。首次筑基与第四次保底均为 0 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
 | gear | points 是当前社区积分；owned 是已获得物品及当前境阶。equipped 列出武器 weapon、法衣 robe、法宝 relic、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
@@ -12109,7 +12109,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | expedition.preferHerbs | 摸摸獭是否优先收集灵植。勾选后仅从本人当场实际所得的兽材中取 1 份换 2 份同图灵植 | false |
 | expedition.suppliesOnlyWhenRewarded | 默认 true。普通怪开战时若当天 6 次普通奖励已领满，保留自动回春丹、兽粮与派小鱼已蓄的水势。false 时按现有战斗设置使用补给。首领战使用自己的喂食选择和自动回春设置 | true |
 | expedition.tideReady | 派小鱼是否存有一次有奖奇遇带来的水势，供同一只派小鱼下次允许使用补给的普通战或首领战使用，暂时独行可保留 | false |
-| world.bossReports | 本人最近首领战的实际灵宠贡献。旧记录可能缺省；当前代已出手的个人统计见 world.monsters[].petReport | `[]` |
+| world.bossReports | 本人最近首领战的实际灵宠贡献及金甲丹总减伤 wardBlocked。独行服丹的记录省略 petReport，旧记录可省略 wardBlocked；当前代已出手的个人统计见 world.monsters[].petReport | `[]` |
 | world | 当前位置、同图玩家、共享首领的当前世代、随机坐标、本人的自动迎战标记 autoBattle 与本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
 
@@ -12176,7 +12176,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 | action | JSON 字段 | 用途 |
 | --- | --- | --- |
-| refine | pill、grade | 用指定品质同阶药引与目录中的灵植、兽材和炉费炼一颗丹；回执 grade 为实际成丹品质 |
+| refine | pill、grade，可选 recipe | 默认使用丹药目录的基础方；聚灵丹、回春丹和寻珍丹可传 `"recipe":"regional"` 选地方方。按选方一次扣除主材、副材、指定药引和炉费，回执 grade 为实际成丹品质 |
 | synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
 | use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
@@ -12218,7 +12218,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 每个北京时间自然日，九图共用普通怪 6 场、精英 2 场、探索 3 次领奖机会。按击杀、探索发生的当日扣次。助战及额度耗尽者的战利品份额作废。兽粮只在有灵宠参战且实际触发反击时扣除，一场至多一份，先减免该次反击伤害的 25%（减免量向下取整），再判定回春丹。
 
-`pill` 取 `qi`、`spirit`、`barrier`、`entry`、`guard`、`violet`、`recovery`、`heal`、`treasure`。普通与紫霄护劫丹的加成单位都是百分点。开关、炼丹、渡劫、服药成功后可从回执读取当次结果。服药回执和既往服药记录使用服药时的境界门槛显示修为比例。新服聚灵丹在八个有效巡猎小时内均匀释放，四品合计分别为服用时本境门槛的 0.6%、1.2%、1.8%、2.4%。暂停保留剩余时长，离线按有效巡猎计，突破本境时余效结束。它与聚气丹和破障丹的额外修为共用本境 3% 额度；本境剩余修为及额度会限制实际所得。服药回执的 realmPercent 是整颗名义百分数，projectedBonusXp 是按当前状态预计可得的修为，服用时 xpGranted 为 0。历史加速丹回执使用 percent 记录原速度加成。破障丹单列升层后的额外增益。百分比向下取至小数点后两位，正收益低于 0.01% 时显示“不足 0.01%”。战斗物资和后来结算的连续巡猎药效可在状态中查看。请求内容已变化的旧键返回 409。
+`pill` 取 `qi`、`spirit`、`barrier`、`entry`、`guard`、`violet`、`recovery`、`heal`、`treasure`、`mend`、`ward`、`forage`。养元丹（mend）供战外调养，依品质回复最大气血的 15%／25%／35%／45%，力竭时须先休整。金甲丹（ward）使下一次本境首领反击伤害降低 10%／20%／30%／40%，实际减免见 counterattack.wardBlocked。采芝丹（forage）在下一次本境有奖奇遇额外获得 2／4／6／8 份当地灵植，reward.forageHerb 已计入 reward.herb；旧行程的手动 explore 回执将 forageHerb、herb 直接放在 data 下。两种待触发药效均可分别保留一份，成功突破时余效结束。普通与紫霄护劫丹的加成单位都是百分点。开关、炼丹、渡劫、服药成功后可从回执读取当次结果。服药回执和既往服药记录使用服药时的境界门槛显示修为比例。新服聚灵丹在八个有效巡猎小时内均匀释放，四品合计分别为服用时本境门槛的 0.6%、1.2%、1.8%、2.4%。暂停保留剩余时长，离线按有效巡猎计，突破本境时余效结束。它与聚气丹和破障丹的额外修为共用本境 3% 额度；本境剩余修为及额度会限制实际所得。服药回执的 realmPercent 是整颗名义百分数，projectedBonusXp 是按当前状态预计可得的修为，服用时 xpGranted 为 0。历史加速丹回执使用 percent 记录原速度加成。破障丹单列升层后的额外增益。百分比向下取至小数点后两位，正收益低于 0.01% 时显示“不足 0.01%”。战斗物资和后来结算的连续巡猎药效可在状态中查看。请求内容已变化的旧键返回 409。
 
 响应：
 
@@ -12228,14 +12228,16 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | at | 结算时间戳 | 1800000000000 |
 | message | 可直接展示的结果 | 炼成炼气阶·下品聚气丹 |
 | grove | 路线探索当次的故事，字段同 world.encounterJournal 的单项。首次完成写入手记，重走同一路线可看到本次故事。旧青竹谷回执读出时补 region=0；独行 companion 为 null，普通探索省略 grove | `{"region":0,"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}` |
-| cost | 炼丹或收藏时实扣的灵植、兽材、旧主材与灵石；消耗药引时还返回档次和份数 | `{"realm":0,"herb":6,"beast":2,"legacyMain":0,"stones":200,"catalystGrade":0,"catalystsUsed":1}` |
+| recipe | 选地方方炼丹时回传，基础方省略 | regional |
+| forageHerb | 旧行程手动探索的当次采芝加成，已计入 herb | 4 |
+| cost | 炼丹或收藏时实扣的灵植、兽材、旧主材与灵石；reagents 按种类列出实际扣除的当地副材；消耗药引时还返回档次和份数 | `{"realm":0,"herb":6,"beast":2,"legacyMain":0,"stones":200,"catalystGrade":0,"catalystsUsed":1}` |
 | item | 装备兑换、打造、重铸时为物品 ID；宗门制作时为藏品对象 | tide-sword |
 | id | 积分兑换单号 | 1800000000000 |
 | transferId | 对应的社区积分流水 ID | 1800000000001 |
 | paidPoints | 兑换实际扣除的社区积分 | 512 |
 | revision | 兑换时核验的报价版本 | 1 |
 | extraDamage | 手动攻击本次实际造成的战技附加伤害 | 3 |
-| counterattack | 如发生反击，gearBlocked 为所穿装备实际减少的本次伤害 | `{"damage":90,"healed":0,"grade":0,"hp":910,"foodUsed":false,"blocked":0,"gearBlocked":0}` |
+| counterattack | 如发生反击，gearBlocked 为所穿装备实际减伤，wardBlocked 为金甲丹在这次反击实际挡下的伤害 | `{"damage":90,"healed":0,"grade":0,"hp":910,"foodUsed":false,"blocked":0,"gearBlocked":0}` |
 | grade | 炼丹为实际品质，服丹为使用的品质 | 0 |
 | actual | 服丹实际药效，含义按 unit 判定 | 4000 |
 | success | 突破是否成功；操作成功但未过天劫时为 false | true |
@@ -13895,7 +13897,7 @@ curl 'https://fishpi.cn/api/v3/admin/tasks/1234567890123' \
 | data.realm | 查询境界，所有境界时为 null | 1 |
 | data.trackingSince | 开始记录收支的 Unix 毫秒时间；仅此后的入账有统计 | 1800000000000 |
 | data.asOf | 当前快照的 Unix 毫秒时间 | 1800000009999 |
-| data.flows | 按入账日、材料境阶、来源、收支方向汇总。数量均为正数或零。catalysts 依次为普通、精制、珍稀、极品药引。丹方来源带丹名 ID，例如 refine:entry | `[{"date":"2026-11-28","realm":1,"source":"refine:entry","direction":"expense","stones":1600,"herb":16,"beast":8,"legacyMain":0,"catalysts":[1,0,0,0]}]` |
+| data.flows | 按入账日、材料境阶、来源、收支方向汇总。数量均为正数或零。catalysts 依次为普通、精制、珍稀、极品药引。reagents 按 dew、grit、marrow 汇总副材的实际收支，修行境和巡猎地图不同时，副材计入实际地图；丹方来源带丹名 ID，例如 refine:entry | `[{"date":"2026-11-28","realm":1,"source":"refine:entry","direction":"expense","stones":1600,"herb":16,"beast":8,"reagents":{"dew":0,"grit":0,"marrow":0},"legacyMain":0,"catalysts":[1,0,0,0]}]` |
 | data.gates | 按境界统计已修满且未开关的角色。分别列出已持引境丹、可以开炉和缺灵植、兽材、药引、灵石的人数；同一人可能缺多种材料 | `[{"realm":1,"waiting":2,"hasPill":0,"canRefine":1,"shortHerb":1,"shortBeast":0,"shortCatalyst":0,"shortStones":1}]` |
 
 #### 后台宠物管理

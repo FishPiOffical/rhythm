@@ -225,7 +225,7 @@ public class CultivationWorldService {
                 loot.put("homeGrowth", growth);
                 if (growth != null && !growth.getBoolean("archived")) changedHome = true;
             }
-            if (loot.has("petTalent")) {
+            if (loot.has("petTalent") || loot.has("wardBlocked")) {
                 rememberBoss(p, realm, loot.getInt("generation"), row.getLong("earnedAt"),
                         loot.optBoolean("exhausted") ? "exhausted" : "victory", rewarded, loot);
             }
@@ -494,7 +494,7 @@ public class CultivationWorldService {
                 var participant = contributions.getJSONObject(share.actor());
                 boolean eligible = !"assist".equals(mode(participant)) && reserve(share.actor(), Quota.elite, killedAt);
                 var talent = participant.optJSONObject("petTalent");
-                if (!eligible && !participant.optBoolean("auto") && talent == null) continue;
+                if (!eligible && !participant.optBoolean("auto") && talent == null && !participant.has("wardBlocked")) continue;
                 JSONObject loot;
                 if (eligible) {
                     Loot sorted = CultivationExpedition.sortLoot(share.loot(), participant.optBoolean("preferHerbs"));
@@ -506,6 +506,7 @@ public class CultivationWorldService {
                 if (eligible && actor.equals(share.actor())) result.put("reward", new JSONObject(loot.toString()));
                 // 与该参与者的唯一胜利回执同行，保留助战者的报告；只存该物种实际触发的字段。
                 if (talent != null) loot.put("petTalent", talent).put("generation", generation);
+                if (participant.has("wardBlocked")) loot.put("wardBlocked", participant.getInt("wardBlocked")).put("generation", generation);
                 if (eligible) loot.put("practicePet", participant.optJSONObject("practicePet"));
                 if (participant.optBoolean("exhausted")) loot.put("exhausted", true);
                 rewards.add(new JSONObject().put("oId", fightId + ":" + share.actor()).put("actor", share.actor())
@@ -522,6 +523,10 @@ public class CultivationWorldService {
             p.put("worldNextAttack", at + 10 * MINUTE);
             result.put("message", "力竭退场，十分钟后恢复气血；已造成的伤害仍参与分配");
         } else result.put("message", "造成 " + damage + " 点有效伤害");
+        var counter = result.optJSONObject("counterattack");
+        if (counter != null && counter.optInt("wardBlocked") > 0) {
+            result.put("message", result.getString("message") + "，金甲丹挡下 " + counter.getInt("wardBlocked") + " 点反击伤害");
+        }
         monsters.update(slot, row.put("generation", generation).put("respawnAt", respawn).put("hp", hp)
                 .put("damageJson", contributions.toString()), "generation", "respawnAt", "hp", "damageJson");
         return result.put("petReport", CultivationPetTalent.report(hit));
@@ -530,9 +535,9 @@ public class CultivationWorldService {
     /** 力竭后若仍分到战利品，用同一代的完整结算替换旧报告。迟领的旧代不会冲掉新战报。 */
     static void rememberBoss(JSONObject p, int realm, int generation, long at, String outcome, boolean rewarded, JSONObject details) {
         var report = CultivationPetTalent.report(details);
-        if (report == null) return;
+        if (report == null && !details.has("wardBlocked")) return;
         var entry = new JSONObject().put("region", realm).put("generation", generation).put("at", at)
-                .put("outcome", outcome).put("rewarded", rewarded).put("petReport", report)
+                .put("outcome", outcome).put("rewarded", rewarded).put("petReport", report).put("wardBlocked", details.optInt("wardBlocked"))
                 .put("homeGrowth", details.optJSONObject("homeGrowth"));
         var history = new java.util.ArrayList<JSONObject>();
         for (Object previous : list(p, "bossReports")) {
@@ -565,12 +570,13 @@ public class CultivationWorldService {
         JSONObject result = new JSONObject();
         String message = CultivationExpedition.NO_ENCOUNTER_REWARD;
         if (rewarded) {
-            final var loot = CultivationExpedition.explorationLoot(realm, draw, hasPartners(actor));
+            final var loot = CultivationExpedition.explorationLoot(p, realm, draw, hasPartners(actor));
             CultivationExpedition.award(p, realm, loot);
             result = loot.json();
             if (pet != null) result.put("homeGrowth", practice.award(actor, "explore:" + now, pet, Quota.explore, now));
             message = draw.event + "，获得灵植 " + loot.herb() + "、兽材 " + loot.beast()
                     + "、普通药引 " + draw.common + "、灵石 " + loot.stones() + "、兽粮 " + loot.food();
+            if (loot.forageHerb() > 0) message += "（含采芝丹多采的 " + loot.forageHerb() + " 份灵植）";
         }
         result.put("event", draw.event).put("at", now).put("rewarded", rewarded);
         if (rewarded) record(p, result, realm, now);
@@ -766,6 +772,7 @@ public class CultivationWorldService {
                     .put("realm", entry.getInt("realm")).put("stones", entry.getLong("stones")).put("catalysts", entry.getJSONArray("catalysts"))
                     .put("legacyMain", legacy ? entry.getInt("main") : 0).put("herb", legacy ? 0 : entry.getInt("herb"))
                     .put("beast", legacy ? 0 : entry.getInt("beast")).put("food", legacy ? 0 : entry.getInt("food"))
+                    .put("reagents", entry.optJSONObject("reagents")).put("forageHerb", entry.optInt("forageHerb"))
                     .put("homeGrowth", entry.optJSONObject("homeGrowth")));
         }
         return result;
