@@ -76,8 +76,7 @@ public final class CultivationEquipmentTest {
         CultivationEquipment.command(player, "gear-look", look);
         check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").getJSONObject("face").similar(face));
         equip(player, "outfit", "");
-        check(CultivationEquipment.view(player, 0).getJSONObject("face").similar(face));
-        check(CultivationEquipment.view(player, 0).isNull("paperDoll"));
+        check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").getJSONObject("face").similar(face));
 
         CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.FISHER);
         CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.LEAF);
@@ -100,7 +99,54 @@ public final class CultivationEquipmentTest {
         check(state.get("paperDoll") == JSONObject.NULL && state.getJSONObject("equipped").getString("dye").equals("leaf-dye"));
         CultivationEquipment.command(player, "gear-look", look);
         equip(player, "outfit", "");
-        check(CultivationEquipment.view(player, 0).get("paperDoll") == JSONObject.NULL);
+        check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").similar(withFace));
+    }
+
+    private static void outfitSets() {
+        var player = CultivationRules.initial(1);
+        CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.FISHER);
+        CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.LEAF);
+        CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.TIDE_SWORD);
+        var gear = player.getJSONObject("gear");
+        var equipped = gear.getJSONObject("equipped");
+        var face = new JSONObject().put("shape", "heart").put("skin", "rose").put("hair", "pony")
+                .put("eyes", "peach").put("irisColor", "#ccbbaa").put("hairColor", "#234567");
+        var fisher = new JSONObject().put("robe", true).put("hat", true).put("basket", true)
+                .put("face", face).put("sword", true);
+        var plain = new JSONObject(fisher.toString()).put("hat", false).put("basket", false);
+        // A partial legacy save can disagree with its separate outfit slot.
+        for (String part : new String[]{"basket", "hat"}) {
+            var legacy = new JSONObject(fisher.toString()).put(part, false).put("robe", false);
+            equipped.put("outfit", "");
+            gear.put("paperDoll", legacy);
+            check(CultivationEquipment.view(player, 0).getJSONObject("equipped").getString("outfit").equals("fisher"));
+            check(CultivationEquipment.outfitForLook(legacy, "").equals("fisher"));
+            equip(player, "dye", "leaf-dye");
+            // Reading and dyeing cannot silently rewrite a legacy player's face or layer choices.
+            check(legacy.similar(gear.getJSONObject("paperDoll")));
+        }
+        CultivationEquipment.command(player, "gear-look", fisher);
+        check(equipped.getString("outfit").equals("fisher") && equipped.getString("dye").equals("leaf-dye"));
+        equip(player, "outfit", "");
+        check(equipped.getString("dye").isEmpty() && plain.similar(gear.getJSONObject("paperDoll")));
+        equip(player, "outfit", "fisher");
+        check(fisher.similar(CultivationEquipment.publicPaperDoll(gear.getJSONObject("paperDoll"))));
+        equip(player, "dye", "leaf-dye");
+        var training = new JSONObject(plain.toString()).put("robe", false);
+        CultivationEquipment.command(player, "gear-look", training);
+        check(equipped.getString("outfit").isEmpty() && equipped.getString("dye").isEmpty());
+        rejects(() -> equip(player, "dye", "leaf-dye"));
+
+        // Inverse legacy mismatch: the slot still says fisher but the visible costume is free.
+        equipped.put("outfit", "fisher").put("dye", "leaf-dye");
+        var wearing = CultivationEquipment.view(player, 0).getJSONObject("equipped");
+        check(wearing.getString("outfit").isEmpty() && wearing.getString("dye").isEmpty());
+        rejects(() -> equip(player, "dye", "leaf-dye"));
+        CultivationEquipment.command(player, "gear-look", new JSONObject().put("reset", true));
+        check(gear.optJSONObject("paperDoll") == null && gear.getJSONObject("face").similar(face));
+        check(equipped.getString("outfit").isEmpty() && equipped.getString("dye").isEmpty());
+        equip(player, "outfit", "fisher");
+        check(CultivationEquipment.view(player, 0).isNull("paperDoll"));
     }
 
     private static void facePalette(JSONObject choices) {
@@ -173,6 +219,7 @@ public final class CultivationEquipmentTest {
 
     public static void main(String[] args) {
         paperDoll();
+        outfitSets();
         faceColors();
         Map<String, JSONObject> prices = new HashMap<>();
         for (var entry : Map.of("tide-sword", 512, "rain-robe", 1280, "tide-seal", 4096, "fisher", 896,

@@ -111,9 +111,11 @@ public class CultivationWorldService {
                 + " WHERE p.region=? AND p.seenAt>? AND p.oId<>? AND u.userStatus=0 ORDER BY p.seenAt DESC,p.oId",
                 realm, now - 5 * MINUTE, actor)) {
             String nickname = row.optString("userNickname");
-            String look = row.optString("paperDoll");
-            nearby.put(CultivationEquipment.publicAppearance(row.optString("outfit"), row.optString("dye"))
-                    .put("paperDoll", CultivationEquipment.publicPaperDoll(look.isEmpty() ? null : new JSONObject(look)))
+            String stored = row.optString("paperDoll");
+            JSONObject look = stored.isEmpty() ? null : new JSONObject(stored);
+            String outfit = CultivationEquipment.outfitForLook(look, row.optString("outfit"));
+            nearby.put(CultivationEquipment.publicAppearance(outfit, row.optString("dye"))
+                    .put("paperDoll", CultivationEquipment.publicPaperDoll(look))
                     .put("name", nickname.isBlank() ? row.getString("userName") : nickname)
                     .put("x", row.getInt("tileX")).put("y", row.getInt("tileY")));
         }

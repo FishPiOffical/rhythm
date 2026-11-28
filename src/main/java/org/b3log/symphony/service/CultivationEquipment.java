@@ -53,7 +53,7 @@ final class CultivationEquipment {
         TIDE_SWORD("tide-sword", "潮生剑", "weapon", "points", 0, "", "普通属性同青竹飞剑。激活后，每第三次有效出招追加本击 15% 剑气伤害。"),
         RAIN_ROBE("rain-robe", "听雨法衣", "robe", "points", 1, "", "普通属性同素纹法衣。激活后，每第二次遭遇反击时减免本次 10% 伤害。"),
         TIDE_SEAL("tide-seal", "归潮印", "relic", "points", 2, "", "普通属性同青木印。激活后，四次有效出招蓄满，下一击可追加 25% 伤害或抵消下一次反击的 25%。"),
-        FISHER("fisher", "烟波钓客", "outfit", "points", 0, "", "斗笠、蓑衣和鱼篓组成的永久时装，可独立于法衣展示。"),
+        FISHER("fisher", "烟波钓客", "outfit", "points", 0, "", "整套钓客服，含斗笠、蓑衣、束脚裤与鱼篓，可独立于战斗法衣穿戴。"),
         LEAF("leaf-dye", "竹青", "dye", "points", 0, "fisher", "烟波钓客专用的竹青色，可反复换用。"),
         ROSE("rose-dye", "霞红", "dye", "points", 0, "fisher", "烟波钓客专用的霞红色，可反复换用。"),
         MIST("mist-dye", "青竹霜", 0),
@@ -126,11 +126,12 @@ final class CultivationEquipment {
         var inventory = new JSONArray();
         for (var item : Item.values()) if (owned.has(item.id))
             inventory.put(new JSONObject().put("id", item.id).put("realm", owned.getInt(item.id)));
-        var wearing = new JSONObject();
-        for (var slot : SLOTS) wearing.put(slot, equipped.getString(slot));
+        var savedLook = gear.optJSONObject("paperDoll");
+        var wearing = publicAppearance(outfitForLook(savedLook, equipped.getString("outfit")), equipped.getString("dye"));
+        for (var slot : List.of("weapon", "robe", "relic")) wearing.put(slot, equipped.getString(slot));
         return new JSONObject().put("owned", inventory).put("equipped", wearing)
                 .put("active", gear.getString("active")).put("points", points)
-                .put("paperDoll", publicPaperDoll(gear.optJSONObject("paperDoll")))
+                .put("paperDoll", publicPaperDoll(savedLook))
                 .put("face", wardrobeFace(gear));
     }
 
@@ -171,7 +172,20 @@ final class CultivationEquipment {
         return face == null ? gear.optJSONObject("face") : face;
     }
 
+    // An older paper doll may have saved only the hat or only the creel.
+    static String outfitForLook(JSONObject look, String fallback) {
+        if (look == null) return fallback;
+        return look.getBoolean("hat") || look.getBoolean("basket") ? Item.FISHER.id : "";
+    }
+
+    private static void wearOutfit(JSONObject equipped, String id) {
+        JSONObject appearance = publicAppearance(id, equipped.getString("dye"));
+        equipped.put("outfit", appearance.getString("outfit")).put("dye", appearance.getString("dye"));
+    }
+
     private static void restoreOutfit(JSONObject gear) {
+        JSONObject equipped = gear.getJSONObject("equipped");
+        wearOutfit(equipped, outfitForLook(gear.optJSONObject("paperDoll"), equipped.getString("outfit")));
         // 留下本人下次试穿时要用的脸。同图名片只读正在展示的 paperDoll。
         gear.put("face", wardrobeFace(gear));
         gear.remove("paperDoll");
@@ -217,6 +231,7 @@ final class CultivationEquipment {
         JSONObject owned = gear.getJSONObject("owned");
         check(!(look.getBoolean("hat") || look.getBoolean("basket")) || owned.has(Item.FISHER.id), "尚未持有烟波钓客");
         check(!look.getBoolean("sword") || owned.has(Item.TIDE_SWORD.id), "尚未持有潮生剑");
+        wearOutfit(gear.getJSONObject("equipped"), outfitForLook(look, ""));
         gear.remove("face");
         gear.put("paperDoll", look);
         return new JSONObject().put("message", "已保存纸娃娃装扮");
@@ -291,15 +306,20 @@ final class CultivationEquipment {
                     Item item = item(id);
                     if (!slot.equals(item.slot)) throw ApiV3WriteInputs.invalid();
                     check(owned.has(id), "尚未持有此物品");
-                    if (slot.equals("dye")) check(item.requires.isEmpty() || item.requires.equals(equipped.getString("outfit")), "请先穿上对应时装");
+                    if (slot.equals("dye")) check(item.requires.isEmpty()
+                            || item.requires.equals(outfitForLook(gear.optJSONObject("paperDoll"), equipped.getString("outfit"))),
+                            "请先穿上对应时装");
                 }
                 String old = equipped.getString(slot);
                 if (!old.equals(id) && old.equals(gear.getString("active"))) gear.put("active", "");
-                equipped.put(slot, id);
                 if (slot.equals("outfit")) {
-                    restoreOutfit(gear);
-                    equipped.put("dye", publicAppearance(id, equipped.getString("dye")).getString("dye"));
-                }
+                    wearOutfit(equipped, id);
+                    JSONObject look = gear.optJSONObject("paperDoll");
+                    if (look != null) {
+                        boolean fisher = Item.FISHER.id.equals(id);
+                        look.put("robe", true).put("hat", fisher).put("basket", fisher);
+                    }
+                } else equipped.put(slot, id);
                 return new JSONObject().put("message", id.isEmpty() ? "已卸下" : "已穿戴" + item(id).name);
             }
             case "gear-attune" -> {

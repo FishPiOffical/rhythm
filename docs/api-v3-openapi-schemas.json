@@ -32,9 +32,9 @@
     },
     "CultivationPaperDoll": {
       "type": "object",
-      "description": "四个外观图层的完整选择。true 表示显示。",
+      "description": "整套服装与佩剑开关。robe、hat、basket 依次为 false/false/false 表示练功短衫，true/false/false 表示素色道袍，true/true/true 表示烟波钓客。旧搭配中 hat 或 basket 任一为 true 即为钓客服。",
       "properties": {
-        "robe": {"type": "boolean", "description": "素色道袍，免费。"},
+        "robe": {"type": "boolean", "description": "两套免费衣服中，true 为素色道袍，false 为练功短衫。钓客服提交 true。"},
         "hat": {"type": "boolean", "description": "斗笠，需持有烟波钓客。"},
         "basket": {"type": "boolean", "description": "鱼篓，需持有烟波钓客。"},
         "sword": {"type": "boolean", "description": "潮生剑外观，需持有潮生剑。"},
@@ -463,7 +463,7 @@
               "name": {"type": "string"},
               "outfit": {"type": "string"},
               "dye": {"type": "string"},
-              "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用整套时装。"}
+              "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用当前时装立绘。"}
             }
           }
         },
@@ -739,7 +739,7 @@
               "required": ["weapon", "robe", "relic", "outfit", "dye"]
             },
             "face": {"$ref": "#/components/schemas/CultivationFace", "description": "仅本人可读。保存过的捏脸选择，切回整套时保留，首次选择前省略。"},
-            "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "本人当前搭配。null 表示使用整套时装。未请求 facePalette=2 且本人已保存扩展面容时省略。"},
+            "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "本人当前搭配。null 表示使用当前时装立绘。未请求 facePalette=2 且本人已保存扩展面容时省略。"},
             "active": {"type": "string", "description": "已选共鸣装备 ID，无则为空串。"}
           },
           "required": ["points", "owned", "equipped", "active"]
@@ -5010,7 +5010,7 @@
             "additionalProperties": false
           },
           {
-            "description": "gear-equip 穿戴指定部位；item 为空串时卸下。",
+            "description": "gear-equip 穿戴指定部位，item 为空串时卸下。换穿 outfit 保留当前纸娃娃的面容及佩剑，自动卸下不适用的专用配色。",
             "type": "object",
             "properties": {
               "slot": {"type": "string", "enum": ["weapon", "robe", "relic", "outfit", "dye"]},
@@ -5021,7 +5021,7 @@
           },
           {
             "type": "object",
-            "description": "gear-look 保存整组展示开关。省略 face 时保留此前捏脸。",
+            "description": "gear-look 一次保存整套服装和独立佩剑，套装映射见 CultivationPaperDoll。省略 face 时保留此前捏脸。",
             "properties": {
               "robe": {"type": "boolean"}, "hat": {"type": "boolean"}, "basket": {"type": "boolean"}, "sword": {"type": "boolean"},
               "face": {"$ref": "#/components/schemas/CultivationFaceInput"}
@@ -5030,7 +5030,7 @@
             "additionalProperties": false
           },
           {
-            "description": "gear-look 恢复当前整套和配色。",
+            "description": "gear-look 恢复当前时装立绘和配色，停止公开纸娃娃。",
             "type": "object",
             "properties": {"reset": {"type": "boolean", "const": true}},
             "required": ["reset"],
