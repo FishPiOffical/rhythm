@@ -138,6 +138,10 @@ final class CultivationExpedition {
     static String encounterHelp(JSONObject p, JSONObject pet, Exploration draw, int roll, boolean rewarded) {
         if (pet == null) return "";
         String name = pet.getString("name");
+        var specialty = CultivationPetSpecialty.of(pet);
+        if (specialty != null && specialty.trainedDraw(roll, draw)) {
+            return " 家园训练让" + name + "带你改道，" + draw.event + "。";
+        }
         if (draw != Exploration.forRoll(roll)) {
             return switch (draw) {
                 case HERBS -> " " + name + "顺着草根的抓痕改道，找到了灵草药脉。";

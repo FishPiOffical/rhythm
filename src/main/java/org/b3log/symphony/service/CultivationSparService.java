@@ -36,10 +36,16 @@ public class CultivationSparService {
         return read(identity, itemId, target, seal, null, null);
     }
 
-    /** 两种比较各自只读一次本人快照，所有回合都在副本上结算。 */
     public JSONObject read(JSONObject identity, String itemId, String target, String seal, String scenario, String region) throws Exception {
+        return read(identity, itemId, target, seal, scenario, region, null);
+    }
+
+    /** 各种比较共用一次人物快照，每场各自使用背包和气血的副本。 */
+    public JSONObject read(JSONObject identity, String itemId, String target, String seal, String scenario,
+                           String region, String comparison) throws Exception {
         if (seal != null && !("attack".equals(seal) || "guard".equals(seal))) throw ApiV3WriteInputs.invalid();
         final boolean equipment = scenario == null;
+        if (comparison != null && (equipment || !"mine".equals(comparison))) throw ApiV3WriteInputs.invalid();
         final boolean elite;
         if (equipment) {
             if (region != null || itemId == null || itemId.length() > 32 || !("normal".equals(target) || "elite".equals(target))) {
@@ -76,6 +82,17 @@ public class CultivationSparService {
                 report.put("itemId", itemId)
                         .put("current", CultivationCombat.spar(player, loadout, map, elite, pet != null, release, pet, startHp))
                         .put("candidate", CultivationCombat.spar(player, candidate, map, elite, pet != null, release, pet, startHp));
+            } else if ("mine".equals(comparison)) {
+                JSONObject pet = world.currentHomeCompanion(actor);
+                report.put("comparison", comparison).put("scenario", scenario).put("monsterMaxHp", fullHp)
+                        .put("companion", pet == null ? JSONObject.NULL : pet);
+                if (pet != null) {
+                    var basePet = new JSONObject(pet, new String[]{"id", "name", "species"});
+                    var specialty = CultivationPetSpecialty.of(pet);
+                    if (specialty != null) basePet.put("growth", specialty.growth(1, 0, 0));
+                    report.put("base", CultivationCombat.spar(player, loadout, map, elite, true, release, basePet, startHp))
+                            .put("trained", CultivationCombat.spar(player, loadout, map, elite, true, release, pet, startHp));
+                }
             } else {
                 var reports = new JSONArray();
                 reports.put(CultivationCombat.spar(player, loadout, map, elite, false, release, null, startHp).put("species", "solo"));

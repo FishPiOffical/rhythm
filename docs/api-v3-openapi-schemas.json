@@ -43,6 +43,29 @@
       "required": ["robe", "hat", "basket", "sword"],
       "additionalProperties": false
     },
+    "CultivationHomeSkill": {"type": "string", "enum": ["vitality", "exploration", "knowledge", "expression", "crafting", "kindness"]},
+    "CultivationEncounterOdds": {"type": "object", "required": ["herbs", "ore", "healer"], "properties": {"herbs": {"type": "integer", "minimum": 0, "maximum": 100}, "ore": {"type": "integer", "minimum": 0, "maximum": 100}, "healer": {"type": "integer", "minimum": 0, "maximum": 100}}},
+    "CultivationPetGrowth": {
+      "type": "object",
+      "properties": {
+        "level": {"type": "integer", "minimum": 1, "maximum": 40},
+        "combatSkill": {"$ref": "#/components/schemas/CultivationHomeSkill"},
+        "combatExperience": {"type": "integer", "minimum": 0, "description": "主技能已到账的经验"},
+        "fieldSkill": {"$ref": "#/components/schemas/CultivationHomeSkill"},
+        "fieldExperience": {"type": "integer", "minimum": 0, "description": "奇遇技能已到账的经验"},
+        "combatBonus": {"type": "integer", "minimum": 0, "maximum": 4, "description": "等级和主技能给战斗特长增加的百分点"},
+        "fieldBonus": {"type": "integer", "minimum": 0, "maximum": 4, "description": "摸摸獭、荷小豚和鱼饼喵用此数值调整奇遇概率。派小鱼用作预存水势首浪的额外百分点"},
+        "encounterOdds": {"$ref": "#/components/schemas/CultivationEncounterOdds"},
+        "nextTraining": {"type": "string", "description": "下一档养成或已达到上限的说明"}
+      },
+      "required": ["level", "combatSkill", "combatExperience", "fieldSkill", "fieldExperience", "combatBonus", "fieldBonus", "encounterOdds", "nextTraining"]
+    },
+    "CultivationTrainedCompanion": {
+      "allOf": [
+        {"$ref": "#/components/schemas/CultivationCompanion"},
+        {"type": "object", "properties": {"growth": {"$ref": "#/components/schemas/CultivationPetGrowth"}}}
+      ]
+    },
     "CultivationPetReport": {
       "type": "object", "required": ["species", "name", "opening", "pursuit", "armorBreak", "wave", "blocked", "convertedBeast", "convertedHerb", "usedTide"],
       "properties": {
@@ -55,6 +78,8 @@
         "blocked": {"type": "integer", "minimum": 0, "description": "荷叶保住的实际气血"},
         "convertedBeast": {"type": "integer", "minimum": 0, "description": "实际换出的兽材"},
         "convertedHerb": {"type": "integer", "minimum": 0, "description": "实际换回的本图灵植"},
+        "growthDamage": {"type": "integer", "minimum": 0, "description": "特长总伤害中由家园养成额外打掉的实际气血，旧报告可缺省"},
+        "growthBlocked": {"type": "integer", "minimum": 0, "description": "荷叶总挡伤中由家园养成多保住的实际气血，旧报告可缺省"},
         "usedTide": {"type": "boolean", "description": "本场是否使用了奇遇预存水势"}
       }
     },
@@ -141,7 +166,9 @@
             "normal": {"type": "string"},
             "encounter": {"type": "string"},
             "boss": {"type": "string"},
-            "encounterOdds": {"type": "object", "required": ["herbs", "ore", "healer"], "properties": {"herbs": {"type": "integer", "minimum": 0, "maximum": 100}, "ore": {"type": "integer", "minimum": 0, "maximum": 100}, "healer": {"type": "integer", "minimum": 0, "maximum": 100}}}
+            "combatSkill": {"$ref": "#/components/schemas/CultivationHomeSkill"},
+            "fieldSkill": {"$ref": "#/components/schemas/CultivationHomeSkill"},
+            "encounterOdds": {"$ref": "#/components/schemas/CultivationEncounterOdds"}
           }
         }},
         "realms": {
@@ -476,7 +503,7 @@
           "type": "array", "maxItems": 18, "items": {"$ref": "#/components/schemas/CultivationEncounterPage"},
           "description": "九张地图各两条路线，按首次收录时间先后返回。每个 region 与 path 组合最多一页。旧青竹谷手记的 region 为 0，原文、时间和宠物快照保留。"
         },
-        "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationCompanion"}, {"type": "null"}]},
+        "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationTrainedCompanion"}, {"type": "null"}]},
         "groveJournal": {"type": "array", "maxItems": 2, "items": {"$ref": "#/components/schemas/CultivationGrovePage"}, "description": "兼容旧客户端，仅返回青竹谷两条路线的首次完成记录，沿用原五个字段。"},
         "region": {"type": "integer", "minimum": 0, "maximum": 8},
         "x": {"type": "integer", "format": "int64"},
@@ -645,7 +672,7 @@
           "properties": {
             "region": {"type": "integer", "minimum": 0, "maximum": 8, "description": "选定的历练地图。"},
             "path": {"type": "string", "enum": ["footprints", "scent"], "description": "独行或携宠。"},
-            "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationCompanion"}, {"type": "null"}], "description": "同行灵宠，独行时为 null。"},
+            "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationTrainedCompanion"}, {"type": "null"}], "description": "同行灵宠，独行时为 null。"},
             "feed": {"type": "boolean", "description": "是否允许在普通遇怪时使用兽粮。"},
             "startedAt": {"type": "integer", "format": "int64", "description": "本次历练开始时间，Unix 毫秒。"},
             "elapsedMs": {"type": "integer", "format": "int64", "description": "本次累计有效历练毫秒数。"},
@@ -4921,7 +4948,19 @@
                 "species": {"type": "string", "enum": ["solo", "momota", "hexiaotun", "yubingmiao", "paixiaoyu"]}
               }}
             ]}}
-          }, "required": ["scenario", "monsterMaxHp", "reports"]}
+          }, "required": ["scenario", "monsterMaxHp", "reports"]},
+          {"type": "object", "properties": {
+            "comparison": {"type": "string", "const": "mine"},
+            "scenario": {"type": "string", "enum": ["normal", "full", "wounded"]},
+            "monsterMaxHp": {"type": "integer", "minimum": 1},
+            "companion": {"anyOf": [{"$ref": "#/components/schemas/CultivationTrainedCompanion"}, {"type": "null"}]},
+            "base": {"$ref": "#/components/schemas/CultivationSparReport"},
+            "trained": {"$ref": "#/components/schemas/CultivationSparReport"}
+          }, "required": ["comparison", "scenario", "monsterMaxHp", "companion"],
+            "if": {"properties": {"companion": {"type": "object"}}},
+            "then": {"required": ["base", "trained"]},
+            "else": {"not": {"anyOf": [{"required": ["base"]}, {"required": ["trained"]}]}}
+          }
         ]
       }
     },

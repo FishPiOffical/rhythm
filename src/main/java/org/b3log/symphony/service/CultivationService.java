@@ -87,8 +87,9 @@ public class CultivationService {
         try {
             final String actor = proofs.authorizePartnerInCurrentTransaction(identity, "profile.read").getString("oId");
             final long now = System.currentTimeMillis();
-            final JSONObject player = settledPlayer(actor, now);
-            final JSONObject view = CultivationRules.view(player, now).put("world", world.view(actor, player, now))
+            final JSONObject homePet = world.currentHomeCompanion(actor);
+            final JSONObject player = settledPlayer(actor, now, homePet);
+            final JSONObject view = CultivationRules.view(player, now).put("world", world.view(actor, player, now, homePet))
                     .put("recent", player.getJSONArray("recent")).put("serverNow", now)
                     .put("gear", CultivationEquipment.view(player, pointBalance(actor))).put("journey", journey.view(actor, player, now));
             save(actor, player);
@@ -107,7 +108,7 @@ public class CultivationService {
     }
 
     /** 本人授权已经锁住用户行。首次进入与后续离线结算采用同一锁序。 */
-    private JSONObject settledPlayer(final String actor, final long now) throws Exception {
+    private JSONObject settledPlayer(final String actor, final long now, final JSONObject homePet) throws Exception {
         final var rows = players.select("SELECT stateJson FROM `" + players.getName() + "` WHERE oId=? FOR UPDATE", actor);
         final JSONObject player;
         if (rows.isEmpty()) {
@@ -122,10 +123,8 @@ public class CultivationService {
         final long last = player.getLong("lastAt");
         final long end = Math.min(now, last + CultivationRules.DAY);
         final long occupied = world.settleBoss(actor, player, now);
-        if (player.getBoolean("hunting") && end > last) {
-            world.settleExpedition(actor, player, Math.max(last, occupied), end, now,
-                    at -> settleHunt(actor, player, at));
-        }
+        world.settleExpedition(actor, player, Math.max(last, occupied), end, now, homePet,
+                at -> settleHunt(actor, player, at));
         settleHunt(actor, player, end);
         // 一次离线最多 24 个有效小时；未结算的间隔不带入下一次读取。
         player.put("lastAt", Math.max(last, now));
@@ -167,14 +166,15 @@ public class CultivationService {
     private JSONObject execute(JSONObject identity, String actor, String action, String key, JSONObject input) throws Exception {
         final JSONObject receipt = ApiV3IdempotencyMgmtService.runAtomic(guarded(identity), actor, "cultivation." + action, key, input, () -> {
             final long now = System.currentTimeMillis();
-            final JSONObject player = settledPlayer(actor, now);
+            final JSONObject homePet = world.currentHomeCompanion(actor);
+            final JSONObject player = settledPlayer(actor, now, homePet);
             final JSONObject result;
             try {
-                if (action.equals("hunt")) result = world.configureExpedition(actor, player, input, now);
+                if (action.equals("hunt")) result = world.configureExpedition(actor, player, input, now, homePet);
                 else if (action.equals("gear-buy")) result = buy(actor, player, input, now);
                 else if (EQUIPMENT_ACTIONS.contains(action)) result = CultivationEquipment.command(player, action, input);
                 else if (journey.supports(action)) result = journey.command(actor, player, action, input, now);
-                else if (world.supports(action)) result = world.command(actor, player, action, input, now);
+                else if (world.supports(action)) result = world.command(actor, player, action, input, now, homePet);
                 else result = CultivationRules.command(player, action, input, now);
             } catch (final IllegalArgumentException conflict) {
                 throw new ApiV3Exception(409, "cultivation_unavailable", conflict.getMessage());

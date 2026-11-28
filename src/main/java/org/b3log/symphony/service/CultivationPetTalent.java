@@ -30,6 +30,10 @@ final class CultivationPetTalent {
     static void begin(JSONObject hit, JSONObject companion, boolean storedTide) {
         if (CultivationPetSpecialty.of(companion) == null) return;
         var talent = new JSONObject(companion, IDENTITY);
+        var growth = companion.optJSONObject("growth");
+        if (growth != null) {
+            talent.put("combatBonus", growth.getInt("combatBonus")).put("fieldBonus", growth.getInt("fieldBonus"));
+        }
         if (storedTide && "paixiaoyu".equals(talent.getString("species"))) talent.put("usedTide", true);
         hit.put("petTalent", talent);
     }
@@ -60,8 +64,13 @@ final class CultivationPetTalent {
             }
             default -> { return 0; }
         }
-        int extra = Math.min(enemyHp - dealt, ordinary * percent / 100);
-        if (extra > 0) talent.put(source, talent.optInt(source) + extra);
+        int bonus = talent.optInt("combatBonus");
+        if ("wave".equals(source) && hits == 3 && talent.optBoolean("usedTide")) bonus += talent.optInt("fieldBonus");
+        int available = enemyHp - dealt;
+        int baseExtra = Math.min(available, ordinary * percent / 100);
+        int extra = Math.min(available, ordinary * (percent + bonus) / 100);
+        add(talent, source, extra);
+        add(talent, "growthDamage", extra - baseExtra);
         return extra;
     }
 
@@ -71,11 +80,18 @@ final class CultivationPetTalent {
         if (talent == null || !"hexiaotun".equals(talent.getString("species"))) return incoming;
         int count = hit.optInt("counters");
         if (elite ? count <= 0 || count % 3 != 0 || count > 9 : count != 1) return incoming;
-        int reduced = incoming - incoming * (elite ? 20 : 15) / 100;
+        int percent = elite ? 20 : 15;
+        int baseReduced = incoming - incoming * percent / 100;
+        int reduced = incoming - incoming * (percent + talent.optInt("combatBonus")) / 100;
         int hp = player.getInt("hp");
         int saved = Math.min(hp, incoming) - Math.min(hp, reduced);
-        if (saved > 0) talent.put("blocked", talent.optInt("blocked") + saved);
+        add(talent, "blocked", saved);
+        add(talent, "growthBlocked", Math.min(hp, baseReduced) - Math.min(hp, reduced));
         return reduced;
+    }
+
+    private static void add(JSONObject talent, String field, int amount) {
+        if (amount > 0) talent.put(field, talent.optInt(field) + amount);
     }
 
     static void converted(JSONObject hit) {
@@ -87,6 +103,9 @@ final class CultivationPetTalent {
         if (talent == null) return null;
         var report = new JSONObject(talent, IDENTITY).put("usedTide", talent.optBoolean("usedTide"));
         for (String field : AMOUNTS) report.put(field, talent.optInt(field));
+        if (talent.has("combatBonus")) {
+            report.put("growthDamage", talent.optInt("growthDamage")).put("growthBlocked", talent.optInt("growthBlocked"));
+        }
         return report;
     }
 }

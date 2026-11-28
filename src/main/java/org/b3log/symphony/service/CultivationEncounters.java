@@ -155,7 +155,8 @@ final class CultivationEncounters {
         Trails trails = REGIONS[region];
         String lead = trailLead(region, path, pet);
         JSONObject page = new JSONObject().put("region", region).put("path", path.name()).put("at", now)
-                .put("title", trails.title(path)).put("story", lead + trails.ending(draw)).put("companion", pet == null ? JSONObject.NULL : pet);
+                .put("title", trails.title(path)).put("story", lead + trails.ending(draw)).put("companion", pet == null ? JSONObject.NULL
+                        : new JSONObject(pet, new String[]{"id", "species", "name"}));
         String key = region == 0 ? "groveJournal" : "encounterJournal";
         JSONArray pages = player.has(key) ? player.getJSONArray(key) : new JSONArray();
         for (int i = 0; i < pages.length(); i++) {

@@ -12120,6 +12120,10 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 战报的可选 `petReport` 含同行物种与宠名。opening、pursuit、armorBreak、wave 是先手、追击、甲缝和踏浪分别额外扣除的实际气血；blocked 是荷叶实际为主人保住的气血。convertedBeast 和 convertedHerb 为换出的兽材和得到的灵植份数，usedTide 表示用了奇遇预存的水势。数值已经包含在战报和实际到账奖励中。独行和历史战报可省略这些贡献。普通战看 `expedition.recent[].petReport`，首领看 `world.monsters[].petReport` 和 `world.bossReports`。
 
+同一账号的 `world.companion.growth` 描述家园当前这只宠物，`expedition.companion.growth` 描述本段历练使用的成长。等级取家园总经验，六项技能取已领取的经验。combatSkill、fieldSkill 是主技能和奇遇技能 ID，combatExperience、fieldExperience 为各自经验，level 为宠级。combatBonus 和 fieldBonus 的单位是百分点，encounterOdds 是最终三类奇遇概率，nextTraining 提示下一档。旧版本、旧行程或未知物种可缺少 growth。首领首次出手锁定本代的成长。
+
+`petReport.growthDamage` 与 `growthBlocked` 分别是当次特长实际伤害和挡伤中来自家园养成的部分。已确认没有额外收益时为 0，历史没有记录时可缺省。
+
 ##### 试剑台对战比较
 
 `GET /api/v3/me/cultivation/spar`
@@ -12132,6 +12136,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | --- | --- | --- |
 | itemId | 装备试打时提供候选装备 ID，灵宠比较时省略 | tide-sword |
 | target | 装备比较时提供 normal（普通魔兽）或 elite（首领）。灵宠比较时可省略，传入时须与 scenario 相符 | elite |
+| comparison | 可选字符串。mine 配合 scenario 对比当前领养宠物的物种基础与家园养成，即使当前独行也可试打 | mine |
 | scenario | 可选字符串。normal、full、wounded 分别比较普通魔兽、满血首领和剩四分之一气血的首领 | wounded |
 | region | 灵宠比较可选整数，已解锁的地图 0 至 8，省略取当前境界 | 0 |
 | seal | 可选。归潮印蓄满后的使用方向，attack 攻击、guard 护身，默认 attack | attack |
@@ -12142,7 +12147,10 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | --- | --- | --- |
 | scenario | 灵宠比较时原样返回所选场景 | wounded |
 | monsterMaxHp | 灵宠比较时返回魔兽气血上限，monsterHp 为本场开局气血 | 480 |
-| reports | 灵宠比较返回五行。species 为 solo 或目录中的物种代号，其他字段沿用战报，petReport 给出实际生效的特长。此处示例节选独行一行。装备比较返回 current 与 candidate | `[{"species":"solo","hits":5,"counters":4,"remainingHp":640,"monsterRemainingHp":0,"won":true,"totalDamage":120,"damageTaken":360}]` |
+| companion | comparison=mine 时返回本人的家园灵宠和可选 growth。尚未领养时返回 null，此时省略 base 和 trained | null |
+| base | 本人灵宠按物种基础出战的战报，结构同 current | 见 current |
+| trained | 同一宠物带当前家园成长出战的战报，结构同 current。与 base 使用相同装备、开局气血、空水势和各自的背包副本 | 见 current |
+| reports | 省略 comparison 时，灵宠比较返回五行。species 为 solo 或目录中的物种代号，其他字段沿用战报，petReport 给出实际生效的特长。此处示例节选独行一行。装备比较返回 current 与 candidate | `[{"species":"solo","hits":5,"counters":4,"remainingHp":640,"monsterRemainingHp":0,"won":true,"totalDamage":120,"damageTaken":360}]` |
 | itemId | 装备比较返回的候选装备 ID | tide-sword |
 | region | 模拟地图境阶 | 0 |
 | target | 模拟魔兽类型 | elite |
