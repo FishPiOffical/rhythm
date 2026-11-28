@@ -159,10 +159,12 @@ public class CultivationJourneyService {
 
     public JSONObject view(String actor, JSONObject p, long now) throws RepositoryException {
         String query = "SELECT i.oId,i.ticket,i.expiresAt,i.accepted,i.pageJson,"
+                + "IF(m.oId IS NULL,NULL,COALESCE(JSON_UNQUOTE(JSON_EXTRACT(m.meters,'$[0].holdingRef')),'')) AS holdingRef,"
                 + "COALESCE(NULLIF(sender.userNickname,''),sender.userName,'道友') AS fromName,"
                 + "COALESCE(NULLIF(recipient.userNickname,''),recipient.userName,'道友') AS toName FROM "
                 + invites.getName() + " i LEFT JOIN " + users.getName() + " sender ON sender.oId COLLATE utf8mb4_0900_ai_ci=i.oId"
                 + " LEFT JOIN " + users.getName() + " recipient ON recipient.oId COLLATE utf8mb4_0900_ai_ci=i.peer"
+                + " LEFT JOIN " + members.getName() + " m ON m.oId=i.peer AND m.holder=i.oId AND m.joined=1 AND i.accepted=0"
                 + " WHERE ((i.oId=? OR i.peer=?) AND i.accepted=? AND i.expiresAt>?)"
                 + " OR (i.oId=? AND i.accepted IN (?,?)) ORDER BY i.expiresAt";
         var invitations = invitationState(actor, invites.select(query, actor, actor, PENDING, now, actor, ACCEPTED, DECLINED));
@@ -185,6 +187,7 @@ public class CultivationJourneyService {
             boolean sender = actor.equals(row.getString("oId"));
             int decision = row.getInt("accepted");
             if (decision == PENDING) {
+                if (!matchesHolding(page, row.optString("holdingRef", null))) continue;
                 invite.put("fromName", row.getString("fromName")).put("expiresAt", row.getLong("expiresAt"));
                 if (sender) state.put("outgoing", invite);
                 else incoming.put(invite);
@@ -243,38 +246,43 @@ public class CultivationJourneyService {
     }
 
     private JSONObject invite(String actor, JSONObject p, String peer, JSONObject page, long now) throws RepositoryException {
+        String holding = partnerHolding(actor, peer);
+        if (holding == null) throw conflict("请选择仍在经营中的搭子");
+        if (!holding.isEmpty()) page.put("holdingRef", holding);
         String ticket = UUID.randomUUID().toString();
         long expiresAt = now + 24 * HOUR;
-        // 创建和替换都先锁发起人的邀请行，空表时也不用为不同发起人锁同一片索引空隙。
+        // 创建和替换按发起人串行，空表时也不用为不同发起人锁同一片索引空隙。
         ApiV3TransactionStatements.execute("INSERT INTO " + invites.getName()
                 + " (oId,peer,ticket,accepted,expiresAt,pageJson) VALUES (?,?,?,0,?,?) ON DUPLICATE KEY UPDATE oId=oId",
                 actor, peer, ticket, expiresAt, page.toString());
-        var row = invites.select("SELECT oId,ticket,expiresAt,accepted,pageJson FROM "
+        var row = invites.select("SELECT oId,peer,ticket,expiresAt,accepted,pageJson FROM "
                 + invites.getName() + " WHERE oId=? FOR UPDATE", actor).getFirst();
         if (!ticket.equals(row.getString("ticket"))) {
             if (row.getInt("accepted") == ACCEPTED) {
                 collect(p, new JSONObject(row.getString("pageJson")));
-            } else if (row.getLong("expiresAt") > now) {
+            } else if (row.getInt("accepted") == PENDING && row.getLong("expiresAt") > now
+                    && matchesHolding(new JSONObject(row.getString("pageJson")), partnerHolding(actor, row.getString("peer")))) {
                 throw conflict("请先处理上一封同行邀请");
             }
             invites.update(actor, row.put("peer", peer).put("ticket", ticket).put("accepted", PENDING)
                     .put("expiresAt", expiresAt).put("pageJson", page.toString()), "peer", "ticket", "accepted", "expiresAt", "pageJson");
         }
-        requirePartner(actor, peer);
         return message("已留下同行邀请，搭子可在驿站应邀");
     }
 
     private JSONObject answer(String actor, JSONObject p, String ticket, boolean accept) throws RepositoryException {
-        String select = "SELECT oId,expiresAt,pageJson,accepted FROM " + invites.getName();
+        String select = "SELECT oId,peer,expiresAt,pageJson,accepted FROM " + invites.getName();
         var rows = accept
                 ? invites.select(select + " WHERE peer=? AND ticket=? FOR UPDATE", actor, ticket)
                 : invites.select(select + " WHERE (peer=? OR oId=?) AND ticket=? FOR UPDATE", actor, actor, ticket);
         if (rows.isEmpty()) throw conflict("这封同行邀请已结束");
         var row = rows.getFirst();
-        long answeredAt = System.currentTimeMillis();
-        if (row.getInt("accepted") != PENDING || row.getLong("expiresAt") <= answeredAt)
-            throw conflict("这封同行邀请已结束");
         String sender = row.getString("oId");
+        var page = new JSONObject(row.getString("pageJson"));
+        if (row.getInt("accepted") != PENDING || !matchesHolding(page, partnerHolding(sender, row.getString("peer"))))
+            throw conflict("这封同行邀请已结束");
+        long answeredAt = System.currentTimeMillis();
+        if (row.getLong("expiresAt") <= answeredAt) throw conflict("这封同行邀请已结束");
         if (!accept) {
             if (sender.equals(actor)) {
                 invites.remove(sender);
@@ -284,8 +292,7 @@ public class CultivationJourneyService {
             }
             return message("已结束本次邀请");
         }
-        requirePartner(sender, actor);
-        var page = new JSONObject(row.getString("pageJson"));
+        page.remove("holdingRef");
         if (p.getInt("realm") < page.getInt("region")) throw conflict("当前境界尚未解锁目的地");
         var travelers = travelerNames(sender, actor);
         page.put("completedAt", answeredAt).put("travelers", travelers)
@@ -295,11 +302,16 @@ public class CultivationJourneyService {
         return message("你们结伴走完了这条路线，画页已收入手记");
     }
 
-    private void requirePartner(String actor, String peer) throws RepositoryException {
-        if (actor.equals(peer) || members.select("SELECT oId FROM " + members.getName()
-                + " WHERE oId=? AND holder=? AND joined=1 FOR SHARE", peer, actor).isEmpty()) {
-            throw conflict("请选择仍在经营中的搭子");
-        }
+    private static boolean matchesHolding(JSONObject page, String current) {
+        return page.optString("holdingRef").equals(current);
+    }
+
+    /** null 表示关系已结束，空字符串兼容升级前持有的搭子和待答邀请。 */
+    private String partnerHolding(String actor, String peer) throws RepositoryException {
+        if (actor.equals(peer)) return null;
+        var rows = members.select("SELECT JSON_UNQUOTE(JSON_EXTRACT(meters,'$[0].holdingRef')) holdingRef FROM "
+                + members.getName() + " WHERE oId=? AND holder=? AND joined=1 FOR SHARE", peer, actor);
+        return rows.isEmpty() ? null : rows.getFirst().optString("holdingRef", "");
     }
 
     private JSONObject travelerNames(String host, String guest) throws RepositoryException {

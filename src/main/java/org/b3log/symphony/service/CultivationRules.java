@@ -56,7 +56,7 @@ public final class CultivationRules {
         qi("聚气丹", "本境门槛的百分比", 6, 2, 2, "立即增加修为，与聚灵丹和破障丹的额外修为共用本境 3% 额度。", 25,50,75,100),
         spirit("聚灵丹", "修炼速度加成百分比", 12, 4, 5, "加速八个有效巡猎小时。暂停巡猎时保留剩余药效。", 10,20,30,40),
         barrier("破障丹", "升层后额外增加本境修为的百分比", 24, 12, 12, "直达下一小层起点，每境一次。额外修为受本境额度限制。", 0,10,25,50),
-        entry("引境丹", "成功率加成（百分点）", 16, 8, 8, "大圆满后开关，品质加成保留至本关通过。", 0,2,4,6),
+        entry("引境丹", "成功率加成（百分点）", 16, 8, 8, "大圆满后服用一枚开启突破，药力保留至本关通过。首次筑基固定成功，下品即可。", 0,2,4,6),
         guard("护劫丹", "成功率加成（百分点）", 8, 8, 5, "渡劫时选择，每次最多一枚。", 5,10,15,20),
         violet("紫霄护劫丹", "成功率加成（百分点）", 20, 18, 12, "强化护劫丹，每次渡劫只可选择一种护劫丹。", 15,20,25,30),
         recovery("归元丹", "剩余调息时间缩短百分比", 12, 6, 6, "按服药时的剩余时长计算，每次失败限一枚。", 25,50,65,75),
@@ -309,15 +309,22 @@ public final class CultivationRules {
                         new int[]{drops * HOURLY_COMMON + vein * VEIN_COMMON,0,0,0}, (long)drops * stoneRate(r), food));
     }
 
-    private static int chance(JSONObject p, int guardBonus) {
-        int r = p.getInt("realm"), failures = p.optInt("failures");
-        if (r == 0 || failures >= 3) return 100;
-        return Math.min(95, BASE[r] + entryBonus(p) + 10 * failures + guardBonus);
+    private static int chance(int realm, int failures, int pillBonus) {
+        if (realm == 0 || failures >= 3) return 100;
+        return Math.min(95, BASE[realm] + 10 * failures + pillBonus);
     }
 
-    private static int entryBonus(JSONObject p) {
+    private static int entryPotency(JSONObject p) {
         int grade = p.getInt("entryGrade");
         return grade < 0 ? 0 : Pill.entry.effects[grade];
+    }
+
+    private static int chance(JSONObject p, int guardBonus) {
+        return chance(p.getInt("realm"), p.optInt("failures"), entryPotency(p) + guardBonus);
+    }
+
+    private static int entryGain(int realm, int failures, int potency) {
+        return chance(realm, failures, potency) - chance(realm, failures, 0);
     }
 
     private static JSONObject trial(JSONObject p) {
@@ -333,7 +340,7 @@ public final class CultivationRules {
             }
         }
         return new JSONObject().put("target", r == 8 ? "飞升" : REALMS[r + 1]).put("base", BASE[r])
-                .put("entryBonus", entryBonus(p)).put("failBonus", 10 * p.optInt("failures")).put("failures", p.optInt("failures"))
+                .put("entryBonus", entryGain(r, p.optInt("failures"), entryPotency(p))).put("failBonus", 10 * p.optInt("failures")).put("failures", p.optInt("failures"))
                 .put("guaranteed", guaranteed).put("chance", chance(p, 0)).put("opened", p.getInt("entryGrade") >= 0)
                 .put("readyAt", p.optLong("readyAt")).put("options", options);
     }
@@ -414,17 +421,29 @@ public final class CultivationRules {
         return "升至" + target + "，额外修为占本境门槛 " + shareOfRealm(realm, extra);
     }
 
+    private static String entryDetail(int realm, long actual) {
+        if (realm == 0) return "消耗一枚筑基丹开启突破。首次筑基成功率固定为 100%，下品即可，各品质实际增加 0 个百分点。";
+        return "消耗一枚" + ENTRIES[realm] + "开启突破，本次成功率实际增加 " + actual + " 个百分点。";
+    }
+
     /** Older log entries and idempotency receipts store the original display text alongside the settled amounts. */
     static JSONObject presentReceipt(JSONObject receipt) {
         if ("explore".equals(receipt.optString("action"))) {
             JSONObject page = receipt.optJSONObject("grove");
             if (page != null && !page.has("region")) page.put("region", 0);
         }
+        if ("breakthrough".equals(receipt.optString("action")) && receipt.has("entryBonus") && receipt.has("failBonus")) {
+            // Older receipts contain the locked potency. Resolve its contribution using that attempt's failures.
+            receipt.put("entryBonus", entryGain(receipt.getInt("realm"), receipt.getInt("failBonus") / 10, receipt.getInt("entryBonus")));
+        }
         if (!"use".equals(receipt.optString("action"))) return receipt;
         final int realm = receipt.getInt("realm");
         switch (receipt.getString("pill")) {
             case "qi" -> receipt.put("message", qiDetail(realm, receipt.getLong("actual")));
             case "spirit" -> receipt.put("message", spiritDetail(realm, receipt.getInt("percent"), receipt.getLong("projectedBonusXp")));
+            case "entry" -> {
+                if (realm == 0) receipt.put("actual", 0).put("message", entryDetail(realm, 0));
+            }
             case "barrier" -> {
                 // The previous receipt recorded the destination only in its message. Match the exact old
                 // template against valid stage names for that realm, without inferring a stage from today's XP.
@@ -475,9 +494,10 @@ public final class CultivationRules {
             case entry -> {
                 unit = "百分点";
                 if (p.getBoolean("ascended")) reason = "已经飞升";
-                else if (xp < cap) reason = "修为尚未达到本境大圆满";
                 else if (p.getInt("entryGrade") >= 0) reason = "本关已经开启";
-                detail = "消耗" + ENTRIES[r] + "开启突破，本关 +" + actual + " 个百分点";
+                actual = reason.isEmpty() ? entryGain(r, p.optInt("failures"), effect) : 0;
+                detail = reason.isEmpty() ? entryDetail(r, actual) : reason;
+                if (reason.isEmpty() && xp < cap) reason = "修为尚未达到本境大圆满";
             }
             case guard, violet -> {
                 unit = "百分点";
@@ -521,7 +541,7 @@ public final class CultivationRules {
             case qi -> "增加本境门槛的 " + percent + " 修为";
             case spirit -> "修炼速度 +" + effect + "%，持续 8 个巡猎小时";
             case barrier -> effect == 0 ? "直升一小层" : "直升一小层，额外修为占本境门槛 " + percent;
-            case entry -> effect == 0 ? "开启大突破" : "开启大突破，本关 +" + effect + " 个百分点";
+            case entry -> effect == 0 ? "开启大突破" : "开启大突破，成功率最多增加 " + effect + " 个百分点";
             case guard, violet -> "本次成功率 +" + effect + " 个百分点";
             case recovery -> "缩短 " + effect + "% 剩余调息";
             case heal -> "恢复 " + effect + "% 最大气血";
@@ -644,7 +664,7 @@ public final class CultivationRules {
         if (consumes) changeStack(p, r, guard, grade, -1);
         final boolean success = chance == 100 || rng.nextInt(100) < chance;
         final JSONObject receipt = new JSONObject().put("success", success).put("chance", chance).put("base", BASE[r])
-                .put("entryBonus", entryBonus(p)).put("failBonus", p.optInt("failures") * 10)
+                .put("entryBonus", entryGain(r, p.optInt("failures"), entryPotency(p))).put("failBonus", p.optInt("failures") * 10)
                 .put("guardBonus", consumes ? guardBonus : 0).put("consumedGuard", consumes);
         if (guard != null) receipt.put("guard", guard.name()).put("grade", grade);
         if (!success) {

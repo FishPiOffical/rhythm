@@ -12089,7 +12089,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | previews | 当前境界所有丹药品质的实际收益及是否能用。修为药效说明按本境门槛显示百分比，actual 保留整数修为 | `[{"pill":"qi","grade":0,"usable":true,"actual":4000,"unit":"修为","reason":"","detail":"立即增加修为（占本境门槛 0.25%）"}]` |
 | buffs | 聚灵与寻珍药效的剩余有效巡猎时长及百分比 | `{"spiritMs":0,"treasureMs":0,"spiritPct":0,"treasurePct":0}` |
 | autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
-| trial | 下次突破目标、基础率、引境与失败加成、保底、剩余调息截止时间，以及每种护劫丹的最终成功率、消耗与存量 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
+| trial | 下次突破目标、基础率、失败加成、保底、调息截止时间及各护劫丹选项。`entryBonus` 为本次不使用护劫丹时，引境丹相对下品实际增加的成功率百分点。首次筑基与第四次保底均为 0 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
 | gear | points 是当前社区积分；owned 是已获得物品及当前境阶。equipped 列出武器 weapon、法衣 robe、法宝 relic、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
 | world.companion | 本人当前灵宠，含 id、name、species；尚未领养时为 null | `{"id":"1800000000000","name":"小竹","species":"yubingmiao"}` |
 | world.encounterJournal | 九图奇遇手记，依首次收录时间排列，最多 18 页。region（0–8）和 path 共同标识一页。title、story、at 及同行灵宠快照 companion 保留首次出游的值；旧青竹谷手记归入 region=0 | `[{"region":1,"path":"scent","title":"松烟里的干草香","story":"小竹循着干草香穿过山雾。","at":1800000000000,"companion":{"id":"1800000000000","name":"小竹","species":"yubingmiao"}}]` |
@@ -12107,7 +12107,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 
 旧画页只含 `region`、`route`、`story`、`pet`、`mount` 也可直接展示。缺少的时间、人名、宠名和车型保持缺省。更新前已经发出、之后才成功应邀的邀请，会在完成时记录完成时间及能核实的双方展示名，宠物与车的信息沿用发约时已经保存的内容。
 
-只有发起人能在自己的 `journey.outgoingResult` 中看到这封邀请的答复，可重复读取，直到成功发出下一封邀请。待答、本人撤回、未经答复就到期，或没有发邀记录时，该字段为 `null`。已收藏路线的首张画页仍保留原貌。旧版服务可能省略该字段，升级前未保留的婉拒记录无法追溯。
+只有发起人能在自己的 `journey.outgoingResult` 中看到这封邀请的答复，可重复读取，直到成功发出下一封邀请。答复后结束搭班也会保留这份答复。待答、本人撤回、未经答复就到期、搭班关系在答复前结束，或没有发邀记录时，该字段为 `null`。搭子转手、解约或退社后，未答的邀请从双方驿站消失，发起人可以立即换发。再次请回同一位搭子也需要新邀请。已收藏路线的首张画页仍保留原貌。旧版服务可能省略该字段，升级前未保留的婉拒记录无法追溯。
 
 ```bash
 curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: Bearer {accessToken}'
@@ -12149,7 +12149,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | --- | --- | --- |
 | refine | pill、grade | 用指定品质同阶药引与目录中的灵植、兽材和炉费炼一颗丹；回执 grade 为实际成丹品质 |
 | synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
-| use | pill、grade | 服用当前境界指定丹药。引境丹开关后保留品质加成至突破；护劫类在突破时选择 |
+| use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
 | hunt | active | true 开始、false 暂停巡猎 |
 | autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |

@@ -386,7 +386,7 @@
       "properties": {
         "target": {"type": "string"},
         "base": {"type": "integer", "minimum": 0, "maximum": 100},
-        "entryBonus": {"type": "integer", "minimum": 0, "maximum": 100},
+        "entryBonus": {"type": "integer", "minimum": 0, "maximum": 100, "description": "本次不使用护劫丹时，已服引境丹相对下品实际增加的成功率百分点。受 95% 上限影响，首次筑基及第四次保底均为 0。"},
         "failBonus": {"type": "integer", "minimum": 0, "maximum": 100},
         "failures": {"type": "integer", "format": "int64"},
         "chance": {"type": "integer", "minimum": 0, "maximum": 100},
@@ -524,7 +524,7 @@
         "actual": {"type": "integer", "format": "int64"},
         "chance": {"type": "integer", "format": "int64"},
         "base": {"type": "integer", "format": "int64"},
-        "entryBonus": {"type": "integer", "format": "int64"},
+        "entryBonus": {"type": "integer", "format": "int64", "description": "此次突破不计护劫丹时，引境丹相对下品实际增加的成功率百分点。首次筑基及第四次保底均为 0。"},
         "failBonus": {"type": "integer", "format": "int64"},
         "guardBonus": {"type": "integer", "format": "int64"},
         "readyAt": {"type": "integer", "format": "int64"},
@@ -758,7 +758,7 @@
             "incoming": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationJourneyInvite"}},
             "outgoing": {"anyOf": [{"$ref": "#/components/schemas/CultivationJourneyInvite"}, {"type": "null"}]},
             "outgoingResult": {
-              "description": "本人发出的当前邀请收到的答复，重游也可读取。再次发邀后更新。待答、撤回、未经答复就到期或无记录时为 null。",
+              "description": "本人发出的当前邀请收到的答复，重游也可读取。已有答复保留到下一次发邀。待答、撤回、到期前未答或没有发邀记录时为 null。搭班关系在答复前结束时也为 null，重新雇回后需要换发。",
               "anyOf": [
                 {
                   "type": "object",

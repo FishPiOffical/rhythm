@@ -370,7 +370,8 @@ public class PartnerService {
         operations.trade(r.reference, actor, previous, id, r.now);
         free.put("peer", id).put("rate", hourly);
         peer.put("price", price).put("holder", actor);
-        meters(peer).getJSONObject(0).put("rate", 2);
+        // 只在重新受雇时更换关系标识。开新位置等操作也会增加 revision，不能用它代替本次搭班。
+        meters(peer).getJSONObject(0).put("rate", 2).put("holdingRef", r.reference);
         bump(own);
         bump(peer);
     }

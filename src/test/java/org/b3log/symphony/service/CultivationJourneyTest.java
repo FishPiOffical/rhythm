@@ -122,11 +122,23 @@ public final class CultivationJourneyTest {
     private static void invitationResults() {
         var savedPage = new JSONObject().put("region", 1).put("route", "foot").put("story", "首次旅行");
         var row = new JSONObject().put("oId", "host").put("ticket", "trip-one").put("fromName", "松风")
-                .put("toName", "云溪").put("expiresAt", NOW).put("pageJson", savedPage.toString()).put("accepted", 0);
+                .put("toName", "云溪").put("expiresAt", NOW).put("pageJson", savedPage.toString()).put("accepted", 0).put("holdingRef", "");
         var pending = CultivationJourneyService.invitationState("host", List.of(row));
         check(pending.getJSONObject("outgoing").getString("ticket").equals("trip-one")
                 && pending.get("outgoingResult") == JSONObject.NULL, "待答邀请保留原结构且没有结果");
         var other = new JSONObject(row.toString()).put("oId", "other").put("ticket", "incoming");
+        var invalid = new JSONObject(row.toString()).put("holdingRef", JSONObject.NULL);
+        for (var current : List.of(JSONObject.NULL, "new-hire")) {
+            invalid.put("holdingRef", current);
+            var host = CultivationJourneyService.invitationState("host", List.of(invalid));
+            check(host.isNull("outgoing") && host.isNull("outgoingResult"), "转手和重新受雇不占旧邀请位置，也不算婉拒");
+            check(CultivationJourneyService.invitationState("guest", List.of(invalid)).getJSONArray("incoming").isEmpty(),
+                    "已失效的邀请不再提供接受入口");
+        }
+        row.put("pageJson", new JSONObject(savedPage.toString()).put("holdingRef", "new-hire").toString()).put("holdingRef", "new-hire");
+        var live = CultivationJourneyService.invitationState("host", List.of(row)).getJSONObject("outgoing");
+        check(!live.has("holdingRef") && live.getString("ticket").equals("trip-one"), "有效邀请只公开原有字段");
+        row.put("holdingRef", JSONObject.NULL);
         for (int decision : List.of(1, 2)) {
             row.put("accepted", decision);
             var state = CultivationJourneyService.invitationState("host", List.of(row, other));
@@ -146,7 +158,7 @@ public final class CultivationJourneyTest {
 
     private static void serverOwnedFields() throws Exception {
         var journey = new CultivationJourneyService();
-        for (String field : new String[]{"completedAt", "travelers", "petName", "vehicle", "outgoingResult", "status"}) {
+        for (String field : new String[]{"completedAt", "travelers", "petName", "vehicle", "outgoingResult", "status", "holdingRef"}) {
             for (String op : new String[]{"trip-go", "trip-invite", "trip-accept", "trip-cancel"}) {
                 var body = op.equals("trip-accept") || op.equals("trip-cancel")
                         ? new JSONObject().put("ticket", "test") : new JSONObject().put("region", 0).put("route", "foot");

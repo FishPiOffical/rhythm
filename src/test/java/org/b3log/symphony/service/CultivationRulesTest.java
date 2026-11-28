@@ -368,6 +368,50 @@ public final class CultivationRulesTest {
         equal(projected,single.getLong("bonusUsed"));
     }
 
+    private static void entryPillChance() {
+        for (int grade = 0; grade < 4; grade++) {
+            JSONObject p = personal(0, 100_000);
+            give(p, "entry", grade, 2);
+            JSONObject before = preview(p, "entry", grade);
+            equal(before.getInt("actual"), 0);
+            check(before.getBoolean("usable") && before.getString("detail").contains("下品即可"), "any grade opens foundation");
+            JSONObject receipt = use(p, "entry", grade, T);
+            equal(receipt.getInt("actual"), 0);
+            check(receipt.getString("message").equals(before.getString("detail")), "actual effect matches preview");
+            equal(p.getJSONObject("stacks").getInt("0/entry/" + grade), 1);
+            equal(p.getInt("entryGrade"), grade);
+            JSONObject gate = CultivationRules.view(p, T).getJSONObject("trial");
+            check(gate.getBoolean("opened"), "foundation requires one entry pill");
+            equal(gate.getInt("entryBonus"), 0);
+            equal(gate.getInt("chance"), 100);
+            equal(trial(p, new JSONObject(), T, 99).getInt("entryBonus"), 0);
+            receipt.put("actual", grade * 2).put("message", "消耗筑基丹开启突破，本关 +" + grade * 2 + " 个百分点");
+            CultivationRules.presentReceipt(receipt);
+            equal(receipt.getInt("actual"), 0);
+            check(receipt.getString("message").equals(before.getString("detail")), "legacy foundation receipt");
+        }
+        // From 80%, a locked six-point medicine contributes six initially, five at the cap, and zero at guarantee.
+        JSONObject p = personal(2, 13_200_000);
+        give(p, "entry", 3, 1);
+        equal(preview(p, "entry", 3).getInt("actual"), 6);
+        equal(use(p, "entry", 3, T).getInt("actual"), 6);
+        long at = T;
+        int[] gains = {6, 5, 0, 0};
+        int[] chances = {86, 95, 95, 100};
+        for (int i = 0; i < chances.length; i++) {
+            JSONObject gate = CultivationRules.view(p, at).getJSONObject("trial");
+            equal(gate.getInt("entryBonus"), gains[i]);
+            equal(gate.getInt("chance"), chances[i]);
+            equal(p.getInt("entryGrade"), 3);
+            JSONObject attempt = trial(p, new JSONObject(), at, 99);
+            equal(attempt.getInt("chance"), chances[i]);
+            equal(attempt.getInt("entryBonus"), gains[i]);
+            attempt.put("entryBonus", 6);
+            equal(CultivationRules.presentReceipt(attempt).getInt("entryBonus"), gains[i]);
+            at = p.optLong("readyAt");
+        }
+    }
+
     private static void gates() {
         JSONObject first = personal(0,99_900).put("hunting",true);
         give(first,"treasure",1,1);
@@ -576,6 +620,7 @@ public final class CultivationRulesTest {
         xpAndStages();
         pillPercentages();
         hunt();
+        entryPillChance();
         gates();
         realmHistory();
         fight();
