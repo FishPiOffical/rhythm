@@ -616,9 +616,10 @@
         "readyAt": {"type": "integer", "format": "int64"},
         "spentGrade": {"type": "integer", "format": "int64"},
         "spentQuantity": {"type": "integer", "format": "int64"},
-        "percent": {"type": "integer", "format": "int64"},
+        "percent": {"type": "integer", "format": "int64", "description": "寻珍丹额外抽取率，或历史聚灵丹的修炼速度加成百分比。"},
+        "realmPercent": {"type": "number", "enum": [0.6, 1.2, 1.8, 2.4], "description": "新聚灵丹八个有效巡猎小时总药力占服用时本境门槛的百分数。"},
         "durationMs": {"type": "integer", "format": "int64"},
-        "projectedBonusXp": {"type": "integer", "format": "int64"},
+        "projectedBonusXp": {"type": "integer", "format": "int64", "description": "服药时预计可逐步获得的额外修为，已考虑本境与共享额度的剩余空间。"},
         "xpGranted": {"type": "integer", "format": "int64"},
         "bonusXpGranted": {"type": "integer", "format": "int64"},
         "threshold": {"type": "integer", "format": "int64"},
@@ -793,7 +794,8 @@
           "properties": {
             "spiritMs": {"type": "integer", "format": "int64"},
             "treasureMs": {"type": "integer", "format": "int64"},
-            "spiritPct": {"type": "integer", "minimum": 0, "maximum": 100},
+            "spiritPct": {"type": "integer", "minimum": 0, "maximum": 100, "description": "旧药效正在生效时的自然修炼速度加成百分比，其余为 0。"},
+            "spiritRealmPercent": {"type": "number", "enum": [0, 0.6, 1.2, 1.8, 2.4], "description": "当前新聚灵丹整颗名义药力占本境门槛的百分数。无新药生效时为 0。"},
             "treasurePct": {"type": "integer", "minimum": 0, "maximum": 100}
           }
         },

@@ -30,6 +30,7 @@ import org.json.JSONObject;
 public final class CultivationRules {
     static final long HOUR = 3_600_000L;
     static final long DAY = 24 * HOUR;
+    private static final long SPIRIT_DURATION = 8 * HOUR;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String[] REALMS = {"炼气", "筑基", "结丹", "元婴", "化神", "炼虚", "合体", "大乘", "渡劫"};
     private static final String[] MAPS = {"青竹谷", "云栖山", "赤霞岭", "碧落泽", "流光原", "太虚境", "星罗海", "九霄台", "天门墟"};
@@ -54,7 +55,7 @@ public final class CultivationRules {
     // Percentages with fractional values are stored as basis points for exact integer accounting.
     private enum Pill {
         qi("聚气丹", "本境门槛的百分比", 6, 2, 2, "立即增加修为，与聚灵丹和破障丹的额外修为共用本境 3% 额度。", 25,50,75,100),
-        spirit("聚灵丹", "修炼速度加成百分比", 12, 4, 5, "加速八个有效巡猎小时。暂停巡猎时保留剩余药效。", 10,20,30,40),
+        spirit("聚灵丹", "八个有效巡猎小时合计增加的本境修为百分比", 12, 4, 5, "随有效巡猎逐步增加修为，与聚气丹和破障丹的额外修为共用本境 3% 额度。暂停时保留剩余药效，突破本境时余效结束。", 60,120,180,240),
         barrier("破障丹", "升层后额外增加本境修为的百分比", 24, 12, 12, "直达下一小层起点，每境一次。额外修为受本境额度限制。", 0,10,25,50),
         entry("引境丹", "成功率加成（百分点）", 16, 8, 8, "大圆满后服用一枚开启突破，药力保留至本关通过。首次筑基固定成功，下品即可。", 0,2,4,6),
         guard("护劫丹", "成功率加成（百分点）", 8, 8, 5, "渡劫时选择，每次最多一枚。", 5,10,15,20),
@@ -105,7 +106,7 @@ public final class CultivationRules {
         for (Pill pill : Pill.values()) {
             final JSONArray effects = new JSONArray(), labels = new JSONArray();
             for (int grade = 0; grade < 4; grade++) labels.put(effectLabel(pill, grade));
-            for (int effect : pill.effects) effects.put(pill == Pill.qi || pill == Pill.barrier ? effect / 100.0 : effect);
+            for (int effect : pill.effects) effects.put(pill == Pill.qi || pill == Pill.spirit || pill == Pill.barrier ? effect / 100.0 : effect);
             pills.put(new JSONObject().put("id", pill.name()).put("name", pill.label).put("herb", pill.herb)
                     .put("beast", pill.beast).put("feeUnits", pill.feeUnits).put("unit", pill.unit).put("effects", effects).put("effectLabels", labels).put("description", pill.description));
         }
@@ -239,26 +240,43 @@ public final class CultivationRules {
 
     private record Gains(long natural, long bonus) { }
 
-    private static Gains gainsAt(JSONObject p, long time, int percent) {
+    /** 每个分母时段释放的修为及上一段保留的分子余数。旧药按自然速度计，新药按服用境界计。 */
+    private record SpiritRelease(long amount, long interval, long remainder) {
+        static SpiritRelease ofRealm(int realm, int basisPoints, long remainder) {
+            // 先折算整颗药的修为，再乘有效毫秒。渡劫阶极品的整颗修为已超过 int。
+            return new SpiritRelease(THRESHOLDS[realm] * basisPoints / 10_000, SPIRIT_DURATION, remainder);
+        }
+
+        static SpiritRelease active(JSONObject p) {
+            int realm = p.getInt("realm");
+            long remainder = p.optLong("bonusRemainder");
+            if (p.has("spiritRealmBps")) return ofRealm(realm, p.getInt("spiritRealmBps"), remainder);
+            return new SpiritRelease(DAILY[realm] * p.optInt("spiritPct"), 100 * DAY, remainder);
+        }
+
+        long numerator(long time) { return amount * time + remainder; }
+    }
+
+    private static Gains gainsAt(JSONObject p, long time, SpiritRelease release) {
         long yield = DAILY[p.getInt("realm")] * time;
         return new Gains((yield + p.optLong("naturalRemainder")) / DAY,
-                Math.min(bonusRoom(p), (yield * percent + p.optLong("bonusRemainder")) / (100 * DAY)));
+                Math.min(bonusRoom(p), release.numerator(time) / release.interval));
     }
 
     /** Stop accruing both sources at the first millisecond the realm fills. Poll frequency must not change allocation. */
-    private static Gains boostedGains(JSONObject p, long duration, int percent) {
+    private static Gains boostedGains(JSONObject p, long duration, SpiritRelease release) {
         final long room = THRESHOLDS[p.getInt("realm")] - p.getLong("xp");
-        Gains gains = gainsAt(p, duration, percent);
+        Gains gains = gainsAt(p, duration, release);
         if (gains.natural + gains.bonus <= room) return gains;
         long lo = 0, hi = duration;
         while (lo < hi) {
             long mid = lo + (hi - lo) / 2;
-            gains = gainsAt(p, mid, percent);
+            gains = gainsAt(p, mid, release);
             if (gains.natural + gains.bonus >= room) hi = mid;
             else lo = mid + 1;
         }
-        final Gains prior = gainsAt(p, Math.max(0, lo - 1), percent);
-        final Gains last = gainsAt(p, lo, percent);
+        final Gains prior = gainsAt(p, Math.max(0, lo - 1), release);
+        final Gains last = gainsAt(p, lo, release);
         // Within a single millisecond natural progress is applied before the new bonus.
         long natural = Math.min(room - prior.bonus, last.natural);
         return new Gains(natural, Math.min(last.bonus, room - natural));
@@ -278,12 +296,12 @@ public final class CultivationRules {
         final long before = p.getLong("xp");
         final long rate = DAILY[r];
         final long natural = rate * elapsed + p.optLong("naturalRemainder");
-        final int percent = p.optInt("spiritPct");
-        final Gains boost = boostedGains(p, activeSpirit, percent);
+        final SpiritRelease release = SpiritRelease.active(p);
+        final Gains boost = boostedGains(p, activeSpirit, release);
         final long extra = creditBonus(p, boost.bonus);
         final long earned = Math.min(THRESHOLDS[r] - before - extra, natural / DAY);
         p.put("xp", before + earned + extra).put("naturalRemainder", natural % DAY)
-                .put("bonusRemainder", (rate * activeSpirit * percent + p.optLong("bonusRemainder")) % (100 * DAY));
+                .put("bonusRemainder", release.numerator(activeSpirit) % release.interval);
         final long remainder = p.optLong("lootMs");
         final int drops = (int)((remainder + elapsed) / HOUR);
         int vein = 0, extraDraws = 0;
@@ -370,6 +388,7 @@ public final class CultivationRules {
                 .put("food", p.getLong("food")).put("rubbings", p.getJSONArray("rubbings"))
                 .put("trial", trial(p)).put("previews", previews)
                 .put("buffs", new JSONObject().put("spiritMs", p.optLong("spiritMs")).put("treasureMs", p.optLong("treasureMs"))
+                        .put("spiritRealmPercent", p.optLong("spiritMs") == 0 ? 0 : p.optInt("spiritRealmBps") / 100.0)
                         .put("spiritPct", p.optLong("spiritMs") == 0 ? 0 : p.optInt("spiritPct")).put("treasurePct", p.optLong("treasureMs") == 0 ? 0 : p.getInt("treasurePct")))
                 .put("autoheal", new JSONObject().put("grade", p.getInt("autoGrade")).put("threshold", p.getInt("autoThreshold")));
     }
@@ -414,8 +433,8 @@ public final class CultivationRules {
         return "立即增加修为（占本境门槛 " + shareOfRealm(realm, given) + "）";
     }
 
-    private static String spiritDetail(int realm, int speedPercent, long projected) {
-        return "修炼速度 +" + speedPercent + "%，八个有效巡猎小时预计额外修为占本境门槛 " + shareOfRealm(realm, projected);
+    private static String spiritDetail(int realm, long projected) {
+        return "随八个有效巡猎小时逐步增加修为，预计占本境门槛 " + shareOfRealm(realm, projected);
     }
 
     private static String barrierDetail(int realm, String target, long extra) {
@@ -441,7 +460,12 @@ public final class CultivationRules {
         final int realm = receipt.getInt("realm");
         switch (receipt.getString("pill")) {
             case "qi" -> receipt.put("message", qiDetail(realm, receipt.getLong("actual")));
-            case "spirit" -> receipt.put("message", spiritDetail(realm, receipt.getInt("percent"), receipt.getLong("projectedBonusXp")));
+            case "spirit" -> {
+                long projected = receipt.getLong("projectedBonusXp");
+                String message = receipt.has("realmPercent") ? spiritDetail(realm, projected)
+                        : "修炼速度 +" + receipt.getInt("percent") + "%，八个有效巡猎小时预计额外修为占本境门槛 " + shareOfRealm(realm, projected);
+                receipt.put("message", message);
+            }
             case "entry" -> {
                 if (realm == 0) receipt.put("actual", 0).put("message", entryDetail(realm, 0));
             }
@@ -477,10 +501,10 @@ public final class CultivationRules {
             }
             case spirit -> {
                 unit = "修为";
-                actual = boostedGains(p, 8 * HOUR, effect).bonus;
+                actual = boostedGains(p, SPIRIT_DURATION, SpiritRelease.ofRealm(r, effect, 0)).bonus;
                 if (p.optLong("spiritMs") > 0) reason = "已有聚灵丹生效";
                 else if (actual == 0) reason = "本境已无可获得的额外修为";
-                detail = spiritDetail(r, effect, actual);
+                detail = spiritDetail(r, actual);
             }
             case barrier -> {
                 unit = "修为";
@@ -540,7 +564,7 @@ public final class CultivationRules {
         final String percent = BigDecimal.valueOf(effect, 2).stripTrailingZeros().toPlainString() + "%";
         return switch (pill) {
             case qi -> "增加本境门槛的 " + percent + " 修为";
-            case spirit -> "修炼速度 +" + effect + "%，持续 8 个巡猎小时";
+            case spirit -> "八个有效巡猎小时合计增加本境门槛的 " + percent + " 修为";
             case barrier -> effect == 0 ? "直升一小层" : "直升一小层，额外修为占本境门槛 " + percent;
             case entry -> effect == 0 ? "开启大突破" : "开启大突破，成功率最多增加 " + effect + " 个百分点";
             case guard, violet -> "本次成功率 +" + effect + " 个百分点";
@@ -629,8 +653,9 @@ public final class CultivationRules {
         switch (pill) {
             case qi -> creditBonus(p, actual);
             case spirit -> {
-                p.put("spiritMs", 8 * HOUR).put("spiritPct", effect);
-                receipt.put("durationMs", 8 * HOUR).put("percent", effect).put("projectedBonusXp", actual);
+                p.put("spiritMs", SPIRIT_DURATION).put("spiritRealmBps", effect).put("bonusRemainder", 0);
+                p.remove("spiritPct");
+                receipt.put("durationMs", SPIRIT_DURATION).put("realmPercent", effect / 100.0).put("projectedBonusXp", actual);
             }
             case barrier -> {
                 p.put("xp", nextStage(r, p.getLong("xp"))).put("barrierUsed", true);
@@ -675,11 +700,15 @@ public final class CultivationRules {
         }
         p.put("failures", 0).put("entryGrade", -1).put("readyAt", 0).put("recoveryUsed", false);
         p.getJSONArray("realmReachedAt").put(r + 1, now);
+        // 按本境门槛折算的余效只归服用境界；旧加速丹和寻珍丹沿用原来的有效时间。
+        if (p.has("spiritRealmBps")) {
+            p.remove("spiritRealmBps");
+            p.put("spiritMs", 0).put("bonusRemainder", 0);
+        }
         if (r == REALMS.length - 1) {
             p.put("ascended", true);
             return receipt.put("message", "天门已开，飞升成功");
         }
-        // Ingestion is tier-bound. Already active timed medicines still own their remaining effective hours.
         p.put("realm", r + 1).put("xp", 0).put("bonusUsed", 0).put("naturalRemainder", 0).put("bonusRemainder", 0)
                 .put("barrierUsed", false);
         endBattle(p);

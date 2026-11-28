@@ -295,15 +295,10 @@ public final class CultivationRulesTest {
         check(drop.getString("message").contains("不足 0.01%"), "positive gain remains visible");
         equal(drop.getLong("actual"), 1);
 
-        final JSONObject gathering = personal(1, 0);
-        give(gathering, "spirit", 1, 1);
-        final JSONObject spirit = use(gathering, "spirit", 1, T);
-        final String projected = "修炼速度 +20%，八个有效巡猎小时预计额外修为占本境门槛 0.83%";
-        check(projected.equals(spirit.getString("message")), "speed and projected gain have separate denominators");
-        equal(spirit.getLong("xpGranted"), 0);
-        equal(spirit.getLong("projectedBonusXp"), 13_333);
-        spirit.put("message", "修炼速度 +20%，八个巡猎小时按当前状态可额外增加 13333 修为");
-        check(projected.equals(CultivationRules.presentReceipt(spirit).getString("message")), "old spirit receipt");
+        final JSONObject legacy = new JSONObject().put("action", "use").put("realm", 1).put("pill", "spirit")
+                .put("percent", 20).put("projectedBonusXp", 13_333).put("message", "旧聚灵回执");
+        String message = CultivationRules.presentReceipt(legacy).getString("message");
+        check(message.contains("+20%") && message.contains("0.83%"), "旧回执保留原速率与预计收益");
 
         final JSONObject crossing = personal(3, 16_000_000);
         give(crossing, "barrier", 2, 1);
@@ -318,11 +313,100 @@ public final class CultivationRulesTest {
         check("炼成元婴阶·上品破障丹".equals(CultivationRules.presentReceipt(result).getString("message")), "unrelated receipt");
     }
 
+    private static void spiritGrades() {
+        JSONArray realms = CultivationRules.catalog().getJSONArray("realms");
+        for (int realm = 2; realm < realms.length(); realm++) {
+            long threshold = realms.getJSONObject(realm).getLong("threshold");
+            for (int grade = 0; grade < 4; grade++) {
+                JSONObject player = personal(realm, 0).put("hunting", true);
+                give(player, "qi", grade, 1);
+                long instant = use(player, "qi", grade, T).getLong("actual");
+                equal(instant, threshold * (grade + 1) * 25 / 10_000);
+
+                player = personal(realm, 0).put("hunting", true);
+                give(player, "spirit", grade, 2);
+                long total = threshold * (grade + 1) * 60 / 10_000;
+                equal(preview(player, "spirit", grade).getLong("actual"), total);
+                JSONObject use = use(player, "spirit", grade, T);
+                check(Math.abs(use.getDouble("realmPercent") - 0.6 * (grade + 1)) < 1e-9, "新药按本境百分比");
+                equal(use.getLong("projectedBonusXp"), total);
+                equal(use.getLong("xpGranted"), 0);
+                check(!preview(player, "spirit", grade).getBoolean("usable"), "生效中的聚灵丹不能叠加");
+                JSONObject buffs = CultivationRules.view(player, T).getJSONObject("buffs");
+                check(buffs.getDouble("spiritRealmPercent") == use.getDouble("realmPercent"), "目录外的生效状态须匹配实际服药记录");
+                equal(buffs.getInt("spiritPct"), 0);
+                JSONObject offline = new JSONObject(player.toString());
+                equal(CultivationRules.settle(offline, T + 8 * HOUR).getLong("bonusXp"), total);
+                equal(total * 5, instant * 12);
+
+                long half = T + 4 * HOUR, resume = half + DAY;
+                CultivationRules.settle(player, T + 1);
+                CultivationRules.settle(player, half);
+                equal(player.getLong("bonusUsed"), total / 2);
+                CultivationRules.command(player, "hunt", new JSONObject().put("active", false), half);
+                CultivationRules.settle(player, resume);
+                equal(player.getLong("bonusUsed"), total / 2);
+                equal(player.getLong("spiritMs"), 4 * HOUR);
+                player = new JSONObject(player.toString());
+                CultivationRules.command(player, "hunt", new JSONObject().put("active", true), resume);
+                CultivationRules.settle(player, resume + 4 * HOUR - 1);
+                CultivationRules.settle(player, resume + 4 * HOUR);
+                equal(player.getLong("xp"), offline.getLong("xp"));
+                equal(player.getLong("bonusUsed"), total);
+                equal(player.getLong("spiritMs"), 0);
+                equal(CultivationRules.settle(player, resume + 4 * HOUR).getLong("bonusXp"), 0);
+            }
+        }
+    }
+
+    private static void sharedSpiritAllowance() {
+        JSONObject p = personal(3, 0).put("hunting", true);
+        for (String id : new String[]{"qi", "barrier", "spirit"}) give(p, id, 3, 2);
+        use(p, "spirit", 3, T);
+        CultivationRules.settle(p, T + 2 * HOUR);
+        equal(p.getLong("bonusUsed"), 576_000);
+        use(p, "qi", 3, T + 2 * HOUR);
+        equal(use(p, "barrier", 3, T + 2 * HOUR).getLong("bonusXpGranted"), 480_000);
+        equal(CultivationRules.settle(p, T + DAY).getLong("bonusXp"), 864_000);
+        equal(p.getLong("bonusUsed"), 2_880_000);
+        rejected(() -> use(p, "spirit", 3, T + DAY));
+        rejected(() -> use(p, "qi", 3, T + DAY));
+        equal(p.getJSONObject("stacks").getInt("3/spirit/3"), 1);
+        equal(p.getJSONObject("stacks").getInt("3/qi/3"), 1);
+
+        JSONObject limited = personal(8, 0).put("hunting", true).put("bonusUsed", 3_375_000_000L - 120);
+        give(limited, "spirit", 3, 1);
+        JSONObject offer = preview(limited, "spirit", 3);
+        check(offer.getBoolean("usable") && offer.getString("detail").contains("不足 0.01%"), "剩余额度不足时展示真实收益");
+        equal(offer.getLong("actual"), 120);
+        equal(use(limited, "spirit", 3, T).getLong("projectedBonusXp"), 120);
+        equal(CultivationRules.settle(limited, T + 8 * HOUR).getLong("bonusXp"), 120);
+    }
+
+    private static void legacySpiritDose() {
+        JSONObject old = personal(1, 0).put("hunting", true).put("spiritPct", 20).put("spiritMs", 4 * HOUR)
+                .put("bonusRemainder", 80 * DAY);
+        JSONObject buffs = CultivationRules.view(old, T).getJSONObject("buffs");
+        equal(buffs.getInt("spiritPct"), 20);
+        equal(buffs.getInt("spiritRealmPercent"), 0);
+        equal(CultivationRules.settle(old, T + 4 * HOUR).getLong("bonusXp"), 6_667);
+        give(old, "spirit", 0, 1);
+        use(old, "spirit", 0, T + 4 * HOUR);
+        CultivationRules.settle(old, T + 4 * HOUR + 1);
+        equal(old.getLong("bonusUsed"), 6_667);
+        equal(CultivationRules.settle(old, T + 12 * HOUR).getLong("bonusXp"), 9_600);
+
+        old = personal(0, 100_000).put("hunting", true).put("entryGrade", 0).put("spiritPct", 20).put("spiritMs", 2 * HOUR);
+        trial(old, new JSONObject(), T, 0);
+        equal(old.getLong("spiritMs"), 2 * HOUR);
+        equal(CultivationRules.settle(old, T + 2 * HOUR).getLong("bonusXp"), 3_333);
+    }
+
     private static void hunt() {
         JSONObject p = personal(1, 0);
         give(p,"spirit",3,1);
         give(p,"treasure",3,1);
-        equal(use(p,"spirit",3,T).getLong("actual"),26_666);
+        equal(use(p,"spirit",3,T).getLong("actual"),38_400);
         use(p,"treasure",3,T);
         equal(CultivationRules.treasureChance(p),0);
         CultivationRules.settle(p,T + DAY);
@@ -336,7 +420,7 @@ public final class CultivationRulesTest {
         JSONObject receipt = CultivationRules.settle(p,T+3*DAY);
         equal(receipt.getLong("elapsedMs"), DAY);
         equal(receipt.getLong("naturalXp"),200_000);
-        equal(receipt.getLong("bonusXp"),26_666);
+        equal(receipt.getLong("bonusXp"),38_400);
         equal(receipt.getLong("encounters"),24);
         equal(receipt.getInt("herbVeins"),3);
         equal(receipt.getInt("extraDraws"),1);
@@ -428,7 +512,8 @@ public final class CultivationRulesTest {
         equal(first.getLong("xp"),0);
         equal(first.getLong("bonusUsed"),0);
         equal(first.getLong("treasureMs"),3*HOUR);
-        equal(first.getLong("spiritMs"),7*HOUR);
+        equal(first.optLong("spiritMs"),0);
+        equal(CultivationRules.settle(first,T+HOUR+1).getLong("bonusXp"),0);
         check(!first.has("battleId") && !first.has("worldFight"),"promotion leaves battle");
         give(first,"qi",1,1);
         rejected(() -> CultivationRules.command(first,"use",pill("qi",1).put("realm",0),T+HOUR));
@@ -569,7 +654,7 @@ public final class CultivationRulesTest {
         return now;
     }
 
-    private static long perfectAscension() {
+    private static long perfectAscension(boolean useSpirit) {
         final JSONObject p = CultivationRules.initial(T).put("lootSeed",17);
         final JSONArray realms = CultivationRules.catalog().getJSONArray("realms");
         CultivationRules.command(p, "hunt", new JSONObject().put("active", true), T);
@@ -579,19 +664,33 @@ public final class CultivationRulesTest {
             final long threshold = config.getLong("threshold"), daily = config.getLong("daily");
             final int stages = config.getInt("stages");
             final long entered = now;
-            final long fee = 44L * CultivationRules.stoneRate(r);
+            // 炼气仅约 41 小时，先服一枚聚灵，余下用聚气补足；后八境有充分的巡猎时间服五枚聚灵。
+            int spirits = useSpirit ? (r == 0 ? 1 : 5) : 0;
+            int instant = useSpirit ? (r == 0 ? 10 : 0) : 12;
+            long fee = (20L + 5L * spirits + 2L * instant) * CultivationRules.stoneRate(r);
+            long herb = 40L + 12L * spirits + 6L * instant;
+            long beast = 20L + 4L * spirits + 2L * instant;
             final long hours = Math.max(Math.ceilDiv(fee - p.getLong("stones"), CultivationRules.stoneRate(r)),
-                    Math.max(Math.ceilDiv(112 - mat(p,r).getLong("herb"), 4), Math.ceilDiv(44 - mat(p,r).getLong("beast"), 2)));
+                    Math.max(Math.ceilDiv(herb - mat(p,r).getLong("herb"), 4), Math.ceilDiv(beast - mat(p,r).getLong("beast"), 2)));
             now = settleTo(p,now,now + 12 * HOUR);
             CultivationRules.command(p,"refine",pill("barrier",0),now,roll(0));
             final long nextLayer = Math.ceilDiv((p.getLong("xp") * stages / threshold + 1) * threshold, stages);
             now = reachXp(p,now,nextLayer,daily);
             use(p,"barrier",0,now);
+            if (spirits > 0) {
+                now = settleTo(p, now, entered + (r == 0 ? 24 : hours) * HOUR);
+                for (int i = 0; i < spirits; i++) {
+                    CultivationRules.command(p, "refine", pill("spirit", 0), now, roll(0));
+                    use(p, "spirit", 0, now);
+                    now = settleTo(p, now, now + 8 * HOUR);
+                }
+            }
             now = settleTo(p,now,entered + hours * HOUR);
-            for (int i = 0; i < 12; i++) {
+            for (int i = 0; i < instant; i++) {
                 CultivationRules.command(p,"refine",pill("qi",0),now,roll(0));
                 use(p,"qi",0,now);
             }
+            equal(p.getLong("bonusUsed"), threshold * 3 / 100);
             CultivationRules.command(p,"refine",pill("entry",0),now,roll(0));
             now = reachXp(p,now,threshold,daily);
             use(p,"entry",0,now);
@@ -606,9 +705,10 @@ public final class CultivationRulesTest {
         equal(dailyAscension(80,0),1053);
         equal(dailyAscension(100,99),864);
         equal(dailyAscension(100,0),840);
-        long perfect = perfectAscension();
-        equal(Math.ceilDiv(perfect, DAY),745);
-        System.out.println("Nine gates, production rules: perfect " + ((double)perfect / DAY)
+        long instant = perfectAscension(false), spirit = perfectAscension(true);
+        equal(Math.ceilDiv(instant, DAY), 745);
+        equal(Math.ceilDiv(spirit, DAY), 745);
+        System.out.println("Nine gates, production rules: qi " + (double)instant / DAY + ", spirit " + (double)spirit / DAY
                 + " days; 80% active/daily gate check 1053..1077; 100% active/daily gate check 840..864.");
     }
 
@@ -619,6 +719,9 @@ public final class CultivationRulesTest {
         guaranteedBudgets();
         xpAndStages();
         pillPercentages();
+        spiritGrades();
+        sharedSpiritAllowance();
+        legacySpiritDose();
         hunt();
         entryPillChance();
         gates();
