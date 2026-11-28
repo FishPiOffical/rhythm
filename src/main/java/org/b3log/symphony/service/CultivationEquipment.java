@@ -23,6 +23,7 @@ import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.security.SecureRandom;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -35,6 +36,7 @@ final class CultivationEquipment {
     private static final List<String> COMBAT_SLOTS = List.of("weapon", "robe", "relic", "crown", "bracer", "boots");
     private static final List<String> SLOTS = List.of("weapon", "robe", "relic", "crown", "bracer", "boots", "outfit", "dye");
 
+    private static final SecureRandom FORGE_RANDOM = new SecureRandom();
     private static final Set<String> LOOK_LAYERS = Set.of("robe", "hat", "basket", "sword");
 
     private static final Map<String, List<String>> FACE_CHOICES = Map.of(
@@ -78,6 +80,14 @@ final class CultivationEquipment {
         SWORD("bamboo-sword", "青竹飞剑", "weapon", "craft", 0, "", "同阶手动出招增伤 10%，每低一阶减少 2 个百分点，最低 2%。"),
         ROBE("linen-robe", "素纹法衣", "robe", "craft", 0, "", "同阶减少 6% 反击伤害，每低一阶减少 1 个百分点，最低 1%。"),
         SEAL("wood-seal", "青木印", "relic", "craft", 2, "", "同阶减少 2% 反击伤害，低阶减免 1%。"),
+        GAUNTLET("bamboo-gauntlet", "竹牙拳套", "weapon", "body", "", "拳劲增强普通出拳；上品和极品可炼出借力或护主词缀。"),
+        ARMOR("bamboo-armor", "叠竹战甲", "robe", "body", "", "以层叠竹甲抵御反击；上品和极品可炼出借力或叠甲词缀。"),
+        BLADE("verdant-blade", "青篁法剑", "weapon", "qi", "", "剑气增强普通出招；上品和极品可炼出催印或连击词缀。"),
+        SPRING("spring-robe", "引泉法衣", "robe", "qi", "", "引泉护体，减免反击；上品和极品可炼出催印或回澜词缀。"),
+        MOUNTAIN("mountain-bell", "镇岳钟", "relic", "body", "immortal", "金身首挡：激活后，第一次遭遇反击也可触发一次金身。"),
+        SCARLET("scarlet-fist", "赤煞拳印", "relic", "body", "demon", "赤煞蓄势：激活后，本场第一次实际受击多蓄一层劲。"),
+        MIRROR("water-mirror", "照水灵镜", "relic", "qi", "immortal", "照水凝盾：激活后，第一面灵盾额外抵挡原始反击的 5%。"),
+        BANNER("ember-banner", "烬魂幡", "relic", "qi", "demon", "余烬入印：激活后，挑战半血及以下魔兽时入场自带一枚咒印。"),
         BAMBOO_CROWN("青竹冠", Accessory.CROWN, true),
         STONE_CROWN("凝岩冠", Accessory.CROWN, false),
         VINE_BRACER("青藤护腕", Accessory.BRACER, true),
@@ -102,7 +112,7 @@ final class CultivationEquipment {
         STORM("storm-dye", "霄雷靛", 7),
         GATE("gate-dye", "天门朱", 8);
 
-        final String id, name, slot, source, requires, description;
+        final String id, name, slot, source, requires, description, discipline, oath;
         final int minRealm;
         Item(String name, Accessory accessory, boolean attack) {
             this(attack ? accessory.attackId : accessory.guardId, name, accessory.slot, "craft", 0, "", accessory.description(attack));
@@ -112,16 +122,25 @@ final class CultivationEquipment {
                     "在" + CultivationRules.mapName(gardenRegion) + "采种后回洞府培育，可染基础道袍和钓客服。");
         }
         Item(String id, String name, String slot, String source, int minRealm, String requires, String description) {
+            this(id, name, slot, source, minRealm, requires, description, "", "");
+        }
+        Item(String id, String name, String slot, String discipline, String oath, String description) {
+            this(id, name, slot, "craft", oath.isEmpty() ? 1 : 4, "", description, discipline, oath);
+        }
+        Item(String id, String name, String slot, String source, int minRealm, String requires, String description,
+             String discipline, String oath) {
             this.id = id;
             this.name = name;
             this.slot = slot;
+            this.discipline = discipline;
+            this.oath = oath;
             this.source = source;
             this.minRealm = minRealm;
             this.requires = requires;
             this.description = description;
         }
         boolean combat() { return COMBAT_SLOTS.contains(slot); }
-        boolean exclusive() { return combat() && (source.equals("points") || source.equals("draw")); }
+        boolean exclusive() { return combat() && (source.equals("points") || source.equals("draw") || !oath.isEmpty()); }
     }
 
     enum Mark {
@@ -159,6 +178,7 @@ final class CultivationEquipment {
         var list = new JSONArray();
         var drawItems = new JSONArray();
         var accessoryItems = new JSONArray();
+        var pathItems = new JSONArray();
         for (Item item : Item.values()) {
             boolean paid = item.source.equals("points");
             JSONObject quote = prices.get(item.id);
@@ -167,15 +187,20 @@ final class CultivationEquipment {
             // 旧版客户端只认识三种来源；抽取装备使用独立目录，字段结构与原装备一致。
             var items = item.source.equals("draw") ? drawItems : list;
             if (item.slot.equals("crown") || item.slot.equals("bracer") || item.slot.equals("boots")) items = accessoryItems;
-            items.put(new JSONObject().put("id", item.id).put("name", item.name).put("slot", item.slot)
+            if (!item.discipline.isEmpty()) items = pathItems;
+            var row = new JSONObject().put("id", item.id).put("name", item.name).put("slot", item.slot)
                     .put("source", item.source).put("minRealm", item.minRealm).put("requires", item.requires)
                     .put("description", item.description).put("technique", item.exclusive() ? item.id : "")
-                    .put("price", paid ? quote.getInt("price") : 0).put("revision", paid ? quote.getInt("revision") : 0));
+                    .put("price", paid ? quote.getInt("price") : 0).put("revision", paid ? quote.getInt("revision") : 0);
+            if (item.source.equals("craft")) CultivationForge.describe(row, item);
+            if (!item.oath.isEmpty()) row.put("forgeRealm", item.minRealm);
+            if (!item.discipline.isEmpty()) row.put("discipline", item.discipline).put("oath", item.oath);
+            items.put(row);
         }
         var marks = new JSONArray();
         for (Mark mark : Mark.values()) marks.put(new JSONObject().put("id", mark.id).put("name", mark.name)
                 .put("slot", mark.slot).put("description", mark.description).put("realm", 0).put("cost", Mark.cost()));
-        return new JSONObject().put("items", list).put("drawItems", drawItems).put("accessoryItems", accessoryItems).put("marks", marks).put("herb", HERB).put("beast", BEAST).put("feeUnits", FEE_UNITS)
+        return new JSONObject().put("items", list).put("drawItems", drawItems).put("accessoryItems", accessoryItems).put("pathItems", pathItems).put("marks", marks).put("herb", HERB).put("beast", BEAST).put("feeUnits", FEE_UNITS)
                 .put("faceOptions", new JSONObject(FACE_CHOICES)).put("customFaceColors", true);
     }
 
@@ -200,15 +225,24 @@ final class CultivationEquipment {
     static JSONObject view(JSONObject player, long points) {
         JSONObject gear = gear(player), owned = gear.getJSONObject("owned"), equipped = gear.getJSONObject("equipped");
         var inventory = new JSONArray();
-        for (var item : Item.values()) if (owned.has(item.id))
-            inventory.put(new JSONObject().put("id", item.id).put("realm", owned.getInt(item.id)).put("mark", itemMark(gear, item.id)));
+        for (String id : owned.keySet().stream().sorted().toList()) {
+            JSONObject roll = rolled(gear, id);
+            String blueprint = roll == null ? id : roll.getString("id");
+            var row = new JSONObject().put("id", blueprint).put("instanceId", id).put("realm", owned.getInt(id)).put("mark", itemMark(gear, id));
+            if (roll != null) row.put("grade", roll.getInt("grade")).put("power", roll.getInt("power")).put("affix", roll.getString("affix"));
+            inventory.put(row);
+        }
         var savedLook = gear.optJSONObject("paperDoll");
         var wearing = publicAppearance(outfitForLook(savedLook, equipped.getString("outfit")), equipped.getString("dye"));
         for (var slot : COMBAT_SLOTS) {
             String id = equipped.optString(slot);
             wearing.put(slot, slot.equals("relic") ? publicRelic(id) : id);
         }
-        return new JSONObject().put("owned", inventory).put("equipped", wearing)
+        var instances = new JSONObject();
+        for (String slot : SLOTS) instances.put(slot, wornInstance(gear, slot));
+        String active = gear.getString("active");
+        return new JSONObject().put("owned", inventory).put("equipped", wearing).put("equippedInstances", instances)
+                .put("activeInstance", active.isEmpty() ? "" : wornInstance(gear, item(active).slot))
                 .put("active", gear.getString("active")).put("points", points)
                 .put("paperDoll", publicPaperDoll(savedLook))
                 .put("face", wardrobeFace(gear));
@@ -347,30 +381,80 @@ final class CultivationEquipment {
         return new JSONObject().put("outfit", dress).put("dye", "");
     }
 
+    private static JSONObject rolled(JSONObject gear, String id) {
+        var rolls = gear.optJSONObject("rolls");
+        return rolls == null ? null : rolls.optJSONObject(id);
+    }
+
+    static Item resolveItem(JSONObject player, String instance) {
+        var roll = rolled(gear(player), instance);
+        return item(roll == null ? instance : roll.getString("id"));
+    }
+
+    private static String wornInstance(JSONObject gear, String slot) {
+        var instances = gear.optJSONObject("equippedInstances");
+        return instances != null && instances.has(slot) ? instances.getString(slot) : gear.getJSONObject("equipped").optString(slot);
+    }
+
+    private static JSONObject map(JSONObject gear, String key) {
+        if (!gear.has(key)) gear.put(key, new JSONObject());
+        return gear.getJSONObject(key);
+    }
+
+    private static void checkRoute(JSONObject player, Item item) {
+        if (item.discipline.isEmpty()) return;
+        JSONObject path = CultivationPath.view(player);
+        check(item.discipline.equals(path.optString("discipline")), "主修方向不符");
+        check(item.oath.isEmpty() || item.oath.equals(path.optString("oath")), "仙魔道途不符");
+    }
+
+    private static void fillSlot(JSONObject loadout, JSONObject gear, String slot, String blueprint, String instance, int realm) {
+        loadout.put(slot, blueprint).put(slot + "Realm", realm);
+        if (slot.equals("weapon") || slot.equals("robe")) loadout.put(slot + "Mark", itemMark(gear, instance));
+        var roll = rolled(gear, instance);
+        if (roll == null) {
+            loadout.remove(slot + "Power");
+            loadout.remove(slot + "Affix");
+        } else {
+            loadout.put(slot + "Power", roll.getInt("power")).put(slot + "Affix", roll.getString("affix"));
+        }
+    }
+
     static JSONObject loadout(JSONObject player) {
         JSONObject gear = gear(player), equipped = gear.getJSONObject("equipped"), owned = gear.getJSONObject("owned");
-        var loadout = new JSONObject().put("active", gear.getString("active"));
+        var loadout = new JSONObject().put("active", gear.getString("active")).put("path", CultivationPath.view(player));
         for (String slot : COMBAT_SLOTS) {
-            String id = equipped.optString(slot);
-            loadout.put(slot, id).put(slot + "Realm", id.isEmpty() ? -1 : owned.getInt(id));
-            if (slot.equals("weapon") || slot.equals("robe")) loadout.put(slot + "Mark", itemMark(gear, id));
+            String instance = wornInstance(gear, slot);
+            fillSlot(loadout, gear, slot, equipped.optString(slot), instance, instance.isEmpty() ? -1 : owned.getInt(instance));
         }
         return loadout;
     }
 
     static JSONObject trialLoadout(JSONObject player, String id, int realm) {
-        Item item = item(id);
+        Item item = resolveItem(player, id);
         if (!item.combat()) throw ApiV3WriteInputs.invalid();
         int unlocked = player.getInt("realm");
         check(unlocked >= item.minRealm, "境界尚未解锁");
+        checkRoute(player, item);
         if (realm == -1) realm = gear(player).getJSONObject("owned").optInt(id, item.source.equals("craft") ? unlocked : item.minRealm);
         check(realm >= item.minRealm && realm <= unlocked, "试用境阶尚未解锁");
         JSONObject loadout = loadout(player);
         String active = loadout.getString("active");
-        if (item.exclusive()) loadout.put("active", id);
+        if (item.exclusive()) loadout.put("active", item.id);
         else if (!active.isEmpty() && item(active).slot.equals(item.slot)) loadout.put("active", "");
-        if (item.slot.equals("weapon") || item.slot.equals("robe")) loadout.put(item.slot + "Mark", itemMark(gear(player), id));
-        return loadout.put(item.slot, id).put(item.slot + "Realm", realm);
+        fillSlot(loadout, gear(player), item.slot, item.id, id, realm);
+        return loadout;
+    }
+
+    // 路线试修统一借用未刻纹、未随机打造的基准武器，背包与永久选择均不受影响。
+    static JSONObject loanWeapon(JSONObject player, String id) {
+        Item item = item(id);
+        if (item != Item.GAUNTLET && item != Item.BLADE) throw ApiV3WriteInputs.invalid();
+        JSONObject loadout = loadout(player);
+        String active = loadout.getString("active");
+        if (!active.isEmpty() && item(active).slot.equals("weapon")) loadout.put("active", "");
+        fillSlot(loadout, gear(player), "weapon", item.id, "", player.getInt("realm"));
+        return loadout;
     }
 
     static void requirePurchasable(JSONObject player, Item item) {
@@ -413,15 +497,17 @@ final class CultivationEquipment {
                 String slot = ApiV3WriteInputs.string(input, "slot", 16, false);
                 if (!SLOTS.contains(slot)) throw ApiV3WriteInputs.invalid();
                 if (!id.isEmpty()) {
-                    Item item = item(id);
+                    Item item = resolveItem(player, id);
+                    checkRoute(player, item);
                     if (!slot.equals(item.slot)) throw ApiV3WriteInputs.invalid();
                     check(owned.has(id), "尚未持有此物品");
+                    if (item.combat()) check(owned.getInt(id) <= player.getInt("realm"), "这件装备的境阶尚未解锁");
                     if (slot.equals("dye")) check(item.requires.isEmpty()
                             || item.requires.equals(outfitForLook(gear.optJSONObject("paperDoll"), equipped.getString("outfit"))),
                             "请先穿上对应时装");
                 }
                 String old = equipped.optString(slot);
-                if (!old.equals(id) && old.equals(gear.getString("active"))) gear.put("active", "");
+                if (!wornInstance(gear, slot).equals(id) && old.equals(gear.getString("active"))) gear.put("active", "");
                 if (slot.equals("outfit")) {
                     wearOutfit(equipped, id);
                     JSONObject look = gear.optJSONObject("paperDoll");
@@ -431,22 +517,25 @@ final class CultivationEquipment {
                         if (Item.TRAVELER.id.equals(id)) look.put("outfit", id);
                         else look.remove("outfit");
                     }
+                } else if (COMBAT_SLOTS.contains(slot)) {
+                    equipped.put(slot, id.isEmpty() ? "" : resolveItem(player, id).id);
+                    map(gear, "equippedInstances").put(slot, id);
                 } else equipped.put(slot, id);
-                return new JSONObject().put("message", id.isEmpty() ? "已卸下" : "已穿戴" + item(id).name);
+                return new JSONObject().put("message", id.isEmpty() ? "已卸下" : "已穿戴" + resolveItem(player, id).name);
             }
             case "gear-attune" -> {
                 inputs(input, "item");
                 if (!id.isEmpty()) {
-                    Item item = item(id);
+                    Item item = resolveItem(player, id);
                     if (!item.exclusive()) throw ApiV3WriteInputs.invalid();
-                    check(owned.has(id) && equipped.getString(item.slot).equals(id), "请先穿戴对应装备");
+                    check(owned.has(id) && wornInstance(gear, item.slot).equals(id), "请先穿戴对应装备");
                 }
-                gear.put("active", id);
-                return new JSONObject().put("message", id.isEmpty() ? "已关闭专属战技" : "已激活" + item(id).name + "战技");
+                gear.put("active", id.isEmpty() ? "" : resolveItem(player, id).id);
+                return new JSONObject().put("message", id.isEmpty() ? "已关闭专属战技" : "已激活" + resolveItem(player, id).name + "战技");
             }
             case "gear-engrave" -> {
                 inputs(input, "item", "mark");
-                Item item = item(id);
+                Item item = resolveItem(player, id);
                 Mark mark = Mark.forItem(ApiV3WriteInputs.string(input, "mark", 16, false), item);
                 check(owned.has(id), "请先取得要刻纹的装备");
                 check(itemMark(gear, id).isEmpty(), "这件装备已刻过器纹");
@@ -463,19 +552,35 @@ final class CultivationEquipment {
             }
             case "gear-forge", "gear-reforge" -> {
                 inputs(input, "item", "realm");
-                Item item = item(id);
+                boolean forge = action.equals("gear-forge");
+                Item item = forge ? item(id) : resolveItem(player, id);
                 if (!item.combat()) throw ApiV3WriteInputs.invalid();
                 int realm = ApiV3WriteInputs.integer(input, "realm", -1, 0, 8);
                 check(realm >= item.minRealm && realm <= player.getInt("realm"), "尚未解锁该境阶");
-                if (action.equals("gear-forge")) {
-                    check(item.source.equals("craft") && !owned.has(id), "此物品不可首次打造");
-                } else {
-                    check(owned.has(id) && realm == owned.getInt(id) + 1, "重铸须选择持有装备的下一境阶");
-                }
+                checkRoute(player, item);
+                if (forge) {
+                    check(item.source.equals("craft"), "该物品不可打造");
+                    check(item.oath.isEmpty() || realm == item.minRealm, "仙魔本命首铸须用化神图纸及材料");
+                } else check(owned.has(id) && realm == owned.getInt(id) + 1, "重铸须选择持有装备的下一境阶");
                 JSONObject cost = CultivationRules.spend(player, realm, HERB, BEAST, (long) FEE_UNITS * CultivationRules.stoneRate(realm));
-                owned.put(id, realm);
-                return new JSONObject().put("item", id).put("realm", realm).put("cost", cost)
-                        .put("message", (action.equals("gear-forge") ? "已打造" : "已重铸") + item.name);
+                String instance = id;
+                if (forge) {
+                    if (owned.has(id)) {
+                        int serial = gear.optInt("forgeSerial") + 1;
+                        instance = "f-" + serial;
+                        gear.put("forgeSerial", serial);
+                    }
+                    map(gear, "rolls").put(instance, CultivationForge.roll(item, FORGE_RANDOM));
+                }
+                owned.put(instance, realm);
+                JSONObject result = new JSONObject().put("item", item.id).put("instanceId", instance).put("realm", realm).put("cost", cost)
+                        .put("message", (forge ? "已打造" : "已重铸") + item.name);
+                JSONObject roll = rolled(gear, instance);
+                if (roll != null) {
+                    result.put("grade", roll.getInt("grade")).put("power", roll.getInt("power")).put("affix", roll.getString("affix"));
+                    result.put("message", (forge ? "已打造" : "已重铸") + CultivationForge.gradeName(roll.getInt("grade")) + item.name);
+                }
+                return result;
             }
             default -> throw ApiV3WriteInputs.invalid();
         }

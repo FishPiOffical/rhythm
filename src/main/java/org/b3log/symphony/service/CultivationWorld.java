@@ -215,7 +215,12 @@ final class CultivationWorld {
         int reduced = Math.max(0, damage - CultivationCombat.accessoryBonus(loadout, map, hit.optInt("counters"), damage, false));
         int hp = player.getInt("hp");
         int accessoryBlocked = Math.min(hp, damage) - Math.min(hp, reduced);
-        return CultivationRules.takeDamage(player, reduced, useSupplies).put("markBlocked", markBlocked).put("accessoryBlocked", accessoryBlocked)
+        int raw = Math.max(1, player.getInt("maxHp") * (elite ? 9 : 4) / 100);
+        int roll = CultivationCombat.guardRoll(hit, map, hit.optInt("counters"), raw);
+        int afterRoll = Math.max(0, reduced - roll);
+        int rollBlocked = Math.max(0, Math.min(hp, reduced) - Math.min(hp, afterRoll));
+        int afterPath = CultivationPathCombat.protect(hit, raw, afterRoll, hp);
+        return CultivationRules.takeDamage(player, afterPath, useSupplies).put("affixBlocked", rollBlocked).put("markBlocked", markBlocked).put("accessoryBlocked", accessoryBlocked)
                 .put("foodUsed", usedFood).put("blocked", blocked).put("wardBlocked", wardBlocked);
     }
 

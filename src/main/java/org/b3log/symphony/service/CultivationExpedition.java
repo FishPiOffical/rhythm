@@ -225,7 +225,7 @@ final class CultivationExpedition {
         if (hit.optBoolean("fed")) message += " 首次反击时消耗了一份兽粮。";
         if (healed) message += " 按设置服用了一枚回春丹。";
         trip.put("battles", trip.getLong("battles") + 1);
-        log(trip, "battle", message, loot, CultivationPetTalent.report(hit), growth, at);
+        log(trip, "battle", message, loot, hit, growth, at);
     }
 
     static void award(JSONObject p, int region, Loot loot) {
@@ -233,13 +233,13 @@ final class CultivationExpedition {
         if (loot.marrow() > 0) CultivationRules.awardReagents(p, region, new JSONObject().put("marrow", loot.marrow()));
     }
 
-    private static void log(JSONObject trip, String kind, String message, Loot loot, JSONObject petReport, JSONObject growth, long at) {
+    private static void log(JSONObject trip, String kind, String message, Loot loot, JSONObject hit, JSONObject growth, long at) {
         var log = trip.getJSONArray("recent");
         if (log.length() >= 16) log.remove(0);
         var entry = new JSONObject().put("region", trip.getInt("region")).put("kind", kind)
                 .put("message", message).put("rewarded", loot != null).put("at", at);
         if (loot != null) entry.put("reward", loot.json());
-        if (petReport != null) entry.put("petReport", petReport);
+        if (hit != null) CultivationCombat.attachReport(entry, CultivationCombat.battleReport(hit)).put("petReport", CultivationPetTalent.report(hit));
         log.put(entry.put("homeGrowth", growth));
     }
 }

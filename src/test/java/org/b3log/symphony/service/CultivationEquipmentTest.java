@@ -285,6 +285,8 @@ public final class CultivationEquipmentTest {
                 var trial = CultivationEquipment.trialLoadout(player, id, 0);
                 check(trial.getString("active").equals("tide-seal") && trial.getString("relic").equals("tide-seal"));
                 var compare = new JSONObject(old.toString()).put(accessory.slot, id).put(accessory.slot + "Realm", 0);
+                compare.remove(accessory.slot + "Power");
+                compare.remove(accessory.slot + "Affix");
                 check(trial.similar(compare) && CultivationEquipment.loadout(player).similar(old));
                 CultivationEquipment.command(player, "gear-forge", item(id).put("realm", 0));
                 equip(player, accessory.slot, id);
@@ -304,7 +306,99 @@ public final class CultivationEquipmentTest {
         check(CultivationEquipment.loadout(player).getInt("bracerRealm") == -1 && upgraded.getString("bracer").equals("scale-bracer"));
     }
 
+    private static void forgedInstances() {
+        var p = CultivationRules.initial(1).put("realm", 4).put("stones", 100000);
+        for (Object cell : p.getJSONArray("materials")) ((JSONObject) cell).put("herb", 240).put("beast", 160);
+        var grit = p.getJSONArray("materials").getJSONObject(0).getJSONObject("reagents");
+        grit.put("grit", 2).put("marrow", 1);
+        // 模拟更新前同名旧剑，原穿戴及刻纹不得因造出新剑而换件或重抽。
+        var gear = p.put("gear", new JSONObject().put("owned", new JSONObject().put("bamboo-sword", 0))
+                .put("equipped", new JSONObject().put("weapon", "bamboo-sword").put("outfit", "").put("dye", ""))
+                .put("active", "").put("marks", new JSONObject().put("bamboo-sword", "edge"))).getJSONObject("gear");
+        var old = CultivationEquipment.loadout(p);
+        check(!old.has("weaponPower") && old.getString("weaponMark").equals("edge"));
+        var forge = item("bamboo-sword").put("realm", 0);
+        var r1 = CultivationEquipment.command(p, "gear-forge", forge);
+        var r2 = CultivationEquipment.command(p, "gear-forge", forge);
+        String first = r1.getString("instanceId"), second = r2.getString("instanceId");
+        check(!first.equals(second) && !first.equals("bamboo-sword") && CultivationEquipment.loadout(p).similar(old));
+        check(gear.getJSONObject("owned").length() == 3);
+        check(CultivationEquipment.view(p, 0).getJSONArray("owned").length() == 3);
+        equip(p, "weapon", second);
+        var wearing = CultivationEquipment.view(p, 0);
+        check(wearing.getJSONObject("equipped").getString("weapon").equals("bamboo-sword")
+                && wearing.getJSONObject("equippedInstances").getString("weapon").equals(second));
+        var before = CultivationEquipment.loadout(p);
+        check(before.getString("weaponMark").isEmpty() && before.getInt("weaponPower") == r2.getInt("power"));
+        check(CultivationEquipment.trialLoadout(p, first, -1).getInt("weaponPower") == r1.getInt("power"));
+        var upgraded = CultivationEquipment.command(p, "gear-reforge", item(second).put("realm", 1));
+        check(upgraded.getInt("power") == r2.getInt("power") && upgraded.getInt("grade") == r2.getInt("grade")
+                && upgraded.getString("affix").equals(r2.getString("affix"))
+                && CultivationEquipment.trialLoadout(p, first, -1).getInt("weaponRealm") == 0);
+        CultivationEquipment.command(p, "gear-engrave", item(first).put("mark", "edge"));
+        check(CultivationEquipment.trialLoadout(p, first, -1).getString("weaponMark").equals("edge"));
+        check(CultivationEquipment.loadout(p).getString("weaponMark").isEmpty());
+        check(before.getInt("weaponRealm") == 0 && CultivationEquipment.loadout(p).getInt("weaponRealm") == 1);
+        rejects(() -> equip(p, "weapon", "f-999999"));
+        rejects(() -> CultivationEquipment.command(p, "gear-forge", item(second).put("realm", 1)));
+
+        int[] frequencies = new int[4];
+        for (int roll = 0; roll < 100; roll++) frequencies[CultivationForge.grade(roll)]++;
+        check(java.util.Arrays.equals(frequencies, new int[]{55, 30, 13, 2}));
+        var random = new java.util.Random(20261129);
+        for (var recipe : CultivationEquipment.Item.values()) if (recipe.source.equals("craft")) {
+            var spec = new JSONObject();
+            CultivationForge.describe(spec, recipe);
+            boolean[] seen = new boolean[4];
+            for (int n = 0; n < 800; n++) {
+                var rolled = CultivationForge.roll(recipe, random);
+                int grade = rolled.getInt("grade"), power = rolled.getInt("power");
+                var band = spec.getJSONArray("rolls").getJSONObject(grade);
+                check(power >= band.getInt("min") && power <= band.getInt("max"));
+                var affix = rolled.getString("affix");
+                check(grade < 2 ? affix.isEmpty() : spec.getJSONArray("affixes").toList().stream()
+                        .anyMatch(a -> ((Map<?, ?>) a).get("id").equals(affix)));
+                seen[grade] = true;
+            }
+            for (boolean reached : seen) check(reached);
+        }
+        for (var recipe : CultivationEquipment.Item.values()) if (!recipe.discipline.isEmpty()) {
+            var player = CultivationRules.initial(1).put("realm", 4).put("stones", 20000);
+            player.getJSONArray("materials").getJSONObject(recipe.minRealm).put("herb", 24).put("beast", 16);
+            var input = item(recipe.id).put("realm", recipe.minRealm);
+            rejects(() -> CultivationEquipment.command(player, "gear-forge", input));
+            var path = new JSONObject().put("discipline", recipe.discipline).put("oath", "").put("level", 1);
+            player.put("path", path);
+            if (!recipe.oath.isEmpty()) {
+                rejects(() -> CultivationEquipment.command(player, "gear-forge", input));
+                path.put("oath", recipe.oath);
+            }
+            player.put("realm", recipe.minRealm - 1);
+            rejects(() -> CultivationEquipment.command(player, "gear-forge", input));
+            player.put("realm", recipe.minRealm);
+            var firstPiece = CultivationEquipment.command(player, "gear-forge", input);
+            var secondPiece = CultivationEquipment.command(player, "gear-forge", input);
+            check(firstPiece.getString("instanceId").equals(recipe.id));
+            String instance = secondPiece.getString("instanceId");
+            equip(player, recipe.slot, instance);
+            if (recipe.exclusive()) {
+                rejects(() -> CultivationEquipment.command(player, "gear-attune", item(recipe.id)));
+                CultivationEquipment.command(player, "gear-attune", item(instance));
+                check(CultivationEquipment.view(player, 0).getString("activeInstance").equals(instance));
+                check(CultivationEquipment.loadout(player).getString("active").equals(recipe.id));
+                equip(player, recipe.slot, recipe.id);
+                check(CultivationEquipment.loadout(player).getString("active").isEmpty());
+                check(CultivationEquipment.publicRelic(recipe.id).equals(recipe.id));
+            }
+        }
+        var novice = CultivationRules.initial(0);
+        check(CultivationEquipment.loanWeapon(novice, "bamboo-gauntlet").getInt("weaponRealm") == 0);
+        check(CultivationEquipment.view(novice, 0).getJSONArray("owned").isEmpty());
+        rejects(() -> CultivationEquipment.trialLoadout(novice, "bamboo-gauntlet", -1));
+    }
+
     public static void main(String[] args) {
+        forgedInstances();
         accessorySlots();
         engravingAndDrawGear();
         paperDoll();
@@ -319,6 +413,22 @@ public final class CultivationEquipmentTest {
         check(catalog.getJSONArray("drawItems").length() == 2 && catalog.getJSONArray("marks").length() == 2);
         facePalette(catalog.getJSONObject("faceOptions"));
         check(catalog.getInt("feeUnits") == 4);
+        for (String list : new String[]{"items", "drawItems", "accessoryItems", "pathItems"}) {
+            for (Object value : catalog.getJSONArray(list)) {
+                JSONObject row = (JSONObject) value;
+                check(row.has("powerEffect") == row.getString("source").equals("craft"));
+                if (!row.has("powerEffect")) continue;
+                String effect = row.getString("powerEffect");
+                check(effect.contains("{power}%") && effect.indexOf("{power}") == effect.lastIndexOf("{power}"));
+                check(effect.contains(row.getString("slot").equals("weapon") ? "减 2 个百分点，最低 2%" : "减 1 个百分点，最低 1%"));
+                for (var accessory : CultivationEquipment.Accessory.values()) {
+                    if (row.getString("slot").equals(accessory.slot)) {
+                        check(effect.contains(accessory.timing));
+                        check(effect.contains(row.getString("id").equals(accessory.attackId) ? "追加伤害" : "减伤"));
+                    }
+                }
+            }
+        }
         var counts = new HashMap<String, Integer>();
         var items = catalog.getJSONArray("items");
         for (int i = 0; i < items.length(); i++) counts.merge(items.getJSONObject(i).getString("source"), 1, Integer::sum);

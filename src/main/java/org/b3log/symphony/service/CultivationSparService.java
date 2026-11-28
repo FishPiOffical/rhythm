@@ -48,14 +48,24 @@ public class CultivationSparService {
 
     public JSONObject read(JSONObject identity, String itemId, String target, String seal, String scenario,
                            String region, String comparison, String markId) throws Exception {
+        return read(identity, itemId, target, seal, scenario, region, comparison, markId, null, null);
+    }
+
+    public JSONObject read(JSONObject identity, String itemId, String target, String seal, String scenario,
+                           String region, String comparison, String markId, String discipline, String oath) throws Exception {
         if (seal != null && !("attack".equals(seal) || "guard".equals(seal))) throw ApiV3WriteInputs.invalid();
         final boolean equipment = scenario == null;
-        if (comparison != null && (equipment || !"mine".equals(comparison))) throw ApiV3WriteInputs.invalid();
+        final boolean pathTrial = "path".equals(comparison);
+        if (comparison != null && (equipment || (!pathTrial && !"mine".equals(comparison)))) throw ApiV3WriteInputs.invalid();
+        if (pathTrial) {
+            if (!CultivationPath.valid("discipline", discipline) || (oath != null && !CultivationPath.valid("oath", oath))) {
+                throw ApiV3WriteInputs.invalid();
+            }
+        } else if (discipline != null || oath != null) throw ApiV3WriteInputs.invalid();
         if (markId != null && (!equipment || itemId == null)) throw ApiV3WriteInputs.invalid();
-        final CultivationEquipment.Mark mark = markId == null ? null : CultivationEquipment.Mark.forItem(markId, CultivationEquipment.item(itemId));
         final boolean elite;
         if (equipment) {
-            if ((region != null && (mark == null || !"0".equals(region))) || itemId == null || itemId.length() > 32 || !("normal".equals(target) || "elite".equals(target))) {
+            if ((region != null && (markId == null || !"0".equals(region))) || itemId == null || itemId.length() > 32 || !("normal".equals(target) || "elite".equals(target))) {
                 throw ApiV3WriteInputs.invalid();
             }
             elite = "elite".equals(target);
@@ -75,6 +85,8 @@ public class CultivationSparService {
             var rows = players.select("SELECT stateJson FROM `" + players.getName() + "` WHERE oId=?", actor);
             JSONObject player = rows.isEmpty() ? CultivationRules.initial(System.currentTimeMillis())
                     : new JSONObject(rows.getFirst().getString("stateJson"));
+            final var mark = markId == null ? null : CultivationEquipment.Mark.forItem(markId,
+                    CultivationEquipment.resolveItem(player, itemId));
             int map = mark != null ? 0 : region == null ? player.getInt("realm") : Integer.parseInt(region);
             if (map > player.getInt("realm")) throw CultivationWorld.denied("当前境界尚未解锁这张地图");
             String release = seal == null ? "attack" : seal;
@@ -95,6 +107,10 @@ public class CultivationSparService {
                 report.put("itemId", itemId)
                         .put("current", CultivationCombat.spar(player, loadout, map, elite, pet != null, release, pet, startHp))
                         .put("candidate", CultivationCombat.spar(player, candidate, map, elite, pet != null, release, pet, startHp));
+            } else if (pathTrial) {
+                JSONObject pet = world.battleCompanion(actor, player);
+                report.put("comparison", "path").put("scenario", scenario).put("monsterMaxHp", fullHp);
+                comparePath(report, player, loadout, pet, map, elite, release, startHp, discipline, oath);
             } else if ("mine".equals(comparison)) {
                 JSONObject pet = world.currentHomeCompanion(actor);
                 report.put("comparison", comparison).put("scenario", scenario).put("monsterMaxHp", fullHp)
@@ -121,5 +137,28 @@ public class CultivationSparService {
         } finally {
             if (tx.isActive()) tx.rollback();
         }
+    }
+
+    static void comparePath(JSONObject report, JSONObject player, JSONObject loadout, JSONObject pet, int map,
+                            boolean elite, String release, int startHp, String discipline, String oath) {
+        JSONObject path = CultivationPath.view(player);
+        if (!path.getString("discipline").isEmpty() && !discipline.equals(path.getString("discipline"))) {
+            throw CultivationWorld.denied("已定主修，只能试本门功法");
+        }
+        if (oath != null && player.getInt("realm") < CultivationPath.OATH_REALM) {
+            throw CultivationWorld.denied("化神后可体验仙魔道途");
+        }
+        if (path.getString("discipline").isEmpty() && oath == null) {
+            String loan = discipline.equals("body") ? "bamboo-gauntlet" : "verdant-blade";
+            loadout = CultivationEquipment.loanWeapon(player, loan);
+            report.put("loanItem", loan);
+        }
+        // 两份试打沿用相同的装备、同一只宠、同份耗材副本，只有候选组替换功法。
+        int level = Math.max(1, path.getInt("level"));
+        JSONObject candidate = new JSONObject(loadout.toString()).put("path", new JSONObject().put("discipline", discipline)
+                .put("oath", oath == null ? "" : oath).put("level", level));
+        report.put("discipline", discipline).put("oath", oath == null ? "" : oath).put("level", level)
+                .put("current", CultivationCombat.spar(player, loadout, map, elite, pet != null, release, pet, startHp))
+                .put("candidate", CultivationCombat.spar(player, candidate, map, elite, pet != null, release, pet, startHp));
     }
 }

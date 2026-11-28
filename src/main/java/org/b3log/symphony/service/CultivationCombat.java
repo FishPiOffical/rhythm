@@ -45,6 +45,65 @@ final class CultivationCombat {
         return total;
     }
 
+    private static final String[] SLOTS = {"weapon", "robe", "relic", "crown", "bracer", "boots"};
+
+    private static int rollPercent(JSONObject gear, String slot, int map, int standard, int loss, int minimum) {
+        if (!gear.has(slot + "Power")) return 0;
+        int tier = gear.optInt(slot + "Realm", -1);
+        return bonus(map, tier, gear.getInt(slot + "Power"), loss, minimum) - bonus(map, tier, standard, loss, minimum);
+    }
+
+    /** 六槽随机器物共享本次的5%新增预算，按原始攻防一次取整；固定战技、器纹和宠物独立结算。 */
+    private static int rollAdjustment(JSONObject hit, int map, int turn, int raw, int standard,
+                                      boolean attack, boolean spell) {
+        JSONObject gear = hit.getJSONObject("loadout");
+        int pct = attack ? rollPercent(gear, "weapon", map, 10, 2, 2)
+                : rollPercent(gear, "robe", map, 6, 1, 1) + rollPercent(gear, "relic", map, 2, 1, 1);
+        for (var piece : CultivationEquipment.Accessory.values()) {
+            String expected = attack ? piece.attackId : piece.guardId;
+            if (piece.triggers(turn) && expected.equals(gear.optString(piece.slot))) {
+                pct += rollPercent(gear, piece.slot, map, piece.percent, 1, 1);
+            }
+        }
+        for (String slot : SLOTS) {
+            String affix = gear.optString(slot + "Affix");
+            pct += switch (affix) {
+                case "strike" -> attack && turn % 3 == 0 ? 1 : 0;
+                case "guard" -> !attack && turn % 3 == 0 ? 1 : 0;
+                case "counter" -> attack && hit.optBoolean("counterAffixReady") ? 2 : 0;
+                case "spell" -> attack && spell ? 2 : 0;
+                case "bulwark", "spellward" -> !attack && CultivationPathCombat.robeTriggers(hit, affix) ? 2 : 0;
+                default -> 0;
+            };
+        }
+        return Math.min(raw * 5 / 100, raw * (100 + standard + pct) / 100 - raw * (100 + standard) / 100);
+    }
+
+    static int guardRoll(JSONObject hit, int map, int turn, int raw) {
+        var gear = hit.optJSONObject("loadout");
+        if (gear == null) return 0;
+        int standard = bonus(map, gear.optInt("robeRealm", -1), 6, 1, 1) + bonus(map, gear.optInt("relicRealm", -1), 2, 1, 1);
+        return rollAdjustment(hit, map, turn, raw, standard, false, false);
+    }
+
+    static void accumulate(JSONObject hit, String key, int amount) {
+        if (amount != 0) hit.put(key, hit.optInt(key) + amount);
+    }
+
+    /** 仅复制可展示的贡献。每个角色独立计算，战报不泄露装配或参与者的私有战斗状态。 */
+    static JSONObject battleReport(JSONObject hit) {
+        if (hit == null) return new JSONObject();
+        var report = new JSONObject(hit, new String[]{"markDamage", "markBlocked", "affixDamage", "affixBlocked"});
+        return report.put("pathReport", CultivationPathCombat.report(hit));
+    }
+
+    static JSONObject attachReport(JSONObject target, JSONObject report) {
+        if (report != null) {
+            for (String key : report.keySet()) target.put(key, report.get(key));
+        }
+        return target;
+    }
+
     static JSONObject turn(JSONObject player, JSONObject hit, int map, boolean elite, boolean pet, boolean feed,
                            int enemyHp, String seal) {
         JSONObject gear = hit.getJSONObject("loadout");
@@ -66,8 +125,13 @@ final class CultivationCombat {
         if ("attack".equals(seal)) extra = strength / 4;
         if ("tide-seal".equals(active)) charge = seal == null ? Math.min(4, charge + 1) : 0;
         hit.put("hits", hits).put("charge", charge);
-        int equippedDamage = Math.min(enemyHp, strength + extra);
-        int techniqueDamage = Math.max(0, equippedDamage - strength);
+        int pathPercent = CultivationPathCombat.attackPercent(hit, enemyHp, CultivationWorld.maxHp(map, elite));
+        boolean spell = CultivationPathCombat.spell(hit, pathPercent);
+        int gearRoll = rollAdjustment(hit, map, hits, base, weaponPct, true, spell);
+        hit.remove("counterAffixReady");
+        int ordinary = strength + Math.min(0, gearRoll);
+        int equippedDamage = Math.min(enemyHp, ordinary + extra);
+        int techniqueDamage = Math.max(0, equippedDamage - ordinary);
         int markDamage = 0;
         if ("edge".equals(gear.optString("weaponMark")) && hits % 3 == 0) {
             markDamage = Math.min(enemyHp - equippedDamage, Math.max(1, strength * 8 / 100));
@@ -77,9 +141,16 @@ final class CultivationCombat {
         equippedDamage += accessoryDamage;
         int damage = equippedDamage + CultivationPetTalent.attack(hit, hits, elite, CultivationWorld.maxHp(map, elite),
                 enemyHp, strength, equippedDamage);
+        int rollDamage = Math.min(enemyHp - damage, Math.max(0, gearRoll));
+        damage += rollDamage;
+        int pathDamage = Math.min(enemyHp - damage, strength * pathPercent / 100);
+        CultivationPathCombat.record(hit, "damage", pathDamage);
+        damage += pathDamage;
+        accumulate(hit, "markDamage", markDamage);
+        accumulate(hit, "affixDamage", rollDamage);
         int remaining = enemyHp - damage;
         JSONObject outcome = new JSONObject().put("damage", damage).put("remaining", remaining)
-                .put("accessoryDamage", accessoryDamage).put("extraDamage", techniqueDamage).put("techniqueDamage", techniqueDamage).put("markDamage", markDamage);
+                .put("affixDamage", rollDamage).put("accessoryDamage", accessoryDamage).put("extraDamage", techniqueDamage).put("techniqueDamage", techniqueDamage).put("markDamage", markDamage);
         if (remaining > 0) {
             int counters = hit.optInt("counters") + 1;
             hit.put("counters", counters);
@@ -92,6 +163,9 @@ final class CultivationCombat {
             int hpBefore = player.getInt("hp");
             outcome.put("techniqueBlocked", Math.min(hpBefore, beforeTechnique) - Math.min(hpBefore, reduced));
             var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed, elite, map);
+            accumulate(hit, "markBlocked", counter.optInt("markBlocked"));
+            accumulate(hit, "affixBlocked", counter.optInt("affixBlocked"));
+            CultivationPathCombat.afterCounter(hit, counter.getInt("damage"));
             outcome.put("counterattack", counter.put("gearBlocked", raw - reduced)).put("markBlocked", counter.optInt("markBlocked"))
                     .put("accessoryBlocked", counter.getInt("accessoryBlocked"));
         }
@@ -136,6 +210,7 @@ final class CultivationCombat {
                 .put("accessoryDamage", accessoryDamage).put("accessoryBlocked", accessoryBlocked)
                 .put("edgeTriggers", edgeTriggers).put("guardTriggers", guardTriggers)
                 .put("techniqueDamage", techniqueDamage).put("techniqueBlocked", techniqueBlocked)
-                .put("petReport", CultivationPetTalent.report(hit));
+                .put("affixDamage", hit.optInt("affixDamage")).put("affixBlocked", hit.optInt("affixBlocked"))
+                .put("pathReport", CultivationPathCombat.report(hit)).put("petReport", CultivationPetTalent.report(hit));
     }
 }

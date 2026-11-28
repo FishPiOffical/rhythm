@@ -31,7 +31,7 @@
       "description": "以 #RRGGBB 指定颜色或以 null 恢复原色。保存后颜色统一为小写。"
     },
     "CultivationEquippedRelic": {
-      "type": "string", "enum": ["", "wood-seal", "tide-seal", "mist-bell"],
+      "type": "string", "enum": ["", "wood-seal", "tide-seal", "mist-bell", "mountain-bell", "scarlet-fist", "water-mirror", "ember-banner"],
       "description": "当前穿戴的本命法宝，空串表示未穿戴。"
     },
     "CultivationPaperDoll": {
@@ -104,6 +104,8 @@
         "usedTide": {"type": "boolean", "description": "本场是否使用了奇遇预存水势"}
       }
     },
+    "CultivationPath": {"type": "object", "properties": {"discipline": {"type": "string", "enum": ["", "body", "qi"]}, "oath": {"type": "string", "enum": ["", "immortal", "demon"]}, "level": {"type": "integer", "minimum": 0, "maximum": 4}}, "required": ["discipline", "oath", "level"]},
+    "CultivationPathReport": {"type": "object", "properties": {"discipline": {"type": "string", "enum": ["", "body", "qi"]}, "oath": {"type": "string", "enum": ["", "immortal", "demon"]}, "level": {"type": "integer", "minimum": 0, "maximum": 4}, "damage": {"type": "integer", "minimum": 0}, "blocked": {"type": "integer", "minimum": 0}, "triggers": {"type": "integer", "minimum": 0}, "lastDamageHit": {"type": "integer", "minimum": 1, "description": "最近一次确实多打点数的出招序号。"}, "lastBlockCounter": {"type": "integer", "minimum": 1, "description": "最近一次确实挡伤的反击序号。"}}, "required": ["discipline", "oath", "level", "damage", "blocked", "triggers"]},
     "CultivationSparReport": {
       "type": "object",
       "properties": {
@@ -116,7 +118,7 @@
         "markTriggers": {"type": "integer", "minimum": 0, "description": "器纹实际生效的次数。"},
         "techniqueDamage": {"type": "integer", "minimum": 0, "description": "专属战技实际追加的伤害。"},
         "techniqueBlocked": {"type": "integer", "minimum": 0, "description": "专属战技实际减免的伤害。"},
-        "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
         "hits": {"type": "integer", "format": "int64"},
         "counters": {"type": "integer", "format": "int64"},
         "remainingHp": {"type": "integer", "format": "int64"},
@@ -241,6 +243,12 @@
     "CultivationGearItem": {
       "type": "object",
       "properties": {
+        "discipline": {"type": "string", "enum": ["", "body", "qi"]},
+        "oath": {"type": "string", "enum": ["", "immortal", "demon"]},
+        "forgeRealm": {"type": "integer", "minimum": 0},
+        "powerEffect": {"type": "string", "description": "仅随机打造图纸提供。{power}% 表示同境主属性，替换为不带百分号的范围或本件实际数值。"},
+        "rolls": {"type": "array", "items": {"type": "object", "properties": {"grade": {"type": "integer", "minimum": 0}, "chance": {"type": "integer", "minimum": 0}, "min": {"type": "integer", "minimum": 0}, "max": {"type": "integer", "minimum": 0}}, "required": ["grade", "chance", "min", "max"]}},
+        "affixes": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "description": {"type": "string"}, "chance": {"type": "integer", "minimum": 0}}, "required": ["id", "name", "description", "chance"]}},
         "id": {
           "type": "string"
         },
@@ -306,6 +314,7 @@
     "CultivationCatalog": {
       "type": "object",
       "properties": {
+        "path": {"type": "object", "properties": {"disciplineRealm": {"type": "integer", "minimum": 0}, "oathRealm": {"type": "integer", "minimum": 0}, "levels": {"type": "array", "items": {"type": "object", "properties": {"level": {"type": "integer", "minimum": 0}, "realm": {"type": "integer", "minimum": 0}, "percent": {"type": "integer", "minimum": 0}, "herb": {"type": "integer", "minimum": 0}, "beast": {"type": "integer", "minimum": 0}, "stones": {"type": "integer", "minimum": 0}}, "required": ["level", "realm", "percent", "herb", "beast", "stones"]}}}, "required": ["disciplineRealm", "oathRealm", "levels"]},
         "artifacts": {
           "type": "object", "required": ["items", "drawPrice", "oddsDenominator", "weeklyLimit", "bottleMaxCharges", "bottleChargeHours", "bottleFeeUnits"],
           "properties": {
@@ -550,6 +559,7 @@
             "items": {"type": "array", "items": {"allOf": [
               {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {"source": {"type": "string", "enum": ["craft", "points", "garden"]}, "slot": {"type": "string", "enum": ["weapon", "robe", "relic", "outfit", "dye"]}}}
             ]}},
+            "pathItems": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationGearItem"}},
             "accessoryItems": {"type": "array", "items": {"allOf": [
               {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {
                 "source": {"type": "string", "const": "craft"}, "slot": {"type": "string", "enum": ["crown", "bracer", "boots"]}
@@ -710,7 +720,7 @@
             "at": {"type": "integer", "format": "int64"}, "outcome": {"type": "string", "enum": ["victory", "exhausted"]},
             "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt"},
             "wardBlocked": {"type": "integer", "minimum": 0, "description": "本代首领战金甲丹累计实际减伤。"},
-            "rewarded": {"type": "boolean"}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
+            "rewarded": {"type": "boolean"}, "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
           }
         }},
         "monsters": {
@@ -730,7 +740,7 @@
                 "anyOf": [{"type": "string", "enum": ["reward", "assist"]}, {"type": "null"}],
                 "description": "本人在本世代首次有效出手时锁定的选择；尚未出手时为 null。"
               },
-              "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+              "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
               "queuedSeal": {"type": ["string", "null"], "enum": ["attack", "guard", null], "description": "预定下次满蓄归潮印的方向，没有预定时为 null。"},
               "autoBattle": {"type": "boolean", "description": "本人是否正在自动迎战本代首领。"},
               "countered": {"type": "boolean", "description": "本人本场已经遭遇首次反击。"},
@@ -767,6 +777,12 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
+        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0},
+        "discipline": {"type": "string", "enum": ["", "body", "qi"]},
+        "oath": {"type": "string", "enum": ["", "immortal", "demon"]},
+        "instanceId": {"type": "string"},
+        "power": {"type": "integer", "minimum": 0},
+        "affix": {"type": "string"},
         "won": {"type": "boolean", "description": "本次抽取是否获得所选神器、法宝或时装。"},
         "artifact": {"type": "string", "enum": ["bottle", "mirror", "mist-bell", "bamboo-traveler"]},
         "weeklyUsed": {"type": "integer", "minimum": 1, "maximum": 5},
@@ -871,6 +887,7 @@
     "CultivationState": {
       "type": "object",
       "properties": {
+        "path": {"$ref": "#/components/schemas/CultivationPath"},
         "artifacts": {
           "type": "object", "required": ["owned", "weeklyUsed", "weekResetsAt", "bottleCharges", "nextBottleChargeAt", "mirrorAvailable", "mirrorPending"],
           "properties": {
@@ -925,7 +942,7 @@
                 "at": {"type": "integer", "format": "int64", "description": "事件发生的 Unix 毫秒时间。"},
                 "kind": {"type": "string", "enum": ["battle", "encounter"]},
                 "message": {"type": "string", "description": "可直接展示的战报或奇遇经过。"},
-                "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+                "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
                 "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt"},
                 "rewarded": {"type": "boolean", "description": "是否取得本次事件奖励。"},
                 "reward": {"$ref": "#/components/schemas/CultivationReward", "description": "本条已入账的实际灵植、兽材、四档药引、灵石和兽粮。未获奖或旧记录省略。"},
@@ -1063,10 +1080,12 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "properties": {"id": {"type": "string"}, "mark": {"type": "string", "enum": ["", "edge", "guard"]}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}},
+                "properties": {"instanceId": {"type": "string"}, "grade": {"type": "integer", "minimum": 0, "maximum": 3}, "power": {"type": "integer"}, "affix": {"type": "string"}, "id": {"type": "string"}, "mark": {"type": "string", "enum": ["", "edge", "guard"]}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}},
                 "required": ["id", "realm"]
               }
             },
+            "equippedInstances": {"type": "object", "properties": {"weapon": {"type": "string"}, "robe": {"type": "string"}, "relic": {"type": "string"}, "crown": {"type": "string"}, "bracer": {"type": "string"}, "boots": {"type": "string"}, "outfit": {"type": "string"}, "dye": {"type": "string"}}, "required": []},
+            "activeInstance": {"type": "string"},
             "equipped": {
               "type": "object",
               "properties": {
@@ -5163,6 +5182,7 @@
         },
         "required": ["region", "target", "monsterName", "monsterHp"],
         "oneOf": [
+          {"type": "object", "properties": {"comparison": {"type": "string", "const": "path"}, "discipline": {"type": "string", "enum": ["body", "qi"]}, "oath": {"type": "string", "enum": ["", "immortal", "demon"]}, "level": {"type": "integer", "minimum": 0}, "loanItem": {"type": "string"}, "scenario": {"type": "string", "enum": ["normal", "full", "wounded"]}, "monsterMaxHp": {"type": "integer", "minimum": 0}, "current": {"$ref": "#/components/schemas/CultivationSparReport"}, "candidate": {"$ref": "#/components/schemas/CultivationSparReport"}}, "required": ["comparison", "discipline", "oath", "level", "scenario", "monsterMaxHp", "current", "candidate"]},
           {"type": "object", "properties": {
             "itemId": {"type": "string"}, "mark": {"type": "string", "enum": ["edge", "guard"], "description": "比较器纹时返回。"}, "current": {"$ref": "#/components/schemas/CultivationSparReport"},
             "candidate": {"$ref": "#/components/schemas/CultivationSparReport"}
@@ -5198,6 +5218,9 @@
       "idempotencyKey": true,
       "request": {
         "anyOf": [
+          {"type": "object", "properties": {"discipline": {"type": "string", "enum": ["body", "qi"]}}, "required": ["discipline"], "additionalProperties": false, "description": "path-discipline"},
+          {"type": "object", "properties": {"oath": {"type": "string", "enum": ["immortal", "demon"]}}, "required": ["oath"], "additionalProperties": false, "description": "path-oath"},
+          {"type": "object", "properties": {"level": {"type": "integer", "minimum": 2, "maximum": 4}}, "required": ["level"], "additionalProperties": false, "description": "path-refine"},
           {
             "description": "refine：选择普通炼丹的药引。",
             "type": "object",

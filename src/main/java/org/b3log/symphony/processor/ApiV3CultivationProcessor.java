@@ -65,7 +65,7 @@ public class ApiV3CultivationProcessor {
     public void spar(final RequestContext context) {
         ApiV3Requests.read(context, () -> sparring.read(identity(context), context.param("itemId"),
                 context.param("target"), context.param("seal"), context.param("scenario"), context.param("region"),
-                context.param("comparison"), context.param("mark")));
+                context.param("comparison"), context.param("mark"), context.param("discipline"), context.param("oath")));
     }
 
     public void command(final RequestContext context) {

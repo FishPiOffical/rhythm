@@ -150,7 +150,7 @@ public final class CultivationRules {
                     .put("unit", pill.unit).put("effects", effects).put("effectLabels", labels).put("description", pill.description));
         }
         return new JSONObject().put("realms", realms).put("grades", GRADES).put("pills", pills)
-                .put("formation", CultivationFormation.catalog())
+                .put("formation", CultivationFormation.catalog()).put("path", CultivationPath.catalog())
                 .put("catalysts", List.of("普通药引", "精制药引", "珍稀药引", "极品药引"))
                 .put("rubbing", new JSONObject().put("herb", RUB_HERB).put("beast", RUB_BEAST).put("catalysts", RUB_CATALYSTS)
                         .put("plainFeeUnits", PLAIN_FEE).put("colorFeeUnits", COLOR_FEE))
@@ -461,7 +461,7 @@ public final class CultivationRules {
                 .put("xp", xp).put("threshold", THRESHOLDS[r]).put("daily", DAILY[r]).put("ascended", p.getBoolean("ascended"))
                 .put("bonusUsed", p.getLong("bonusUsed")).put("bonusLimit", THRESHOLDS[r] * 3 / 100)
                 .put("stones", p.getLong("stones")).put("hp", p.getInt("hp")).put("maxHp", p.getInt("maxHp"))
-                .put("formation", CultivationFormation.view(p, now, DAILY[r]))
+                .put("formation", CultivationFormation.view(p, now, DAILY[r])).put("path", CultivationPath.view(p))
                 .put("hunting", p.getBoolean("hunting")).put("expedition", CultivationExpedition.view(p))
                 .put("inventory", inventory).put("materials", p.getJSONArray("materials"))
                 .put("food", p.getLong("food")).put("rubbings", p.getJSONArray("rubbings"))
@@ -685,6 +685,7 @@ public final class CultivationRules {
         final int r = p.getInt("realm");
         if (input.has("realm") && !"rubbing".equals(action) && !"artifact-convert".equals(action)) require(integer(input, "realm", 0, 8) == r, "适用境界已变化，请重新查看");
         final JSONObject receipt = switch (action) {
+            case "path-discipline", "path-oath", "path-refine" -> CultivationPath.command(p, action, input);
             case "refine" -> refine(p, pill(input, "pill"), integer(input, "grade", 0, 3), input, rng);
             case "rubbing" -> rubbing(p, integer(input, "realm", 0, r), input.optString("ink"));
             case "artifact-convert" -> convert(p, integer(input, "realm", 0, r), pill(input, "pill"), integer(input, "grade", 2, 3), now);

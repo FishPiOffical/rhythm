@@ -46,7 +46,8 @@ import java.util.Set;
 @Service
 public class CultivationService {
     private static final Set<String> PERSONAL_ACTIONS = Set.of(
-            "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing", "meditate", "formation-upgrade", "artifact-convert");
+            "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing", "meditate", "formation-upgrade", "artifact-convert",
+            "path-discipline", "path-oath", "path-refine");
     private static final Set<String> EQUIPMENT_ACTIONS = Set.of("gear-buy", "gear-forge", "gear-reforge", "gear-equip", "gear-look", "gear-attune", "gear-engrave");
     private static final Set<String> ARTIFACT_ACTIONS = Set.of("artifact-draw", "artifact-designate");
     private static final int RECENT_LIMIT = 20;
@@ -261,6 +262,18 @@ public class CultivationService {
 
     /** 拒绝把客户端推算的修为、材料数量或成功率作为命令的一部分。 */
     private static void validatePersonalInput(final String action, final JSONObject input) {
+        if (action.startsWith("path-")) {
+            final String field = switch (action) {
+                case "path-discipline" -> "discipline";
+                case "path-oath" -> "oath";
+                case "path-refine" -> "level";
+                default -> throw ApiV3Requests.notFound();
+            };
+            if (!input.keySet().equals(Set.of(field))) throw ApiV3WriteInputs.invalid();
+            if (field.equals("level")) ApiV3WriteInputs.integer(input, field, -1, 2, 4);
+            else if (!CultivationPath.valid(field, ApiV3WriteInputs.string(input, field, 12, false))) throw ApiV3WriteInputs.invalid();
+            return;
+        }
         final Set<String> required = switch (action) {
             case "refine", "use" -> Set.of("pill", "grade");
             case "artifact-convert" -> Set.of("realm", "pill", "grade");

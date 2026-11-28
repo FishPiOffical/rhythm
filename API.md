@@ -12028,6 +12028,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
+| path | 体法与仙魔解锁境界 disciplineRealm、oathRealm，levels 四重的等级、所需境界、招式百分比及本阶精修所需灵植、兽材、灵石；第一重随定主修习得 | `{"disciplineRealm":1,"oathRealm":4,"levels":[{"level":1,"realm":1,"percent":12,"herb":0,"beast":0,"stones":0}]}` |
 | formation | 聚灵阵每日加速毫秒数 dailyMs。levels 按升阵顺序给出目标重数 level、最低人物境界 realm、累计自然修为加速百分数 percent 和本次所需灵石 cost。每次升一重，付费一次后永久保留 | `{"dailyMs":7200000,"levels":[{"level":1,"realm":0,"percent":3,"cost":1200}]}` |
 | realms | 按顺序排列的九境，含编号、境界名称、地图、日修为、整境门槛、小层数、大突破基础成功率、引境丹名称、本图灵植、兽材、三味副材名称 reagents（dew 灵露、grit 灵砂、marrow 兽髓）及灵石基准 stoneRate | `[{"id":0,"name":"炼气","map":"青竹谷","daily":50000,"threshold":100000,"stages":9,"base":100,"entryName":"筑基丹","source":"青竹谷可得青节竹髓和青狼牙，区域精英有机会掉落高品药引。","herbName":"青节竹髓","beastName":"青狼牙","stoneRate":100,"reagents":{"dew":"竹叶清露","grit":"青溪细砂","marrow":"竹狼灵髓"}}]` |
 | grades | 五档丹药品质名。神品仅通过凝霞丹瓶点化 | `["下品","中品","上品","极品","神品"]` |
@@ -12039,7 +12040,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | offlineHours | 一次离线巡猎最长累计小时数 | 24 |
 | hunt | 每个有效整小时的灵植、兽材、普通药引，药脉概率及加成，寻珍追抽兽材数量、每份兽粮所需有效小时和当地灵露／灵砂的产出间隔 dewHours／gritHours | `{"herb":4,"beast":2,"common":1,"veinChance":12,"veinHerb":2,"veinCommon":1,"treasureBeast":3,"foodHours":8,"dewHours":2,"gritHours":4}` |
 | rubbing | 每张拓印所需同阶灵植、兽材、普通药引及两种墨的灵石倍数 | `{"herb":48,"beast":24,"catalysts":12,"plainFeeUnits":12,"colorFeeUnits":30}` |
-| gear | 装备与衣橱目录。accessoryItems 提供头冠 crown、护腕 bracer 和战靴 boots 的六件打造装备，字段同 items。drawItems 单独列出定向抽取物品（source 为 draw，字段同 items）；marks 列出青竹谷器纹的 id、name、slot、description、材料境阶 realm 和每次消耗的 cost（grit 灵砂、marrow 兽髓）。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
+| gear | 装备与衣橱目录。pathItems 提供体法专属主手、法衣和四路本命，discipline 与 oath 是对应的永久路线要求。forgeRealm 指定首次打造必须使用的境阶。仅随机打造图纸提供 powerEffect，原样保留的 {power}% 表示该部位的同境主属性，用出炉范围或所持成品的 power 替换占位符（仅替换数字）。专属战技和词缀分别见 description 与 affixes。可打造图纸的 rolls 含品质 grade、chance（百分数）、数值区间 min、max；affixes 含 id、name、description、chance，为上／极品成品获得每种词缀的条件概率。accessoryItems 提供头冠 crown、护腕 bracer 和战靴 boots 的六件打造装备，字段同 items。drawItems 单独列出定向抽取物品（source 为 draw，字段同 items）；marks 列出青竹谷器纹的 id、name、slot、description、材料境阶 realm 和每次消耗的 cost（grit 灵砂、marrow 兽髓）。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
 | journey | 驿站路线与说明、地图染种 seeds、培育小时数 growHours。每张地图一种染种，region 对应 world.regions 的 id，dye 对应 gear.items 的配色 ID，swatch 为含井号的六位 RGB 色值 | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹谷霜竹","dye":"mist-dye","swatch":"#87A9A2"}],"growHours":8}` |
 | petSpecialties | 四种灵宠的 species、speciesName（物种中文名）、name（特长名）、normal、encounter、boss（三种场景说明）和 encounterOdds（herbs / ore / healer 的百分数）。旧服务可省略 | `[{"species":"momota","speciesName":"摸摸獭","name":"备料","normal":"可优先收集灵植","encounter":"擅找矿脉","boss":"第四击敲甲","encounterOdds":{"herbs":40,"ore":40,"healer":20}}]` |
 | world.regions[].encounter | 当地两条奇遇路线的名称。键 footprints 表示独行，scent 表示携宠；按钮显示名称，请求传键 | `{"footprints":"雾梯上的鹿蹄","scent":"松烟里的干草香"}` |
@@ -12073,6 +12074,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | --- | --- | --- |
 | serverNow | 当前服务器时间戳 | 1800000000000 |
 | artifacts | owned 为永久神器 ID（bottle、mirror）。抽中的装备和时装记录在 gear.owned。weeklyUsed 为所有目标本周合计已抽次数，weekResetsAt 为下周一北京时间零点的毫秒时间戳。bottleCharges 为当前瓶息，nextBottleChargeAt 为下一息恢复时间，未持有或已满为 0。mirrorAvailable 表示可预定，mirrorPending 为待兑现的地图与事件或 null | `{"owned":["mirror"],"weeklyUsed":1,"weekResetsAt":1800000000000,"bottleCharges":0,"nextBottleChargeAt":0,"mirrorAvailable":false,"mirrorPending":{"region":0,"event":"herbs"}}` |
+| path | discipline 为 body（炼体）、qi（炼气）或空串，oath 为 immortal（仙）、demon（魔）或空串，level 是功法重数。未定主修为零，两次选择均永久，可暂缓后继续突破 | `{"discipline":"","oath":"","level":0}` |
 | realm | 当前大境界编号 | 1 |
 | realmName | 大境界展示名 | 筑基 |
 | realmHistory | 本人已到达的境界，从炼气（0）至当前境界依次排列，飞升记为 9。reachedAt 是首次到达的毫秒时间戳；旧记录时间未知时为 null。旧服务可能省略此数组 | `[{"realm":0,"reachedAt":null},{"realm":1,"reachedAt":1800000000000}]` |
@@ -12098,7 +12100,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | buffs | spiritMs、treasureMs 为剩余有效巡猎毫秒。spiritDurationMs 为本颗药完整生效所需的有效巡猎毫秒，未生效为 0。spiritRealmPercent 为本颗聚灵丹完整药效占本境门槛的百分比，无新药时为 0。旧存档中已服的加速丹继续使用 spiritPct 表示原速度加成，直至到期。treasurePct 为寻珍丹额外抽取率。wardPercent 为下次本境首领反击的减伤百分数，forageHerb 为下次本境有奖奇遇额外采得的灵植份数；0 表示无药效 | `{"spiritMs":28800000,"spiritDurationMs":28800000,"treasureMs":0,"spiritRealmPercent":0.6,"spiritPct":0,"treasurePct":0,"wardPercent":0,"forageHerb":0}` |
 | autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
 | trial | 下次突破目标、基础率、失败加成、保底、调息截止时间及各护劫丹选项。`entryBonus` 为本次不使用护劫丹时，引境丹相对下品实际增加的成功率百分点。首次筑基与第四次保底均为 0 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
-| gear | points 是当前社区积分；owned 是已获得物品及当前境阶，mark 为已刻器纹 ID（空串表示未刻，旧服务可省略）。equipped 列出武器 weapon、法衣 robe、本命法宝 relic、头冠 crown、护腕 bracer、战靴 boots、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
+| gear | 每件持有物含图纸 id 与具体 instanceId。随机出炉的装备另有四档 grade、主属性百分数 power 及 affix。equipped 保留按部位的图纸 ID；equippedInstances 给出所穿实例，activeInstance 为激活战技的实例。 points 是当前社区积分；owned 是已获得物品及当前境阶，mark 为已刻器纹 ID（空串表示未刻，旧服务可省略）。equipped 列出武器 weapon、法衣 robe、本命法宝 relic、头冠 crown、护腕 bracer、战靴 boots、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
 | world.companion | 本人当前灵宠，含 id、name、species；尚未领养时为 null | `{"id":"1800000000000","name":"小竹","species":"yubingmiao"}` |
 | world.encounterJournal | 九图奇遇手记，依首次收录时间排列，最多 18 页。region（0–8）和 path 共同标识一页。首次遇见即收录，当日奇遇奖励已满也可补页。title、story、at 及同行灵宠快照 companion 保留首次出游的值；旧青竹谷手记归入 region=0 | `[{"region":1,"path":"scent","title":"松烟里的干草香","story":"小竹循着干草香穿过山雾。","at":1800000000000,"companion":{"id":"1800000000000","name":"小竹","species":"yubingmiao"}}]` |
 | world.groveJournal | 兼容原来的青竹谷手记。只含地区 0 的零至两页，仍返回 path、title、story、at、companion 五个字段 | `[{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}]` |
@@ -12143,13 +12145,17 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 使用 `profile.read`。提供 scenario 时，以当前装备、人物满血、相同回春设置与背包副本，对比独行及四种灵宠。默认无预存水势，不喂兽粮。wounded 以首领最大气血的 25% 开战，其他场景从魔兽满血开始。省略 scenario 时比较装备，两组从满血出发，在本人当前境界面对同一只满血魔兽。已拥有的候选战斗装备用个人持有境阶；尚未拥有的积分装备用商品入门境阶，普通装备用当前境阶。候选专属装备自动激活其战技。自动回春按本人设置与库存副本结算，试打结束后背包、战利品、领奖次数均与开始前相同。
 
+路线试修传 `comparison=path` 与 `discipline`，可用 scenario 和 region 选择目标。未定主修时预览基础功法，两组均借用同境试用主手。化神及以上可在自己的装配上预览仙魔，也可在确定主修前查看两种道途。正式定主修后只可体验本门。两场战报沿用相同同行宠物和耗材副本，current 使用当前功法，candidate 使用候选功法。试打不建立存档、不支出材料、不消耗每日领奖次数。战报中 pathReport 的 damage、blocked 和 triggers 分别是实际追加伤害、实际抵挡与触发次数。有效时 lastDamageHit 或 lastBlockCounter 提供最近一次对应出招或反击的序号。实战首领、普通遇怪和试剑的 affixDamage／affixBlocked、markDamage／markBlocked 分别归因词缀与器纹。
+
 请求：
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| itemId | 装备试打时提供候选装备 ID，灵宠比较时省略 | tide-sword |
+| itemId | 装备试打时提供候选装备实例 ID 或未持有的图纸 ID，灵宠和功法比较时省略 | tide-sword |
 | target | 装备比较时提供 normal（普通魔兽）或 elite（首领）。灵宠比较时可省略，传入时须与 scenario 相符 | elite |
-| comparison | 可选字符串。mine 配合 scenario 对比当前领养宠物的物种基础与家园养成，即使当前独行也可试打 | mine |
+| discipline | 路线试修时必填，body 炼体或 qi 炼气 | body |
+| oath | 路线试修时可选，化神后可传 immortal 或 demon | immortal |
+| comparison | 可选字符串。path 试修功法；mine 配合 scenario 对比当前领养宠物的物种基础与家园养成，即使当前独行也可试打 | mine |
 | scenario | 可选字符串。normal、full、wounded 分别比较普通魔兽、满血首领和剩四分之一气血的首领 | wounded |
 | region | 灵宠比较可选整数，已解锁的地图 0 至 8，省略取当前境界 | 0 |
 | mark | 装备试打可选 edge（破锋）或 guard（守元）。与对应部位的 itemId、target 一同提交，两组均用同一候选装备，在青竹谷对比无纹与有纹 | edge |
@@ -12162,6 +12168,10 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | scenario | 灵宠比较时原样返回所选场景 | wounded |
 | monsterMaxHp | 灵宠比较时返回魔兽气血上限，monsterHp 为本场开局气血 | 480 |
 | companion | comparison=mine 时返回本人的家园灵宠和可选 growth。尚未领养时返回 null，此时省略 base 和 trained | null |
+| discipline | 路线比较返回候选体法 | body |
+| oath | 路线比较返回候选仙魔，未立道试用为空串 | immortal |
+| level | 候选功法重数 | 1 |
+| loanItem | 借用主手时返回其图纸 ID | bamboo-gauntlet |
 | base | 本人灵宠按物种基础出战的战报，结构同 current | 见 current |
 | trained | 同一宠物带当前家园成长出战的战报，结构同 current。与 base 使用相同装备、开局气血、空水势和各自的背包副本 | 见 current |
 | reports | 省略 comparison 时，灵宠比较返回五行。species 为 solo 或目录中的物种代号，其他字段沿用战报，petReport 给出实际生效的特长。此处示例节选独行一行。装备比较返回 current 与 candidate | `[{"species":"solo","hits":5,"counters":4,"remainingHp":640,"monsterRemainingHp":0,"won":true,"totalDamage":120,"damageTaken":360}]` |
@@ -12181,6 +12191,9 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 | action | JSON 字段 | 用途 |
 | --- | --- | --- |
+| path-discipline | discipline | 筑基后可选 body 或 qi，确定后永久生效并习得一重功法 |
+| path-oath | oath | 已选主修且达到化神后可选 immortal 或 demon，永久生效 |
+| path-refine | level | 指定下一重 2、3 或 4。分别在结丹、化神、合体解锁，按该境扣 12 灵植、8 兽材和四倍基准灵石，回执 cost 为实际扣费。成功后重读 path |
 | refine | pill、grade，可选 recipe | 默认使用丹药目录的基础方；聚灵丹、回春丹和寻珍丹可传 `"recipe":"regional"` 选地方方。按选方一次扣除主材、副材、指定药引和炉费，回执 grade 为实际成丹品质 |
 | synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
 | use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
@@ -12194,8 +12207,8 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |
 | rubbing | realm、ink | 制作已解锁地图的图录，ink 取 plain（素墨）或 color（彩墨）；可重复制作 |
 | gear-buy | item、revision、price | 按确认时的报价版本与整数价格兑换一件永久积分商品。境界、前置物品、余额与重复持有在结算时核对 |
-| gear-forge | item、realm | 消耗指定地图的灵植、兽材及灵石打造普通装备 |
-| gear-reforge | item、realm | 将已拥有的战斗装备从现阶重铸至下一阶，realm 为目标境界 |
+| gear-forge | item、realm | item 为图纸。同一图纸可炼出多件，各自保存 instanceId、grade、power 和 affix。消耗指定地图的灵植、兽材及灵石打造普通装备 |
+| gear-reforge | item、realm | item 为实例 ID。 将已拥有的战斗装备从现阶重铸至下一阶，realm 为目标境界 |
 | gear-equip | slot、item | 穿戴指定部位，空 item 表示卸下。每个部位可独立换装。切换本命法宝用 slot=relic，切换 outfit 保留当前纸娃娃的捏脸和佩剑。配色依目录的前置条件使用，更换套装时自动卸下不适用的配色 |
 | gear-look | robe、hat、basket、sword、可选 outfit（完整套装 ID），可选 face；或仅 `reset: true` | 一次提交整套衣服及独立的佩剑开关。前三项依次为 robe、hat、basket：全 false 为练功短衫，仅 robe 为 true 为素色道袍，全 true 为烟波钓客。穿青篁行者时传 outfit=bamboo-traveler，三项依次为 true、false、false。前两套免费，钓客服、青篁行者和佩剑须已持有。省略 face 保留捏脸。reset 恢复当前时装立绘，同图道友的 paperDoll 变为 null |
 | gear-engrave | item、mark | 为已拥有的武器刻破锋（edge），或为法衣刻守元（guard）。消耗和适用部位取 gear.marks；回执含物品、器纹及实际材料消耗 cost。已有同纹时无法重复刻，重铸保留器纹 |
@@ -12223,7 +12236,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 目录支持自定颜色时，face 可另带 `hairColor`（发色）、`irisColor`（瞳色）。每项独立处理。传 `"#35A8C2"` 这类六位十六进制颜色可覆盖原色，传 JSON `null` 可恢复当前造型原色，省略则保留该项上一次的选择。例如 `{"shape":"heart","skin":"rose","hair":"wave","eyes":"peach","hairColor":"#35A8C2","irisColor":null}` 会保留波浪发型、更新发色并恢复桃花眼本色。本人保存的 `gear.face` 和启用搭配的 `paperDoll.face` 以小写 `#rrggbb` 返回自定色，使用原色的项会省略。同图道友读取当前启用的搭配时使用相同结构。
 
-首次有效出手锁定本人与该世代魔兽的出战装配。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。本人 gear.equipped.relic 与同图道友 world.nearby[].relic 分别表示各自穿戴的本命法宝，值为 wood-seal（青木印）、tide-seal（归潮印）、mist-bell（听澜铃）或空串（未穿戴）。搭配纸娃娃或使用固定立绘时均独立展示；切换共鸣及旧衣橱佩剑开关只改变各自对应的设置。旧版服务的同图行可省略 relic。
+首次有效出手锁定本人与该世代魔兽的主修、道途、功法重数、本命和装备，此后重连沿用同一进度。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。本人 gear.equipped.relic 与同图道友 world.nearby[].relic 分别表示各自穿戴的本命法宝，值为 wood-seal（青木印）、tide-seal（归潮印）、mist-bell（听澜铃）、mountain-bell（镇岳钟）、scarlet-fist（赤煞拳印）、water-mirror（照水灵镜）、ember-banner（烬魂幡）或空串（未穿戴）。搭配纸娃娃或使用固定立绘时均独立展示；切换共鸣及旧衣橱佩剑开关只改变各自对应的设置。旧版服务的同图行可省略 relic。
 
 持有山海留影镜后，已完成过的路线再次成行会在本人 journey.reflections 保存最近一张重游留影，字段同 journey.pages。原首游画页保留。
 
