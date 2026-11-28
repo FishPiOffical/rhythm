@@ -32,6 +32,19 @@ final class CultivationCombat {
         return tier < 0 ? 0 : Math.max(minimum, peak - Math.max(0, map - tier) * loss);
     }
 
+    static int accessoryBonus(JSONObject gear, int map, int turn, int amount, boolean attack) {
+        if (gear == null || amount <= 0 || turn <= 0) return 0;
+        int total = 0;
+        for (var accessory : CultivationEquipment.Accessory.values()) {
+            if (!accessory.triggers(turn)) continue;
+            String expected = attack ? accessory.attackId : accessory.guardId;
+            if (!expected.equals(gear.optString(accessory.slot))) continue;
+            int pct = bonus(map, gear.optInt(accessory.slot + "Realm", -1), accessory.percent, 1, 1);
+            if (pct > 0) total += Math.max(1, amount * pct / 100);
+        }
+        return total;
+    }
+
     static JSONObject turn(JSONObject player, JSONObject hit, int map, boolean elite, boolean pet, boolean feed,
                            int enemyHp, String seal) {
         JSONObject gear = hit.getJSONObject("loadout");
@@ -60,11 +73,13 @@ final class CultivationCombat {
             markDamage = Math.min(enemyHp - equippedDamage, Math.max(1, strength * 8 / 100));
             equippedDamage += markDamage;
         }
+        int accessoryDamage = Math.min(enemyHp - equippedDamage, accessoryBonus(gear, map, hits, strength, true));
+        equippedDamage += accessoryDamage;
         int damage = equippedDamage + CultivationPetTalent.attack(hit, hits, elite, CultivationWorld.maxHp(map, elite),
                 enemyHp, strength, equippedDamage);
         int remaining = enemyHp - damage;
         JSONObject outcome = new JSONObject().put("damage", damage).put("remaining", remaining)
-                .put("extraDamage", techniqueDamage).put("techniqueDamage", techniqueDamage).put("markDamage", markDamage);
+                .put("accessoryDamage", accessoryDamage).put("extraDamage", techniqueDamage).put("techniqueDamage", techniqueDamage).put("markDamage", markDamage);
         if (remaining > 0) {
             int counters = hit.optInt("counters") + 1;
             hit.put("counters", counters);
@@ -77,7 +92,8 @@ final class CultivationCombat {
             int hpBefore = player.getInt("hp");
             outcome.put("techniqueBlocked", Math.min(hpBefore, beforeTechnique) - Math.min(hpBefore, reduced));
             var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed, elite, map);
-            outcome.put("counterattack", counter.put("gearBlocked", raw - reduced)).put("markBlocked", counter.optInt("markBlocked"));
+            outcome.put("counterattack", counter.put("gearBlocked", raw - reduced)).put("markBlocked", counter.optInt("markBlocked"))
+                    .put("accessoryBlocked", counter.getInt("accessoryBlocked"));
         }
         return outcome;
     }
@@ -97,6 +113,7 @@ final class CultivationCombat {
         int remaining = monsterHp, damageTaken = 0;
         int markDamage = 0, markBlocked = 0, edgeTriggers = 0, guardTriggers = 0;
         int techniqueDamage = 0, techniqueBlocked = 0;
+        int accessoryDamage = 0, accessoryBlocked = 0;
         while (remaining > 0 && fighter.getInt("hp") > 0) {
             String release = hit.optInt("charge") == 4 ? seal : null;
             JSONObject strike = turn(fighter, hit, map, elite, pet, false, remaining, release);
@@ -105,6 +122,8 @@ final class CultivationCombat {
             markBlocked += strike.optInt("markBlocked");
             if (strike.getInt("markDamage") > 0) edgeTriggers++;
             if (strike.optInt("markBlocked") > 0) guardTriggers++;
+            accessoryDamage += strike.getInt("accessoryDamage");
+            accessoryBlocked += strike.optInt("accessoryBlocked");
             techniqueDamage += strike.getInt("techniqueDamage");
             techniqueBlocked += strike.optInt("techniqueBlocked");
             JSONObject counter = strike.optJSONObject("counterattack");
@@ -114,6 +133,7 @@ final class CultivationCombat {
                 .put("remainingHp", fighter.getInt("hp")).put("monsterRemainingHp", remaining).put("won", remaining == 0)
                 .put("totalDamage", monsterHp - remaining).put("damageTaken", damageTaken)
                 .put("markDamage", markDamage).put("markBlocked", markBlocked).put("markTriggers", edgeTriggers + guardTriggers)
+                .put("accessoryDamage", accessoryDamage).put("accessoryBlocked", accessoryBlocked)
                 .put("edgeTriggers", edgeTriggers).put("guardTriggers", guardTriggers)
                 .put("techniqueDamage", techniqueDamage).put("techniqueBlocked", techniqueBlocked)
                 .put("petReport", CultivationPetTalent.report(hit));

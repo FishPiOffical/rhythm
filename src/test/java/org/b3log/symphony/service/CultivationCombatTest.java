@@ -86,7 +86,47 @@ public final class CultivationCombatTest {
         }
     }
 
+    private static void accessoryCombat() {
+        for (var accessory : CultivationEquipment.Accessory.values()) {
+            var fighter = fighter(0);
+            var hit = participant("", 0);
+            var gear = hit.getJSONObject("loadout");
+            var neutral = CultivationCombat.spar(fighter, gear, 0, true, false, null);
+            for (String id : new String[]{accessory.attackId, accessory.guardId}) {
+                boolean attack = id.equals(accessory.attackId);
+                gear.put(accessory.slot, id).put(accessory.slot + "Realm", 0);
+                var saved = new JSONObject(hit.toString());
+                for (int i = 1; i <= 6; i++) {
+                    fighter.put("hp", 1000);
+                    var strike = CultivationCombat.turn(fighter, saved, 0, true, false, false, 480, null);
+                    boolean triggers = accessory.interval == 1 ? i == 1 : i % accessory.interval == 0;
+                    check(strike.getInt("accessoryDamage") == (attack && triggers ? Math.max(1, 26 * accessory.percent / 100) : 0)
+                                    && strike.getInt("accessoryBlocked") == (!attack && triggers ? 85 * accessory.percent / 100 : 0),
+                            id + "持续出招与反击实际数值");
+                    if (i == 2) saved = new JSONObject(saved.toString());
+                }
+                var report = CultivationCombat.spar(fighter, gear, 0, true, false, null);
+                check(report.getInt(attack ? "accessoryDamage" : "accessoryBlocked") > 0
+                                && report.getInt(attack ? "accessoryBlocked" : "accessoryDamage") == 0,
+                        id + "试剑收益与方向相符");
+                check(!report.similar(neutral), "散件应在狼王战中实际触发");
+                check(CultivationCombat.accessoryBonus(gear, 8, accessory.interval, 100, attack) == 1, "旧境装备衰减到1%");
+                gear.put(accessory.slot + "Realm", 8);
+                check(CultivationCombat.accessoryBonus(gear, 8, accessory.interval, 100, attack) == accessory.percent, "重铸后恢复同境收益");
+            }
+        }
+        var fighter = fighter(0);
+        var hit = participant("", 0);
+        hit.getJSONObject("loadout").put("crown", "bamboo-crown").put("crownRealm", 0);
+        check(CultivationCombat.turn(fighter, hit, 0, false, false, false, 10, null).getInt("accessoryDamage") == 0, "尾刀不虚报新部位贡献");
+        fighter.put("hp", 1);
+        hit = participant("", 0);
+        hit.getJSONObject("loadout").put("crown", "stone-crown").put("crownRealm", 0);
+        check(CultivationCombat.turn(fighter, hit, 0, true, false, false, 480, null).getInt("accessoryBlocked") == 0, "致死超额伤害不虚报挡伤");
+    }
+
     public static void main(String[] args) {
+        accessoryCombat();
         markedCombat();
         for (int realm = 0; realm < 9; realm++) {
             for (boolean pet : new boolean[]{false, true}) for (boolean elite : new boolean[]{false, true}) {

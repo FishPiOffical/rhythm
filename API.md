@@ -12039,7 +12039,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | offlineHours | 一次离线巡猎最长累计小时数 | 24 |
 | hunt | 每个有效整小时的灵植、兽材、普通药引，药脉概率及加成，寻珍追抽兽材数量、每份兽粮所需有效小时和当地灵露／灵砂的产出间隔 dewHours／gritHours | `{"herb":4,"beast":2,"common":1,"veinChance":12,"veinHerb":2,"veinCommon":1,"treasureBeast":3,"foodHours":8,"dewHours":2,"gritHours":4}` |
 | rubbing | 每张拓印所需同阶灵植、兽材、普通药引及两种墨的灵石倍数 | `{"herb":48,"beast":24,"catalysts":12,"plainFeeUnits":12,"colorFeeUnits":30}` |
-| gear | 装备与衣橱目录。drawItems 单独列出定向抽取物品（source 为 draw，字段同 items）；marks 列出青竹谷器纹的 id、name、slot、description、材料境阶 realm 和每次消耗的 cost（grit 灵砂、marrow 兽髓）。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
+| gear | 装备与衣橱目录。accessoryItems 提供头冠 crown、护腕 bracer 和战靴 boots 的六件打造装备，字段同 items。drawItems 单独列出定向抽取物品（source 为 draw，字段同 items）；marks 列出青竹谷器纹的 id、name、slot、description、材料境阶 realm 和每次消耗的 cost（grit 灵砂、marrow 兽髓）。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
 | journey | 驿站路线与说明、地图染种 seeds、培育小时数 growHours。每张地图一种染种，region 对应 world.regions 的 id，dye 对应 gear.items 的配色 ID，swatch 为含井号的六位 RGB 色值 | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹谷霜竹","dye":"mist-dye","swatch":"#87A9A2"}],"growHours":8}` |
 | petSpecialties | 四种灵宠的 species、speciesName（物种中文名）、name（特长名）、normal、encounter、boss（三种场景说明）和 encounterOdds（herbs / ore / healer 的百分数）。旧服务可省略 | `[{"species":"momota","speciesName":"摸摸獭","name":"备料","normal":"可优先收集灵植","encounter":"擅找矿脉","boss":"第四击敲甲","encounterOdds":{"herbs":40,"ore":40,"healer":20}}]` |
 | world.regions[].encounter | 当地两条奇遇路线的名称。键 footprints 表示独行，scent 表示携宠；按钮显示名称，请求传键 | `{"footprints":"雾梯上的鹿蹄","scent":"松烟里的干草香"}` |
@@ -12098,7 +12098,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | buffs | spiritMs、treasureMs 为剩余有效巡猎毫秒。spiritDurationMs 为本颗药完整生效所需的有效巡猎毫秒，未生效为 0。spiritRealmPercent 为本颗聚灵丹完整药效占本境门槛的百分比，无新药时为 0。旧存档中已服的加速丹继续使用 spiritPct 表示原速度加成，直至到期。treasurePct 为寻珍丹额外抽取率。wardPercent 为下次本境首领反击的减伤百分数，forageHerb 为下次本境有奖奇遇额外采得的灵植份数；0 表示无药效 | `{"spiritMs":28800000,"spiritDurationMs":28800000,"treasureMs":0,"spiritRealmPercent":0.6,"spiritPct":0,"treasurePct":0,"wardPercent":0,"forageHerb":0}` |
 | autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
 | trial | 下次突破目标、基础率、失败加成、保底、调息截止时间及各护劫丹选项。`entryBonus` 为本次不使用护劫丹时，引境丹相对下品实际增加的成功率百分点。首次筑基与第四次保底均为 0 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
-| gear | points 是当前社区积分；owned 是已获得物品及当前境阶，mark 为已刻器纹 ID（空串表示未刻，旧服务可省略）。equipped 列出武器 weapon、法衣 robe、法宝 relic、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
+| gear | points 是当前社区积分；owned 是已获得物品及当前境阶，mark 为已刻器纹 ID（空串表示未刻，旧服务可省略）。equipped 列出武器 weapon、法衣 robe、本命法宝 relic、头冠 crown、护腕 bracer、战靴 boots、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
 | world.companion | 本人当前灵宠，含 id、name、species；尚未领养时为 null | `{"id":"1800000000000","name":"小竹","species":"yubingmiao"}` |
 | world.encounterJournal | 九图奇遇手记，依首次收录时间排列，最多 18 页。region（0–8）和 path 共同标识一页。首次遇见即收录，当日奇遇奖励已满也可补页。title、story、at 及同行灵宠快照 companion 保留首次出游的值；旧青竹谷手记归入 region=0 | `[{"region":1,"path":"scent","title":"松烟里的干草香","story":"小竹循着干草香穿过山雾。","at":1800000000000,"companion":{"id":"1800000000000","name":"小竹","species":"yubingmiao"}}]` |
 | world.groveJournal | 兼容原来的青竹谷手记。只含地区 0 的零至两页，仍返回 path、title、story、at、companion 五个字段 | `[{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}]` |
@@ -12170,7 +12170,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | target | 模拟魔兽类型 | elite |
 | monsterName | 模拟魔兽名 | 碧鬃狼王 |
 | monsterHp | 模拟魔兽初始气血 | 480 |
-| current | 当前装配的结果。hits、counters 为出招数、反击数，remainingHp、monsterRemainingHp 为人物与魔兽剩余气血，won 表示击败魔兽，totalDamage / damageTaken 为累计有效伤害 / 承伤。器纹比较时 current 为未刻纹；markDamage、markBlocked、markTriggers 为器纹实际追加伤害、挡伤和总触发次数，edgeTriggers 和 guardTriggers 分别计数，techniqueDamage、techniqueBlocked 为专属战技的实际追加伤害和挡伤 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":192,"won":false,"totalDamage":288,"damageTaken":1000}` |
+| current | 当前装配的结果。hits、counters 为出招数、反击数，remainingHp、monsterRemainingHp 为人物与魔兽剩余气血，won 表示击败魔兽，totalDamage / damageTaken 为累计有效伤害 / 承伤。器纹比较时 current 为未刻纹；markDamage、markBlocked、markTriggers 为器纹实际追加伤害、挡伤和总触发次数，edgeTriggers 和 guardTriggers 分别计数，techniqueDamage、techniqueBlocked 为专属战技的实际追加伤害和挡伤。accessoryDamage、accessoryBlocked 是头冠、护腕和战靴直接贡献的有效增伤和实际挡伤 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":192,"won":false,"totalDamage":288,"damageTaken":1000}` |
 | candidate | 候选装配的同场比较，与 current 各字段单位相同 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":156,"won":false,"totalDamage":324,"damageTaken":1000}` |
 
 ##### 执行修仙操作
@@ -12196,7 +12196,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | gear-buy | item、revision、price | 按确认时的报价版本与整数价格兑换一件永久积分商品。境界、前置物品、余额与重复持有在结算时核对 |
 | gear-forge | item、realm | 消耗指定地图的灵植、兽材及灵石打造普通装备 |
 | gear-reforge | item、realm | 将已拥有的战斗装备从现阶重铸至下一阶，realm 为目标境界 |
-| gear-equip | slot、item | 穿戴指定部位，空 item 表示卸下。切换 outfit 保留当前纸娃娃的捏脸和佩剑。配色依目录的前置条件使用，更换套装时自动卸下不适用的配色 |
+| gear-equip | slot、item | 穿戴指定部位，空 item 表示卸下。每个部位可独立换装。切换本命法宝用 slot=relic，切换 outfit 保留当前纸娃娃的捏脸和佩剑。配色依目录的前置条件使用，更换套装时自动卸下不适用的配色 |
 | gear-look | robe、hat、basket、sword、可选 outfit（完整套装 ID），可选 face；或仅 `reset: true` | 一次提交整套衣服及独立的佩剑开关。前三项依次为 robe、hat、basket：全 false 为练功短衫，仅 robe 为 true 为素色道袍，全 true 为烟波钓客。穿青篁行者时传 outfit=bamboo-traveler，三项依次为 true、false、false。前两套免费，钓客服、青篁行者和佩剑须已持有。省略 face 保留捏脸。reset 恢复当前时装立绘，同图道友的 paperDoll 变为 null |
 | gear-engrave | item、mark | 为已拥有的武器刻破锋（edge），或为法衣刻守元（guard）。消耗和适用部位取 gear.marks；回执含物品、器纹及实际材料消耗 cost。已有同纹时无法重复刻，重铸保留器纹 |
 | gear-attune | item | 选择已穿戴的一件专属战斗装备激活战技，包括直购装备或听澜铃；空串解除共鸣 |
@@ -12223,7 +12223,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 目录支持自定颜色时，face 可另带 `hairColor`（发色）、`irisColor`（瞳色）。每项独立处理。传 `"#35A8C2"` 这类六位十六进制颜色可覆盖原色，传 JSON `null` 可恢复当前造型原色，省略则保留该项上一次的选择。例如 `{"shape":"heart","skin":"rose","hair":"wave","eyes":"peach","hairColor":"#35A8C2","irisColor":null}` 会保留波浪发型、更新发色并恢复桃花眼本色。本人保存的 `gear.face` 和启用搭配的 `paperDoll.face` 以小写 `#rrggbb` 返回自定色，使用原色的项会省略。同图道友读取当前启用的搭配时使用相同结构。
 
-首次有效出手锁定本人与该世代魔兽的出战装配。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。
+首次有效出手锁定本人与该世代魔兽的出战装配。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。本人 gear.equipped.relic 与同图道友 world.nearby[].relic 分别表示各自穿戴的本命法宝，值为 wood-seal（青木印）、tide-seal（归潮印）、mist-bell（听澜铃）或空串（未穿戴）。搭配纸娃娃或使用固定立绘时均独立展示；切换共鸣及旧衣橱佩剑开关只改变各自对应的设置。旧版服务的同图行可省略 relic。
 
 持有山海留影镜后，已完成过的路线再次成行会在本人 journey.reflections 保存最近一张重游留影，字段同 journey.pages。原首游画页保留。
 

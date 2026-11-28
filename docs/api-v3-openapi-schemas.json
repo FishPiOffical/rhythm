@@ -30,6 +30,10 @@
       "anyOf": [{"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "minLength": 7, "maxLength": 7}, {"type": "null"}],
       "description": "以 #RRGGBB 指定颜色或以 null 恢复原色。保存后颜色统一为小写。"
     },
+    "CultivationEquippedRelic": {
+      "type": "string", "enum": ["", "wood-seal", "tide-seal", "mist-bell"],
+      "description": "当前穿戴的本命法宝，空串表示未穿戴。"
+    },
     "CultivationPaperDoll": {
       "type": "object",
       "description": "整套服装与佩剑开关。robe、hat、basket 依次为 false/false/false 表示练功短衫，true/false/false 表示素色道袍，true/true/true 表示烟波钓客。旧搭配中 hat 或 basket 任一为 true 即为钓客服。",
@@ -103,7 +107,9 @@
     "CultivationSparReport": {
       "type": "object",
       "properties": {
+        "accessoryDamage": {"type": "integer", "minimum": 0, "description": "三种新部位实际追加的伤害总和。"},
         "markDamage": {"type": "integer", "minimum": 0, "description": "器纹实际追加的伤害。"},
+        "accessoryBlocked": {"type": "integer", "minimum": 0, "description": "三种新部位实际保住的气血总和。"},
         "markBlocked": {"type": "integer", "minimum": 0, "description": "器纹实际减免的伤害。"},
         "edgeTriggers": {"type": "integer", "minimum": 0, "description": "破锋生效次数。"},
         "guardTriggers": {"type": "integer", "minimum": 0, "description": "守元生效次数。"},
@@ -247,6 +253,9 @@
             "weapon",
             "robe",
             "relic",
+            "crown",
+            "bracer",
+            "boots",
             "outfit",
             "dye"
           ]
@@ -539,10 +548,15 @@
           "type": "object",
           "properties": {
             "items": {"type": "array", "items": {"allOf": [
-              {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {"source": {"type": "string", "enum": ["craft", "points", "garden"]}}}
+              {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {"source": {"type": "string", "enum": ["craft", "points", "garden"]}, "slot": {"type": "string", "enum": ["weapon", "robe", "relic", "outfit", "dye"]}}}
+            ]}},
+            "accessoryItems": {"type": "array", "items": {"allOf": [
+              {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {
+                "source": {"type": "string", "const": "craft"}, "slot": {"type": "string", "enum": ["crown", "bracer", "boots"]}
+              }}
             ]}},
             "drawItems": {"type": "array", "items": {"allOf": [
-              {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {"source": {"type": "string", "const": "draw"}}}
+              {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {"source": {"type": "string", "const": "draw"}, "slot": {"type": "string", "enum": ["relic", "outfit"]}}}
             ]}},
             "marks": {"type": "array", "items": {"type": "object", "required": ["id", "name", "slot", "description", "realm", "cost"], "properties": {
               "id": {"type": "string", "enum": ["edge", "guard"]}, "name": {"type": "string"}, "slot": {"enum": ["weapon", "robe"], "type": "string"},
@@ -682,6 +696,7 @@
               "x": {"type": "integer", "format": "int64"},
               "y": {"type": "integer", "format": "int64"},
               "name": {"type": "string"},
+              "relic": {"$ref": "#/components/schemas/CultivationEquippedRelic"},
               "outfit": {"type": "string"},
               "dye": {"type": "string"},
               "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用当前时装立绘。"}
@@ -829,6 +844,7 @@
             "blocked": {"type": "integer", "format": "int64", "description": "兽粮对本次反击实际减免的伤害。"},
             "wardBlocked": {"type": "integer", "minimum": 0, "description": "金甲丹在此次本境首领反击实际挡下的气血。"},
             "markBlocked": {"type": "integer", "minimum": 0, "description": "这次反击中守元实际挡下的气血。"},
+            "accessoryBlocked": {"type": "integer", "minimum": 0, "description": "头冠、护腕和战靴在此次反击保住的气血。"},
             "gearBlocked": {"type": "integer", "format": "int64", "description": "本次由装备实际减免的反击伤害。"}
           }
         },
@@ -842,6 +858,8 @@
         "transferId": {"type": "string"},
         "id": {"type": "string", "description": "永久物品兑换单号。"},
         "revision": {"type": "integer", "format": "int64"},
+        "accessoryDamage": {"type": "integer", "minimum": 0, "description": "三种新部位在本击的有效追加伤害。"},
+        "accessoryBlocked": {"type": "integer", "minimum": 0, "description": "三种新部位在此次反击保住的气血。"},
         "markDamage": {"type": "integer", "minimum": 0, "description": "破锋本击的有效追加伤害。"},
         "markBlocked": {"type": "integer", "minimum": 0, "description": "守元本次实际挡伤。"},
         "techniqueDamage": {"type": "integer", "minimum": 0, "description": "本次战技的有效追加伤害。"},
@@ -1054,7 +1072,10 @@
               "properties": {
                 "weapon": {"type": "string"},
                 "robe": {"type": "string"},
-                "relic": {"type": "string"},
+                "relic": {"$ref": "#/components/schemas/CultivationEquippedRelic"},
+                "crown": {"type": "string", "description": "穿戴的头冠，未穿戴为空串。"},
+                "bracer": {"type": "string", "description": "穿戴的护腕，未穿戴为空串。"},
+                "boots": {"type": "string", "description": "穿戴的战靴，未穿戴为空串。"},
                 "outfit": {"type": "string"},
                 "dye": {"type": "string"}
               },
@@ -5410,7 +5431,7 @@
             "description": "gear-equip 穿戴指定部位，item 为空串时卸下。换穿 outfit 保留当前纸娃娃的面容及佩剑，自动卸下不适用的专用配色。",
             "type": "object",
             "properties": {
-              "slot": {"type": "string", "enum": ["weapon", "robe", "relic", "outfit", "dye"]},
+              "slot": {"type": "string", "enum": ["weapon", "robe", "relic", "crown", "bracer", "boots", "outfit", "dye"]},
               "item": {"type": "string"}
             },
             "required": ["slot", "item"],

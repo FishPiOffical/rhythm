@@ -265,7 +265,47 @@ public final class CultivationEquipmentTest {
         check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").getString("outfit").equals("bamboo-traveler"));
     }
 
+    private static void accessorySlots() {
+        var player = CultivationRules.initial(1).put("realm", 2).put("stones", 5000);
+        CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.TIDE_SEAL);
+        equip(player, "relic", "tide-seal");
+        CultivationEquipment.command(player, "gear-attune", item("tide-seal"));
+        var stored = player.getJSONObject("gear").getJSONObject("equipped");
+        for (var accessory : CultivationEquipment.Accessory.values()) stored.remove(accessory.slot);
+        var oldBattle = CultivationEquipment.loadout(player);
+        var before = CultivationEquipment.view(player, 0).getJSONObject("equipped");
+        var mats = player.getJSONArray("materials");
+        mats.getJSONObject(0).put("herb", 72).put("beast", 48);
+        mats.getJSONObject(1).put("herb", 12).put("beast", 8);
+        for (var accessory : CultivationEquipment.Accessory.values()) {
+            check(before.getString(accessory.slot).isEmpty());
+            for (String id : new String[]{accessory.attackId, accessory.guardId}) {
+                rejects(() -> equip(player, accessory.slot, id));
+                var old = CultivationEquipment.loadout(player);
+                var trial = CultivationEquipment.trialLoadout(player, id, 0);
+                check(trial.getString("active").equals("tide-seal") && trial.getString("relic").equals("tide-seal"));
+                var compare = new JSONObject(old.toString()).put(accessory.slot, id).put(accessory.slot + "Realm", 0);
+                check(trial.similar(compare) && CultivationEquipment.loadout(player).similar(old));
+                CultivationEquipment.command(player, "gear-forge", item(id).put("realm", 0));
+                equip(player, accessory.slot, id);
+                rejects(() -> CultivationEquipment.command(player, "gear-engrave", item(id).put("mark", "edge")));
+                rejects(() -> CultivationEquipment.command(player, "gear-attune", item(id)));
+                check(CultivationEquipment.loadout(player).getString(accessory.slot).equals(id));
+                check(CultivationEquipment.view(player, 0).getJSONObject("equipped").getString(accessory.slot).equals(id));
+            }
+            check(oldBattle.getString(accessory.slot).isEmpty());
+        }
+        check(mats.getJSONObject(0).getLong("herb") == 0 && mats.getJSONObject(0).getLong("beast") == 0 && player.getLong("stones") == 2600);
+        CultivationEquipment.command(player, "gear-reforge", item("rock-boots").put("realm", 1));
+        var upgraded = CultivationEquipment.loadout(player);
+        check(upgraded.getInt("bootsRealm") == 1 && upgraded.getString("bracer").equals("scale-bracer")
+                && upgraded.getString("crown").equals("stone-crown") && upgraded.getString("active").equals("tide-seal"));
+        equip(player, "bracer", "");
+        check(CultivationEquipment.loadout(player).getInt("bracerRealm") == -1 && upgraded.getString("bracer").equals("scale-bracer"));
+    }
+
     public static void main(String[] args) {
+        accessorySlots();
         engravingAndDrawGear();
         paperDoll();
         outfitSets();
@@ -283,6 +323,12 @@ public final class CultivationEquipmentTest {
         var items = catalog.getJSONArray("items");
         for (int i = 0; i < items.length(); i++) counts.merge(items.getJSONObject(i).getString("source"), 1, Integer::sum);
         check(counts.equals(Map.of("craft", 3, "points", 6, "garden", 9)));
+        var accessoryItems = catalog.getJSONArray("accessoryItems");
+        check(accessoryItems.length() == 6);
+        for (Object value : accessoryItems) {
+            var row = (JSONObject) value;
+            check(row.getString("source").equals("craft") && row.getInt("minRealm") == 0 && row.getString("technique").isEmpty());
+        }
         var p = CultivationRules.initial(1);
         check(CultivationEquipment.view(p, -10).getLong("points") == -10);
         check(CultivationEquipment.view(p, 512).getJSONArray("owned").isEmpty());

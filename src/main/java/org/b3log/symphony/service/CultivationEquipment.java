@@ -32,7 +32,8 @@ import java.util.regex.Pattern;
 /** 永久器物的目录、持有和穿戴规则；买卖与战斗都从同一份角色装配读取。 */
 final class CultivationEquipment {
     static final int HERB = 12, BEAST = 8, FEE_UNITS = 4;
-    private static final List<String> SLOTS = List.of("weapon", "robe", "relic", "outfit", "dye");
+    private static final List<String> COMBAT_SLOTS = List.of("weapon", "robe", "relic", "crown", "bracer", "boots");
+    private static final List<String> SLOTS = List.of("weapon", "robe", "relic", "crown", "bracer", "boots", "outfit", "dye");
 
     private static final Set<String> LOOK_LAYERS = Set.of("robe", "hat", "basket", "sword");
 
@@ -46,10 +47,43 @@ final class CultivationEquipment {
     private static final Set<String> ORIGINAL_FACE_VALUES = Set.of(
             "oval", "square", "wheat", "fair", "umber", "knot", "short", "silver", "calm", "keen");
 
+    enum Accessory {
+        CROWN("crown", "bamboo-crown", "stone-crown", "首次", 1, 8),
+        BRACER("bracer", "vine-bracer", "scale-bracer", "每第三次", 3, 6),
+        BOOTS("boots", "cloud-boots", "rock-boots", "每第二次", 2, 3);
+
+        final String slot, attackId, guardId, timing;
+        final int interval, percent;
+
+        Accessory(String slot, String attackId, String guardId, String timing, int interval, int percent) {
+            this.slot = slot;
+            this.attackId = attackId;
+            this.guardId = guardId;
+            this.timing = timing;
+            this.interval = interval;
+            this.percent = percent;
+        }
+
+        boolean triggers(int turn) {
+            return turn > 0 && (interval == 1 ? turn == 1 : turn % interval == 0);
+        }
+
+        String description(boolean attack) {
+            return timing + (attack ? "有效出招追加本击 " : "受到反击时减少余下伤害的 ") + percent
+                    + "%。装备每低于地图一境减少 1 个百分点，最低 1%；触发时至少 1 点，以实际剩余气血为限。";
+        }
+    }
+
     enum Item {
         SWORD("bamboo-sword", "青竹飞剑", "weapon", "craft", 0, "", "同阶手动出招增伤 10%，每低一阶减少 2 个百分点，最低 2%。"),
         ROBE("linen-robe", "素纹法衣", "robe", "craft", 0, "", "同阶减少 6% 反击伤害，每低一阶减少 1 个百分点，最低 1%。"),
         SEAL("wood-seal", "青木印", "relic", "craft", 2, "", "同阶减少 2% 反击伤害，低阶减免 1%。"),
+        BAMBOO_CROWN("青竹冠", Accessory.CROWN, true),
+        STONE_CROWN("凝岩冠", Accessory.CROWN, false),
+        VINE_BRACER("青藤护腕", Accessory.BRACER, true),
+        SCALE_BRACER("鳞甲护腕", Accessory.BRACER, false),
+        CLOUD_BOOTS("流云靴", Accessory.BOOTS, true),
+        ROCK_BOOTS("磐石靴", Accessory.BOOTS, false),
         TIDE_SWORD("tide-sword", "潮生剑", "weapon", "points", 0, "", "普通属性同青竹飞剑。激活后，每第三次有效出招追加本击 15% 剑气伤害。"),
         RAIN_ROBE("rain-robe", "听雨法衣", "robe", "points", 1, "", "普通属性同素纹法衣。激活后，每第二次遭遇反击时减免本次 10% 伤害。"),
         TIDE_SEAL("tide-seal", "归潮印", "relic", "points", 2, "", "普通属性同青木印。激活后，四次有效出招蓄满，下一击可追加 25% 伤害或抵消下一次反击的 25%。"),
@@ -70,6 +104,9 @@ final class CultivationEquipment {
 
         final String id, name, slot, source, requires, description;
         final int minRealm;
+        Item(String name, Accessory accessory, boolean attack) {
+            this(attack ? accessory.attackId : accessory.guardId, name, accessory.slot, "craft", 0, "", accessory.description(attack));
+        }
         Item(String id, String name, int gardenRegion) {
             this(id, name, "dye", "garden", gardenRegion, "",
                     "在" + CultivationRules.mapName(gardenRegion) + "采种后回洞府培育，可染基础道袍和钓客服。");
@@ -83,7 +120,7 @@ final class CultivationEquipment {
             this.requires = requires;
             this.description = description;
         }
-        boolean combat() { return slot.equals("weapon") || slot.equals("robe") || slot.equals("relic"); }
+        boolean combat() { return COMBAT_SLOTS.contains(slot); }
         boolean exclusive() { return combat() && (source.equals("points") || source.equals("draw")); }
     }
 
@@ -121,6 +158,7 @@ final class CultivationEquipment {
     static JSONObject catalog(Map<String, JSONObject> prices) {
         var list = new JSONArray();
         var drawItems = new JSONArray();
+        var accessoryItems = new JSONArray();
         for (Item item : Item.values()) {
             boolean paid = item.source.equals("points");
             JSONObject quote = prices.get(item.id);
@@ -128,6 +166,7 @@ final class CultivationEquipment {
                 throw new IllegalStateException("修仙坊市缺少有效报价");
             // 旧版客户端只认识三种来源；抽取装备使用独立目录，字段结构与原装备一致。
             var items = item.source.equals("draw") ? drawItems : list;
+            if (item.slot.equals("crown") || item.slot.equals("bracer") || item.slot.equals("boots")) items = accessoryItems;
             items.put(new JSONObject().put("id", item.id).put("name", item.name).put("slot", item.slot)
                     .put("source", item.source).put("minRealm", item.minRealm).put("requires", item.requires)
                     .put("description", item.description).put("technique", item.exclusive() ? item.id : "")
@@ -136,7 +175,7 @@ final class CultivationEquipment {
         var marks = new JSONArray();
         for (Mark mark : Mark.values()) marks.put(new JSONObject().put("id", mark.id).put("name", mark.name)
                 .put("slot", mark.slot).put("description", mark.description).put("realm", 0).put("cost", Mark.cost()));
-        return new JSONObject().put("items", list).put("drawItems", drawItems).put("marks", marks).put("herb", HERB).put("beast", BEAST).put("feeUnits", FEE_UNITS)
+        return new JSONObject().put("items", list).put("drawItems", drawItems).put("accessoryItems", accessoryItems).put("marks", marks).put("herb", HERB).put("beast", BEAST).put("feeUnits", FEE_UNITS)
                 .put("faceOptions", new JSONObject(FACE_CHOICES)).put("customFaceColors", true);
     }
 
@@ -165,7 +204,10 @@ final class CultivationEquipment {
             inventory.put(new JSONObject().put("id", item.id).put("realm", owned.getInt(item.id)).put("mark", itemMark(gear, item.id)));
         var savedLook = gear.optJSONObject("paperDoll");
         var wearing = publicAppearance(outfitForLook(savedLook, equipped.getString("outfit")), equipped.getString("dye"));
-        for (var slot : List.of("weapon", "robe", "relic")) wearing.put(slot, equipped.getString(slot));
+        for (var slot : COMBAT_SLOTS) {
+            String id = equipped.optString(slot);
+            wearing.put(slot, slot.equals("relic") ? publicRelic(id) : id);
+        }
         return new JSONObject().put("owned", inventory).put("equipped", wearing)
                 .put("active", gear.getString("active")).put("points", points)
                 .put("paperDoll", publicPaperDoll(savedLook))
@@ -291,6 +333,11 @@ final class CultivationEquipment {
         return new JSONObject().put("message", "已保存纸娃娃装扮");
     }
 
+    static String publicRelic(String id) {
+        for (Item item : Item.values()) if (item.slot.equals("relic") && item.id.equals(id)) return item.id;
+        return "";
+    }
+
     static JSONObject publicAppearance(String outfit, String dye) {
         String dress = Item.FISHER.id.equals(outfit) || Item.TRAVELER.id.equals(outfit) ? outfit : "";
         for (Item item : Item.values()) {
@@ -303,10 +350,10 @@ final class CultivationEquipment {
     static JSONObject loadout(JSONObject player) {
         JSONObject gear = gear(player), equipped = gear.getJSONObject("equipped"), owned = gear.getJSONObject("owned");
         var loadout = new JSONObject().put("active", gear.getString("active"));
-        for (String slot : List.of("weapon", "robe", "relic")) {
-            String id = equipped.getString(slot);
+        for (String slot : COMBAT_SLOTS) {
+            String id = equipped.optString(slot);
             loadout.put(slot, id).put(slot + "Realm", id.isEmpty() ? -1 : owned.getInt(id));
-            if (!slot.equals("relic")) loadout.put(slot + "Mark", itemMark(gear, id));
+            if (slot.equals("weapon") || slot.equals("robe")) loadout.put(slot + "Mark", itemMark(gear, id));
         }
         return loadout;
     }
@@ -322,7 +369,7 @@ final class CultivationEquipment {
         String active = loadout.getString("active");
         if (item.exclusive()) loadout.put("active", id);
         else if (!active.isEmpty() && item(active).slot.equals(item.slot)) loadout.put("active", "");
-        if (!item.slot.equals("relic")) loadout.put(item.slot + "Mark", itemMark(gear(player), id));
+        if (item.slot.equals("weapon") || item.slot.equals("robe")) loadout.put(item.slot + "Mark", itemMark(gear(player), id));
         return loadout.put(item.slot, id).put(item.slot + "Realm", realm);
     }
 
@@ -373,7 +420,7 @@ final class CultivationEquipment {
                             || item.requires.equals(outfitForLook(gear.optJSONObject("paperDoll"), equipped.getString("outfit"))),
                             "请先穿上对应时装");
                 }
-                String old = equipped.getString(slot);
+                String old = equipped.optString(slot);
                 if (!old.equals(id) && old.equals(gear.getString("active"))) gear.put("active", "");
                 if (slot.equals("outfit")) {
                     wearOutfit(equipped, id);

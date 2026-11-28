@@ -211,7 +211,11 @@ final class CultivationWorld {
             markBlocked = Math.min(hp, damage) - Math.min(hp, reduced);
             damage = reduced;
         }
-        return CultivationRules.takeDamage(player, damage, useSupplies).put("markBlocked", markBlocked)
+        // 新部位共享这次剩余反击的基数；不会重复归因给先结算的灵宠或器纹。
+        int reduced = Math.max(0, damage - CultivationCombat.accessoryBonus(loadout, map, hit.optInt("counters"), damage, false));
+        int hp = player.getInt("hp");
+        int accessoryBlocked = Math.min(hp, damage) - Math.min(hp, reduced);
+        return CultivationRules.takeDamage(player, reduced, useSupplies).put("markBlocked", markBlocked).put("accessoryBlocked", accessoryBlocked)
                 .put("foodUsed", usedFood).put("blocked", blocked).put("wardBlocked", wardBlocked);
     }
 
