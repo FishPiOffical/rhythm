@@ -217,7 +217,56 @@ public final class CultivationEquipmentTest {
         }
     }
 
+    private static void engravingAndDrawGear() {
+        var player = CultivationRules.initial(1);
+        CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.TIDE_SWORD);
+        var engraving = item("tide-sword").put("mark", "edge");
+        var stock = player.getJSONArray("materials").getJSONObject(0).getJSONObject("reagents");
+        stock.put("grit", 3);
+        rejects(() -> CultivationEquipment.command(player, "gear-engrave", engraving));
+        check(stock.getInt("grit") == 3);
+        stock.put("marrow", 3);
+        rejects(() -> CultivationEquipment.command(player, "gear-engrave", item("tide-sword").put("mark", "guard")));
+        rejects(() -> CultivationEquipment.command(player, "gear-engrave", item("linen-robe").put("mark", "guard")));
+        equip(player, "weapon", "tide-sword");
+        var oldBattle = CultivationEquipment.loadout(player);
+        var receipt = CultivationEquipment.command(player, "gear-engrave", engraving);
+        check(receipt.getJSONObject("cost").getInt("realm") == 0);
+        rejects(() -> CultivationEquipment.command(player, "gear-engrave", engraving));
+        check(stock.getInt("grit") == 1 && stock.getInt("marrow") == 2);
+        check(oldBattle.getString("weaponMark").isEmpty());
+        check(CultivationEquipment.loadout(player).getString("weaponMark").equals("edge"));
+        check(CultivationEquipment.trialLoadout(player, "bamboo-sword", -1).getString("weaponMark").isEmpty());
+        rejects(() -> CultivationEquipment.grantPurchase(player, CultivationEquipment.Item.TRAVELER));
+        rejects(() -> CultivationEquipment.grantDraw(player, CultivationEquipment.Item.BELL));
+        player.put("realm", 2).put("stones", 800);
+        player.getJSONArray("materials").getJSONObject(1).put("herb", 12).put("beast", 8);
+        CultivationEquipment.command(player, "gear-reforge", item("tide-sword").put("realm", 1));
+        check(CultivationEquipment.loadout(player).getString("weaponMark").equals("edge"));
+        CultivationEquipment.grantDraw(player, CultivationEquipment.Item.BELL);
+        equip(player, "relic", "mist-bell");
+        CultivationEquipment.command(player, "gear-attune", item("mist-bell"));
+        check(CultivationEquipment.loadout(player).getString("active").equals("mist-bell"));
+        var traveler = new JSONObject().put("robe", true).put("hat", false).put("basket", false).put("sword", false)
+                .put("outfit", "bamboo-traveler");
+        rejects(() -> CultivationEquipment.command(player, "gear-look", traveler));
+        CultivationEquipment.grantDraw(player, CultivationEquipment.Item.TRAVELER);
+        rejects(() -> CultivationEquipment.grantDraw(player, CultivationEquipment.Item.TRAVELER));
+        CultivationEquipment.command(player, "gear-look", traveler);
+        var view = CultivationEquipment.view(player, 0);
+        check(view.getJSONObject("equipped").getString("outfit").equals("bamboo-traveler")
+                && view.getJSONObject("paperDoll").similar(traveler));
+        rejects(() -> equip(player, "dye", "leaf-dye"));
+        CultivationEquipment.grantGardenDye(player, "mist-dye");
+        equip(player, "dye", "mist-dye");
+        equip(player, "outfit", "");
+        check(CultivationEquipment.view(player, 0).getJSONObject("equipped").getString("outfit").isEmpty());
+        equip(player, "outfit", "bamboo-traveler");
+        check(CultivationEquipment.view(player, 0).getJSONObject("paperDoll").getString("outfit").equals("bamboo-traveler"));
+    }
+
     public static void main(String[] args) {
+        engravingAndDrawGear();
         paperDoll();
         outfitSets();
         faceColors();
@@ -227,6 +276,7 @@ public final class CultivationEquipmentTest {
             prices.put(entry.getKey(), new JSONObject().put("price", entry.getValue()).put("revision", 1));
         var catalog = CultivationEquipment.catalog(prices);
         check(catalog.getBoolean("customFaceColors"));
+        check(catalog.getJSONArray("drawItems").length() == 2 && catalog.getJSONArray("marks").length() == 2);
         facePalette(catalog.getJSONObject("faceOptions"));
         check(catalog.getInt("feeUnits") == 4);
         var counts = new HashMap<String, Integer>();

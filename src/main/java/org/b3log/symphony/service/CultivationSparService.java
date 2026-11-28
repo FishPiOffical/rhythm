@@ -43,12 +43,19 @@ public class CultivationSparService {
     /** 各种比较共用一次人物快照，每场各自使用背包和气血的副本。 */
     public JSONObject read(JSONObject identity, String itemId, String target, String seal, String scenario,
                            String region, String comparison) throws Exception {
+        return read(identity, itemId, target, seal, scenario, region, comparison, null);
+    }
+
+    public JSONObject read(JSONObject identity, String itemId, String target, String seal, String scenario,
+                           String region, String comparison, String markId) throws Exception {
         if (seal != null && !("attack".equals(seal) || "guard".equals(seal))) throw ApiV3WriteInputs.invalid();
         final boolean equipment = scenario == null;
         if (comparison != null && (equipment || !"mine".equals(comparison))) throw ApiV3WriteInputs.invalid();
+        if (markId != null && (!equipment || itemId == null)) throw ApiV3WriteInputs.invalid();
+        final CultivationEquipment.Mark mark = markId == null ? null : CultivationEquipment.Mark.forItem(markId, CultivationEquipment.item(itemId));
         final boolean elite;
         if (equipment) {
-            if (region != null || itemId == null || itemId.length() > 32 || !("normal".equals(target) || "elite".equals(target))) {
+            if ((region != null && (mark == null || !"0".equals(region))) || itemId == null || itemId.length() > 32 || !("normal".equals(target) || "elite".equals(target))) {
                 throw ApiV3WriteInputs.invalid();
             }
             elite = "elite".equals(target);
@@ -68,7 +75,7 @@ public class CultivationSparService {
             var rows = players.select("SELECT stateJson FROM `" + players.getName() + "` WHERE oId=?", actor);
             JSONObject player = rows.isEmpty() ? CultivationRules.initial(System.currentTimeMillis())
                     : new JSONObject(rows.getFirst().getString("stateJson"));
-            int map = region == null ? player.getInt("realm") : Integer.parseInt(region);
+            int map = mark != null ? 0 : region == null ? player.getInt("realm") : Integer.parseInt(region);
             if (map > player.getInt("realm")) throw CultivationWorld.denied("当前境界尚未解锁这张地图");
             String release = seal == null ? "attack" : seal;
             JSONObject loadout = CultivationEquipment.loadout(player);
@@ -79,6 +86,12 @@ public class CultivationSparService {
             if (equipment) {
                 JSONObject pet = world.battleCompanion(actor, player);
                 JSONObject candidate = CultivationEquipment.trialLoadout(player, itemId, -1);
+                if (mark != null) {
+                    // 两份试打只差这一道纹，连已持有、已刻纹的同一件装备也可以重试。
+                    candidate.put(mark.slot + "Mark", mark.id);
+                    loadout = new JSONObject(candidate.toString()).put(mark.slot + "Mark", "");
+                    report.put("mark", mark.id);
+                }
                 report.put("itemId", itemId)
                         .put("current", CultivationCombat.spar(player, loadout, map, elite, pet != null, release, pet, startHp))
                         .put("candidate", CultivationCombat.spar(player, candidate, map, elite, pet != null, release, pet, startHp));

@@ -61,7 +61,33 @@ public final class CultivationCombatTest {
                 item + "持续收益不在 3%～6% 之间：" + gain + "/" + baseline);
     }
 
+    private static void markedCombat() {
+        var fighter = fighter(0);
+        var hit = participant("", 0);
+        var loadout = hit.getJSONObject("loadout").put("weaponMark", "edge").put("robeMark", "guard");
+        var report = CultivationCombat.spar(fighter, loadout, 0, true, false, null);
+        check(report.getInt("markDamage") > 0 && report.getInt("markBlocked") > 0, "试剑台须有实际器纹收益");
+        check(report.getInt("markTriggers") == report.getInt("edgeTriggers") + report.getInt("guardTriggers"), "按有效触发计数");
+        var first = CultivationCombat.turn(fighter, hit, 0, true, false, false, 480, null);
+        var restored = new JSONObject(hit.toString());
+        CultivationCombat.turn(fighter, restored, 0, true, false, false, first.getInt("remaining"), null);
+        check(restored.getInt("counters") == 2, "同一代重进继续反击计数");
+        var clipped = CultivationCombat.turn(fighter, restored, 0, true, false, false, 27, null);
+        check(clipped.getInt("damage") == 27 && clipped.getInt("markDamage") == 1 && !clipped.has("counterattack"), "尾刀器纹只记有效的一点");
+        fighter.put("hp", 1);
+        restored.put("counters", 3);
+        var lethal = CultivationCombat.turn(fighter, restored, 0, true, false, false, 480, null);
+        check(lethal.getInt("markBlocked") == 0 && lethal.getJSONObject("counterattack").getInt("damage") == 1, "过量反击不虚报器纹减伤");
+        var bell = participant("mist-bell", 2);
+        var bellUser = fighter(2);
+        for (int i = 1; i <= 4; i++) {
+            var turn = CultivationCombat.turn(bellUser, bell, 2, false, false, false, 480, null);
+            check(turn.getInt("techniqueDamage") == (i == 4 ? 12 : 0), "听澜铃只在第四击回响");
+        }
+    }
+
     public static void main(String[] args) {
+        markedCombat();
         for (int realm = 0; realm < 9; realm++) {
             for (boolean pet : new boolean[]{false, true}) for (boolean elite : new boolean[]{false, true}) {
                 var basic = sustain(realm, "", true, pet, elite);

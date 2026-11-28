@@ -49,25 +49,35 @@ final class CultivationCombat {
         if (pet) strength = strength * 110 / 100;
         int extra = 0;
         if ("tide-sword".equals(active) && hits % 3 == 0) extra = strength * 15 / 100;
+        if ("mist-bell".equals(active) && hits % 4 == 0) extra = strength * 16 / 100;
         if ("attack".equals(seal)) extra = strength / 4;
         if ("tide-seal".equals(active)) charge = seal == null ? Math.min(4, charge + 1) : 0;
         hit.put("hits", hits).put("charge", charge);
         int equippedDamage = Math.min(enemyHp, strength + extra);
+        int techniqueDamage = Math.max(0, equippedDamage - strength);
+        int markDamage = 0;
+        if ("edge".equals(gear.optString("weaponMark")) && hits % 3 == 0) {
+            markDamage = Math.min(enemyHp - equippedDamage, Math.max(1, strength * 8 / 100));
+            equippedDamage += markDamage;
+        }
         int damage = equippedDamage + CultivationPetTalent.attack(hit, hits, elite, CultivationWorld.maxHp(map, elite),
                 enemyHp, strength, equippedDamage);
         int remaining = enemyHp - damage;
         JSONObject outcome = new JSONObject().put("damage", damage).put("remaining", remaining)
-                .put("extraDamage", Math.max(0, equippedDamage - strength));
+                .put("extraDamage", techniqueDamage).put("techniqueDamage", techniqueDamage).put("markDamage", markDamage);
         if (remaining > 0) {
             int counters = hit.optInt("counters") + 1;
             hit.put("counters", counters);
             int raw = Math.max(1, player.getInt("maxHp") * (elite ? 9 : 4) / 100);
             int defense = bonus(map, gear.getInt("robeRealm"), 6, 1, 1) + bonus(map, gear.getInt("relicRealm"), 2, 1, 1);
             int reduced = raw - raw * defense / 100;
+            int beforeTechnique = reduced;
             if ("rain-robe".equals(active) && counters % 2 == 0) reduced -= reduced / 10;
             if ("guard".equals(seal)) reduced -= reduced / 4;
+            int hpBefore = player.getInt("hp");
+            outcome.put("techniqueBlocked", Math.min(hpBefore, beforeTechnique) - Math.min(hpBefore, reduced));
             var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed, elite, map);
-            outcome.put("counterattack", counter.put("gearBlocked", raw - reduced));
+            outcome.put("counterattack", counter.put("gearBlocked", raw - reduced)).put("markBlocked", counter.optInt("markBlocked"));
         }
         return outcome;
     }
@@ -85,16 +95,27 @@ final class CultivationCombat {
         JSONObject hit = new JSONObject().put("countered", false).put("loadout", loadout);
         if (pet) CultivationPetTalent.begin(hit, companion, false);
         int remaining = monsterHp, damageTaken = 0;
+        int markDamage = 0, markBlocked = 0, edgeTriggers = 0, guardTriggers = 0;
+        int techniqueDamage = 0, techniqueBlocked = 0;
         while (remaining > 0 && fighter.getInt("hp") > 0) {
             String release = hit.optInt("charge") == 4 ? seal : null;
             JSONObject strike = turn(fighter, hit, map, elite, pet, false, remaining, release);
             remaining = strike.getInt("remaining");
+            markDamage += strike.getInt("markDamage");
+            markBlocked += strike.optInt("markBlocked");
+            if (strike.getInt("markDamage") > 0) edgeTriggers++;
+            if (strike.optInt("markBlocked") > 0) guardTriggers++;
+            techniqueDamage += strike.getInt("techniqueDamage");
+            techniqueBlocked += strike.optInt("techniqueBlocked");
             JSONObject counter = strike.optJSONObject("counterattack");
             if (counter != null) damageTaken += counter.getInt("damage");
         }
         return new JSONObject().put("hits", hit.getInt("hits")).put("counters", hit.optInt("counters"))
                 .put("remainingHp", fighter.getInt("hp")).put("monsterRemainingHp", remaining).put("won", remaining == 0)
                 .put("totalDamage", monsterHp - remaining).put("damageTaken", damageTaken)
+                .put("markDamage", markDamage).put("markBlocked", markBlocked).put("markTriggers", edgeTriggers + guardTriggers)
+                .put("edgeTriggers", edgeTriggers).put("guardTriggers", guardTriggers)
+                .put("techniqueDamage", techniqueDamage).put("techniqueBlocked", techniqueBlocked)
                 .put("petReport", CultivationPetTalent.report(hit));
     }
 }

@@ -35,6 +35,7 @@
       "description": "整套服装与佩剑开关。robe、hat、basket 依次为 false/false/false 表示练功短衫，true/false/false 表示素色道袍，true/true/true 表示烟波钓客。旧搭配中 hat 或 basket 任一为 true 即为钓客服。",
       "properties": {
         "robe": {"type": "boolean", "description": "两套免费衣服中，true 为素色道袍，false 为练功短衫。钓客服提交 true。"},
+        "outfit": {"type": "string", "const": "bamboo-traveler", "description": "展示青篁行者时提供，robe 为 true，hat、basket 为 false。"},
         "hat": {"type": "boolean", "description": "斗笠，需持有烟波钓客。"},
         "basket": {"type": "boolean", "description": "鱼篓，需持有烟波钓客。"},
         "sword": {"type": "boolean", "description": "潮生剑外观，需持有潮生剑。"},
@@ -102,6 +103,13 @@
     "CultivationSparReport": {
       "type": "object",
       "properties": {
+        "markDamage": {"type": "integer", "minimum": 0, "description": "器纹实际追加的伤害。"},
+        "markBlocked": {"type": "integer", "minimum": 0, "description": "器纹实际减免的伤害。"},
+        "edgeTriggers": {"type": "integer", "minimum": 0, "description": "破锋生效次数。"},
+        "guardTriggers": {"type": "integer", "minimum": 0, "description": "守元生效次数。"},
+        "markTriggers": {"type": "integer", "minimum": 0, "description": "器纹实际生效的次数。"},
+        "techniqueDamage": {"type": "integer", "minimum": 0, "description": "专属战技实际追加的伤害。"},
+        "techniqueBlocked": {"type": "integer", "minimum": 0, "description": "专属战技实际减免的伤害。"},
         "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
         "hits": {"type": "integer", "format": "int64"},
         "counters": {"type": "integer", "format": "int64"},
@@ -224,6 +232,68 @@
       },
       "required": ["region", "route", "story", "pet", "mount"]
     },
+    "CultivationGearItem": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "slot": {
+          "type": "string",
+          "enum": [
+            "weapon",
+            "robe",
+            "relic",
+            "outfit",
+            "dye"
+          ]
+        },
+        "source": {
+          "type": "string"
+        },
+        "minRealm": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 8
+        },
+        "price": {
+          "type": "integer",
+          "format": "int64",
+          "description": "points 商品当前社区积分售价。其他来源为 0。"
+        },
+        "revision": {
+          "type": "integer",
+          "format": "int64",
+          "description": "兑换时与 price 一起提交确认。其他来源为 0。"
+        },
+        "requires": {
+          "type": "string",
+          "description": "需要持有的前置物品 ID，无则为空串。"
+        },
+        "description": {
+          "type": "string"
+        },
+        "technique": {
+          "type": "string",
+          "description": "专属战技 ID，无则为空串。"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "slot",
+        "source",
+        "minRealm",
+        "price",
+        "revision",
+        "requires",
+        "description",
+        "technique"
+      ]
+    },
     "CultivationCatalog": {
       "type": "object",
       "properties": {
@@ -233,9 +303,13 @@
             "items": {"type": "array", "items": {"type": "object", "required": ["id", "name", "description"], "properties": {
               "id": {"type": "string", "enum": ["bottle", "mirror"]}, "name": {"type": "string"}, "description": {"type": "string"}
             }}},
+            "gearTargets": {"type": "array", "description": "与神器共用次数的装备和时装。持有情况见本人 gear.owned。", "items": {"type": "object", "required": ["id", "name", "description", "minRealm", "kind"], "properties": {
+              "id": {"type": "string", "enum": ["mist-bell", "bamboo-traveler"]}, "name": {"type": "string"}, "description": {"type": "string"},
+              "minRealm": {"type": "integer", "minimum": 0, "maximum": 8}, "kind": {"type": "string", "enum": ["relic", "outfit"]}
+            }}},
             "drawPrice": {"type": "integer", "description": "每次定向抽取消耗的社区积分。"},
             "oddsDenominator": {"type": "integer", "description": "单抽独立命中概率的分母，分子为 1。"},
-            "weeklyLimit": {"type": "integer", "description": "两件神器共用的账号每周抽数。"},
+            "weeklyLimit": {"type": "integer", "description": "神器、本命法宝及时装共用的账号每周抽数。"},
             "bottleMaxCharges": {"type": "integer"}, "bottleChargeHours": {"type": "integer"}, "bottleFeeUnits": {"type": "integer"}
           }
         },
@@ -464,36 +538,18 @@
         "gear": {
           "type": "object",
           "properties": {
-            "items": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "id": {"type": "string"},
-                  "name": {"type": "string"},
-                  "slot": {"type": "string", "enum": ["weapon", "robe", "relic", "outfit", "dye"]},
-                  "source": {"type": "string", "enum": ["craft", "points", "garden"]},
-                  "minRealm": {"type": "integer", "minimum": 0, "maximum": 8},
-                  "price": {"type": "integer", "format": "int64", "description": "points 商品当前社区积分售价。其他来源为 0。"},
-                  "revision": {"type": "integer", "format": "int64", "description": "兑换时与 price 一起提交确认。其他来源为 0。"},
-                  "requires": {"type": "string", "description": "需要持有的前置物品 ID，无则为空串。"},
-                  "description": {"type": "string"},
-                  "technique": {"type": "string", "description": "专属战技 ID，无则为空串。"}
-                },
-                "required": [
-                  "id",
-                  "name",
-                  "slot",
-                  "source",
-                  "minRealm",
-                  "price",
-                  "revision",
-                  "requires",
-                  "description",
-                  "technique"
-                ]
-              }
-            },
+            "items": {"type": "array", "items": {"allOf": [
+              {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {"source": {"type": "string", "enum": ["craft", "points", "garden"]}}}
+            ]}},
+            "drawItems": {"type": "array", "items": {"allOf": [
+              {"$ref": "#/components/schemas/CultivationGearItem"}, {"type": "object", "properties": {"source": {"type": "string", "const": "draw"}}}
+            ]}},
+            "marks": {"type": "array", "items": {"type": "object", "required": ["id", "name", "slot", "description", "realm", "cost"], "properties": {
+              "id": {"type": "string", "enum": ["edge", "guard"]}, "name": {"type": "string"}, "slot": {"enum": ["weapon", "robe"], "type": "string"},
+              "description": {"type": "string"}, "realm": {"type": "integer", "const": 0}, "cost": {"type": "object", "required": ["grit", "marrow"], "properties": {
+                "grit": {"type": "integer", "minimum": 0}, "marrow": {"type": "integer", "minimum": 0}
+              }}
+            }}},
             "customFaceColors": {"type": "boolean", "description": "true 表示衣橱支持保存及恢复自定发色和瞳色。旧版服务可能省略。"},
             "faceOptions": {
               "type": "object",
@@ -696,9 +752,10 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
-        "won": {"type": "boolean", "description": "本次抽取是否获得目标神器。"},
-        "artifact": {"type": "string", "enum": ["bottle", "mirror"]},
+        "won": {"type": "boolean", "description": "本次抽取是否获得所选神器、法宝或时装。"},
+        "artifact": {"type": "string", "enum": ["bottle", "mirror", "mist-bell", "bamboo-traveler"]},
         "weeklyUsed": {"type": "integer", "minimum": 1, "maximum": 5},
+        "mark": {"type": "string", "enum": ["edge", "guard"], "description": "刚刻下的器纹。"},
         "chargesUsed": {"type": "integer", "minimum": 1, "maximum": 2},
         "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "旧行程手动携宠探索当次实际到账的经验"},
         "rewarded": {"type": "boolean", "description": "旧行程手动探索是否获奖。领满后走指定路线可收录首篇，省略奖励和经验。"},
@@ -771,6 +828,7 @@
             "foodUsed": {"type": "boolean"},
             "blocked": {"type": "integer", "format": "int64", "description": "兽粮对本次反击实际减免的伤害。"},
             "wardBlocked": {"type": "integer", "minimum": 0, "description": "金甲丹在此次本境首领反击实际挡下的气血。"},
+            "markBlocked": {"type": "integer", "minimum": 0, "description": "这次反击中守元实际挡下的气血。"},
             "gearBlocked": {"type": "integer", "format": "int64", "description": "本次由装备实际减免的反击伤害。"}
           }
         },
@@ -784,6 +842,10 @@
         "transferId": {"type": "string"},
         "id": {"type": "string", "description": "永久物品兑换单号。"},
         "revision": {"type": "integer", "format": "int64"},
+        "markDamage": {"type": "integer", "minimum": 0, "description": "破锋本击的有效追加伤害。"},
+        "markBlocked": {"type": "integer", "minimum": 0, "description": "守元本次实际挡伤。"},
+        "techniqueDamage": {"type": "integer", "minimum": 0, "description": "本次战技的有效追加伤害。"},
+        "techniqueBlocked": {"type": "integer", "minimum": 0, "description": "本次战技减免的反击伤害。"},
         "extraDamage": {"type": "integer", "format": "int64", "description": "扣除溢出后实际造成的战技附加伤害。"}
       },
       "required": ["at", "action", "message"]
@@ -983,7 +1045,7 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "properties": {"id": {"type": "string"}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}},
+                "properties": {"id": {"type": "string"}, "mark": {"type": "string", "enum": ["", "edge", "guard"]}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}},
                 "required": ["id", "realm"]
               }
             },
@@ -5081,7 +5143,7 @@
         "required": ["region", "target", "monsterName", "monsterHp"],
         "oneOf": [
           {"type": "object", "properties": {
-            "itemId": {"type": "string"}, "current": {"$ref": "#/components/schemas/CultivationSparReport"},
+            "itemId": {"type": "string"}, "mark": {"type": "string", "enum": ["edge", "guard"], "description": "比较器纹时返回。"}, "current": {"$ref": "#/components/schemas/CultivationSparReport"},
             "candidate": {"$ref": "#/components/schemas/CultivationSparReport"}
           }, "required": ["itemId", "current", "candidate"]},
           {"type": "object", "properties": {
@@ -5144,9 +5206,9 @@
             "required": ["pill", "grade"]
           },
           {
-            "description": "artifact-draw：按已确认积分价格定向抽一次神器。",
+            "description": "artifact-draw：按已确认积分价格定向抽一次神器、法宝或时装。",
             "type": "object", "additionalProperties": false, "required": ["artifact", "price"], "properties": {
-              "artifact": {"type": "string", "enum": ["bottle", "mirror"]}, "price": {"type": "integer", "const": 256}
+              "artifact": {"type": "string", "enum": ["bottle", "mirror", "mist-bell", "bamboo-traveler"]}, "price": {"type": "integer", "const": 256}
             }
           },
           {
@@ -5359,6 +5421,7 @@
             "description": "gear-look 一次保存整套服装和独立佩剑，套装映射见 CultivationPaperDoll。省略 face 时保留此前捏脸。",
             "properties": {
               "robe": {"type": "boolean"}, "hat": {"type": "boolean"}, "basket": {"type": "boolean"}, "sword": {"type": "boolean"},
+              "outfit": {"type": "string", "enum": ["", "fisher", "bamboo-traveler"], "description": "与衣服三个开关一致的套装 ID；青篁行者使用 true、false、false。"},
               "face": {"$ref": "#/components/schemas/CultivationFaceInput"}
             },
             "required": ["robe", "hat", "basket", "sword"],
@@ -5370,6 +5433,12 @@
             "properties": {"reset": {"type": "boolean", "const": true}},
             "required": ["reset"],
             "additionalProperties": false
+          },
+          {
+            "description": "gear-engrave 为已拥有的武器或法衣刻对应的青竹谷器纹。",
+            "type": "object", "additionalProperties": false, "required": ["item", "mark"], "properties": {
+              "item": {"type": "string"}, "mark": {"type": "string", "enum": ["edge", "guard"]}
+            }
           },
           {
             "description": "gear-attune 选择已穿戴的专属装备；item 为空串时取消共鸣。",

@@ -201,7 +201,17 @@ final class CultivationWorld {
             hit.put("wardBlocked", hit.optInt("wardBlocked") + wardBlocked);
             player.remove("wardPercent");
         }
-        return CultivationRules.takeDamage(player, damage, useSupplies)
+        int markBlocked = 0;
+        var loadout = hit.optJSONObject("loadout");
+        if (loadout != null && "guard".equals(loadout.optString("robeMark")) && hit.optInt("counters") % 2 == 0
+                && hit.optInt("counters") > 0 && damage > 0) {
+            // 守元在灵宠、兽粮与金甲之后结算，战报只记这道器纹确实保住的气血。
+            int reduced = damage - Math.max(1, damage * 8 / 100);
+            int hp = player.getInt("hp");
+            markBlocked = Math.min(hp, damage) - Math.min(hp, reduced);
+            damage = reduced;
+        }
+        return CultivationRules.takeDamage(player, damage, useSupplies).put("markBlocked", markBlocked)
                 .put("foodUsed", usedFood).put("blocked", blocked).put("wardBlocked", wardBlocked);
     }
 
