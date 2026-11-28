@@ -12018,22 +12018,23 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 
 #### 修仙洞府、巡猎与渡劫
 
-本玩法使用网站第一方 Bearer。境界从 0（炼气）到 8（渡劫），品质从 0（下品）到 3（极品）。修为、灵石和材料数量为整数，时间戳与药效剩余时间单位均为毫秒。灵石供修仙玩法消耗，游园币仍归养宠、停车与搭子经营使用。
+本玩法使用网站第一方 Bearer。境界从 0（炼气）到 8（渡劫），丹药品质从 0（下品）到 4（神品），普通炼丹和药引最高为 3（极品）。修为、灵石和材料数量为整数，时间戳与药效剩余时间单位均为毫秒。灵石供修仙玩法消耗，游园币仍归养宠、停车与搭子经营使用。
 
 ##### 读取修仙目录
 
 `GET /api/v3/cultivation/catalog`
 
-使用 `profile.read`。目录供客户端展示丹方、材料产地、同阶四档药效和炼制概率。
+使用 `profile.read`。目录供客户端展示丹方、材料产地、同阶五档药效、四档炼制概率和神器。
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
 | formation | 聚灵阵每日加速毫秒数 dailyMs。levels 按升阵顺序给出目标重数 level、最低人物境界 realm、累计自然修为加速百分数 percent 和本次所需灵石 cost。每次升一重，付费一次后永久保留 | `{"dailyMs":7200000,"levels":[{"level":1,"realm":0,"percent":3,"cost":1200}]}` |
 | realms | 按顺序排列的九境，含编号、境界名称、地图、日修为、整境门槛、小层数、大突破基础成功率、引境丹名称、本图灵植、兽材、三味副材名称 reagents（dew 灵露、grit 灵砂、marrow 兽髓）及灵石基准 stoneRate | `[{"id":0,"name":"炼气","map":"青竹谷","daily":50000,"threshold":100000,"stages":9,"base":100,"entryName":"筑基丹","source":"青竹谷可得青节竹髓和青狼牙，区域精英有机会掉落高品药引。","herbName":"青节竹髓","beastName":"青狼牙","stoneRate":100,"reagents":{"dew":"竹叶清露","grit":"青溪细砂","marrow":"竹狼灵髓"}}]` |
-| grades | 四档成丹品质名 | `["下品","中品","上品","极品"]` |
+| grades | 五档丹药品质名。神品仅通过凝霞丹瓶点化 | `["下品","中品","上品","极品","神品"]` |
 | catalysts | 四档同阶药引名 | `["普通药引","精制药引","珍稀药引","极品药引"]` |
-| pills | 丹药目录，含丹名、所需同阶灵植 herb、兽材 beast、炉费倍数 feeUnits、所需副材 reagents、可选地方方 variants、效果单位、四档数值和说明 | `[{"id":"qi","name":"聚气丹","reagents":{},"variants":[],"herb":6,"beast":2,"feeUnits":2,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1],"effectLabels":["增加本境门槛的 0.25% 修为","增加本境门槛的 0.5% 修为","增加本境门槛的 0.75% 修为","增加本境门槛的 1% 修为"],"description":"立即增加修为"}]` |
-| odds | 行按所用药引，列按成丹品质排列，每行总和为 100 | `[[80,18,2,0],[0,82,16,2],[0,0,85,15],[0,0,0,100]]` |
+| pills | 丹药目录，含丹名、所需同阶灵植 herb、兽材 beast、炉费倍数 feeUnits、所需副材 reagents、可选地方方 variants、效果单位、五档数值和说明 | `[{"id":"qi","name":"聚气丹","reagents":{},"variants":[],"herb":6,"beast":2,"feeUnits":2,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1,1.25],"effectLabels":["增加本境门槛的 0.25% 修为","增加本境门槛的 0.5% 修为","增加本境门槛的 0.75% 修为","增加本境门槛的 1% 修为","增加本境门槛的 1.25% 修为"],"description":"立即增加修为"}]` |
+| artifacts | 定向抽取的积分价、命中率分母、共用周限、两件神器目录、丹瓶容量、单息恢复小时及点化灵石倍数 | `{"drawPrice":256,"oddsDenominator":400,"weeklyLimit":5,"items":[{"id":"bottle","name":"凝霞丹瓶","description":"同阶点化神品丹"}],"bottleMaxCharges":3,"bottleChargeHours":24,"bottleFeeUnits":2}` |
+| odds | 行按所用药引，列按普通炼制的四档成丹品质排列，每行总和为 100 | `[[80,18,2,0],[0,82,16,2],[0,0,85,15],[0,0,0,100]]` |
 | synthesisRatio | 低一品药引合成上一品所需份数 | 4 |
 | offlineHours | 一次离线巡猎最长累计小时数 | 24 |
 | hunt | 每个有效整小时的灵植、兽材、普通药引，药脉概率及加成，寻珍追抽兽材数量、每份兽粮所需有效小时和当地灵露／灵砂的产出间隔 dewHours／gritHours | `{"herb":4,"beast":2,"common":1,"veinChance":12,"veinHerb":2,"veinCommon":1,"treasureBeast":3,"foodHours":8,"dewHours":2,"gritHours":4}` |
@@ -12071,6 +12072,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | Key | 说明 | 示例 |
 | --- | --- | --- |
 | serverNow | 当前服务器时间戳 | 1800000000000 |
+| artifacts | owned 为永久神器 ID（bottle、mirror）。weeklyUsed 为本周已抽次数，weekResetsAt 为下周一北京时间零点的毫秒时间戳。bottleCharges 为当前瓶息，nextBottleChargeAt 为下一息恢复时间，未持有或已满为 0。mirrorAvailable 表示可预定，mirrorPending 为待兑现的地图与事件或 null | `{"owned":["mirror"],"weeklyUsed":1,"weekResetsAt":1800000000000,"bottleCharges":0,"nextBottleChargeAt":0,"mirrorAvailable":false,"mirrorPending":{"region":0,"event":"herbs"}}` |
 | realm | 当前大境界编号 | 1 |
 | realmName | 大境界展示名 | 筑基 |
 | realmHistory | 本人已到达的境界，从炼气（0）至当前境界依次排列，飞升记为 9。reachedAt 是首次到达的毫秒时间戳；旧记录时间未知时为 null。旧服务可能省略此数组 | `[{"realm":0,"reachedAt":null},{"realm":1,"reachedAt":1800000000000}]` |
@@ -12184,6 +12186,9 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
 | hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed、preferHerbs、suppliesOnlyWhenRewarded | 摸摸獭的 preferHerbs 默认为 false，开启后以本人的 1 份兽材换回 2 份同图灵植。开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。普通战补给保护 suppliesOnlyWhenRewarded 可随独行或携宠路线设置，省略时保留上次选择，首次默认 true。只传 active 时沿用已保存的设置 |
 | meditate | active | true 开始打坐并结束巡猎，false 停止打坐。主动开始巡猎会离开打坐，两种活动共用每日阵时 |
+| artifact-draw | artifact、price | artifact 取 bottle 或 mirror，price 为确认时显示的社区积分价格。每抽 256 积分，独立命中所选神器的概率为 1/400，无保底。两件按账号共用北京时间周一零点起算的每周 5 抽；已拥有的目标不能再抽。命中与未命中均返回 won、paidPoints 和本周累计次数 weeklyUsed |
+| artifact-convert | realm、pill、grade | 持有凝霞丹瓶后可选已解锁境阶的一枚上品（2）或极品（3）丹，分别消耗 2、1 次瓶息，另付目标境阶两倍基准灵石，必得同丹同阶的神品（4）。首次获得满 3 息，此后每满 24 小时恢复 1 息，上限 3。回执 spentGrade 为原品级，chargesUsed 为花费瓶息，cost 为本次实付成本 |
+| artifact-designate | region、event | 持镜者指定已解锁地图及 herbs（灵草药脉）、ore（灵石矿脉）、healer（山间药师）之一。该图下一次有奖奇遇兑现，沿用探索领奖额度。其他地图或无奖探索保留预约。每天至多兑现一次，按北京时间、实际事件时间结算；未兑现可跨天保留 |
 | formation-upgrade | level、cost | 将阵法升到报价中指定的下一重。传回本人状态 next.level 和 next.cost，境界、当前重数、价格及灵石余额由服务端重新确认 |
 | autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |
 | rubbing | realm、ink | 制作已解锁地图的图录，ink 取 plain（素墨）或 color（彩墨）；可重复制作 |
@@ -12197,7 +12202,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | trip-invite | region、route、peer | 按搭子 ID 发出一份同行邀请 |
 | trip-accept | ticket | 受邀人接受同行 |
 | trip-cancel | ticket | 受邀人婉拒，或发起人撤回自己的邀请 |
-| trip-frame | page | 将本人已获手记装裱；页标识为 `region/route`，空串收起 |
+| trip-frame | page | 将本人已获手记装裱；首游标识为 `region/route`，最近重游留影为 `mirror:region/route`，空串收起 |
 | garden-gather、garden-plant | region | 采集对应地图种样，或在本人灵圃种植 |
 | garden-harvest | 空对象 | 在成熟后收取染方，配色从衣橱选择 |
 | travel | region、x、y | 移到已解锁地图格子，坐标从 0 开始 |
@@ -12218,13 +12223,15 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 首次有效出手锁定本人与该世代魔兽的出战装配。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。
 
+持有山海留影镜后，已完成过的路线再次成行会在本人 journey.reflections 保存最近一张重游留影，字段同 journey.pages。原首游画页保留。
+
 积分兑换成功后用相同幂等键和相同请求体可核对原回执。报价变化后重读目录并再次确认；已拥有的永久商品不能重复兑换。装备从其入门境界开始，重铸逐阶花目标地图灵植 12、兽材 8 和四倍基准灵石。专属战技在随机普通战、首领战与试剑台按实际回合结算。
 
 每个北京时间自然日，九图共用普通怪 6 场、精英 2 场、探索 3 次领奖机会。按击杀、探索发生的当日扣次。助战及额度耗尽者的战利品份额作废。兽粮只在有灵宠参战且实际触发反击时扣除，一场至多一份，先减免该次反击伤害的 25%（减免量向下取整），再判定回春丹。
 
 聚灵阵按北京时间每天共享两个有效修炼小时，切换打坐与巡猎、升级阵法或突破境界均沿用当天剩余阵时。无阵时也可打坐。阵法与打坐只提供人物自然修为，满境后修为封顶，当天剩余阵时可在突破后继续使用。在首领战中请先结束战斗再开始打坐。丹药的本境 3% 额度单独结算；聚灵丹、寻珍丹、材料与历练事件仅随巡猎推进。单次离线最多结算 24 小时，重连后以本人状态为准。
 
-`pill` 取 `qi`、`spirit`、`barrier`、`entry`、`guard`、`violet`、`recovery`、`heal`、`treasure`、`mend`、`ward`、`forage`。养元丹（mend）供战外调养，依品质回复最大气血的 15%／25%／35%／45%，力竭时须先休整。金甲丹（ward）使下一次本境首领反击伤害降低 10%／20%／30%／40%，实际减免见 counterattack.wardBlocked。采芝丹（forage）在下一次本境有奖奇遇额外获得 2／4／6／8 份当地灵植，reward.forageHerb 已计入 reward.herb；旧行程的手动 explore 回执将 forageHerb、herb 直接放在 data 下。两种待触发药效均可分别保留一份，成功突破时余效结束。普通与紫霄护劫丹的加成单位都是百分点。开关、炼丹、渡劫、服药成功后可从回执读取当次结果。服药回执和既往服药记录使用服药时的境界门槛显示修为比例。新服聚灵丹在八个有效巡猎小时内均匀释放，四品合计分别为服用时本境门槛的 0.6%、1.2%、1.8%、2.4%。暂停保留剩余时长，离线按有效巡猎计，突破本境时余效结束。它与聚气丹和破障丹的额外修为共用本境 3% 额度；本境剩余修为及额度会限制实际所得。服药回执的 realmPercent 是整颗名义百分数，projectedBonusXp 是按当前状态预计可得的修为，服用时 xpGranted 为 0。历史加速丹回执使用 percent 记录原速度加成。破障丹单列升层后的额外增益。百分比向下取至小数点后两位，正收益低于 0.01% 时显示“不足 0.01%”。战斗物资和后来结算的连续巡猎药效可在状态中查看。请求内容已变化的旧键返回 409。
+`pill` 取 `qi`、`spirit`、`barrier`、`entry`、`guard`、`violet`、`recovery`、`heal`、`treasure`、`mend`、`ward`、`forage`。养元丹（mend）供战外调养，依品质回复最大气血的 15%／25%／35%／45%／55%，力竭时须先休整。金甲丹（ward）使下一次本境首领反击伤害降低 10%／20%／30%／40%／50%，实际减免见 counterattack.wardBlocked。采芝丹（forage）在下一次本境有奖奇遇额外获得 2／4／6／8／10 份当地灵植，reward.forageHerb 已计入 reward.herb；旧行程的手动 explore 回执将 forageHerb、herb 直接放在 data 下。两种待触发药效均可分别保留一份，成功突破时余效结束。普通与紫霄护劫丹的加成单位都是百分点。开关、炼丹、渡劫、服药成功后可从回执读取当次结果。服药回执和既往服药记录使用服药时的境界门槛显示修为比例。新服聚灵丹在八个有效巡猎小时内均匀释放，五品合计分别为服用时本境门槛的 0.6%、1.2%、1.8%、2.4%、3%。暂停保留剩余时长，离线按有效巡猎计，突破本境时余效结束。它与聚气丹和破障丹的额外修为共用本境 3% 额度；本境剩余修为及额度会限制实际所得。服药回执的 realmPercent 是整颗名义百分数，projectedBonusXp 是按当前状态预计可得的修为，服用时 xpGranted 为 0。历史加速丹回执使用 percent 记录原速度加成。破障丹单列升层后的额外增益。百分比向下取至小数点后两位，正收益低于 0.01% 时显示“不足 0.01%”。战斗物资和后来结算的连续巡猎药效可在状态中查看。请求内容已变化的旧键返回 409。
 
 响应：
 
@@ -12245,7 +12252,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | revision | 兑换时核验的报价版本 | 1 |
 | extraDamage | 手动攻击本次实际造成的战技附加伤害 | 3 |
 | counterattack | 如发生反击，gearBlocked 为所穿装备实际减伤，wardBlocked 为金甲丹在这次反击实际挡下的伤害 | `{"damage":90,"healed":0,"grade":0,"hp":910,"foodUsed":false,"blocked":0,"gearBlocked":0}` |
-| grade | 炼丹为实际品质，服丹为使用的品质 | 0 |
+| grade | 炼丹为实际品质，点化为新丹品质 4，服丹为使用的品质 | 0 |
 | actual | 服丹实际药效，含义按 unit 判定 | 4000 |
 | success | 突破是否成功；操作成功但未过天劫时为 false | true |
 | chance | 本次渡劫的最终成功率，整数百分比 | 71 |

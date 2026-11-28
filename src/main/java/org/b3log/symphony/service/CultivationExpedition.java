@@ -124,10 +124,12 @@ final class CultivationExpedition {
         Loot loot = null;
         JSONObject growth = null;
         var pet = companion(p);
-        var draw = CultivationPetSpecialty.draw(pet, roll);
+        boolean rewarded = events.reserve(Quota.explore, at);
+        var encounter = chooseEncounter(p, region, pet, roll, at, rewarded);
+        var draw = encounter.draw();
         var path = pet == null ? CultivationEncounters.Path.footprints : CultivationEncounters.Path.scent;
         String message = CultivationEncounters.visit(p, region, path, pet, draw, at).getString("story");
-        if (events.reserve(Quota.explore, at)) {
+        if (rewarded) {
             loot = explorationLoot(p, region, draw, events.hasPartners());
             if (loot.forageHerb() > 0) message += " 采芝丹多采了 " + loot.forageHerb() + " 份当地灵植。";
             award(p, region, loot);
@@ -135,10 +137,19 @@ final class CultivationExpedition {
         } else {
             message += " " + NO_ENCOUNTER_REWARD;
         }
-        message += encounterHelp(p, pet, draw, roll, loot != null);
+        message += encounter.help();
         p.put("worldNextExplore", at + (events.hasGarage() ? 15 : 20) * MINUTE);
         trip.put("encounters", trip.getLong("encounters") + 1);
         log(trip, "encounter", message, loot, null, growth, at);
+    }
+
+    record Encounter(Exploration draw, String help) { }
+
+    static Encounter chooseEncounter(JSONObject p, int region, JSONObject pet, int roll, long at, boolean rewarded) {
+        var directed = CultivationMirror.consume(p, region, at, rewarded);
+        if (directed != null) return new Encounter(directed, " 山海留影镜照见了这次奇遇。" + tideHelp(p, pet, true));
+        var draw = CultivationPetSpecialty.draw(pet, roll);
+        return new Encounter(draw, encounterHelp(p, pet, draw, roll, rewarded));
     }
 
     static String encounterHelp(JSONObject p, JSONObject pet, Exploration draw, int roll, boolean rewarded) {
@@ -155,9 +166,13 @@ final class CultivationExpedition {
                 case HEALER -> " " + name + "循着药香改道，找到了歇脚的山间药师。";
             };
         }
-        if (rewarded && CultivationPetSpecialty.of(pet) == CultivationPetSpecialty.paixiaoyu && !tideReady(p, pet)) {
+        return tideHelp(p, pet, rewarded);
+    }
+
+    private static String tideHelp(JSONObject p, JSONObject pet, boolean rewarded) {
+        if (rewarded && pet != null && CultivationPetSpecialty.of(pet) == CultivationPetSpecialty.paixiaoyu && !tideReady(p, pet)) {
             p.put("tidePetId", pet.getString("id"));
-            return " " + name + "为下一场战斗存下了1层水势。";
+            return " " + pet.getString("name") + "为下一场战斗存下了1层水势。";
         }
         return "";
     }

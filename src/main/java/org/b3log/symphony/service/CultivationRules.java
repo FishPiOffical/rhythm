@@ -53,25 +53,25 @@ public final class CultivationRules {
             7_750_000_000L, 27_750_000_000L, 112_500_000_000L};
     private static final long[] DAILY = {50_000, 200_000, 600_000, 2_000_000, 6_000_000, 18_000_000, 50_000_000, 150_000_000, 500_000_000};
     private static final int[] BASE = {100, 85, 80, 75, 70, 65, 55, 45, 35};
-    private static final List<String> GRADES = List.of("下品", "中品", "上品", "极品");
+    private static final List<String> GRADES = List.of("下品", "中品", "上品", "极品", "神品");
     private static final int[][] ODDS = {{80,18,2,0}, {0,82,16,2}, {0,0,85,15}, {0,0,0,100}};
     private static final String[] PHASES = {"初期","中期","后期","圆满"};
     private static final String[] NUMERALS = {"一","二","三","四","五","六","七","八","九"};
 
     // Percentages with fractional values are stored as basis points for exact integer accounting.
     private enum Pill {
-        qi("聚气丹", "本境门槛的百分比", 6, 2, 2, "立即增加修为，与聚灵丹和破障丹的额外修为共用本境 3% 额度。", 25,50,75,100),
-        spirit("聚灵丹", "八个有效巡猎小时合计增加的本境修为百分比", 12, 4, 5, "随有效巡猎逐步增加修为，与聚气丹和破障丹的额外修为共用本境 3% 额度。暂停时保留剩余药效，突破本境时余效结束。", 60,120,180,240),
-        barrier("破障丹", "升层后额外增加本境修为的百分比", 24, 12, 12, "直达下一小层起点，每境一次。额外修为受本境额度限制。", 0,10,25,50),
-        entry("引境丹", "成功率加成（百分点）", 16, 8, 8, "大圆满后服用一枚开启突破，药力保留至本关通过。首次筑基固定成功，下品即可。", 0,2,4,6),
-        guard("护劫丹", "成功率加成（百分点）", 8, 8, 5, "渡劫时选择，每次最多一枚。", 5,10,15,20),
-        violet("紫霄护劫丹", "成功率加成（百分点）", 20, 18, 12, "强化护劫丹，每次渡劫只可选择一种护劫丹。", 15,20,25,30),
-        recovery("归元丹", "剩余调息时间缩短百分比", 12, 6, 6, "按服药时的剩余时长计算，每次失败限一枚。", 25,50,65,75),
-        heal("回春丹", "最大气血恢复百分比", 4, 2, 2, "每场战斗可手动或自动服用一次。", 20,30,40,50),
-        treasure("寻珍丹", "额外抽取率百分比", 4, 0, 2, "四个有效巡猎小时内，普通魔兽材料结算有机会额外获得三份本图兽材。", 10,20,30,40),
-        mend("养元丹", "最大气血恢复百分比", 4, 0, 2, 1, 0, 0, "脱战后恢复自身气血，力竭时需先调息。", 15,25,35,45),
-        ward("金甲丹", "首领反击减伤百分比", 0, 4, 3, 0, 1, 1, "服后抵挡一次本境首领的反击。升境时余效结束。", 10,20,30,40),
-        forage("采芝丹", "额外灵植份数", 0, 1, 2, 2, 1, 0, "下一次在本境领取奇遇奖励时多采灵植。升境时余效结束。", 2,4,6,8);
+        qi("聚气丹", "本境门槛的百分比", 6, 2, 2, "立即增加修为，与聚灵丹和破障丹的额外修为共用本境 3% 额度。", 25,50,75,100,125),
+        spirit("聚灵丹", "八个有效巡猎小时合计增加的本境修为百分比", 12, 4, 5, "随有效巡猎逐步增加修为，与聚气丹和破障丹的额外修为共用本境 3% 额度。暂停时保留剩余药效，突破本境时余效结束。", 60,120,180,240,300),
+        barrier("破障丹", "升层后额外增加本境修为的百分比", 24, 12, 12, "直达下一小层起点，每境一次。额外修为受本境额度限制。", 0,10,25,50,75),
+        entry("引境丹", "成功率加成（百分点）", 16, 8, 8, "大圆满后服用一枚开启突破，药力保留至本关通过。首次筑基固定成功，下品即可。", 0,2,4,6,8),
+        guard("护劫丹", "成功率加成（百分点）", 8, 8, 5, "渡劫时选择，每次最多一枚。", 5,10,15,20,25),
+        violet("紫霄护劫丹", "成功率加成（百分点）", 20, 18, 12, "强化护劫丹，每次渡劫只可选择一种护劫丹。", 15,20,25,30,35),
+        recovery("归元丹", "剩余调息时间缩短百分比", 12, 6, 6, "按服药时的剩余时长计算，每次失败限一枚。", 25,50,65,75,80),
+        heal("回春丹", "最大气血恢复百分比", 4, 2, 2, "每场战斗可手动或自动服用一次。", 20,30,40,50,60),
+        treasure("寻珍丹", "额外抽取率百分比", 4, 0, 2, "四个有效巡猎小时内，普通魔兽材料结算有机会额外获得三份本图兽材。", 10,20,30,40,50),
+        mend("养元丹", "最大气血恢复百分比", 4, 0, 2, 1, 0, 0, "脱战后恢复自身气血，力竭时需先调息。", 15,25,35,45,55),
+        ward("金甲丹", "首领反击减伤百分比", 0, 4, 3, 0, 1, 1, "服后抵挡一次本境首领的反击。升境时余效结束。", 10,20,30,40,50),
+        forage("采芝丹", "额外灵植份数", 0, 1, 2, 2, 1, 0, "下一次在本境领取奇遇奖励时多采灵植。升境时余效结束。", 2,4,6,8,10);
         final String label, unit, description;
         final Formula original;
         final int[] effects;
@@ -141,7 +141,7 @@ public final class CultivationRules {
         final JSONArray pills = new JSONArray();
         for (Pill pill : Pill.values()) {
             final JSONArray effects = new JSONArray(), labels = new JSONArray();
-            for (int grade = 0; grade < 4; grade++) labels.put(effectLabel(pill, grade));
+            for (int grade = 0; grade < pill.effects.length; grade++) labels.put(effectLabel(pill, grade));
             for (int effect : pill.effects) effects.put(pill == Pill.qi || pill == Pill.spirit || pill == Pill.barrier ? effect / 100.0 : effect);
             final Formula variant = regional(pill);
             final JSONArray variants = new JSONArray();
@@ -427,7 +427,7 @@ public final class CultivationRules {
         final boolean guaranteed = chance(p, 0) == 100;
         final JSONArray options = new JSONArray();
         for (Pill pill : List.of(Pill.guard, Pill.violet)) {
-            for (int grade = 0; grade < 4; grade++) {
+            for (int grade = 0; grade < pill.effects.length; grade++) {
                 int bonus = pill.effects[grade];
                 options.put(new JSONObject().put("guard", pill.name()).put("grade", grade).put("bonus", bonus)
                         .put("chance", chance(p, bonus)).put("consumes", !guaranteed)
@@ -446,7 +446,7 @@ public final class CultivationRules {
         final JSONArray inventory = new JSONArray(), previews = new JSONArray();
         for (int tier = 0; tier <= r; tier++) {
             for (Pill pill : Pill.values()) {
-                for (int grade = 0; grade < 4; grade++) {
+                for (int grade = 0; grade < pill.effects.length; grade++) {
                     final long held = quantity(p, tier, pill, grade);
                     if (held > 0) inventory.put(new JSONObject().put("realm", tier).put("pill", pill.name())
                             .put("grade", grade).put("quantity", held));
@@ -672,15 +672,16 @@ public final class CultivationRules {
 
     static JSONObject command(JSONObject p, String action, JSONObject input, long now, RandomGenerator rng) {
         final int r = p.getInt("realm");
-        if (input.has("realm") && !"rubbing".equals(action)) require(integer(input, "realm", 0, 8) == r, "适用境界已变化，请重新查看");
+        if (input.has("realm") && !"rubbing".equals(action) && !"artifact-convert".equals(action)) require(integer(input, "realm", 0, 8) == r, "适用境界已变化，请重新查看");
         final JSONObject receipt = switch (action) {
             case "refine" -> refine(p, pill(input, "pill"), integer(input, "grade", 0, 3), input, rng);
             case "rubbing" -> rubbing(p, integer(input, "realm", 0, r), input.optString("ink"));
+            case "artifact-convert" -> convert(p, integer(input, "realm", 0, r), pill(input, "pill"), integer(input, "grade", 2, 3), now);
             case "synthesize" -> synthesize(p, integer(input, "grade", 0, 2));
-            case "use" -> use(p, pill(input, "pill"), integer(input, "grade", 0, 3), now);
+            case "use" -> use(p, pill(input, "pill"), integer(input, "grade", 0, GRADES.size() - 1), now);
             case "breakthrough" -> breakthrough(p, input, now, rng);
             case "autoheal" -> {
-                final int threshold = integer(input, "threshold", 0, 99), grade = integer(input, "grade", 0, 3);
+                final int threshold = integer(input, "threshold", 0, 99), grade = integer(input, "grade", 0, GRADES.size() - 1);
                 p.put("autoThreshold", threshold).put("autoGrade", grade);
                 yield new JSONObject().put("threshold", threshold).put("grade", grade)
                         .put("message", threshold == 0 ? "已关闭自动服用回春丹" : "已保存气血阈值和回春丹品质");
@@ -726,6 +727,21 @@ public final class CultivationRules {
         final String name = pill == Pill.entry ? ENTRIES[r] : pill.label;
         return new JSONObject().put("pill", pill.name()).put("grade", quality).put("cost", cost).put("recipe", input.opt("recipe"))
                 .put("quantity", 1).put("message", "炼成" + REALMS[r] + "阶·" + GRADES.get(quality) + name);
+    }
+
+    private static JSONObject convert(JSONObject p, int realm, Pill pill, int grade, long now) {
+        require(CultivationArtifacts.owns(p, "bottle"), "尚未获得凝霞丹瓶");
+        require(quantity(p, realm, pill, grade) > 0, "背包中没有这颗丹药");
+        final int charges = grade == 2 ? 2 : 1;
+        require(CultivationBottle.charges(p, now) >= charges, "瓶息不足");
+        final JSONObject cost = spend(p, realm, 0, 0, (long) CultivationBottle.FEE_UNITS * stoneRate(realm));
+        CultivationBottle.consume(p, now, charges);
+        changeStack(p, realm, pill, grade, -1);
+        changeStack(p, realm, pill, 4, 1);
+        final String name = pill == Pill.entry ? ENTRIES[realm] : pill.label;
+        return new JSONObject().put("pill", pill.name()).put("realm", realm).put("grade", 4).put("quantity", 1)
+                .put("spentGrade", grade).put("chargesUsed", charges).put("cost", cost)
+                .put("message", "点化出" + REALMS[realm] + "阶·神品" + name);
     }
 
     private static JSONObject rubbing(JSONObject p, int realm, String ink) {
@@ -795,7 +811,7 @@ public final class CultivationRules {
         final Pill guard = input.has("guard") ? pill(input, "guard") : null;
         require(guard == null || guard == Pill.guard || guard == Pill.violet, "请选择有效的护劫丹");
         require(guard != null || !input.has("grade"), "须指定护劫丹种类");
-        final int grade = guard == null ? 0 : integer(input, "grade", 0, 3);
+        final int grade = guard == null ? 0 : integer(input, "grade", 0, GRADES.size() - 1);
         final int guardBonus = guard == null ? 0 : guard.effects[grade];
         final int chance = chance(p, guardBonus);
         final boolean consumes = guard != null && chance(p, 0) < 100;

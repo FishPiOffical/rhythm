@@ -566,7 +566,8 @@ public class CultivationWorldService {
         boolean rewarded = reserve(actor, Quota.explore, now);
         if (!rewarded && path == null) throw denied("今日三次探索奖励已领完，明天再来历练");
         final int roll = ThreadLocalRandom.current().nextInt(100);
-        final var draw = CultivationPetSpecialty.draw(pet, roll);
+        final var encounter = CultivationExpedition.chooseEncounter(p, realm, pet, roll, now, rewarded);
+        final var draw = encounter.draw();
         p.put("worldNextExplore", now + (garage ? 15 : 20) * MINUTE);
         JSONObject result = new JSONObject();
         String message = CultivationExpedition.NO_ENCOUNTER_REWARD;
@@ -586,7 +587,7 @@ public class CultivationWorldService {
             result.put("grove", page);
             message = page.getString("story") + " " + message;
         }
-        return result.put("message", message + CultivationExpedition.encounterHelp(p, pet, draw, roll, rewarded));
+        return result.put("message", message + encounter.help());
     }
 
     private JSONObject membership(JSONObject p, String action, JSONObject input) throws RepositoryException {

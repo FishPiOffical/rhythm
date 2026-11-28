@@ -186,7 +186,7 @@ public final class CultivationAlchemyTest {
         JSONObject p = player(region, false).put("realm", region).put("hp", 1);
         stock(p, "mend", grade);
         int hp = (15 + 10 * grade) * 10;
-        equal(dose(p, "mend", grade).getInt("actual"), hp, "养元丹四品");
+        equal(dose(p, "mend", grade).getInt("actual"), hp, "养元丹各品级");
         equal(p.getInt("hp"), 1 + hp, "实际气血");
         p.put("hp", 999);
         equal(dose(p, "mend", grade).getInt("actual"), 1, "回复上限");
@@ -240,7 +240,7 @@ public final class CultivationAlchemyTest {
             int herbs = reward.getInt("herb") - control.receipts.getJSONObject(i).getInt("herb");
             equal(reward.optInt("forageHerb"), herbs, "战报与实际增加的灵植一致");
             if (herbs > 0) {
-                equal(herbs, extra, "四品采芝的实际增量");
+                equal(herbs, extra, "各品级采芝的实际增量");
                 check(Quota.explore.name().equals(reward.getString("kind")), "只在有奖奇遇发动");
                 triggers++;
             }
@@ -282,7 +282,7 @@ public final class CultivationAlchemyTest {
         migrationAndGathering();
         retainedAndCleared();
         for (int region = 0; region < 9; region++) {
-            for (int grade = 0; grade < 4; grade++) {
+            for (int grade = 0; grade < 5; grade++) {
                 doses(region, grade);
                 forage(region, grade);
             }

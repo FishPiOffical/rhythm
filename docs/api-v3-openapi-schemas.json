@@ -155,7 +155,7 @@
       "type": "object",
       "properties": {
         "reagentRealm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "有效巡猎副材入账地图；可与修行境阶不同。"},
-        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8], "description": "采芝丹对本次奇遇的额外灵植，已包含在 herb 中。"},
+        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10], "description": "采芝丹对本次奇遇的额外灵植，已包含在 herb 中。"},
         "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
         "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "本人近期有奖收获的实际家园增量"},
         "event": {"type": "string"},
@@ -193,9 +193,52 @@
         "cost": {"type": "integer", "format": "int64", "minimum": 0, "description": "从前一重升至本重需花费的灵石。"}
       }
     },
+    "CultivationJourneyPage": {
+      "type": "object",
+      "properties": {
+        "region": {"type": "integer", "minimum": 0, "maximum": 8},
+        "route": {"type": "string", "enum": ["foot", "pet", "cart"]},
+        "story": {"type": "string", "description": "本次画页所记的路线故事。"},
+        "pet": {"type": "string", "description": "灵宠引路时的宠物物种，或驿车对应停车记录中的副驾物种。无记录为空串。"},
+        "mount": {"type": "string", "description": "驿车对应停车记录中的坐骑外观标识。无记录为空串。"},
+        "completedAt": {"type": "integer", "format": "int64", "description": "本页对应的旅程完成时间，Unix 毫秒。独行取出发成功时，结伴取成功应邀时；旧画页可缺省。"},
+        "travelers": {
+          "type": "object",
+          "description": "成功应邀且双方展示名均可取得时保存。独行和未记录同行者的历史画页省略。",
+          "properties": {
+            "hostName": {"type": "string", "description": "发起人当时的展示名。"},
+            "guestName": {"type": "string", "description": "应邀人当时的展示名。"}
+          },
+          "required": ["hostName", "guestName"]
+        },
+        "petName": {"type": "string", "description": "灵宠路线在独行或发约时记录的发起人宠物名，与 pet 来自同一只宠物。宠名为空时省略；驿车副驾仅记物种。"},
+        "vehicle": {
+          "type": "object",
+          "description": "驿车出发或发出邀请时，从发起人最近的停车记录确认的车型；缺少记录或车型未知时省略。",
+          "properties": {
+            "id": {"type": "string", "description": "车型标识。"},
+            "name": {"type": "string", "description": "该车型当时的展示名。"}
+          },
+          "required": ["id", "name"]
+        }
+      },
+      "required": ["region", "route", "story", "pet", "mount"]
+    },
     "CultivationCatalog": {
       "type": "object",
       "properties": {
+        "artifacts": {
+          "type": "object", "required": ["items", "drawPrice", "oddsDenominator", "weeklyLimit", "bottleMaxCharges", "bottleChargeHours", "bottleFeeUnits"],
+          "properties": {
+            "items": {"type": "array", "items": {"type": "object", "required": ["id", "name", "description"], "properties": {
+              "id": {"type": "string", "enum": ["bottle", "mirror"]}, "name": {"type": "string"}, "description": {"type": "string"}
+            }}},
+            "drawPrice": {"type": "integer", "description": "每次定向抽取消耗的社区积分。"},
+            "oddsDenominator": {"type": "integer", "description": "单抽独立命中概率的分母，分子为 1。"},
+            "weeklyLimit": {"type": "integer", "description": "两件神器共用的账号每周抽数。"},
+            "bottleMaxCharges": {"type": "integer"}, "bottleChargeHours": {"type": "integer"}, "bottleFeeUnits": {"type": "integer"}
+          }
+        },
         "formation": {
           "type": "object", "required": ["dailyMs", "levels"], "properties": {
             "dailyMs": {"type": "integer", "format": "int64", "description": "打坐、巡猎共用的每日阵时上限，单位毫秒。"},
@@ -255,7 +298,7 @@
               "name": {"type": "string"},
               "description": {"type": "string"},
               "unit": {"type": "string"},
-              "effects": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4},
+              "effects": {"type": "array", "items": {"type": "number"}, "minItems": 5, "maxItems": 5},
               "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
               "variants": {
                 "type": "array", "items": {
@@ -268,7 +311,7 @@
                   }
                 }
               },
-              "effectLabels": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
+              "effectLabels": {"type": "array", "items": {"type": "string"}, "minItems": 5, "maxItems": 5},
               "herb": {"type": "integer", "format": "int64"},
               "beast": {"type": "integer", "format": "int64"},
               "feeUnits": {"type": "integer", "format": "int64", "description": "实际炉费为出发境界 stoneRate 乘以此倍数。"}
@@ -277,7 +320,7 @@
           "minItems": 12,
           "maxItems": 12
         },
-        "grades": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
+        "grades": {"type": "array", "items": {"type": "string"}, "minItems": 5, "maxItems": 5},
         "catalysts": {"type": "array", "items": {"type": "string"}, "minItems": 4, "maxItems": 4},
         "odds": {
           "type": "array",
@@ -521,7 +564,7 @@
             "type": "object",
             "properties": {
               "guard": {"type": "string", "enum": ["guard", "violet"]},
-              "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+              "grade": {"type": "integer", "minimum": 0, "maximum": 4},
               "quantity": {"type": "integer", "format": "int64"},
               "consumes": {"type": "boolean"},
               "bonus": {"type": "integer", "minimum": 0, "maximum": 100},
@@ -653,6 +696,10 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
+        "won": {"type": "boolean", "description": "本次抽取是否获得目标神器。"},
+        "artifact": {"type": "string", "enum": ["bottle", "mirror"]},
+        "weeklyUsed": {"type": "integer", "minimum": 1, "maximum": 5},
+        "chargesUsed": {"type": "integer", "minimum": 1, "maximum": 2},
         "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "旧行程手动携宠探索当次实际到账的经验"},
         "rewarded": {"type": "boolean", "description": "旧行程手动探索是否获奖。领满后走指定路线可收录首篇，省略奖励和经验。"},
         "grove": {"$ref": "#/components/schemas/CultivationEncounterPage", "description": "路线探索当次的故事。历史青竹谷回执的地区按 0 返回；普通探索省略。"},
@@ -665,11 +712,11 @@
         "failBonus": {"type": "integer", "format": "int64"},
         "guardBonus": {"type": "integer", "format": "int64"},
         "readyAt": {"type": "integer", "format": "int64"},
-        "spentGrade": {"type": "integer", "format": "int64"},
+        "spentGrade": {"type": "integer", "minimum": 0, "maximum": 3, "description": "点化的原丹品质（2、3）或合成的原药引品质（0–2）。"},
         "spentQuantity": {"type": "integer", "format": "int64"},
         "level": {"type": "integer", "minimum": 1, "maximum": 9, "description": "升阵成功后的阵法重数。"},
         "percent": {"type": "integer", "format": "int64", "description": "聚灵阵升阵后的自然修为加速、寻珍丹额外抽取率或历史聚灵丹的修炼速度加成百分比。"},
-        "realmPercent": {"type": "number", "enum": [0.6, 1.2, 1.8, 2.4], "description": "新聚灵丹八个有效巡猎小时总药力占服用时本境门槛的百分数。"},
+        "realmPercent": {"type": "number", "enum": [0.6, 1.2, 1.8, 2.4, 3], "description": "新聚灵丹八个有效巡猎小时总药力占服用时本境门槛的百分数。"},
         "durationMs": {"type": "integer", "format": "int64"},
         "projectedBonusXp": {"type": "integer", "format": "int64", "description": "服药时预计可逐步获得的额外修为，已考虑本境与共享额度的剩余空间。"},
         "xpGranted": {"type": "integer", "format": "int64"},
@@ -699,7 +746,7 @@
         "consumedGuard": {"type": "boolean"},
         "active": {"type": "boolean"},
         "realm": {"type": "integer", "minimum": 0, "maximum": 8},
-        "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+        "grade": {"type": "integer", "minimum": 0, "maximum": 4},
         "pill": {
           "type": "string",
           "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
@@ -729,7 +776,7 @@
         },
         "ink": {"type": "string", "enum": ["plain", "color"]},
         "reagents": {"$ref": "#/components/schemas/CultivationReagents"},
-        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8], "description": "旧行程手动探索本次采芝丹加成，已包含在 herb 中。"},
+        "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10], "description": "旧行程手动探索本次采芝丹加成，已包含在 herb 中。"},
         "herb": {"type": "integer", "format": "int64"},
         "beast": {"type": "integer", "format": "int64"},
         "food": {"type": "integer", "format": "int64"},
@@ -744,6 +791,20 @@
     "CultivationState": {
       "type": "object",
       "properties": {
+        "artifacts": {
+          "type": "object", "required": ["owned", "weeklyUsed", "weekResetsAt", "bottleCharges", "nextBottleChargeAt", "mirrorAvailable", "mirrorPending"],
+          "properties": {
+            "owned": {"type": "array", "uniqueItems": true, "items": {"type": "string", "enum": ["bottle", "mirror"]}},
+            "weeklyUsed": {"type": "integer", "minimum": 0, "maximum": 5},
+            "weekResetsAt": {"type": "integer", "format": "int64", "description": "下周一北京时间零点（毫秒时间戳）。"},
+            "bottleCharges": {"type": "integer", "minimum": 0, "maximum": 3},
+            "nextBottleChargeAt": {"type": "integer", "format": "int64", "description": "满息或未持有为 0。"},
+            "mirrorAvailable": {"type": "boolean", "description": "当前可预定一次有奖奇遇。"},
+            "mirrorPending": {"anyOf": [{"type": "null"}, {"type": "object", "required": ["region", "event"], "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8}, "event": {"type": "string", "enum": ["herbs", "ore", "healer"]}
+            }}]}
+          }
+        },
         "formation": {
           "type": "object", "required": ["level", "mode", "percent", "remainingMs", "next"],
           "properties": {
@@ -829,7 +890,7 @@
                 "type": "string",
                 "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
               },
-              "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+              "grade": {"type": "integer", "minimum": 0, "maximum": 4},
               "quantity": {"type": "integer", "format": "int64"}
             }
           }
@@ -858,7 +919,7 @@
                 "type": "string",
                 "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
               },
-              "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+              "grade": {"type": "integer", "minimum": 0, "maximum": 4},
               "actual": {"type": "integer", "format": "int64"},
               "unit": {"type": "string"},
               "usable": {"type": "boolean"},
@@ -873,17 +934,17 @@
             "spiritMs": {"type": "integer", "format": "int64"},
             "treasureMs": {"type": "integer", "format": "int64"},
             "spiritPct": {"type": "integer", "minimum": 0, "maximum": 100, "description": "旧药效正在生效时的自然修炼速度加成百分比，其余为 0。"},
-            "spiritRealmPercent": {"type": "number", "enum": [0, 0.6, 1.2, 1.8, 2.4], "description": "当前新聚灵丹整颗名义药力占本境门槛的百分数。无新药生效时为 0。"},
+            "spiritRealmPercent": {"type": "number", "enum": [0, 0.6, 1.2, 1.8, 2.4, 3], "description": "当前新聚灵丹整颗名义药力占本境门槛的百分数。无新药生效时为 0。"},
             "treasurePct": {"type": "integer", "minimum": 0, "maximum": 100},
-            "wardPercent": {"type": "integer", "enum": [0, 10, 20, 30, 40], "description": "下次本境首领反击的减伤百分数，0 表示未服。"},
-            "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8], "description": "下次本境有奖奇遇额外收获的灵植份数，0 表示未服。"}
+            "wardPercent": {"type": "integer", "enum": [0, 10, 20, 30, 40, 50], "description": "下次本境首领反击的减伤百分数，0 表示未服。"},
+            "forageHerb": {"type": "integer", "enum": [0, 2, 4, 6, 8, 10], "description": "下次本境有奖奇遇额外收获的灵植份数，0 表示未服。"}
           }
         },
         "trial": {"$ref": "#/components/schemas/CultivationTrial"},
         "autoheal": {
           "type": "object",
           "properties": {
-            "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+            "grade": {"type": "integer", "minimum": 0, "maximum": 4},
             "threshold": {"type": "integer", "minimum": 0, "maximum": 99}
           }
         },
@@ -972,41 +1033,9 @@
                 {"type": "null"}
               ]
             },
-            "pages": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "region": {"type": "integer", "minimum": 0, "maximum": 8},
-                  "route": {"type": "string", "enum": ["foot", "pet", "cart"]},
-                  "story": {"type": "string", "description": "本人首次收录该地区、该路线时的故事原文，旧画页可与新故事不同。"},
-                  "pet": {"type": "string", "description": "灵宠引路时的宠物物种，或驿车对应停车记录中的副驾物种。无记录为空串。"},
-                  "mount": {"type": "string", "description": "驿车对应停车记录中的坐骑外观标识。无记录为空串。"},
-                  "completedAt": {"type": "integer", "format": "int64", "description": "本页对应的旅程完成时间，Unix 毫秒。独行取出发成功时，结伴取成功应邀时；旧画页可缺省。"},
-                  "travelers": {
-                    "type": "object",
-                    "description": "成功应邀且双方展示名均可取得时保存。独行和未记录同行者的历史画页省略。",
-                    "properties": {
-                      "hostName": {"type": "string", "description": "发起人当时的展示名。"},
-                      "guestName": {"type": "string", "description": "应邀人当时的展示名。"}
-                    },
-                    "required": ["hostName", "guestName"]
-                  },
-                  "petName": {"type": "string", "description": "灵宠路线在独行或发约时记录的发起人宠物名，与 pet 来自同一只宠物。宠名为空时省略；驿车副驾仅记物种。"},
-                  "vehicle": {
-                    "type": "object",
-                    "description": "驿车出发或发出邀请时，从发起人最近的停车记录确认的车型；缺少记录或车型未知时省略。",
-                    "properties": {
-                      "id": {"type": "string", "description": "车型标识。"},
-                      "name": {"type": "string", "description": "该车型当时的展示名。"}
-                    },
-                    "required": ["id", "name"]
-                  }
-                },
-                "required": ["region", "route", "story", "pet", "mount"]
-              }
-            },
-            "framed": {"type": "string", "description": "已装裱的 region/route，未装裱为空串。"},
+            "pages": {"type": "array", "description": "每个地区与路线的首游画页。", "items": {"$ref": "#/components/schemas/CultivationJourneyPage"}},
+            "reflections": {"type": "array", "description": "持镜后每个地区与路线最近一次重游留影。", "items": {"$ref": "#/components/schemas/CultivationJourneyPage"}},
+            "framed": {"type": "string", "description": "首游为 region/route，最近留影为 mirror:region/route，未装裱为空串。"},
             "seeds": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 8}},
             "plot": {
               "anyOf": [
@@ -5086,7 +5115,7 @@
       "request": {
         "anyOf": [
           {
-            "description": "refine、use：丹名与药引或成丹品质。",
+            "description": "refine：选择普通炼丹的药引。",
             "type": "object",
             "properties": {
               "realm": {"type": "integer", "minimum": 0, "maximum": 8},
@@ -5098,6 +5127,40 @@
             },
             "additionalProperties": false,
             "required": ["pill", "grade"]
+          },
+          {
+            "description": "use：服用已有的本境丹药。",
+            "type": "object",
+            "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "pill": {
+                "type": "string",
+                "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]
+              },
+              "grade": {"type": "integer", "minimum": 0, "maximum": 4}
+            },
+            "additionalProperties": false,
+            "required": ["pill", "grade"]
+          },
+          {
+            "description": "artifact-draw：按已确认积分价格定向抽一次神器。",
+            "type": "object", "additionalProperties": false, "required": ["artifact", "price"], "properties": {
+              "artifact": {"type": "string", "enum": ["bottle", "mirror"]}, "price": {"type": "integer", "const": 256}
+            }
+          },
+          {
+            "description": "artifact-convert：点化所选境阶的一枚同名上品或极品丹。",
+            "type": "object", "additionalProperties": false, "required": ["realm", "pill", "grade"], "properties": {
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "pill": {"type": "string", "enum": ["qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]},
+              "grade": {"type": "integer", "enum": [2, 3]}
+            }
+          },
+          {
+            "description": "artifact-designate：预约指定区域下一次有奖奇遇。",
+            "type": "object", "additionalProperties": false, "required": ["region", "event"], "properties": {
+              "region": {"type": "integer", "minimum": 0, "maximum": 8}, "event": {"type": "string", "enum": ["herbs", "ore", "healer"]}
+            }
           },
           {
             "description": "refine：选择聚灵丹、回春丹或寻珍丹的地方丹方。",
@@ -5133,7 +5196,7 @@
             "properties": {
               "realm": {"type": "integer", "minimum": 0, "maximum": 8},
               "guard": {"type": "string", "enum": ["guard", "violet"]},
-              "grade": {"type": "integer", "minimum": 0, "maximum": 3}
+              "grade": {"type": "integer", "minimum": 0, "maximum": 4}
             },
             "additionalProperties": false,
             "required": ["guard", "grade"]
@@ -5197,7 +5260,7 @@
             "properties": {
               "realm": {"type": "integer", "minimum": 0, "maximum": 8},
               "threshold": {"type": "integer", "minimum": 0, "maximum": 99},
-              "grade": {"type": "integer", "minimum": 0, "maximum": 3}
+              "grade": {"type": "integer", "minimum": 0, "maximum": 4}
             },
             "additionalProperties": false,
             "required": ["threshold", "grade"]

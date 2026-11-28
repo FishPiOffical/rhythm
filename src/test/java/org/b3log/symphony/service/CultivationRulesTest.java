@@ -72,7 +72,9 @@ public final class CultivationRulesTest {
 
     private static void catalogsAndFurnace() {
         final JSONObject c = CultivationRules.catalog();
-        equal(c.getJSONArray("grades").length(), 4);
+        equal(c.getJSONArray("grades").length(), 5);
+        equal(c.getJSONArray("odds").length(), 4);
+        equal(c.getJSONArray("catalysts").length(), 4);
         equal(c.getJSONArray("pills").length(), 12);
         final JSONArray realms = c.getJSONArray("realms");
         long xp = 0, days = 0;
@@ -317,7 +319,7 @@ public final class CultivationRulesTest {
         JSONArray realms = CultivationRules.catalog().getJSONArray("realms");
         for (int realm = 2; realm < realms.length(); realm++) {
             long threshold = realms.getJSONObject(realm).getLong("threshold");
-            for (int grade = 0; grade < 4; grade++) {
+            for (int grade = 0; grade < 5; grade++) {
                 JSONObject player = personal(realm, 0).put("hunting", true);
                 give(player, "qi", grade, 1);
                 long instant = use(player, "qi", grade, T).getLong("actual");
@@ -453,7 +455,7 @@ public final class CultivationRulesTest {
     }
 
     private static void entryPillChance() {
-        for (int grade = 0; grade < 4; grade++) {
+        for (int grade = 0; grade < 5; grade++) {
             JSONObject p = personal(0, 100_000);
             give(p, "entry", grade, 2);
             JSONObject before = preview(p, "entry", grade);
@@ -526,7 +528,7 @@ public final class CultivationRulesTest {
         rejected(() -> use(p,"entry",3,T));
         JSONObject option = new JSONObject().put("guard","violet").put("grade",3);
         JSONObject tr = CultivationRules.view(p,T).getJSONObject("trial");
-        equal(tr.getJSONArray("options").getJSONObject(7).getInt("chance"),71);
+        equal(guardOption(tr, "violet", 3).getInt("chance"),71);
         long at = T;
         for (int i = 0; i < 3; i++) {
             JSONObject attempt = trial(p,option,at,99);
@@ -550,8 +552,76 @@ public final class CultivationRulesTest {
         JSONObject ceiling = personal(1,1_600_000);
         give(ceiling,"entry",3,1);
         use(ceiling,"entry",3,T);
-        equal(CultivationRules.view(ceiling,T).getJSONObject("trial").getJSONArray("options")
-                .getJSONObject(7).getInt("chance"),95);
+        equal(guardOption(CultivationRules.view(ceiling,T).getJSONObject("trial"), "violet", 3).getInt("chance"),95);
+    }
+
+    private static JSONObject guardOption(JSONObject trial, String pill, int grade) {
+        for (Object row : trial.getJSONArray("options")) {
+            JSONObject option = (JSONObject) row;
+            if (pill.equals(option.getString("guard")) && option.getInt("grade") == grade) return option;
+        }
+        throw new AssertionError("缺少护劫丹选项");
+    }
+
+    private static void bottleAndDivineDoses() {
+        var player = personal(2, 0).put("stones", 1000);
+        var stocks = player.getJSONObject("stacks").put("0/qi/2", 1).put("2/spirit/3", 2);
+        var oldTier = pill("qi", 2).put("realm", 0);
+        var currentTier = pill("spirit", 3).put("realm", 2);
+        var original = new JSONObject(player.toString());
+        equal(CultivationBottle.view(player, T).getInt("charges"), 0);
+        rejected(() -> CultivationRules.command(player, "artifact-convert", oldTier, T));
+        check(original.similar(new JSONObject(player.toString())), "尚无丹瓶时保留所有物资");
+        CultivationArtifacts.draw(player, CultivationArtifacts.Artifact.bottle, T, () -> 0);
+        equal(CultivationBottle.view(player, T).getInt("charges"), 3);
+        var receipt = CultivationRules.command(player, "artifact-convert", oldTier, T);
+        equal(receipt.getInt("grade"), 4);
+        equal(receipt.getInt("realm"), 0);
+        equal(receipt.getInt("chargesUsed"), 2);
+        equal(receipt.getJSONObject("cost").getLong("stones"), 200);
+        equal(player.getLong("stones"), 800);
+        check(!stocks.has("0/qi/2") && stocks.getInt("0/qi/4") == 1 && !stocks.has("2/qi/4"), "低境丹仅在原境原栈点化");
+        equal(CultivationBottle.view(player, T + HOUR).getInt("charges"), 1);
+        equal(CultivationBottle.view(player, T + HOUR).getLong("nextChargeAt"), T + DAY);
+        CultivationRules.command(player, "artifact-convert", currentTier, T + HOUR);
+        equal(player.getLong("stones"), 0);
+        equal(stocks.getInt("2/spirit/4"), 1);
+        equal(stocks.getInt("2/spirit/3"), 1);
+        var depleted = new JSONObject(player.toString());
+        rejected(() -> CultivationRules.command(player, "artifact-convert", currentTier, T + HOUR));
+        equal(CultivationBottle.view(player, T + DAY - 1).getInt("charges"), 0);
+        equal(CultivationBottle.view(player, T + DAY).getInt("charges"), 1);
+        equal(CultivationBottle.view(player, T + DAY).getLong("nextChargeAt"), T + 2 * DAY);
+        rejected(() -> CultivationRules.command(player, "artifact-convert", currentTier, T + DAY));
+        equal(CultivationBottle.view(player, T + 10 * DAY).getInt("charges"), 3);
+        equal(CultivationBottle.view(player, T + 10 * DAY).getLong("nextChargeAt"), 0);
+        rejected(() -> CultivationRules.command(player, "refine", pill("qi", 4), T));
+        rejected(() -> CultivationRules.command(player, "synthesize", new JSONObject().put("grade", 3), T));
+        rejected(() -> CultivationRules.command(player, "artifact-convert", pill("qi", 4).put("realm", 0), T));
+        check(depleted.similar(new JSONObject(player.toString())), "瓶息、灵石、可点化品质不足或离线重读不改变资产");
+        player.put("hunting", true).put("bonusUsed", 316_800);
+        equal(use(player, "spirit", 4, T).getLong("projectedBonusXp"), 79_200);
+        equal(CultivationRules.settle(player, T + 8 * HOUR).getLong("bonusXp"), 79_200);
+        var ascension = personal(8, 112_500_000_000L);
+        give(ascension, "entry", 4, 1);
+        give(ascension, "violet", 4, 1);
+        use(ascension, "entry", 4, T);
+        equal(guardOption(CultivationRules.view(ascension,T).getJSONObject("trial"), "violet", 4).getInt("chance"), 78);
+        equal(trial(ascension, new JSONObject().put("guard", "violet").put("grade", 4), T, 77).getInt("chance"), 78);
+        give(player, "heal", 4, 1);
+        CultivationRules.command(player, "autoheal", new JSONObject().put("threshold", 50).put("grade", 4), T);
+        CultivationRules.beginBattle(player, "2:elite:1", T + HOUR);
+        equal(CultivationRules.takeDamage(player, 700).getInt("healed"), 600);
+        equal(CultivationRules.takeDamage(player, 500).getInt("healed"), 0);
+        var sparPlayer = personal(0, 0);
+        give(sparPlayer, "heal", 4, 1);
+        var without = CultivationCombat.spar(sparPlayer, CultivationCombat.bare(), 0, true, false, null);
+        CultivationRules.command(sparPlayer, "autoheal", new JSONObject().put("threshold", 40).put("grade", 4), T);
+        var with = CultivationCombat.spar(sparPlayer, CultivationCombat.bare(), 0, true, false, null);
+        check(with.getInt("remainingHp") > without.getInt("remainingHp") || with.getInt("totalDamage") > without.getInt("totalDamage"),
+                "神品自动回春参加试剑台实际对练");
+        equal(sparPlayer.getJSONObject("stacks").getInt("0/heal/4"), 1);
+        equal(sparPlayer.getInt("hp"), 1000);
     }
 
     private static void realmHistory() {
@@ -710,10 +780,13 @@ public final class CultivationRulesTest {
         return now;
     }
 
-    private static long perfectAscension(boolean useSpirit, boolean withFormation) {
+    private enum TrainingDose { QI, SPIRIT, DIVINE_SPIRIT }
+    private static long perfectAscension(TrainingDose dose, boolean withFormation) {
         final JSONObject p = CultivationRules.initial(T).put("lootSeed",17);
         final JSONArray realms = CultivationRules.catalog().getJSONArray("realms");
         CultivationRules.command(p, "hunt", new JSONObject().put("active", true), T);
+        final boolean divine = dose == TrainingDose.DIVINE_SPIRIT;
+        if (divine) CultivationArtifacts.draw(p, CultivationArtifacts.Artifact.bottle, T, () -> 0);
         long now = T;
         for (int r = 0; r < realms.length(); r++) {
             final JSONObject config = realms.getJSONObject(r);
@@ -721,23 +794,34 @@ public final class CultivationRulesTest {
             final int stages = config.getInt("stages");
             final long entered = now;
             // 炼气仅约 41 小时，先服一枚聚灵，余下用聚气补足；后八境有充分的巡猎时间服五枚聚灵。
-            int spirits = useSpirit ? (r == 0 ? 1 : 5) : 0;
-            int instant = useSpirit ? (r == 0 ? 10 : 0) : 12;
-            long fee = (20L + 5L * spirits + 2L * instant) * CultivationRules.stoneRate(r);
+            int spirits = switch (dose) {
+                case QI -> 0;
+                case SPIRIT -> r == 0 ? 1 : 5;
+                case DIVINE_SPIRIT -> 1;
+            };
+            int instant = dose == TrainingDose.QI ? 12 : dose == TrainingDose.SPIRIT && r == 0 ? 10 : 0;
+            long fee = (20L + 5L * spirits + 2L * instant + (divine ? CultivationBottle.FEE_UNITS : 0)) * CultivationRules.stoneRate(r);
             long herb = 40L + 12L * spirits + 6L * instant;
             long beast = 20L + 4L * spirits + 2L * instant;
-            final long hours = Math.max(Math.ceilDiv(fee - p.getLong("stones"), CultivationRules.stoneRate(r)),
+            long hours = Math.max(Math.ceilDiv(fee - p.getLong("stones"), CultivationRules.stoneRate(r)),
                     Math.max(Math.ceilDiv(herb - mat(p,r).getLong("herb"), 4), Math.ceilDiv(beast - mat(p,r).getLong("beast"), 2)));
+            // 破障、引境各用一份普通药引，神品聚灵的原丹由十六份普通药引合成珍稀药引保底炼成。
+            if (divine) hours = Math.max(hours, 18 - mat(p,r).getJSONArray("catalysts").getLong(0));
             now = settleTo(p,now,now + 12 * HOUR);
             CultivationRules.command(p,"refine",pill("barrier",0),now,roll(0));
             final long nextLayer = Math.ceilDiv((p.getLong("xp") * stages / threshold + 1) * threshold, stages);
             now = withFormation ? reachWithFormation(p, now, nextLayer, now + Math.ceilDiv(threshold, daily) * DAY) : reachXp(p,now,nextLayer,daily);
             use(p,"barrier",0,now);
             if (spirits > 0) {
-                now = settleTo(p, now, entered + (r == 0 ? 24 : hours) * HOUR);
+                now = settleTo(p, now, entered + (r == 0 && !divine ? 24 : hours) * HOUR);
                 for (int i = 0; i < spirits; i++) {
-                    CultivationRules.command(p, "refine", pill("spirit", 0), now, roll(0));
-                    use(p, "spirit", 0, now);
+                    if (divine) {
+                        for (int j = 0; j < 4; j++) CultivationRules.command(p, "synthesize", new JSONObject().put("grade", 0), now);
+                        CultivationRules.command(p, "synthesize", new JSONObject().put("grade", 1), now);
+                        CultivationRules.command(p, "refine", pill("spirit", 2), now, roll(0));
+                        CultivationRules.command(p, "artifact-convert", pill("spirit", 2).put("realm", r), now);
+                    } else CultivationRules.command(p, "refine", pill("spirit", 0), now, roll(0));
+                    use(p, "spirit", divine ? 4 : 0, now);
                     now = settleTo(p, now, now + 8 * HOUR);
                 }
             }
@@ -762,8 +846,13 @@ public final class CultivationRulesTest {
         equal(dailyAscension(80,0,false),1053);
         equal(dailyAscension(100,99,false),864);
         equal(dailyAscension(100,0,false),840);
-        long instant = perfectAscension(false, false), spirit = perfectAscension(true, false);
-        long array = perfectAscension(false, true), arraySpirit = perfectAscension(true, true);
+        long instant = perfectAscension(TrainingDose.QI, false), spirit = perfectAscension(TrainingDose.SPIRIT, false);
+        long array = perfectAscension(TrainingDose.QI, true), arraySpirit = perfectAscension(TrainingDose.SPIRIT, true);
+        long divine = perfectAscension(TrainingDose.DIVINE_SPIRIT, false);
+        long divineArray = perfectAscension(TrainingDose.DIVINE_SPIRIT, true);
+        equal(Math.ceilDiv(divine, DAY), 745);
+        equal(Math.ceilDiv(divineArray, DAY), 736);
+        System.out.println("首抽已得丹瓶，每境炼一枚上品并点化神品聚灵：无阵 " + (double) divine / DAY + " 天，有阵 " + (double) divineArray / DAY + " 天");
         int firstPass = dailyAscension(80,0,true), guarantee = dailyAscension(80,99,true);
         System.out.println("九重阵法实付路线：满勤 " + (double)array / DAY + " 天（聚气），" + (double)arraySpirit / DAY + " 天（聚灵）；每日19.2小时首过 " + firstPass + " 天，全部保底 " + guarantee + " 天");
         equal(Math.ceilDiv(array, DAY), 736);
@@ -778,6 +867,7 @@ public final class CultivationRulesTest {
 
     public static void main(String[] args) {
         catalogsAndFurnace();
+        bottleAndDivineDoses();
         migrationAndRubbings();
         breakAndFeedClock();
         guaranteedBudgets();

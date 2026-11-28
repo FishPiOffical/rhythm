@@ -87,7 +87,7 @@ public class CultivationEconomyService {
                 add(actor, realm, action, "expense", empty, 0, catalyst(result.getInt("spentGrade"), result.getInt("spentQuantity")), now);
                 add(actor, realm, action, "income", empty, 0, catalyst(result.getInt("grade"), result.getInt("quantity")), now);
             }
-            case "refine", "rubbing", "guild-craft", "gear-forge", "gear-reforge", "formation-upgrade" -> {
+            case "refine", "artifact-convert", "rubbing", "guild-craft", "gear-forge", "gear-reforge", "formation-upgrade" -> {
                 JSONObject cost = result.getJSONObject("cost");
                 String source = "refine".equals(action) ? "refine:" + result.getString("pill") : action;
                 var grades = cost.has("catalystGrade") ? catalyst(cost.getInt("catalystGrade"), cost.getInt("catalystsUsed"))

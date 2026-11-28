@@ -140,7 +140,18 @@ public class CultivationJourneyService {
         JSONObject pages = p.optJSONObject("journeyPages");
         if (pages == null) p.put("journeyPages", pages = new JSONObject());
         String key = page.getInt("region") + "/" + page.getString("route");
-        if (!pages.has(key)) pages.put(key, page);
+        if (!pages.has(key)) {
+            pages.put(key, page);
+            return;
+        }
+        long at = page.optLong("completedAt");
+        long acquired = CultivationArtifacts.acquiredAt(p, "mirror");
+        // 旧邀请的回执可以在多次登录时再次结算。只为持镜后的真实重游更新最近一张。
+        if (acquired <= 0 || at < acquired || at <= pages.getJSONObject(key).optLong("completedAt")) return;
+        var reflections = p.optJSONObject("journeyReflections");
+        if (reflections == null) p.put("journeyReflections", reflections = new JSONObject());
+        var last = reflections.optJSONObject(key);
+        if (last == null || at > last.getLong("completedAt")) reflections.put(key, page);
     }
 
     public void settle(String actor, JSONObject p) throws RepositoryException {
@@ -168,11 +179,9 @@ public class CultivationJourneyService {
                 + " WHERE ((i.oId=? OR i.peer=?) AND i.accepted=? AND i.expiresAt>?)"
                 + " OR (i.oId=? AND i.accepted IN (?,?)) ORDER BY i.expiresAt";
         var invitations = invitationState(actor, invites.select(query, actor, actor, PENDING, now, actor, ACCEPTED, DECLINED));
-        var pages = new JSONArray();
-        var saved = p.optJSONObject("journeyPages");
-        if (saved != null) saved.keySet().stream().sorted().forEach(key -> pages.put(saved.getJSONObject(key)));
         return invitations.put("partners", partners(actor))
-                .put("pages", pages).put("framed", p.optString("journeyFrame"))
+                .put("pages", pages(p, "journeyPages")).put("reflections", pages(p, "journeyReflections"))
+                .put("framed", p.optString("journeyFrame"))
                 .put("seeds", p.optJSONArray("gardenSeeds") == null ? new JSONArray() : p.getJSONArray("gardenSeeds"))
                 .put("plot", p.has("gardenPlot") ? p.getJSONObject("gardenPlot") : JSONObject.NULL);
     }
@@ -198,6 +207,13 @@ public class CultivationJourneyService {
         return state;
     }
 
+    private static JSONArray pages(JSONObject p, String field) {
+        var result = new JSONArray();
+        var saved = p.optJSONObject(field);
+        if (saved != null) saved.keySet().stream().sorted().forEach(key -> result.put(saved.getJSONObject(key)));
+        return result;
+    }
+
     public boolean supports(String action) {
         return switch (action) {
             case "trip-go", "trip-invite", "trip-accept", "trip-cancel", "trip-frame", "garden-gather", "garden-plant", "garden-harvest" -> true;
@@ -219,8 +235,10 @@ public class CultivationJourneyService {
         if (action.startsWith("garden-")) return garden(p, action, input, now);
         if (action.equals("trip-frame")) {
             String key = ApiV3WriteInputs.string(input,"page",20,false);
-            var pages = p.optJSONObject("journeyPages");
-            if (!key.isEmpty() && (pages == null || !pages.has(key))) throw conflict("请先走完这条路线");
+            boolean reflection = key.startsWith("mirror:");
+            var pages = p.optJSONObject(reflection ? "journeyReflections" : "journeyPages");
+            String route = reflection ? key.substring("mirror:".length()) : key;
+            if (!key.isEmpty() && (pages == null || !pages.has(route))) throw conflict("请先走完这条路线并收录画页");
             p.put("journeyFrame", key);
             return message(key.isEmpty() ? "已收起画页" : "画页已挂入洞府");
         }
