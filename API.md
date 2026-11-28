@@ -12040,7 +12040,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | world.regions[].encounter | 当地两条奇遇路线的名称。键 footprints 表示独行，scent 表示携宠；按钮显示名称，请求传键 | `{"footprints":"雾梯上的鹿蹄","scent":"松烟里的干草香"}` |
 | world | regions 包含普通与精英的全队基础奖池 ordinaryLoot / eliteLoot，themes 列出宗门收藏费用；limits 是每日跨图额度，exploration 是三种探索的概率与奖励 | `{"limits":{"normal":6,"elite":2,"explore":3},"normalFoodChance":20,"eliteCatalystOdds":[55,33,10,2],"treasureBeast":3}` |
 
-新版衣橱目录另提供 `gear.faceOptions`，其中 `shape`、`skin`、`hair`、`eyes` 分别是本服务可保存的脸型、肤色、发型与眼形 ID 数组。客户端可取目录与本地素材的交集供玩家保存。旧目录没有这个字段时沿用初版 36 种面容。
+新版衣橱目录另提供 `gear.faceOptions`，其中 `shape`、`skin`、`hair`、`eyes` 分别是本服务可保存的脸型、肤色、发型与眼形 ID 数组。客户端可取目录与本地素材的交集供玩家保存。旧目录没有这个字段时沿用初版 36 种面容。`gear.customFaceColors` 为 true 时还可保存独立发色与瞳色，旧目录缺省时沿用发型与眼形自带的颜色。
 
 炼丹每炉固定消耗一份指定品质的同阶药引，实际灵石费用为丹方的 `feeUnits × realms[境界].stoneRate`。引境丹使用出发境界的材料和炉费。例如在筑基境炼聚气丹，花费卧云芝 6 份、云纹灵骨 2 份、药引 1 份及灵石 400 枚。
 
@@ -12175,7 +12175,9 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | guild-leave | 空对象 | 离开当前宗门 |
 | guild-craft | 可选 realm | 消耗指定已解锁境界的灵植 48、兽材 24 和基准灵石 24 倍。默认当前境界，各主题每境限一次 |
 
-`gear-look.face` 是包含四个字符串的对象。脸型 `shape` 支持 oval、square、round、heart。肤色 `skin` 支持 wheat、fair、umber、honey、rose。发型 `hair` 支持 knot、short、silver、twin、braid、pony、wave。眼形 `eyes` 支持 calm、keen、apricot、smile、peach。四类免费搭配共 700 种，实际可保存项以目录 `gear.faceOptions` 为准。旧像素搭配无 face 时依次显示 oval、wheat、knot、calm。
+`gear-look.face` 需要同时提供四个造型字段。脸型 `shape` 支持 oval、square、round、heart。肤色 `skin` 支持 wheat、fair、umber、honey、rose。发型 `hair` 支持 knot、short、silver、twin、braid、pony、wave。眼形 `eyes` 支持 calm、keen、apricot、smile、peach。四类免费搭配共 700 种，实际可保存项以目录 `gear.faceOptions` 为准。旧像素搭配无 face 时依次显示 oval、wheat、knot、calm。
+
+目录支持自定颜色时，face 可另带 `hairColor`（发色）、`irisColor`（瞳色）。每项独立处理。传 `"#35A8C2"` 这类六位十六进制颜色可覆盖原色，传 JSON `null` 可恢复当前造型原色，省略则保留该项上一次的选择。例如 `{"shape":"heart","skin":"rose","hair":"wave","eyes":"peach","hairColor":"#35A8C2","irisColor":null}` 会保留波浪发型、更新发色并恢复桃花眼本色。本人保存的 `gear.face` 和启用搭配的 `paperDoll.face` 以小写 `#rrggbb` 返回自定色，使用原色的项会省略。同图道友读取当前启用的搭配时使用相同结构。
 
 首次有效出手锁定本人与该世代魔兽的出战装配。怪物视图中的 technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。
 

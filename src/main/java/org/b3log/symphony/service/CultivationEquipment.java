@@ -24,8 +24,10 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /** 永久器物的目录、持有和穿戴规则；买卖与战斗都从同一份角色装配读取。 */
 final class CultivationEquipment {
@@ -39,6 +41,8 @@ final class CultivationEquipment {
             "skin", List.of("wheat", "fair", "umber", "honey", "rose"),
             "hair", List.of("knot", "short", "silver", "twin", "braid", "pony", "wave"),
             "eyes", List.of("calm", "keen", "apricot", "smile", "peach"));
+    private static final List<String> FACE_COLORS = List.of("hairColor", "irisColor");
+    private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
     private static final Set<String> ORIGINAL_FACE_VALUES = Set.of(
             "oval", "square", "wheat", "fair", "umber", "knot", "short", "silver", "calm", "keen");
 
@@ -101,7 +105,7 @@ final class CultivationEquipment {
                     .put("price", paid ? quote.getInt("price") : 0).put("revision", paid ? quote.getInt("revision") : 0));
         }
         return new JSONObject().put("items", list).put("herb", HERB).put("beast", BEAST).put("feeUnits", FEE_UNITS)
-                .put("faceOptions", new JSONObject(FACE_CHOICES));
+                .put("faceOptions", new JSONObject(FACE_CHOICES)).put("customFaceColors", true);
     }
 
     private static JSONObject gear(JSONObject player) {
@@ -138,6 +142,7 @@ final class CultivationEquipment {
         if (face != null) {
             var publicFace = new JSONObject();
             for (String field : FACE_CHOICES.keySet()) publicFace.put(field, face.getString(field));
+            for (String field : FACE_COLORS) if (face.has(field)) publicFace.put(field, face.getString(field));
             appearance.put("face", publicFace);
         }
         return appearance;
@@ -172,6 +177,29 @@ final class CultivationEquipment {
         gear.remove("paperDoll");
     }
 
+    private static JSONObject editFace(JSONObject input, JSONObject previous) {
+        if (input == null || !input.keySet().containsAll(FACE_CHOICES.keySet())
+                || input.keySet().stream().anyMatch(key -> !FACE_CHOICES.containsKey(key) && !FACE_COLORS.contains(key)))
+            throw ApiV3WriteInputs.invalid();
+        var result = new JSONObject();
+        for (var field : FACE_CHOICES.entrySet()) {
+            String choice = ApiV3WriteInputs.string(input, field.getKey(), 16, false);
+            if (!field.getValue().contains(choice)) throw ApiV3WriteInputs.invalid();
+            result.put(field.getKey(), choice);
+        }
+        for (String field : FACE_COLORS) {
+            if (!input.has(field)) {
+                // Older wardrobes send all four face choices without either color.
+                if (previous != null && previous.has(field)) result.put(field, previous.getString(field));
+            } else if (!input.isNull(field)) {
+                if (!(input.get(field) instanceof String hex) || !HEX_COLOR.matcher(hex).matches())
+                    throw ApiV3WriteInputs.invalid();
+                result.put(field, hex.toLowerCase(Locale.ROOT));
+            }
+        }
+        return result;
+    }
+
     private static JSONObject changeLook(JSONObject gear, JSONObject input) {
         if (input.has("reset")) {
             inputs(input, "reset");
@@ -184,14 +212,7 @@ final class CultivationEquipment {
         var look = new JSONObject();
         for (String layer : LOOK_LAYERS) look.put(layer, ApiV3WriteInputs.bool(input, layer, false));
         JSONObject face = wardrobeFace(gear);
-        if (input.has("face")) {
-            face = input.optJSONObject("face");
-            if (face == null || !face.keySet().equals(FACE_CHOICES.keySet())) throw ApiV3WriteInputs.invalid();
-            for (var field : FACE_CHOICES.entrySet()) {
-                String choice = ApiV3WriteInputs.string(face, field.getKey(), 16, false);
-                if (!field.getValue().contains(choice)) throw ApiV3WriteInputs.invalid();
-            }
-        }
+        if (input.has("face")) face = editFace(input.optJSONObject("face"), face);
         if (face != null) look.put("face", face);
         JSONObject owned = gear.getJSONObject("owned");
         check(!(look.getBoolean("hat") || look.getBoolean("basket")) || owned.has(Item.FISHER.id), "尚未持有烟波钓客");

@@ -131,13 +131,55 @@ public final class CultivationEquipmentTest {
         check(original == 36 && total == 700);
     }
 
+    private static void faceColors() {
+        var player = CultivationRules.initial(1);
+        var parts = new JSONObject().put("robe", true).put("hat", false).put("sword", false).put("basket", false);
+        var choices = new JSONObject().put("shape", "heart").put("skin", "rose").put("hair", "twin").put("eyes", "peach");
+        var colored = new JSONObject(choices.toString()).put("hairColor", "#Ba20CA").put("irisColor", "#002FcF");
+        var input = new JSONObject(parts.toString()).put("face", colored);
+        CultivationEquipment.command(player, "gear-look", input);
+        check("#Ba20CA".equals(colored.getString("hairColor"))); // The idempotent input stays byte-for-byte reusable.
+        var expected = new JSONObject(choices.toString()).put("hairColor", "#ba20ca").put("irisColor", "#002fcf");
+        var saved = CultivationEquipment.view(player, 0);
+        check(expected.similar(saved.getJSONObject("face")));
+        check(expected.similar(saved.getJSONObject("paperDoll").getJSONObject("face")));
+        var neighbor = (JSONObject) CultivationEquipment.publicPaperDoll(
+                player.getJSONObject("gear").getJSONObject("paperDoll"));
+        check(expected.similar(neighbor.getJSONObject("face")));
+        for (String field : new String[]{"hairColor", "irisColor"}) {
+            for (Object invalid : new Object[]{"blue", "#123", "#aa22ff\n", "#112233ff", 4, true, new JSONArray()}) {
+                var broken = new JSONObject(choices.toString()).put(field, invalid);
+                rejects(() -> CultivationEquipment.command(player, "gear-look", input.put("face", broken)));
+            }
+        }
+        rejects(() -> CultivationEquipment.command(player, "gear-look", new JSONObject(input.toString())
+                .put("face", new JSONObject(choices.toString()).put("hairColor", JSONObject.NULL)).put("sword", true)));
+        check(expected.similar(CultivationEquipment.view(player, 0).getJSONObject("face")));
+
+        // A palette-v2 wardrobe changes style while omitting color, even after reverting to the full outfit.
+        CultivationEquipment.command(player, "gear-look", new JSONObject().put("reset", true));
+        check(expected.similar(CultivationEquipment.view(player, 0).getJSONObject("face")));
+        check(CultivationEquipment.view(player, 0).isNull("paperDoll"));
+        CultivationEquipment.command(player, "gear-look", input.put("face", choices.put("hair", "wave")));
+        expected.put("hair", "wave");
+        check(expected.similar(CultivationEquipment.view(player, 0).getJSONObject("face")));
+        for (String field : new String[]{"hairColor", "irisColor"}) {
+            CultivationEquipment.command(player, "gear-look", input.put("face", new JSONObject(choices.toString()).put(field, JSONObject.NULL)));
+            expected.remove(field);
+            var view = CultivationEquipment.view(player, 0);
+            check(expected.similar(view.getJSONObject("face")) && expected.similar(view.getJSONObject("paperDoll").getJSONObject("face")));
+        }
+    }
+
     public static void main(String[] args) {
         paperDoll();
+        faceColors();
         Map<String, JSONObject> prices = new HashMap<>();
         for (var entry : Map.of("tide-sword", 512, "rain-robe", 1280, "tide-seal", 4096, "fisher", 896,
                 "leaf-dye", 128, "rose-dye", 128).entrySet())
             prices.put(entry.getKey(), new JSONObject().put("price", entry.getValue()).put("revision", 1));
         var catalog = CultivationEquipment.catalog(prices);
+        check(catalog.getBoolean("customFaceColors"));
         facePalette(catalog.getJSONObject("faceOptions"));
         check(catalog.getInt("feeUnits") == 4);
         var counts = new HashMap<String, Integer>();

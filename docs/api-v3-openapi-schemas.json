@@ -6,10 +6,29 @@
         "shape": {"type": "string", "enum": ["oval", "square", "round", "heart"]},
         "skin": {"type": "string", "enum": ["wheat", "fair", "umber", "honey", "rose"]},
         "hair": {"type": "string", "enum": ["knot", "short", "silver", "twin", "braid", "pony", "wave"]},
-        "eyes": {"type": "string", "enum": ["calm", "keen", "apricot", "smile", "peach"]}
+        "eyes": {"type": "string", "enum": ["calm", "keen", "apricot", "smile", "peach"]},
+        "hairColor": {"type": "string", "pattern": "^#[0-9a-f]{6}$", "minLength": 7, "maxLength": 7, "description": "自定发色，缺省时使用当前发型原色。"},
+        "irisColor": {"type": "string", "pattern": "^#[0-9a-f]{6}$", "minLength": 7, "maxLength": 7, "description": "自定瞳色，缺省时使用当前眼形原色。"}
       },
       "required": ["shape", "skin", "hair", "eyes"],
       "additionalProperties": false
+    },
+    "CultivationFaceInput": {
+      "type": "object",
+      "properties": {
+        "shape": {"type": "string", "enum": ["oval", "square", "round", "heart"]},
+        "skin": {"type": "string", "enum": ["wheat", "fair", "umber", "honey", "rose"]},
+        "hair": {"type": "string", "enum": ["knot", "short", "silver", "twin", "braid", "pony", "wave"]},
+        "eyes": {"type": "string", "enum": ["calm", "keen", "apricot", "smile", "peach"]},
+        "hairColor": {"$ref": "#/components/schemas/CultivationColorInput", "description": "发色。省略时保留，null 恢复该发型原色。"},
+        "irisColor": {"$ref": "#/components/schemas/CultivationColorInput", "description": "瞳色。省略时保留，null 恢复该眼形原色。"}
+      },
+      "required": ["shape", "skin", "hair", "eyes"],
+      "additionalProperties": false
+    },
+    "CultivationColorInput": {
+      "anyOf": [{"type": "string", "pattern": "^#[0-9a-fA-F]{6}$", "minLength": 7, "maxLength": 7}, {"type": "null"}],
+      "description": "以 #RRGGBB 指定颜色或以 null 恢复原色。保存后颜色统一为小写。"
     },
     "CultivationPaperDoll": {
       "type": "object",
@@ -19,7 +38,7 @@
         "hat": {"type": "boolean", "description": "斗笠，需持有烟波钓客。"},
         "basket": {"type": "boolean", "description": "鱼篓，需持有烟波钓客。"},
         "sword": {"type": "boolean", "description": "潮生剑外观，需持有潮生剑。"},
-        "face": {"$ref": "#/components/schemas/CultivationFace", "description": "完整免费捏脸选择。写入省略时保留已保存的选择，旧搭配读取缺省时依次使用 oval、wheat、knot、calm。"}
+        "face": {"$ref": "#/components/schemas/CultivationFace", "description": "免费捏脸选择。旧搭配读取缺省时依次使用 oval、wheat、knot、calm，发色与瞳色使用各自原色。"}
       },
       "required": ["robe", "hat", "basket", "sword"],
       "additionalProperties": false
@@ -310,6 +329,7 @@
                 ]
               }
             },
+            "customFaceColors": {"type": "boolean", "description": "true 表示衣橱支持保存及恢复自定发色和瞳色。旧版服务可能省略。"},
             "faceOptions": {
               "type": "object",
               "description": "此服务可保存的免费捏脸选项。旧版服务可能省略此目录。",
@@ -4999,7 +5019,16 @@
             "required": ["slot", "item"],
             "additionalProperties": false
           },
-          {"$ref": "#/components/schemas/CultivationPaperDoll", "description": "gear-look 保存整组展示开关。"},
+          {
+            "type": "object",
+            "description": "gear-look 保存整组展示开关。省略 face 时保留此前捏脸。",
+            "properties": {
+              "robe": {"type": "boolean"}, "hat": {"type": "boolean"}, "basket": {"type": "boolean"}, "sword": {"type": "boolean"},
+              "face": {"$ref": "#/components/schemas/CultivationFaceInput"}
+            },
+            "required": ["robe", "hat", "basket", "sword"],
+            "additionalProperties": false
+          },
           {
             "description": "gear-look 恢复当前整套和配色。",
             "type": "object",
