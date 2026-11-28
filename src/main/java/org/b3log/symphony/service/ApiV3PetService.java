@@ -135,7 +135,7 @@ public class ApiV3PetService {
             final JSONObject active = activeActivity(actor(identity), pet.getString("oId"));
             final JSONObject settled = active == null ? ApiV3PetRules.settleIdle(pet, current) : ApiV3PetRules.settle(pet, current);
             final JSONObject projected = ApiV3PetRules.publicPet(settled, account, today)
-                    .put("skills", skillState(actor(identity), pet.getString("oId")))
+                    .put("skills", skillState(actor(identity), pet))
                     .put("jobs", jobState(actor(identity), pet.getString("oId")));
             if (active != null) {
                 if (!projected.isNull("activity")) throw unavailable();
@@ -1090,17 +1090,27 @@ public class ApiV3PetService {
             final String skill = row.optString("skillId");
             if (!actor.equals(row.optString("userId")) || !ApiV3PetActivities.skill(skill) || !seen.add(skill)) throw unavailable();
             nonnegative(row, "experience");
+            nonnegative(row, "practiceExperience");
+            if (row.getInt("practiceExperience") > row.getInt("experience")) throw unavailable();
         }
         return rows;
     }
 
-    private JSONArray skillState(final String actor, final String id) throws RepositoryException {
-        final var rows = skillRows(actor, id);
+    private JSONArray skillState(final String actor, final JSONObject pet) throws RepositoryException {
+        final var rows = skillRows(actor, pet.getString("oId"));
+        final var specialty = CultivationPetSpecialty.forSpecies(pet.getString("speciesId"));
         final JSONArray result = new JSONArray();
         for (var definition : ApiV3PetActivities.SKILLS) {
-            final int experience = rows.stream().filter(row -> row.getString("skillId").equals(definition.id()))
-                    .mapToInt(row -> row.getInt("experience")).findFirst().orElse(0);
-            result.put(new JSONObject().put("id", definition.id()).put("experience", experience).put("level", ApiV3PetActivities.level(experience)));
+            final var row = rows.stream().filter(value -> definition.id().equals(value.getString("skillId"))).findFirst().orElse(null);
+            final int total = row == null ? 0 : row.getInt("experience");
+            final int practice = row == null ? 0 : row.getInt("practiceExperience");
+            final int home = total - practice;
+            final String source = specialty == null ? null : specialty.practiceSource(definition.id());
+            final var breakdown = new JSONObject().put("home", home).put("practice", practice)
+                    .put("source", source == null ? JSONObject.NULL : source)
+                    .put("remaining", source == null ? 0 : CultivationPetPracticeService.remainingPractice(home, practice));
+            result.put(new JSONObject().put("id", definition.id()).put("experience", total)
+                    .put("level", ApiV3PetActivities.level(total)).put("experienceBreakdown", breakdown));
         }
         return result;
     }

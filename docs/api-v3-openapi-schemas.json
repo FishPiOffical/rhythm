@@ -3864,6 +3864,17 @@
               },
               "level": {
                 "type": "integer"
+              },
+              "experienceBreakdown": {
+                "type": "object",
+                "description": "该宠物此项技能的经验来源与已有学习可兑现的终身剩余额度；旧服务可能省略。",
+                "required": ["home", "practice", "remaining", "source"],
+                "properties": {
+                  "home": {"type": "integer", "minimum": 0, "description": "在家园主动学习并已领取的经验"},
+                  "practice": {"type": "integer", "minimum": 0, "description": "有奖历练已记入该技能的经验，home 与 practice 之和等于 experience"},
+                  "remaining": {"type": "integer", "minimum": 0, "description": "按本宠物种与当前学习进度还能通过历练获得的点数"},
+                  "source": {"enum": ["boss", "encounter", null], "type": ["string", "null"], "description": "首领个人战利品、有奖奇遇或本物种仅可在家园学习"}
+                }
               }
             }
           }

@@ -33,6 +33,8 @@ import static org.b3log.symphony.service.CultivationWorld.Quota;
 /** 调用方已锁定本人和角色。与领取次数、行程序号或首领奖励回执共用同一事务。 */
 @Service
 public class CultivationPetPracticeService {
+    private static final int HOME_STEP = 10, PRACTICE_PER_STEP = 2;
+
     @Inject private UserPetRepository pets;
     @Inject private PetArchiveRepository archives;
     @Inject private PetSkillRepository skills;
@@ -82,7 +84,7 @@ public class CultivationPetPracticeService {
         var rows = skills.select("SELECT oId,experience,practiceExperience,updatedAt FROM `" + skills.getName()
                 + "` WHERE petId=? AND userId=? AND skillId=? FOR UPDATE", petId, actor, skillId);
         if (rows.isEmpty()) {
-            receipt.put("neededHomeExperience", 10);
+            receipt.put("neededHomeExperience", HOME_STEP);
             return;
         }
         var skill = rows.getFirst();
@@ -101,8 +103,12 @@ public class CultivationPetPracticeService {
         receipt.put("skillExperience", 1);
     }
 
+    static int remainingPractice(int home, int practice) {
+        return Math.max(0, home / HOME_STEP * PRACTICE_PER_STEP - practice);
+    }
+
     static long missingHome(int home, int practice) {
-        return Math.max(0, ((long) practice / 2 + 1) * 10 - home);
+        return Math.max(0, ((long) practice / PRACTICE_PER_STEP + 1) * HOME_STEP - home);
     }
 
     static int frozenHome(JSONObject growth, String role, int practice) {

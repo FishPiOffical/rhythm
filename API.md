@@ -11463,6 +11463,8 @@ curl --request POST 'https://fishpi.cn/api/v3/me/game-saves/evolve-save/migratio
 - `POST /api/v3/me/pet/activities`：`{petId,kind:"outing"|"course",entryId,activityVersion}`，开始三地点或六课程之一，费用/时长/成果由服务端冻结。
 - `POST /api/v3/me/pet/activities/claim`：`{petId,activityId}`，服务器计时到期后领取冻结成果。正在活动及待领取都占用唯一活动槽，不允许照顾/休息覆盖。
 
+本人状态 `pet.skills[]` 对每项技能返回等级 `level`、总经验 `experience` 及 `experienceBreakdown`。其中 `home` 是家园已领取的学习经验，`practice` 是历练已获得的技能经验，两者之和等于总经验。`source` 为 `boss`（首领个人奖励）、`encounter`（有奖奇遇）或 null（本物种的此技能只能在家园学习）。`remaining` 为目前还能通过历练取得的点数，有来源时按 `max(0, 2 × floor(home / 10) − practice)` 计算，无来源时为 0。各技能独立，额度不按天重置，旧版服务可省略整个明细。
+
 目录新增独立 `activityVersion`、六项 `skills`、`places`、`courses`。本人聚合增加 `pet.skills`，新活动包含 `id/kind/entryId/name/startedAt/endsAt/status/cost/rewards`，status 为 `running/claimable`。读取不发奖。写回执为 `{operation,petId,activityId,committedAt}`，operation 为 `activity-start/activity-claim`。
 
 #### 宠物见习工作与活动日志（第三批）

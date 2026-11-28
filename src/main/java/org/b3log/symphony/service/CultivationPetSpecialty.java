@@ -61,10 +61,19 @@ enum CultivationPetSpecialty {
     }
 
     static CultivationPetSpecialty of(JSONObject pet) {
-        if (pet == null) return null;
+        return pet == null ? null : forSpecies(pet.optString("species"));
+    }
+
+    static CultivationPetSpecialty forSpecies(String speciesId) {
         for (var specialty : values()) {
-            if (specialty.name().equals(pet.optString("species"))) return specialty;
+            if (specialty.name().equals(speciesId)) return specialty;
         }
+        return null;
+    }
+
+    String practiceSource(String skillId) {
+        if (combatSkill.equals(skillId)) return "boss";
+        if (fieldSkill.equals(skillId)) return "encounter";
         return null;
     }
 
