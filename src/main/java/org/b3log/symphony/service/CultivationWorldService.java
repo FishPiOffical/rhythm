@@ -630,6 +630,7 @@ public class CultivationWorldService {
         }
         if (!current.isEmpty()) throw denied("已是宗门成员");
         if (action.equals("guild-create")) {
+            if (p.getInt("realm") < GUILD_CREATE_REALM) throw denied("达到结丹境才能创建宗门");
             String name = ApiV3WriteInputs.string(input, "name", 24, true);
             if (!name.matches("[\\p{IsHan}A-Za-z0-9·]{2,12}")) throw ApiV3WriteInputs.invalid();
             int theme = number(input, "theme", THEMES.length - 1);

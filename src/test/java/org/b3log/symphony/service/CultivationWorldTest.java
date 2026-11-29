@@ -56,7 +56,23 @@ public final class CultivationWorldTest {
         }
     }
 
-    public static void main(String[] args) {
+    private static void guildCreationRealm() throws Exception {
+        var world = new CultivationWorldService();
+        check(catalog().getInt("guildCreateRealm") == 2);
+        for (int realm : List.of(0, 1)) {
+            var player = new JSONObject().put("realm", realm);
+            try {
+                world.command("1", player, "guild-create", new JSONObject().put("name", "云水").put("theme", 0), 0, null);
+                throw new AssertionError();
+            } catch (ApiV3Exception e) {
+                check(e.status == 409 && e.code.equals("cultivation_world_conflict"));
+            }
+            check(!player.has("guildId"));
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        guildCreationRealm();
         guildExitConfirmation();
         String midnight = "2026-11-27T16:00:00Z";
         long instant = Instant.parse(midnight).toEpochMilli();

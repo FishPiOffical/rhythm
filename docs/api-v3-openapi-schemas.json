@@ -503,6 +503,7 @@
                 "explore": {"type": "integer", "format": "int64"}
               }
             },
+            "guildCreateRealm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "创立宗门所需的最低人物境界，2 为结丹。"},
             "normalFoodChance": {"type": "integer", "minimum": 0, "maximum": 100},
             "eliteCatalystOdds": {
               "type": "array",

@@ -38,6 +38,7 @@ final class CultivationWorld {
     static final long BOSS_TURN_MS = 3_000L;
     static final long BOSS_RESPAWN_MS = 15 * 60_000L;
     static final int GUILD_LIMIT = 20;
+    static final int GUILD_CREATE_REALM = 2;
     static final long MINUTE = 60_000L;
     static final String[] NORMAL = {"竹影狼","云纹鹿","赤羽鸮","沼泽鳞鳄","逐光豹","虚空蝠","星沙鳐","霜翎鹤","守阙石兽"};
     static final String[] ELITE = {"碧鬃狼王","云顶金猿","焰冠鸾鸟","碧水蛟","流光麟","太虚蜃龙","星渊鲸","九霄雷鹏","天门雷麒"};
@@ -113,7 +114,7 @@ final class CultivationWorld {
         for (var event : Exploration.values()) exploration.put(event.catalog());
         final var limits = new JSONObject();
         for (var quota : Quota.values()) limits.put(quota.name(), quota.limit);
-        return new JSONObject().put("regions", regions).put("themes", themes).put("limits", limits)
+        return new JSONObject().put("regions", regions).put("themes", themes).put("guildCreateRealm", GUILD_CREATE_REALM).put("limits", limits)
                 .put("normalFoodChance", NORMAL_FOOD_CHANCE).put("eliteCatalystOdds", new JSONArray(ELITE_ODDS))
                 .put("treasureBeast", TREASURE_BEAST).put("exploration", exploration);
     }

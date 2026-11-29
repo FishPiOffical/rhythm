@@ -12043,6 +12043,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | gear | 装备与衣橱目录。pathItems 提供体法专属主手、法衣和四路本命，discipline 与 oath 是对应的永久路线要求。forgeRealm 指定首次打造必须使用的境阶。仅随机打造图纸提供 powerEffect，原样保留的 {power}% 表示该部位的同境主属性，用出炉范围或所持成品的 power 替换占位符（仅替换数字）。专属战技和词缀分别见 description 与 affixes。可打造图纸的 rolls 含品质 grade、chance（百分数）、数值区间 min、max；affixes 含 id、name、description、chance，为上／极品成品获得每种词缀的条件概率。accessoryItems 提供头冠 crown、护腕 bracer 和战靴 boots 的六件打造装备，字段同 items。drawItems 单独列出定向抽取物品（source 为 draw，字段同 items）；marks 列出青竹谷器纹的 id、name、slot、description、材料境阶 realm 和每次消耗的 cost（grit 灵砂、marrow 兽髓）。items 依次给出 id、name、slot、source、minRealm、price、revision、requires、description、technique。source 为 craft（炼器）、points（积分坊市）或 garden（染坊）。积分商品的 price 单位为社区积分，显示和购买都使用当前报价；requires 为空表示没有前置物品。herb、beast、feeUnits 给出炼器与逐阶重铸的材料份数及灵石倍数 | `{"items":[{"id":"tide-sword","name":"潮生剑","slot":"weapon","source":"points","minRealm":0,"price":512,"revision":1,"requires":"","description":"第三击附加剑气","technique":"tide-sword"}],"herb":12,"beast":8,"feeUnits":4}` |
 | journey | 驿站路线与说明、地图染种 seeds、培育小时数 growHours。每张地图一种染种，region 对应 world.regions 的 id，dye 对应 gear.items 的配色 ID，swatch 为含井号的六位 RGB 色值 | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹谷霜竹","dye":"mist-dye","swatch":"#87A9A2"}],"growHours":8}` |
 | petSpecialties | 四种灵宠的 species、speciesName（物种中文名）、name（特长名）、normal、encounter、boss（三种场景说明）和 encounterOdds（herbs / ore / healer 的百分数）。旧服务可省略 | `[{"species":"momota","speciesName":"摸摸獭","name":"备料","normal":"可优先收集灵植","encounter":"擅找矿脉","boss":"第四击敲甲","encounterOdds":{"herbs":40,"ore":40,"healer":20}}]` |
+| world.guildCreateRealm | 创立宗门所需的最低人物境界，2 为结丹。加入已有宗门不受此门槛限制 | 2 |
 | world.regions[].encounter | 当地两条奇遇路线的名称。键 footprints 表示独行，scent 表示携宠；按钮显示名称，请求传键 | `{"footprints":"雾梯上的鹿蹄","scent":"松烟里的干草香"}` |
 | world | regions 包含普通遇怪基础掉落与公共首领奖池 ordinaryLoot / eliteLoot，themes 列出宗门收藏费用；limits 是每日跨图额度，exploration 是三种探索的概率与奖励 | `{"limits":{"normal":6,"elite":2,"explore":3},"normalFoodChance":20,"eliteCatalystOdds":[55,33,10,2],"treasureBeast":3}` |
 
@@ -12225,7 +12226,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | boss-join | region、generation；可选 mode、feed | 前往当前代首领所在地并参战。mode 为 reward（领奖）或 assist（仅助战），feed 允许携宠在首次反击时消耗一份兽粮。击败、力竭或撤出后结束本次迎战 |
 | boss-leave | 空对象 | 撤出本次首领战 |
 | explore | 旧行程传空对象或 path；走指定路线时可传 region，携宠必须传 petId | 仅适用于尚未配置后台历练的角色。空对象按当前地图普通探索；指定路线时 region 须为当前地图，省略仅适用于青竹谷。指定路线的首遇可在领满后收录。 |
-| guild-create | name、theme | 创建宗门并成为成员，theme 取目录的主题编号 |
+| guild-create | name、theme | 人物达到结丹后可创建宗门并成为成员，theme 取目录的主题编号。境界不足返回 409 cultivation_world_conflict |
 | guild-join | guildId | 加入有空位的宗门 |
 | guild-leave | guildId、confirmDissolve | 传当前宗门 ID 和布尔值。普通退出传 false。仅在明确确认解散时传 true，且须为最后一人。成员情况或所属宗门变化时返回 409 guild_membership_changed，重读本人状态后重新确认。旧客户端的空对象仅可用于多人宗门的普通退出。 |
 | guild-craft | 可选 realm | 消耗指定已解锁境界的灵植 48、兽材 24 和基准灵石 24 倍。默认当前境界，各主题每境限一次 |
