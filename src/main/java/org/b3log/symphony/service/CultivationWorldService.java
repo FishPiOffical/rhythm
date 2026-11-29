@@ -315,6 +315,7 @@ public class CultivationWorldService {
             case "attack" -> Set.of("mode", "feed", "seal");
             case "boss-join" -> Set.of("mode", "feed");
             case "explore" -> Set.of("region", "path", "petId");
+            case "guild-leave" -> Set.of("guildId", "confirmDissolve");
             case "guild-craft" -> Set.of("realm");
             default -> Set.<String>of();
         };
@@ -598,16 +599,34 @@ public class CultivationWorldService {
         return result.put("message", message + encounter.help());
     }
 
+    static boolean dissolveOnExit(JSONObject input, String current, int members) {
+        boolean confirmed = false;
+        if (!input.isEmpty()) {
+            if (!input.has("guildId") || !input.has("confirmDissolve")) throw ApiV3WriteInputs.invalid();
+            String expected = ApiV3WriteInputs.string(input, "guildId", 19, false);
+            if (!expected.matches("[1-9][0-9]{0,18}")) throw ApiV3WriteInputs.invalid();
+            confirmed = ApiV3WriteInputs.bool(input, "confirmDissolve", false);
+            if (!expected.equals(current)) {
+                throw new ApiV3Exception(409, "guild_membership_changed", "所属宗门已变化，请重新查看。");
+            }
+        }
+        if (members < 1 || confirmed != (members == 1)) {
+            throw new ApiV3Exception(409, "guild_membership_changed", "宗门成员情况已变化，请重新查看并确认。");
+        }
+        return confirmed;
+    }
+
     private JSONObject membership(JSONObject p, String action, JSONObject input) throws RepositoryException {
         final String current = p.optString("guildId");
         if (action.equals("guild-leave")) {
-            if (current.isEmpty()) throw denied("尚未加入宗门");
+            if (current.isEmpty()) throw new ApiV3Exception(409, "guild_membership_changed", "当前已不在宗门，请重新查看。");
             var guild = requireGuild(current, true);
-            int members = guild.getInt("members") - 1;
-            if (members == 0) guilds.remove(current);
-            else guilds.update(current, guild.put("members", members), "members");
+            int members = guild.getInt("members");
+            boolean dissolve = dissolveOnExit(input, current, members);
+            if (dissolve) guilds.remove(current);
+            else guilds.update(current, guild.put("members", members - 1), "members");
             p.remove("guildId");
-            return new JSONObject().put("message", "已离开宗门，个人收藏保留");
+            return new JSONObject().put("message", dissolve ? "已解散宗门，个人收藏保留" : "已离开宗门，个人收藏保留");
         }
         if (!current.isEmpty()) throw denied("已是宗门成员");
         if (action.equals("guild-create")) {

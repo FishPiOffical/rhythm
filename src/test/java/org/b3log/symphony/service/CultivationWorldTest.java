@@ -18,6 +18,7 @@
  */
 package org.b3log.symphony.service;
 
+import org.b3log.symphony.util.ApiV3Exception;
 import org.json.JSONObject;
 
 import java.util.Arrays;
@@ -34,7 +35,29 @@ public final class CultivationWorldTest {
         if (!ok) throw new AssertionError();
     }
 
+    private static void guildExitConfirmation() {
+        var leave = new JSONObject().put("guildId", "12").put("confirmDissolve", false);
+        var dissolve = new JSONObject().put("guildId", "12").put("confirmDissolve", true);
+        check(!CultivationWorldService.dissolveOnExit(leave, "12", 2));
+        check(!CultivationWorldService.dissolveOnExit(new JSONObject(), "12", 2));
+        check(CultivationWorldService.dissolveOnExit(dissolve, "12", 1));
+        rejectedGuildExit(leave, "12", 1);
+        rejectedGuildExit(new JSONObject(), "12", 1);
+        rejectedGuildExit(dissolve, "13", 1);
+        rejectedGuildExit(dissolve, "12", 2);
+    }
+
+    private static void rejectedGuildExit(JSONObject input, String guild, int members) {
+        try {
+            CultivationWorldService.dissolveOnExit(input, guild, members);
+            throw new AssertionError();
+        } catch (ApiV3Exception e) {
+            check(e.status == 409 && e.code.equals("guild_membership_changed"));
+        }
+    }
+
     public static void main(String[] args) {
+        guildExitConfirmation();
         String midnight = "2026-11-27T16:00:00Z";
         long instant = Instant.parse(midnight).toEpochMilli();
         check(rewardDate(instant - 1).equals("2026-11-27") && rewardDate(instant).equals("2026-11-28"));

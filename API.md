@@ -12227,7 +12227,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | explore | 旧行程传空对象或 path；走指定路线时可传 region，携宠必须传 petId | 仅适用于尚未配置后台历练的角色。空对象按当前地图普通探索；指定路线时 region 须为当前地图，省略仅适用于青竹谷。指定路线的首遇可在领满后收录。 |
 | guild-create | name、theme | 创建宗门并成为成员，theme 取目录的主题编号 |
 | guild-join | guildId | 加入有空位的宗门 |
-| guild-leave | 空对象 | 离开当前宗门 |
+| guild-leave | guildId、confirmDissolve | 传当前宗门 ID 和布尔值。普通退出传 false。仅在明确确认解散时传 true，且须为最后一人。成员情况或所属宗门变化时返回 409 guild_membership_changed，重读本人状态后重新确认。旧客户端的空对象仅可用于多人宗门的普通退出。 |
 | guild-craft | 可选 realm | 消耗指定已解锁境界的灵植 48、兽材 24 和基准灵石 24 倍。默认当前境界，各主题每境限一次 |
 
 旧版分件搭配中，`hat` 或 `basket` 任一为 true 即视为穿着整套烟波钓客。本人 `gear.equipped.outfit` 和同图道友的 `outfit` 均返回当前套装 ID。烟波钓客为 `fisher`，两套免费衣服均为空串，由 `paperDoll.robe` 区分。竹青与霞红只可搭配烟波钓客。

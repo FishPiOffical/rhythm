@@ -5292,7 +5292,7 @@
             "required": ["grade"]
           },
           {
-            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。boss-leave、guild-leave、garden-harvest 及旧行程的普通 explore 使用空对象。",
+            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。boss-leave、garden-harvest 及旧行程的普通 explore 使用空对象。旧客户端 guild-leave 的空对象只允许从多人宗门普通退出。",
             "type": "object",
             "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}},
             "additionalProperties": false
@@ -5421,6 +5421,16 @@
             "properties": {"guildId": {"type": "string"}},
             "additionalProperties": false,
             "required": ["guildId"]
+          },
+          {
+            "description": "guild-leave：确认退出指定宗门。所属宗门或是否最后一人发生变化时返回 409 guild_membership_changed。",
+            "type": "object",
+            "properties": {
+              "guildId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "本次退出确认页面显示的宗门 ID。"},
+              "confirmDissolve": {"type": "boolean", "description": "普通退出传 false。仅在最后一位成员已明确确认解散宗门时传 true。"}
+            },
+            "additionalProperties": false,
+            "required": ["guildId", "confirmDissolve"]
           },
           {
             "description": "rubbing：将已解锁地图的同阶材料制成一张素墨或彩墨拓印。",
