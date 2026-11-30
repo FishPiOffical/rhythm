@@ -496,6 +496,15 @@ public final class CultivationRulesTest {
             JSONObject attempt = trial(p, new JSONObject(), at, 99);
             equal(attempt.getInt("chance"), chances[i]);
             equal(attempt.getInt("entryBonus"), gains[i]);
+            if (!attempt.getBoolean("success")) {
+                String expected = chances[i + 1] == 100 ? "第四次渡劫必成（100%）"
+                        : "不用护劫丹的成功率为 " + chances[i + 1] + "%";
+                check(attempt.getString("message").contains(expected), "失败后显示下一次实际成功率");
+                JSONObject old = new JSONObject(attempt.toString())
+                        .put("message", "渡劫未过，修为已保留，下次成功率增加 10 个百分点");
+                check(CultivationRules.presentReceipt(old).getString("message").equals(attempt.getString("message")),
+                        "旧记录在封顶及保底时显示同一实际成功率");
+            }
             attempt.put("entryBonus", 6);
             equal(CultivationRules.presentReceipt(attempt).getInt("entryBonus"), gains[i]);
             at = p.optLong("readyAt");
@@ -537,6 +546,8 @@ public final class CultivationRulesTest {
         for (int i = 0; i < 3; i++) {
             JSONObject attempt = trial(p,option,at,99);
             equal(attempt.getInt("chance"),71+i*10);
+            String expected = i == 2 ? "第四次渡劫必成（100%）" : "不用护劫丹的成功率为 " + (51 + i * 10) + "%";
+            check(attempt.getString("message").contains(expected), "下一次的成功率保留引境丹加成，排除已用的护劫丹");
             equal(p.getLong("xp"),112_500_000_000L);
             equal(p.getLong("readyAt"),at+12*HOUR);
             long start = at;

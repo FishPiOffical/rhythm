@@ -419,6 +419,12 @@ public final class CultivationRules {
         return chance(p.getInt("realm"), p.optInt("failures"), entryPotency(p) + guardBonus);
     }
 
+    private static String failedTrialMessage(int nextChance) {
+        return "渡劫未过，修为已保留。" + (nextChance == 100
+                ? "调息结束后，第四次渡劫必成（100%），护劫丹会保留。"
+                : "调息结束后，下次不用护劫丹的成功率为 " + nextChance + "%。");
+    }
+
     private static int entryGain(int realm, int failures, int potency) {
         return chance(realm, failures, potency) - chance(realm, failures, 0);
     }
@@ -544,7 +550,14 @@ public final class CultivationRules {
         }
         if ("breakthrough".equals(receipt.optString("action")) && receipt.has("entryBonus") && receipt.has("failBonus")) {
             // Older receipts contain the locked potency. Resolve its contribution using that attempt's failures.
-            receipt.put("entryBonus", entryGain(receipt.getInt("realm"), receipt.getInt("failBonus") / 10, receipt.getInt("entryBonus")));
+            final int realm = receipt.getInt("realm");
+            final int failures = receipt.getInt("failBonus") / 10;
+            final int entry = receipt.getInt("entryBonus");
+            receipt.put("entryBonus", entryGain(realm, failures, entry));
+            if (!receipt.optBoolean("success", true)
+                    && "渡劫未过，修为已保留，下次成功率增加 10 个百分点".equals(receipt.optString("message"))) {
+                receipt.put("message", failedTrialMessage(chance(realm, failures + 1, entry)));
+            }
         }
         if (!"use".equals(receipt.optString("action"))) return receipt;
         final int realm = receipt.getInt("realm");
@@ -844,7 +857,7 @@ public final class CultivationRules {
         if (!success) {
             final long readyAt = now + (r < 6 ? 6 : 12) * HOUR;
             p.put("failures", p.optInt("failures") + 1).put("readyAt", readyAt).put("recoveryUsed", false);
-            return receipt.put("readyAt", readyAt).put("message", "渡劫未过，修为已保留，下次成功率增加 10 个百分点");
+            return receipt.put("readyAt", readyAt).put("message", failedTrialMessage(chance(p, 0)));
         }
         p.put("failures", 0).put("entryGrade", -1).put("readyAt", 0).put("recoveryUsed", false);
         p.remove("entryPotency");
