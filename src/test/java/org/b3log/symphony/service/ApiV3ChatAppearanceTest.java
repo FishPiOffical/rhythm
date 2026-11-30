@@ -45,7 +45,7 @@ public class ApiV3ChatAppearanceTest {
         final ApiV3ChatAppearanceProcessor endpointAppearance = new ApiV3ChatAppearanceProcessor();
 
         Fixture() throws Exception {
-            sql(db, "CREATE TABLE chat_appearance(oId TEXT PRIMARY KEY,bubbleId TEXT,frameId TEXT,version INT,updatedAt BIGINT)");
+            sql(db, "CREATE TABLE chat_appearance(oId TEXT PRIMARY KEY,bubbleId TEXT,frameId TEXT,redPacketSkinId TEXT NOT NULL DEFAULT 'classic',version INT,updatedAt BIGINT)");
             sql(db, "CREATE TABLE member_data(userId TEXT,state INT,expiresAt BIGINT)");
             sql(db, "CREATE TABLE chat_data(oId TEXT PRIMARY KEY,content TEXT)");
             final var choice = new UserChatAppearanceRepository() {
@@ -63,15 +63,15 @@ public class ApiV3ChatAppearanceTest {
 
                 public String add(JSONObject row) throws RepositoryException {
                     Assert.assertTrue(active());
-                    sql(writer, "INSERT INTO chat_appearance VALUES(?,?,?,?,?)", row.getString("oId"),
-                            row.getString("bubbleId"), row.getString("frameId"), row.getInt("version"), row.getLong("updatedAt"));
+                    sql(writer, "INSERT INTO chat_appearance VALUES(?,?,?,?,?,?)", row.getString("oId"),
+                            row.getString("bubbleId"), row.getString("frameId"), row.getString("redPacketSkinId"), row.getInt("version"), row.getLong("updatedAt"));
                     return row.getString("oId");
                 }
 
                 public void update(String id, JSONObject row, String... fields) throws RepositoryException {
                     Assert.assertTrue(active());
-                    sql(writer, "UPDATE chat_appearance SET bubbleId=?,frameId=?,version=?,updatedAt=? WHERE oId=?",
-                            row.getString("bubbleId"), row.getString("frameId"), row.getInt("version"), row.getLong("updatedAt"), id);
+                    sql(writer, "UPDATE chat_appearance SET bubbleId=?,frameId=?,redPacketSkinId=?,version=?,updatedAt=? WHERE oId=?",
+                            row.getString("bubbleId"), row.getString("frameId"), row.getString("redPacketSkinId"), row.getInt("version"), row.getLong("updatedAt"), id);
                 }
             };
             final var users = new UserRepository() {
@@ -164,7 +164,7 @@ public class ApiV3ChatAppearanceTest {
         for (JSONObject invalid : List.of(input("../../evil", "none"), input("classic", "url(https://bad)"), input("classic", "none").put("userId", "2"), input("classic", "none").put("version", 1)))
             error(422, () -> ApiV3ChatAppearance.input(invalid));
         try (var f = new Fixture()) {
-            Assert.assertTrue(f.appearance.read(identity()).similar(ApiV3ChatAppearance.defaults()));
+            Assert.assertTrue(f.appearance.read(identity()).similar(ApiV3ChatAppearance.defaults().put("redPacketSkinId", "classic")));
             f.appearance.update(identity(), input("paipai-orange", "paipai-orange"), "orange");
             final JSONObject one = f.snapshot("10"), two = f.snapshot("11");
             f.appearance.update(identity(), input("fishpond-blue", "paipai-orange"), "blue");

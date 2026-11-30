@@ -4,6 +4,8 @@
 
 # 261130
 
+- 红包封面可在外观商城按周租用，宠物三款、樱花两款。`GET /api/v3/appearance-shop` 新增可选 `includeRedPacketSkins=1`，本人聊天外观新增可单独保存的 `redPacketSkinId`。
+
 - 聊天室批量游园状态新增可选的 `cultivation`。经典站和 v3 都可显示作者的境界、当前活动、公开装扮与已确认的同行灵宠。
 
 - 新增查询本人上次坊市兑换或神器抽奖结果的接口 `GET /api/v3/me/cultivation/{action}/receipt`。使用原付费请求的幂等键即可找回原回执，跨周查询也保留当时的抽奖结果和次数。

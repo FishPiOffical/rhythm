@@ -1752,6 +1752,7 @@
           "length": 32,
           "description": "头像框包ID"
         },
+        { "name": "redPacketSkinId", "type": "String", "length": 32, "description": "已选红包封面，classic 为默认" },
         {
           "name": "version",
           "type": "int",

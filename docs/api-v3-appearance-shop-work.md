@@ -22,7 +22,7 @@
 | GET | `/api/v3/me/appearance-items` | 本人权益、到期时间、座驾装备、余额、服务器时间 |
 | POST | `/api/v3/me/appearance-purchases` | `productId/days/revision`，幂等购买或续期 |
 | PUT | `/api/v3/me/appearance-mount` | `productId` 装备，空字符串卸下 |
-| PUT | `/api/v3/me/chat-appearance` | 复用原气泡/头像框装备接口 |
+| PUT | `/api/v3/me/chat-appearance` | 装备气泡、头像框与红包封面。封面支持单独保存 |
 
 购买/装备携带 `Idempotency-Key`。未知结果保留原内容和原键；令牌正常轮换不清命令，换号/退出清理。写成功后的库存读取失败只重读，不能重扣。商品修价必须同步递增 `revision`，旧报价拒绝后重新确认。样式和素材只映射本地白名单，服务端不返回可执行 CSS 或外部素材地址。
 
@@ -32,6 +32,10 @@
 - 气泡和头像框统一 64 积分 / 7 天、224 积分 / 30 天。
 - 已建库执行 `sql/20261112_appearance_shop_prices.sql`，仅价格变化时递增报价版本，可重复执行。新库建表种子已同步。
 - 既有购买记录和有效期保持原样，不退补差价；打开中的旧报价须重新读取目录后确认。
+
+## 红包封面
+
+在 `20261107_api_v3_chat_appearance.sql` 和 `20261112_appearance_shop.sql` 之后执行 `sql/20261130_chat_red_packet_skins.sql`，再部署服务端。旧装备记录默认经典红包，重复执行迁移保留已调整的售价及玩家选择。支持封面的客户端请求目录时传 `includeRedPacketSkins=1`，用 `redPacketSkinId` 保存选择；不同主题的价格、期限与会员资格见 [接口文档](../API.md#api-v3-个人聊天外观)。
 
 ## 发布顺序
 

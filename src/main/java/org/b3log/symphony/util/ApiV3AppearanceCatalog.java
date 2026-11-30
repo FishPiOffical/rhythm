@@ -27,6 +27,8 @@ public final class ApiV3AppearanceCatalog {
     public static final String SAKURA_MOON = "sakura-moon";
 
     public record Product(String id, String kind, String styleId, String name, String verb) {
+        public boolean weekOnly() { return vipIncluded() || "redPacket".equals(kind); }
+
         public boolean vipIncluded() {
             return SAKURA_LETTER.equals(styleId) || SAKURA_MOON.equals(styleId);
         }
@@ -45,7 +47,12 @@ public final class ApiV3AppearanceCatalog {
             new Product("bubble-night-sakura", "bubble", SAKURA_LETTER, "花瓣折笺气泡", ""),
             new Product("frame-night-sakura", "frame", SAKURA_LETTER, "花瓣折笺头像框", ""),
             new Product("bubble-sakura-moon", "bubble", SAKURA_MOON, "月弧夜樱气泡", ""),
-            new Product("frame-sakura-moon", "frame", SAKURA_MOON, "月弧夜樱头像框", ""));
+            new Product("frame-sakura-moon", "frame", SAKURA_MOON, "月弧夜樱头像框", ""),
+            new Product("red-packet-pet-momota", "redPacket", "pet-momota", "河湾手帐红包", ""),
+            new Product("red-packet-pet-hexiaotun", "redPacket", "pet-hexiaotun", "荷叶午后红包", ""),
+            new Product("red-packet-pet-yubingmiao", "redPacket", "pet-yubingmiao", "鱼饼铃铛红包", ""),
+            new Product("red-packet-sakura-letter", "redPacket", SAKURA_LETTER, "花瓣折笺红包", ""),
+            new Product("red-packet-sakura-moon", "redPacket", SAKURA_MOON, "月弧夜樱红包", ""));
 
     private ApiV3AppearanceCatalog() { }
 
@@ -59,6 +66,15 @@ public final class ApiV3AppearanceCatalog {
 
     public static Product style(String kind, String id) {
         return PRODUCTS.stream().filter(item -> item.kind().equals(kind) && item.styleId().equals(currentStyle(id))).findFirst().orElse(null);
+    }
+
+    /** 红包仅接受已发布的固定样式；旧红包和无法识别的标识都用经典红包。 */
+    public static String redPacketSkin(Object raw) {
+        if (raw instanceof String id && !"classic".equals(id)) {
+            final Product product = find("red-packet-" + id);
+            if (product != null && "redPacket".equals(product.kind()) && id.equals(product.styleId())) return id;
+        }
+        return "classic";
     }
 
     /** 按精确时长续期；同键恢复不再执行此计算。 */

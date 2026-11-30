@@ -37,11 +37,20 @@ public final class ApiV3ChatAppearance {
     }
 
     public static JSONObject input(JSONObject body) {
-        if (body == null || !body.keySet().equals(Set.of("bubbleId", "frameId"))
-                || !(body.opt("bubbleId") instanceof String bubble) || !(BUBBLES.contains(bubble) || ApiV3BubbleStyle.customId(bubble))
-                || !(body.opt("frameId") instanceof String frame) || !FRAMES.contains(frame))
-            throw ApiV3WriteInputs.invalid();
-        return new JSONObject().put("bubbleId", bubble).put("frameId", frame);
+        if (body == null || body.isEmpty() || !Set.of("bubbleId", "frameId", "redPacketSkinId").containsAll(body.keySet())
+                || body.has("bubbleId") != body.has("frameId")) throw ApiV3WriteInputs.invalid();
+        final var input = new JSONObject();
+        if (body.has("bubbleId")) {
+            if (!(body.opt("bubbleId") instanceof String bubble) || !(BUBBLES.contains(bubble) || ApiV3BubbleStyle.customId(bubble))
+                    || !(body.opt("frameId") instanceof String frame) || !FRAMES.contains(frame)) throw ApiV3WriteInputs.invalid();
+            input.put("bubbleId", bubble).put("frameId", frame);
+        }
+        if (body.has("redPacketSkinId")) {
+            final Object skin = body.opt("redPacketSkinId");
+            if (!ApiV3AppearanceCatalog.redPacketSkin(skin).equals(skin)) throw ApiV3WriteInputs.invalid();
+            input.put("redPacketSkinId", skin);
+        }
+        return input;
     }
 
     public static boolean premium(JSONObject value) {

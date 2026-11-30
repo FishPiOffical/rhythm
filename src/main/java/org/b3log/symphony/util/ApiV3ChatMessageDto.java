@@ -88,6 +88,7 @@ public final class ApiV3ChatMessageDto {
                 dto.put("type", "redPacket").put("card", new JSONObject()
                         .put("type", Set.of("random", "average", "specify", "heartbeat", "rockPaperScissors", "dice").contains(type) ? type : "unknown")
                         .put("message", plain(card.opt("msg"), 4096)).put("money", number(card.opt("money"), 0))
+                        .put("redPacketSkinId", redPacketSkin(source))
                         .put("count", number(card.opt("count"), 0)).put("got", number(card.opt("got"), 0)));
             }
             case "weather" -> {
@@ -107,6 +108,12 @@ public final class ApiV3ChatMessageDto {
             }
         }
         return withMedals(dto, source);
+    }
+
+    /** The appearance belongs to the saved envelope. Card text never chooses a paid skin. */
+    public static String redPacketSkin(final JSONObject envelope) {
+        final JSONObject snapshot = envelope.optJSONObject("appearance");
+        return ApiV3AppearanceCatalog.redPacketSkin(snapshot == null ? null : snapshot.opt("redPacketSkinId"));
     }
 
     private static JSONObject text(final JSONObject dto, final JSONObject source, final String content,

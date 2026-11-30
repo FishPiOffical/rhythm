@@ -42,7 +42,13 @@ public class ChatMessageMgmtServiceTest {
             };
             inject(repository,ChatRoomRepository.class,"changes",events);
             inject(management,ChatMessageMgmtService.class,"messages",repository);
-            inject(management,ChatMessageMgmtService.class,"appearances",new org.b3log.symphony.service.ApiV3ChatAppearanceService(){public JSONObject snapshotInCurrentTransaction(String actor){return org.b3log.symphony.util.ApiV3ChatAppearance.defaults();}});
+            inject(management,ChatMessageMgmtService.class,"appearances",new org.b3log.symphony.service.ApiV3ChatAppearanceService(){
+                public JSONObject snapshotInCurrentTransaction(String actor){return org.b3log.symphony.util.ApiV3ChatAppearance.defaults();}
+                public JSONObject snapshotInCurrentTransaction(String actor, boolean includePacket){
+                    Assert.assertTrue(includePacket);
+                    return snapshotInCurrentTransaction(actor).put("redPacketSkinId", "sakura-letter");
+                }
+            });
             inject(management,ChatMessageMgmtService.class,"redPackets",new ChatRedPacketRepository(){public JSONObject current(String id,boolean lock){return null;}});
             inject(management,ChatMessageMgmtService.class,"professions",capture);
             inject(capture,ProfessionSourceEventCaptureService.class,"sourceEventRepository",new ProfessionSourceEventRepository(){
@@ -60,6 +66,20 @@ public class ChatMessageMgmtServiceTest {
     }
     public static void main(String[] args)throws Exception {
         final var props=new Properties();props.setProperty("runtimeDatabase","NONE");Latkes.setLatkeProps(props);Latkes.setLocalProps(props);
+        try(var f=new Publication()){
+            final var input=f.envelope().put("content", new JSONObject().put("msgType","redPacket").put("type","random")
+                    .put("redPacketSkinId","pet-momota").toString());
+            f.begin();
+            f.management.saveInCurrentTransaction(input,"1",true);
+            f.commit();
+            final JSONObject row=query(f.reader,"SELECT content FROM chat").getFirst();
+            final var dto=org.b3log.symphony.util.ApiV3ChatMessageDto.from(row, s->s);
+            Assert.assertEquals(dto.getJSONObject("card").getString("redPacketSkinId"),"sakura-letter");
+            final var legacy=new JSONObject(row.getString("content"));
+            legacy.remove("appearance");
+            Assert.assertEquals(org.b3log.symphony.util.ApiV3ChatMessageDto.from(row.put("content",legacy.toString()),s->s)
+                    .getJSONObject("card").getString("redPacketSkinId"),"classic");
+        }
         try(var f=new Publication()){
             var input=f.envelope().put("appearance",new JSONObject().put("bubbleId","candy").put("frameId","gold").put("version",1));String original=input.toString();
             try{f.management.saveInCurrentTransaction(input,"1");Assert.fail();}catch(IllegalStateException expected){}

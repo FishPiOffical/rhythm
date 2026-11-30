@@ -2573,6 +2573,10 @@
         "cardBg"
       ]
     },
+    "RedPacketSkinId": {
+      "type": "string",
+      "enum": ["classic", "pet-momota", "pet-hexiaotun", "pet-yubingmiao", "sakura-letter", "sakura-moon"]
+    },
     "ChatAppearance": {
       "type": "object",
       "properties": {
@@ -2582,6 +2586,7 @@
         "frameId": {
           "type": "string"
         },
+        "redPacketSkinId": {"$ref": "#/components/schemas/RedPacketSkinId", "description": "本人有效红包封面。旧回执或普通消息外观可省略。"},
         "version": {
           "type": "integer"
         }
@@ -2818,6 +2823,10 @@
         },
         "message": {
           "type": "string"
+        },
+        "redPacketSkinId": {
+          "type": "string",
+          "description": "发送时的红包皮肤。缺失、classic 或未识别时显示默认红金款。"
         },
         "money": {
           "type": "integer"
@@ -7398,7 +7407,7 @@
                   "type": "string"
                 },
                 "kind": {
-                  "type": "string"
+                  "type": "string", "enum": ["bubble", "frame", "mount", "redPacket"]
                 },
                 "styleId": {
                   "type": "string"
@@ -14353,6 +14362,7 @@
       "request": {
         "type": "object",
         "properties": {
+          "redPacketSkinId": {"$ref": "#/components/schemas/RedPacketSkinId"},
           "bubbleId": {
             "type": "string"
           },
@@ -14360,10 +14370,8 @@
             "type": "string"
           }
         },
-        "required": [
-          "bubbleId",
-          "frameId"
-        ],
+        "anyOf": [{"required": ["bubbleId", "frameId"]}, {"required": ["redPacketSkinId"]}],
+        "dependentRequired": {"bubbleId": ["frameId"], "frameId": ["bubbleId"]},
         "additionalProperties": false
       }
     },

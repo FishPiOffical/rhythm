@@ -172,7 +172,7 @@ public class ApiV3ChatRedPacketService {
                                     .put("userAvatarURL", owner.optString(UserExt.USER_AVATAR_URL)).put("userOId", Long.parseLong(actor))
                                     .put("content", card.toString()).put("time", time);
                             // 先保存消息取得 ID，再以该 ID 关联账目和所有份额。
-                            final JSONObject message = messages.saveInCurrentTransaction(envelope, actor);
+                            final JSONObject message = messages.saveInCurrentTransaction(envelope, actor, true);
                             final String messageId = message.getString(Keys.OBJECT_ID);
                             if (!id(messageId))
                                 throw unavailable();
@@ -236,10 +236,11 @@ public class ApiV3ChatRedPacketService {
                 root.commit();
                 return result;
             }
-            validatePacketMessage(packet, message);
+            final JSONObject envelope = validatePacketMessage(packet, message);
             final List<JSONObject> current = slots.current(messageId, true);
             validateSlots(packet, current);
-            final JSONObject result = detailInCurrentTransaction(owner, packet, current);
+            final JSONObject result = detailInCurrentTransaction(owner, packet, current)
+                    .put("redPacketSkinId", ApiV3ChatMessageDto.redPacketSkin(envelope));
             root.commit();
             return result;
         } finally {
@@ -471,6 +472,7 @@ public class ApiV3ChatRedPacketService {
         final JSONObject info = new JSONObject().put("userName", sender.optString("userName")).put("userAvatarURL", sender.optString("userAvatarURL"))
                 .put("userAvatarURL48", sender.optString("userAvatarURL"))
                 .put("count", data.getInt("count")).put("got", data.getInt("got")).put("msg", data.getString("message"));
+        info.put("redPacketSkinId", data.getString("redPacketSkinId"));
         if (data.has("senderGesture")) info.put("gesture", data.getInt("senderGesture"));
         final JSONArray who = new JSONArray();
         for (Object value : data.getJSONArray("claims")) {
@@ -534,12 +536,13 @@ public class ApiV3ChatRedPacketService {
         return packet;
     }
 
-    private void validatePacketMessage(final JSONObject packet, final JSONObject message) {
+    private JSONObject validatePacketMessage(final JSONObject packet, final JSONObject message) {
         try {
             final JSONObject envelope = new JSONObject(message.getString("content")), card = new JSONObject(envelope.getString("content"));
             if (!ChatRedPacket.MARKER.equals(card.optString("settlement")) || !"redPacket".equals(card.optString("msgType"))
                     || !packet.getString("senderId").equals(envelope.optString("userOId")) || !packet.getString("type").equals(card.optString("type")))
                 throw unavailable();
+            return envelope;
         } catch (ApiV3Exception e) {
             throw e;
         } catch (RuntimeException e) {

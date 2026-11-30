@@ -45,8 +45,8 @@ public class ApiV3AppearanceShopTest {
             sql(db, "CREATE TABLE transfers(oId TEXT PRIMARY KEY,paid INT)");
             sql(db, "CREATE TABLE transfer_index(oId TEXT PRIMARY KEY,userId TEXT,rawId TEXT)");
             for (var item : ApiV3AppearanceCatalog.PRODUCTS) {
-                final int price7 = item.vipIncluded() ? (item.kind().equals("bubble") ? 256 : 128) : 1024;
-                sql(db, "INSERT INTO product VALUES(?,?,?,1,1)", item.id(), price7, item.vipIncluded() ? 0 : 3584);
+                final int price7 = item.vipIncluded() ? (item.kind().equals("frame") ? 128 : 256) : item.weekOnly() ? 128 : 1024;
+                sql(db, "INSERT INTO product VALUES(?,?,?,1,1)", item.id(), price7, item.weekOnly() ? 0 : 3584);
             }
             inject(shop, "products", new AppearanceProductRepository() {
                 public String getName() { return "product"; }
@@ -177,7 +177,7 @@ public class ApiV3AppearanceShopTest {
             Assert.assertTrue(rentedFrame.similar(f.shop.buy(identity(), purchase(frameId), "rent-frame")));
             Assert.assertEquals(f.balance(), 9872);
             if (style.equals("sakura-letter")) {
-                sql(f.db, "INSERT INTO chat_appearance VALUES('1','night-sakura','night-sakura',1,?)", NOW);
+                sql(f.db, "INSERT INTO chat_appearance (oId,bubbleId,frameId,version,updatedAt) VALUES('1','night-sakura','night-sakura',1,?)", NOW);
                 Assert.assertEquals(f.appearance.read(identity()).getString("frameId"), style);
                 final JSONObject legacy = f.snapshot("11").put("appearance",
                         ApiV3ChatAppearanceTest.input("night-sakura", "night-sakura").put("version", 1));
@@ -206,5 +206,73 @@ public class ApiV3AppearanceShopTest {
             Assert.assertEquals(history.getString("frameId"), style);
         }
         System.out.println("PASS 两款樱花周租、会员零扣款、旧款权益、幂等、到期及历史快照");
+        redPacketSkins();
+    }
+
+    private static void redPacketSkins() throws Exception {
+        final List<String> styles = List.of("pet-momota", "pet-hexiaotun", "pet-yubingmiao", "sakura-letter", "sakura-moon");
+        try (var f = new Fixture()) {
+            Assert.assertEquals(f.shop.catalog(false, false).getJSONArray("list").length(), 9);
+            Assert.assertEquals(f.shop.catalog(true, false).getJSONArray("list").length(), 13);
+            Assert.assertEquals(f.shop.catalog(false, true).getJSONArray("list").length(), 14);
+            final var catalog = f.shop.catalog(true, true).getJSONArray("list");
+            Assert.assertEquals(catalog.length(), 18);
+            for (String style : styles) {
+                JSONObject item = null;
+                for (int i = 0; i < catalog.length(); i++) {
+                    final JSONObject row = catalog.getJSONObject(i);
+                    if (("red-packet-" + style).equals(row.getString("id"))) item = row;
+                }
+                Assert.assertNotNull(item);
+                Assert.assertEquals(item.getString("kind"), "redPacket");
+                Assert.assertEquals(item.optBoolean("vipIncluded"), style.startsWith("sakura-"));
+                Assert.assertEquals(item.getInt("price7"), style.startsWith("sakura-") ? 256 : 128);
+                Assert.assertEquals(item.getInt("price30"), 0);
+                error(409, () -> f.shop.buy(identity(), purchase("red-packet-" + style).put("days", 30), "month-" + style));
+            }
+            for (Object bad : List.of("night-sakura", "unpublished", "", 1, JSONObject.NULL)) {
+                error(422, () -> ApiV3ChatAppearance.input(new JSONObject().put("redPacketSkinId", bad)));
+                Assert.assertEquals(ApiV3AppearanceCatalog.redPacketSkin(bad), "classic");
+            }
+            error(422, () -> ApiV3ChatAppearance.input(new JSONObject().put("bubbleId", "classic").put("redPacketSkinId", "pet-momota")));
+            final var pet = new JSONObject().put("redPacketSkinId", "pet-momota");
+            error(403, () -> f.appearance.update(identity(), pet, "requires-rental"));
+            final var bought = f.shop.buy(identity(), purchase("red-packet-pet-momota"), "pet-week");
+            Assert.assertEquals(bought.getInt("paidPoints"), 128);
+            Assert.assertTrue(bought.similar(f.shop.buy(identity(), purchase("red-packet-pet-momota"), "pet-week")));
+            f.appearance.update(identity(), ApiV3ChatAppearanceTest.input("paipai-orange", "fishpond-blue"), "old-client");
+            final var equipped = f.appearance.update(identity(), pet, "wear-pet");
+            Assert.assertEquals(equipped.getString("redPacketSkinId"), "pet-momota");
+            Assert.assertEquals(equipped.getString("bubbleId"), "paipai-orange");
+            Assert.assertEquals(equipped.getString("frameId"), "fishpond-blue");
+            Assert.assertEquals(f.appearance.update(identity(), ApiV3ChatAppearanceTest.input("classic", "none"), "old-client-2").getString("redPacketSkinId"), "pet-momota");
+            final var tx = f.begin();
+            try {
+                Assert.assertEquals(f.appearance.snapshotInCurrentTransaction("1", true).getString("redPacketSkinId"), "pet-momota");
+                Assert.assertFalse(f.appearance.snapshotInCurrentTransaction("1").has("redPacketSkinId"));
+                tx.commit();
+            } finally { if (tx.isActive()) tx.rollback(); }
+            f.clock = bought.getLong("expiresAt");
+            Assert.assertEquals(f.appearance.read(identity()).getString("redPacketSkinId"), "classic");
+            Assert.assertEquals(f.appearance.update(identity(), ApiV3ChatAppearanceTest.input("fishpond-blue", "none"), "old-after-expiry").getString("redPacketSkinId"), "classic");
+            Assert.assertTrue(f.appearance.update(identity(), pet, "wear-pet").similar(equipped));
+            error(403, () -> f.appearance.update(identity(), pet, "expired-fresh-key"));
+            sql(f.db, "INSERT INTO member_data VALUES('1',1,?)", f.clock + 86400000L);
+            error(403, () -> f.appearance.update(identity(), pet, "pet-is-not-vip"));
+            for (String style : List.of("sakura-letter", "sakura-moon")) {
+                final var selection = ApiV3ChatAppearanceTest.input("classic", "none").put("redPacketSkinId", style);
+                Assert.assertEquals(f.appearance.update(identity(), selection, "vip-" + style).getString("redPacketSkinId"), style);
+                error(409, () -> f.shop.buy(identity(), purchase("red-packet-" + style), "duplicate-vip-" + style));
+            }
+            Assert.assertEquals(f.balance(), 9872);
+            f.clock += 86400000L;
+            Assert.assertEquals(f.appearance.read(identity()).getString("redPacketSkinId"), "classic");
+            final var moon = f.shop.buy(identity(), purchase("red-packet-sakura-moon"), "moon-week");
+            Assert.assertEquals(moon.getInt("paidPoints"), 256);
+            Assert.assertEquals(f.appearance.read(identity()).getString("redPacketSkinId"), "sakura-moon");
+            f.appearance.update(identity(), new JSONObject().put("redPacketSkinId", "classic"), "remove-cover");
+            Assert.assertEquals(f.appearance.read(identity()).getString("redPacketSkinId"), "classic");
+        }
+        System.out.println("PASS 红包封面目录协商、旧客户端保留设置、周租/会员、过期回退及幂等快照");
     }
 }

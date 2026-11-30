@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 238 147">
+  <defs>
+    <linearGradient id="paper" x2=".8" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#fff4eb"/><stop offset=".67" stop-color="#f7d8e2"/><stop offset="1" stop-color="#eeb5c9"/>
+    </linearGradient>
+    <linearGradient id="flap" x2="0" y2="1"><stop stop-color="#fffaf0"/><stop offset="1" stop-color="#efbed1"/></linearGradient>
+    <path id="petal" d="M0-1Q-9-4-8-12Q-8-18-3-20L0-16L3-20Q10-18 8-11Q8-5 0-1Z"/>
+    <g id="flower" fill="#d36f98" stroke="#ad5277" stroke-width=".65"><use href="#petal"/><use href="#petal" transform="rotate(72)"/><use href="#petal" transform="rotate(144)"/><use href="#petal" transform="rotate(216)"/><use href="#petal" transform="rotate(288)"/><circle r="3.2" fill="#e1b174"/></g>
+  </defs>
+  <path d="M10 21L42 13L61 4L135 12L182 5L217 16L230 30L225 99L232 111L223 133L187 138L155 135L111 143L24 135L11 126L5 86Z" fill="#dba1b4" stroke="#b67d93"/>
+  <path d="M8 22L56 10L128 17L187 9L226 21L221 122L157 132L122 138L21 130L10 124Z" fill="url(#paper)" stroke="#c68ba3"/>
+  <path d="M8 22L57 8L129 15L183 8L226 21L184 77Q178 86 171 84L149 77L107 62Z" fill="url(#flap)" stroke="#d7a1b4"/>
+  <path d="M11 24L136 67Q161 75 175 81L218 29" fill="none" stroke="#fff7ed" stroke-width="2"/>
+  <path d="M222 123L186 79L208 43M12 123Q48 101 93 89" fill="none" stroke="#d5a1b1" stroke-width=".8"/>
+  <path d="M13 105Q73 103 124 108Q183 115 222 101L220 123L158 133L113 138L22 131L12 124Z" fill="#f5d2db" fill-opacity=".88"/>
+  <path d="M15 106Q68 104 124 109Q180 116 222 101" fill="none" stroke="#c997a6" stroke-width=".7"/>
+  <path d="M177 76Q181 91 194 102M177 77Q171 93 177 100" fill="none" stroke="#b16e82" stroke-width="1.5"/>
+  <use href="#flower" transform="translate(179 73) rotate(14)"/>
+  <g fill="#f3c8d3" stroke="#d99bad" stroke-width=".65"><path d="M151 23Q158 15 164 18Q162 27 154 28Z"/><path d="M206 44Q214 37 218 40Q216 47 209 50Z"/></g>
+  <path d="M181 9L202 12L225 21L216 34Z" fill="#eed2d3" stroke="#c48da1" stroke-width=".7"/>
+</svg>

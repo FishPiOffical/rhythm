@@ -4504,6 +4504,7 @@ curl --request GET 'https://fishpi.cn/api/v3/chat/messages?size=20' \
 | --- | --- | --- |
 | redPacket.type | random、average、specify、heartbeat、rockPaperScissors、dice 或 unknown | random |
 | redPacket.message | 红包留言，纯文本 | 一起摸鱼 |
+| redPacket.redPacketSkinId | 发送时的红包皮肤。缺失、classic 或未知值均显示默认红金款 | pet-momota |
 | redPacket.money | 红包金额 | 256 |
 | redPacket.count / got | 总份数 / 已领取份数 | 10 / 2 |
 | weather.date | 日期文本，沿用消息中的逗号分隔格式 | 2026-10-18,2026-10-19 |
@@ -4884,6 +4885,7 @@ curl 'https://fishpi.cn/api/v3/chat/red-packets/1782119519493' \
 | - money | 创建时的税前金额，含义同创建请求 | 100 |
 | - count | 总份数 | 2 |
 | - got | 已领取份数，含0积分份额 | 1 |
+| - redPacketSkinId | 发送时的皮肤，可为 classic、pet-momota、pet-hexiaotun、pet-yubingmiao、sakura-letter 或 sakura-moon。历史红包可缺省，显示默认红金款 | sakura-moon |
 | - principalPoints | 支付的总积分 | 200 |
 | - poolPoints | 初始奖池总积分 | 194 |
 | - taxPoints | 红包税额 | 6 |
@@ -4964,19 +4966,23 @@ curl --request POST 'https://fishpi.cn/api/v3/chat/red-packets/1782119519493/cla
 
 #### API v3 个人聊天外观
 
-`GET /api/v3/me/chat-appearance` 读取本人有效外观，需要第一方网页身份与 profile.read。
+`GET /api/v3/me/chat-appearance` 读取本人有效气泡、头像框与红包封面 `redPacketSkinId`（默认 `classic`），需要第一方网页身份与 profile.read。
 
-`PUT /api/v3/me/chat-appearance` 明确设置本人气泡与头像框，需要第一方网页身份、settings.write 和 Idempotency-Key。请求仅接受两个必填字符串：
+`PUT /api/v3/me/chat-appearance` 设置本人聊天外观，需要第一方网页身份、settings.write 和 Idempotency-Key。`bubbleId` 与 `frameId` 一起提交；`redPacketSkinId` 可以单独提交，也可以随二者一同提交。至少提交一项选择，省略的选择保留。
 
 ```json
 {"bubbleId":"paipai-orange","frameId":"fishpond-blue"}
 ```
+
+红包封面可以选择 `classic`（默认）、`pet-momota`、`pet-hexiaotun`、`pet-yubingmiao`、`sakura-letter` 和 `sakura-moon`。有效租期或该款包含的 VIP 资格允许装备，在发送时按当前有效样式保存。
 
 气泡支持 `classic`（默认）、`paipai-orange`、`fishpond-blue`、`candy`（会员）；头像框支持 `none`（默认）、`paipai-orange`、`fishpond-blue`、`gold`（会员）。会员样式要求当前有效会员资格，不满足返回 HTTP 403（membership_required）；未知 ID 或多余字段返回 HTTP 422（invalid_request）。
 
 气泡和头像框各支持 `sakura-letter`（花瓣折笺）和 `sakura-moon`（月弧夜樱）。旧 `night-sakura` 装备在当前读取和新发消息时映射为花瓣折笺，旧消息快照维持旧标识。装备该项需当前有效 VIP 或该项有效周租，否则返回 HTTP 403（appearance_required）。两种资格都到期后，仅有效外观读取和之后发送的消息回退默认样式。历史快照保持原样。
 
 外观商城 `GET /api/v3/appearance-shop?includeVipWeekly=1` 返回 `bubble-night-sakura` 和 `frame-night-sakura`（沿用旧商品 ID 和租期），以及 `bubble-sakura-moon` 和 `frame-sakura-moon`。四件商品带 `vipIncluded:true`，`price30:0` 表示仅提供 7 天。未携带参数的目录请求省略四件商品。使用既有 `POST /api/v3/me/appearance-purchases` 购买。有效 VIP 可直接装备，发起新购买返回 HTTP 409（appearance_included_in_vip），同键成功回放仍返回原回执。
+
+`GET /api/v3/appearance-shop?includeRedPacketSkins=1` 额外返回五款 `kind=redPacket` 的红包封面，可以同时传 `includeVipWeekly=1` 查看既有周租商品。两项参数各自只在值为 `1` 时生效。红包商品编号为 `red-packet-` 加样式 ID；三款宠物封面每款 128 积分 / 7 天，花瓣折笺与月弧夜樱每款 256 积分 / 7 天，均无月档。两款樱花带 `vipIncluded:true`，有效会员可直接装备。每款封面权益与同主题气泡、头像框分别计算。
 
 两个接口成功的 data 为：
 

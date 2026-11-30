@@ -30,6 +30,8 @@ import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.util.*;
 import org.json.JSONObject;
 
+import java.util.Set;
+
 /**
  * 通过锁定当前账号行串行处理个人外观设置与发送消息时的外观快照。
  */
@@ -62,7 +64,7 @@ public class ApiV3ChatAppearanceService {
             final String actor = actor(identity);
             authorize(identity, "profile.read");
             final JSONObject value = choice(actor);
-            final JSONObject result = effective(actor, value);
+            final JSONObject result = effective(actor, value, true, Set.of(), false);
             tx.commit();
             return result;
         } catch (ApiV3Exception e) {
@@ -102,23 +104,16 @@ public class ApiV3ChatAppearanceService {
                 }
             };
             return ApiV3IdempotencyMgmtService.runAtomic(guarded, actor, "chat.appearance", key, input, () -> {
-                // 新设置使用当前会员状态校验，幂等回放走已保存的回执。
-                if (ApiV3ChatAppearance.premium(input) && !vip(actor))
-                    throw new ApiV3Exception(403, "membership_required", "该外观需要有效会员");
-                // 积分外观独立于会员权限，仅有效权益可以装备。
-                if (paid(input)) shop.effective(actor, input, true);
-                final var existing = appearances.select("SELECT oId,bubbleId FROM `" + appearances.getName() + "` WHERE oId=? FOR UPDATE", actor);
-                final JSONObject value = new JSONObject(input.toString()).put("version", 1).put("updatedAt", now());
+                final JSONObject stored = storedChoice(actor);
+                final JSONObject previous = selection(stored);
+                // 旧客户端仍只写气泡和头像框，红包单项保存也须保留原有装备。
+                final JSONObject value = new JSONObject(previous.toString());
+                for (String field : input.keySet()) value.put(field, input.get(field));
                 upgradeSakuraSelection(value);
-                final JSONObject result = ApiV3ChatAppearance.publicSnapshot(value);
-                if (existing.size() > 1)
-                    throw unavailable();
-                final boolean retaining = !existing.isEmpty() && value.getString("bubbleId").equals(existing.getFirst().optString("bubbleId"));
-                custom(actor, value, result, true, retaining);
-                if (existing.isEmpty())
-                    appearances.add(new JSONObject(value.toString()).put("oId", actor));
-                else
-                    appearances.update(actor, value, "bubbleId", "frameId", "version", "updatedAt");
+                final JSONObject result = effective(actor, value, true, input.keySet(), value.getString("bubbleId").equals(previous.getString("bubbleId")));
+                value.put("updatedAt", now());
+                if (stored == null) appearances.add(new JSONObject(value.toString()).put("oId", actor));
+                else appearances.update(actor, value, "bubbleId", "frameId", "redPacketSkinId", "version", "updatedAt");
                 return result;
             });
         } catch (ApiV3Exception e) {
@@ -132,24 +127,32 @@ public class ApiV3ChatAppearanceService {
      * 仅在消息发送方的根事务中调用，以数据库中的设置生成外观快照。
      */
     public JSONObject snapshotInCurrentTransaction(String actor) throws RepositoryException {
+        return snapshotInCurrentTransaction(actor, false);
+    }
+
+    public JSONObject snapshotInCurrentTransaction(String actor, boolean includeRedPacketSkin) throws RepositoryException {
         if (!users.hasTransactionBegun() || !appearances.hasTransactionBegun())
             throw new IllegalStateException("chat appearance snapshot transaction required");
         final JSONObject owner = users.getForUpdate(actor);
         if (owner == null || owner.optInt(UserExt.USER_STATUS, -1) != UserExt.USER_STATUS_C_VALID)
             throw ApiV3Requests.notFound();
         final JSONObject value = choice(actor);
-        return effective(actor, value);
+        return effective(actor, value, includeRedPacketSkin, Set.of(), false);
     }
 
     private static boolean paid(JSONObject value) {
         return ApiV3AppearanceCatalog.style("bubble", value.optString("bubbleId")) != null
-                || ApiV3AppearanceCatalog.style("frame", value.optString("frameId")) != null;
+                || ApiV3AppearanceCatalog.style("frame", value.optString("frameId")) != null
+                || !"classic".equals(ApiV3AppearanceCatalog.redPacketSkin(value.opt("redPacketSkinId")));
     }
 
-    private JSONObject effective(String actor, JSONObject value) throws RepositoryException {
-        final JSONObject result = ApiV3ChatAppearance.effective(value, !ApiV3ChatAppearance.premium(value) || vip(actor));
-        custom(actor, value, result, false, false);
-        return paid(result) ? shop.effective(actor, result, false) : result;
+    private JSONObject effective(String actor, JSONObject value, boolean includeRedPacketSkin, Set<String> requested, boolean retainingBubble) throws RepositoryException {
+        final boolean allowed = !ApiV3ChatAppearance.premium(value) || vip(actor);
+        if (!allowed && requested.contains("bubbleId")) throw new ApiV3Exception(403, "membership_required", "该外观需要有效会员");
+        final JSONObject result = ApiV3ChatAppearance.effective(value, allowed);
+        if (includeRedPacketSkin) result.put("redPacketSkinId", ApiV3AppearanceCatalog.redPacketSkin(value.opt("redPacketSkinId")));
+        custom(actor, value, result, requested.contains("bubbleId"), retainingBubble);
+        return paid(result) ? shop.effective(actor, result, requested) : result;
     }
 
     private void custom(String actor, JSONObject value, JSONObject result, boolean equip, boolean retaining) throws RepositoryException {
@@ -175,12 +178,19 @@ public class ApiV3ChatAppearanceService {
     }
 
     private JSONObject choice(String actor) throws RepositoryException {
-        final var rows = appearances.select("SELECT bubbleId,frameId,version FROM `" + appearances.getName() + "` WHERE oId=? FOR UPDATE", actor);
-        if (rows.size() > 1)
-            throw unavailable();
-        if (rows.isEmpty()) return ApiV3ChatAppearance.defaults();
-        final JSONObject stored = rows.getFirst();
+        return selection(storedChoice(actor));
+    }
+
+    private JSONObject storedChoice(String actor) throws RepositoryException {
+        final var rows = appearances.select("SELECT bubbleId,frameId,redPacketSkinId,version FROM `" + appearances.getName() + "` WHERE oId=? FOR UPDATE", actor);
+        if (rows.size() > 1) throw unavailable();
+        return rows.isEmpty() ? null : rows.getFirst();
+    }
+
+    private static JSONObject selection(JSONObject stored) {
+        if (stored == null) return ApiV3ChatAppearance.defaults().put("redPacketSkinId", "classic");
         final JSONObject result = ApiV3ChatAppearance.publicSnapshot(stored);
+        result.put("redPacketSkinId", stored.optInt("version") == 1 ? ApiV3AppearanceCatalog.redPacketSkin(stored.opt("redPacketSkinId")) : "classic");
         upgradeSakuraSelection(result);
         if (stored.optInt("version") == 1 && ApiV3BubbleStyle.customId(stored.optString("bubbleId")))
             result.put("bubbleId", stored.getString("bubbleId"));

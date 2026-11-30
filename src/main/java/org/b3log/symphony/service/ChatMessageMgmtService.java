@@ -87,13 +87,18 @@ public class ChatMessageMgmtService {
 
     /** Message, committed-change marker and profession fact join the owner's transaction. */
     public JSONObject saveInCurrentTransaction(final JSONObject envelope, final String actor) throws RepositoryException {
+        return saveInCurrentTransaction(envelope, actor, false);
+    }
+
+    public JSONObject saveInCurrentTransaction(final JSONObject envelope, final String actor, final boolean redPacket) throws RepositoryException {
         if (!messages.hasTransactionBegun()) throw new IllegalStateException("chat publication transaction required");
         if (actor == null || actor.isEmpty() || !actor.equals(envelope.optString("userOId"))) {
             throw new IllegalArgumentException("chat publication actor mismatch");
         }
         return ApiV3ChatTransaction.write(() -> {
             final JSONObject saved = new JSONObject(envelope.toString());
-            saved.put("appearance", appearances.snapshotInCurrentTransaction(actor));
+            saved.put("appearance", redPacket ? appearances.snapshotInCurrentTransaction(actor, true)
+                    : appearances.snapshotInCurrentTransaction(actor));
             saved.remove("petStatus");
             final JSONObject petStatus = ApiV3ChatMessageDto.petStatus(envelope.opt("petStatus"));
             if (petStatus != null) saved.put("petStatus", petStatus);

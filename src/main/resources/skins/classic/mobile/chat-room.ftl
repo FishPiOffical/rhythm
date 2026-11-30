@@ -34,6 +34,7 @@
             stroke-width:0;
         }
     </style>
+    <link rel="stylesheet" href="${staticServePath}/css/red-packet-skins.css?${staticResourceVersion}"/>
 </head>
 <body>
 <div class="mobile-head">
