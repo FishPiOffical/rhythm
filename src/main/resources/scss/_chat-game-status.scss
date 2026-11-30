@@ -105,22 +105,38 @@
 .chat-cult-active > .fp-chat-pet-status { display: none; }
 
 .chat-game-trigger.chat-cult-seal {
-  --ink: #30594d;
-  --wash: #edf4eb;
+  --realm-ink: #455449;
+  --realm-wash: #edf1ec;
   gap: 3px;
   padding: 0 6px;
-  border-color: #adb797;
+  border-color: currentColor;
+  border-color: color-mix(in srgb, currentColor 55%, var(--realm-wash));
   border-radius: 3px 8px 3px 8px;
-  color: var(--ink);
-  background: var(--wash);
+  color: var(--realm-ink);
+  background-color: var(--realm-wash);
   font-family: "Songti SC", "Noto Serif CJK SC", serif;
   font-weight: 600;
-  &:hover, &[aria-expanded=true] { color: var(--ink); background: var(--wash); outline: 1px solid currentColor; }
+
+  &[data-variant="1"] { --realm-ink: #196043; --realm-wash: #e3f4e9; }
+  &[data-variant="2"] { --realm-ink: #7e4c12; --realm-wash: #fbeccd; }
+  &[data-variant="3"] { --realm-ink: #195e71; --realm-wash: #dcf3f5; }
+  &[data-variant="4"] { --realm-ink: #384e89; --realm-wash: #e5ecfb; }
+  &[data-variant="5"] { --realm-ink: #62428c; --realm-wash: #f0e8fc; }
+  &[data-variant="6"] { --realm-ink: #823958; --realm-wash: #f9e6ef; }
+  &[data-variant="7"] { --realm-ink: #913d30; --realm-wash: #fde7dc; }
+  &[data-variant="8"] { --realm-ink: #efdeff; --realm-wash: #483259; }
+  &[data-variant="ascended"] { --realm-ink: #ffe8a8; --realm-wash: #604922; }
+
+  &:hover, &[aria-expanded=true] { border-color: currentColor; }
+  &:focus-visible { outline: 2px solid var(--text-color, CanvasText); outline-offset: 2px; }
   &::after { display: none; }
-  &[data-variant="2"], &[data-variant="3"] { --ink: #7b5325; --wash: #faf0d8; }
-  &[data-variant="4"], &[data-variant="5"] { --ink: #38566d; --wash: #eaf2f3; }
-  &[data-variant="6"], &[data-variant="7"] { --ink: #654863; --wash: #f2eaf1; }
-  &[data-variant="8"], &[data-variant="ascended"] { --ink: #805124; --wash: #faeabd; }
+}
+
+// 经典夜间由 DarkReader 重算颜色，保留境界印已配对的前景和底色。
+html[data-darkreader-scheme="dark"] .chat-cult-seal {
+  --darkreader-text--realm-ink: var(--realm-ink) !important;
+  --darkreader-bg--realm-wash: var(--realm-wash) !important;
+  --darkreader-border--realm-wash: var(--realm-wash) !important;
 }
 
 .chat-game-panel.chat-cult-panel {
