@@ -123,6 +123,13 @@ public class CultivationJourneyService {
                     "灵宠从倒塌的匾额下钻出，额头蹭了点朱砂。你俯身望去，一朵朱槿正从旧门槛的裂缝里长出来。",
                     "石道尽头只余半座驿亭。你下车扶正最后一块里程碑，车辙印到天门旧址便停了下来。"));
 
+    static String dyeSwatch(String id) {
+        if (Item.LEAF.id.equals(id)) return "#588260";
+        if (Item.ROSE.id.equals(id)) return "#AA5156";
+        for (Trail trail : TRAILS) if (trail.dye.id.equals(id)) return trail.swatch;
+        return null;
+    }
+
     private static Trail trail(int region) {
         for (Trail trail : TRAILS) if (trail.dye.minRealm == region) return trail;
         throw ApiV3WriteInputs.invalid();

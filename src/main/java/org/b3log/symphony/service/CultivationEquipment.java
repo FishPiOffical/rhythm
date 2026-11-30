@@ -256,8 +256,15 @@ final class CultivationEquipment {
         JSONObject face = saved.optJSONObject("face");
         if (face != null) {
             var publicFace = new JSONObject();
-            for (String field : FACE_CHOICES.keySet()) publicFace.put(field, face.getString(field));
-            for (String field : FACE_COLORS) if (face.has(field)) publicFace.put(field, face.getString(field));
+            for (var choice : FACE_CHOICES.entrySet()) {
+                String value = face.optString(choice.getKey());
+                if (!choice.getValue().contains(value)) return appearance;
+                publicFace.put(choice.getKey(), value);
+            }
+            for (String field : FACE_COLORS) {
+                String color = face.optString(field);
+                if (HEX_COLOR.matcher(color).matches()) publicFace.put(field, color.toLowerCase(Locale.ROOT));
+            }
             appearance.put("face", publicFace);
         }
         return appearance;
@@ -365,6 +372,23 @@ final class CultivationEquipment {
         gear.remove("face");
         gear.put("paperDoll", look);
         return new JSONObject().put("message", "已保存纸娃娃装扮");
+    }
+
+    /** 只展示对外穿戴中的纸娃娃。恢复整套后，备用捏脸仍只对本人可见。 */
+    static JSONObject publicChatLook(JSONObject saved, String equippedOutfit) {
+        if (!hasPublicLayers(saved)) saved = null;
+        JSONObject look = saved == null ? new JSONObject().put("robe", true).put("sword", false)
+                : (JSONObject) publicPaperDoll(saved);
+        String outfit = saved == null ? equippedOutfit : outfitForLook(look, "");
+        if (Item.TRAVELER.id.equals(equippedOutfit) && (saved == null || !saved.has("outfit"))) outfit = equippedOutfit;
+        boolean fisher = Item.FISHER.id.equals(outfit);
+        if (Item.TRAVELER.id.equals(outfit)) look.put("outfit", outfit);
+        if (fisher || Item.TRAVELER.id.equals(outfit)) look.put("robe", true);
+        return look.put("hat", fisher).put("basket", fisher);
+    }
+
+    private static boolean hasPublicLayers(JSONObject saved) {
+        return saved != null && LOOK_LAYERS.stream().allMatch(layer -> saved.opt(layer) instanceof Boolean);
     }
 
     static String publicRelic(String id) {

@@ -7703,6 +7703,29 @@
                 "parkingFree": {
                   "type": "boolean"
                 },
+                "cultivation": {
+                  "type": "object",
+                  "required": ["realm", "ascended", "realmName", "stageName", "activity", "look"],
+                  "properties": {
+                    "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+                    "ascended": {"type": "boolean"},
+                    "realmName": {"type": "string"},
+                    "stageName": {"type": "string"},
+                    "activity": {"type": "string", "enum": ["idle", "meditate", "hunt", "boss"]},
+                    "region": {"type": "integer", "minimum": 0, "maximum": 8},
+                    "mapName": {"type": "string"},
+                    "look": {"$ref": "#/components/schemas/CultivationPaperDoll"},
+                    "relic": {"type": "string", "description": "当前佩戴的本命法宝 ID。"},
+                    "dyeColor": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+                    "companion": {
+                      "type": "object", "required": ["species", "name"], "additionalProperties": false,
+                      "properties": {
+                        "species": {"type": "string", "enum": ["momota", "hexiaotun", "yubingmiao", "paixiaoyu"]},
+                        "name": {"type": "string"}
+                      }
+                    }
+                  }
+                },
                 "partner": {
                   "type": "object",
                   "properties": {

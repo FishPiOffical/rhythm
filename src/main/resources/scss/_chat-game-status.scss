@@ -80,7 +80,7 @@
     font-size: 20px;
     cursor: pointer;
   }
-  > a {
+  > a, .chat-game-more > a {
     display: grid;
     grid-template-columns: 24px auto minmax(0, 1fr);
     align-items: center;
@@ -89,8 +89,8 @@
     color: inherit;
     text-decoration: none;
   }
-  > a + a { border-top: 1px solid var(--border-color, #d6dbdf); }
-  > a:hover .chat-game-value { color: var(--text-color, #35433a); }
+  > a + a, .chat-game-more > a + a { border-top: 1px solid var(--border-color, #d6dbdf); }
+  > a:hover .chat-game-value, .chat-game-more > a:hover .chat-game-value { color: var(--text-color, #35433a); }
   .chat-game-tile { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; font-weight: bold; }
   .chat-game-tile svg { @extend %chat-game-icon; }
   .pet { color: #507140; background: #e9f2e3; }
@@ -98,4 +98,68 @@
   .partner { color: #77532e; background: #f7ebdb; }
   .chat-game-value { text-align: end; color: var(--text-gray-color, #606870); overflow-wrap: anywhere; }
   small { display: block; font-size: 11px; }
+}
+
+// Only a confirmed cultivation profile takes the primary author slot.
+// Its message-time pet badge remains available inside More.
+.chat-cult-active > .fp-chat-pet-status { display: none; }
+
+.chat-game-trigger.chat-cult-seal {
+  --ink: #30594d;
+  --wash: #edf4eb;
+  gap: 3px;
+  padding: 0 6px;
+  border-color: #adb797;
+  border-radius: 3px 8px 3px 8px;
+  color: var(--ink);
+  background: var(--wash);
+  font-family: "Songti SC", "Noto Serif CJK SC", serif;
+  font-weight: 600;
+  &:hover, &[aria-expanded=true] { color: var(--ink); background: var(--wash); outline: 1px solid currentColor; }
+  &::after { display: none; }
+  &[data-variant="2"], &[data-variant="3"] { --ink: #7b5325; --wash: #faf0d8; }
+  &[data-variant="4"], &[data-variant="5"] { --ink: #38566d; --wash: #eaf2f3; }
+  &[data-variant="6"], &[data-variant="7"] { --ink: #654863; --wash: #f2eaf1; }
+  &[data-variant="8"], &[data-variant="ascended"] { --ink: #805124; --wash: #faeabd; }
+}
+
+.chat-game-panel.chat-cult-panel {
+  width: min(330px, calc(100vw - 16px));
+  min-height: 0;
+  padding: 8px;
+  background: #f9f6eb;
+  color: #294239;
+  border-color: #d5c9a7;
+  .chat-game-heading { padding: 0 4px 6px; }
+  .chat-game-heading strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .chat-game-heading button { color: #506055; }
+  .chat-cult-scene {
+    position: relative;
+    isolation: isolate;
+    min-height: 138px;
+    overflow: hidden;
+    border-radius: 7px;
+    background: #2a493f;
+    color: #fffbee;
+    &::before {
+      content: ''; position: absolute; inset: 0; z-index: -1;
+      background: linear-gradient(90deg, rgba(17,41,35,.9), rgba(17,41,35,.66) 49%, rgba(17,41,35,.13));
+    }
+  }
+  .chat-cult-backdrop { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  .chat-cult-caption {
+    position: relative; padding: 21px 44% 19px 12px; display: flex; flex-direction: column; gap: 5px;
+    overflow-wrap: anywhere;
+    strong { font-size: 18px; line-height: 1.35; font-family: "Songti SC", "Noto Serif CJK SC", serif; }
+    span, small { font-size: 12px; line-height: 1.4; }
+  }
+  .chat-cult-portrait, .chat-cult-relic, .chat-cult-companion { position: absolute; object-fit: contain; }
+  .chat-cult-portrait { right: 2%; top: 50%; width: 39%; height: auto; transform: translateY(-50%); }
+  .chat-cult-companion { right: 27%; bottom: 5%; width: 15%; height: 38%; }
+  .chat-cult-relic { right: 1.5%; top: 42%; width: 10%; height: 24%; }
+  .chat-cult-art-error { position: absolute; right: 7%; bottom: 12%; }
+  .chat-game-more { padding: 6px 4px 0; }
+  .chat-game-more > summary { padding: 3px 0; cursor: pointer; font-size: 12px; }
+  .chat-game-value { color: #57675d; }
+  :focus-visible { outline: 2px solid #5e7a5e; outline-offset: 1px; }
 }

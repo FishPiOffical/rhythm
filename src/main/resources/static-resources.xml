@@ -85,6 +85,7 @@
     <include path="/images/**.gif" />
     <include path="/images/**/*.gif" />
     <include path="/images/**/*.svg" />
+    <include path="/images/chat-cultivation/**.webp" />
 
     <include path="/plugins/**.css" />
     <include path="/plugins/**/*.css" />

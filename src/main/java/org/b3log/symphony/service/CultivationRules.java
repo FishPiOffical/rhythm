@@ -210,6 +210,14 @@ public final class CultivationRules {
 
     private static long nextStage(int r, long xp) { return Math.ceilDiv(stage(r, xp) * THRESHOLDS[r], stages(r)); }
 
+    static JSONObject publicRealm(int realm, long xp, boolean ascended) {
+        if (realm < 0 || realm >= REALMS.length || xp < 0 || xp > THRESHOLDS[realm]
+                || ascended && realm != REALMS.length - 1) return null;
+        return new JSONObject().put("realm", realm).put("ascended", ascended)
+                .put("realmName", ascended ? "飞升" : REALMS[realm])
+                .put("stageName", ascended ? "已飞升" : stageName(realm, xp));
+    }
+
     private static String stageName(int r, long xp) {
         final int n = stage(r, xp);
         if (xp == THRESHOLDS[r]) return REALMS[r] + "大圆满";
