@@ -506,7 +506,8 @@
                 const query = new URLSearchParams({ apiKey: window.apiKey ?? '' });
                 const user = await requestJSON('/user/' + encodeURIComponent(userName) + '?' + query);
                 if (!isCurrent()) return;
-                const userId = typeof user.oId === 'string' ? user.oId : '';
+                const profile = user.data;
+                const userId = typeof profile?.oId === 'string' ? profile.oId : '';
                 if (!userId) throw new Error('未找到该用户');
                 if (mode === 'membership') {
                     const { data: membership } = await requestJSON('/api/membership/' + encodeURIComponent(userId));
@@ -516,7 +517,7 @@
                     if (membership.expiresAt == null || !Number.isSafeInteger(expireTime) || expireTime < 0) throw new Error('会员到期时间无效');
                     if (expireTime !== 0 && expireTime <= Date.now()) throw new Error('该用户的会员已到期');
                 }
-                this.setGrantReview({ userName: user.userName || userName, payload: { medalId, userId, expireTime: String(expireTime), data } });
+                this.setGrantReview({ userName: profile.userName || userName, payload: { medalId, userId, expireTime: String(expireTime), data } });
                 this.find('btnGrantMedalToUser').focus();
             } catch (error) {
                 if (isCurrent()) setNotice(errorNode, error.message);
