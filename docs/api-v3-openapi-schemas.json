@@ -5221,6 +5221,39 @@
     },
     "GET /api/v3/cultivation/catalog": {"data": {"$ref": "#/components/schemas/CultivationCatalog"}},
     "GET /api/v3/me/cultivation": {"data": {"$ref": "#/components/schemas/CultivationState"}},
+    "GET /api/v3/me/cultivation/{action}/receipt": {
+      "idempotencyKey": true,
+      "data": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {"status": {"type": "string", "const": "not_found"}},
+            "required": ["status"], "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "status": {"type": "string", "const": "completed"},
+              "receipt": {
+                "$ref": "#/components/schemas/CultivationReceipt",
+                "required": ["paidPoints"],
+                "oneOf": [
+                  {
+                    "properties": {"action": {"const": "gear-buy"}, "item": {"type": "string"}},
+                    "required": ["item", "revision", "id", "transferId"]
+                  },
+                  {
+                    "properties": {"action": {"const": "artifact-draw"}},
+                    "required": ["artifact", "won", "weeklyUsed"]
+                  }
+                ]
+              }
+            },
+            "required": ["status", "receipt"]
+          }
+        ]
+      }
+    },
     "POST /api/v3/me/cultivation/{action}": {
       "idempotencyKey": true,
       "request": {

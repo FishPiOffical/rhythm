@@ -49,6 +49,7 @@ public class CultivationService {
             "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing", "meditate", "formation-upgrade", "artifact-convert",
             "path-discipline", "path-oath", "path-refine");
     private static final Set<String> EQUIPMENT_ACTIONS = Set.of("gear-buy", "gear-forge", "gear-reforge", "gear-equip", "gear-look", "gear-attune", "gear-engrave");
+    private static final Set<String> PAID_ACTIONS = Set.of("gear-buy", "artifact-draw");
     private static final Set<String> ARTIFACT_ACTIONS = Set.of("artifact-draw", "artifact-designate");
     private static final int RECENT_LIMIT = 20;
     @Inject private ApiV3RequestRepository requests;
@@ -172,7 +173,7 @@ public class CultivationService {
         if (PERSONAL_ACTIONS.contains(action)) validatePersonalInput(action, input);
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         final String actor = identity.getJSONObject("user").getString("oId");
-        if ("gear-buy".equals(action) || "artifact-draw".equals(action)) {
+        if (PAID_ACTIONS.contains(action)) {
             return points.executeWithTransferLocks(actor, List.of(Pointtransfer.ID_C_SYS), () -> {
                 try (var boundary = ArticlePublicationCaches.open(requests::hasTransactionBegun)) {
                     return execute(identity, actor, action, key, input);
@@ -182,8 +183,21 @@ public class CultivationService {
         return execute(identity, actor, action, key, input);
     }
 
+    public JSONObject paidReceipt(final JSONObject identity, final String action, final String key) throws Exception {
+        if (!PAID_ACTIONS.contains(action)) throw ApiV3Requests.notFound();
+        if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
+        final String actor = identity.getJSONObject("user").getString("oId");
+        return points.executeWithTransferLocks(actor, List.of(Pointtransfer.ID_C_SYS), () -> {
+            final JSONObject original = ApiV3IdempotencyMgmtService.readCommitted(guarded(identity, "profile.read"),
+                    actor, "cultivation." + action, key);
+            if (original == null) return new JSONObject().put("status", "not_found");
+            if (!action.equals(original.getString("action"))) throw new IllegalStateException("Unexpected receipt action");
+            return new JSONObject().put("status", "completed").put("receipt", original);
+        });
+    }
+
     private JSONObject execute(JSONObject identity, String actor, String action, String key, JSONObject input) throws Exception {
-        final JSONObject receipt = ApiV3IdempotencyMgmtService.runAtomic(guarded(identity), actor, "cultivation." + action, key, input, () -> {
+        final JSONObject receipt = ApiV3IdempotencyMgmtService.runAtomic(guarded(identity, "settings.write"), actor, "cultivation." + action, key, input, () -> {
             final long now = System.currentTimeMillis();
             final var arrival = settledPlayer(actor, now);
             final JSONObject player = arrival.player(), homePet = arrival.homePet();
@@ -318,12 +332,12 @@ public class CultivationService {
     }
 
     /** 重放同样校验当前第一方会话；回执、共享奖励和本人资源随同一个事务提交。 */
-    private ApiV3MutationStore guarded(final JSONObject identity) {
+    private ApiV3MutationStore guarded(final JSONObject identity, final String scope) {
         return new ApiV3MutationStore() {
             public boolean hasTransactionBegun() { return requests.hasTransactionBegun(); }
             public Transaction beginTransaction() { return ApiV3Transactions.strict(requests.beginTransaction()); }
             public JSONObject getForUpdate(final String id) throws RepositoryException {
-                proofs.authorizePartnerInCurrentTransaction(identity, "settings.write");
+                proofs.authorizePartnerInCurrentTransaction(identity, scope);
                 return requests.getForUpdate(id);
             }
             public String add(final JSONObject row) throws RepositoryException { return requests.add(row); }

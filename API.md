@@ -12184,11 +12184,35 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | current | 当前装配的结果。hits、counters 为出招数、反击数，remainingHp、monsterRemainingHp 为人物与魔兽剩余气血，won 表示击败魔兽，totalDamage / damageTaken 为累计有效伤害 / 承伤。器纹比较时 current 为未刻纹；markDamage、markBlocked、markTriggers 为器纹实际追加伤害、挡伤和总触发次数，edgeTriggers 和 guardTriggers 分别计数，techniqueDamage、techniqueBlocked 为专属战技的实际追加伤害和挡伤。wardBlocked 为当前金甲丹在本场实际挡下的反击伤害，未触发时为 0。accessoryDamage、accessoryBlocked 是头冠、护腕和战靴直接贡献的有效增伤和实际挡伤 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":192,"won":false,"totalDamage":288,"damageTaken":1000}` |
 | candidate | 候选装配的同场比较，与 current 各字段单位相同 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":156,"won":false,"totalDamage":324,"damageTaken":1000}` |
 
+##### 查询上次坊市兑换或神器抽奖结果
+
+`GET /api/v3/me/cultivation/{action}/receipt`
+
+使用第一方 Bearer 和 `profile.read`。用本人的原幂等键查询当时的结果。这次读取不花积分，也不使用抽数。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| action | 路径参数，只支持 `gear-buy`（坊市兑换）和 `artifact-draw`（神器抽奖） | gear-buy |
+| Idempotency-Key | 必填请求头，字符串，使用原付费请求的键 | payment-example-001 |
+
+返回：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| status | 字符串，已成交为 `completed`，截至查询时尚无成交记录为 `not_found` | completed |
+| receipt | 仅已成交时返回。包含原操作的 action、at（毫秒）、message 和 paidPoints（已付积分） | `{"action":"artifact-draw","at":1700000000000,"message":"花费 256 社区积分，本次未抽中山海留影镜","artifact":"mirror","won":false,"paidPoints":256,"weeklyUsed":5}` |
+
+兑换回执另含商品 `item`、当时报价版本 `revision`、兑换单号 `id` 和积分流水编号 `transferId`。抽奖回执另含原目标 `artifact`、是否命中 `won` 和结算当周截至该次的累计次数 `weeklyUsed`；未命中同样有回执。
+
+查无记录时，需要玩家按当前价格和次数重新确认付费；同一请求再次确认沿用原键。查询出错时可用原键再次查询。当前积分、持有物和周次数请另行读取本人状态。
+
 ##### 执行修仙操作
 
 `POST /api/v3/me/cultivation/{action}`
 
-使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时使用相同的路径、键和请求体查询原回执。收到成功回执后，重新读取本人当前状态。
+使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时，坊市兑换与神器抽奖使用上方的只读查询；其他操作使用原路径、键和请求体恢复。收到成功回执后，重新读取本人当前状态。
 
 | action | JSON 字段 | 用途 |
 | --- | --- | --- |
@@ -12241,7 +12265,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 持有山海留影镜后，已完成过的路线再次成行会在本人 journey.reflections 保存最近一张重游留影，字段同 journey.pages。原首游画页保留。
 
-积分兑换成功后用相同幂等键和相同请求体可核对原回执。报价变化后重读目录并再次确认；已拥有的永久商品不能重复兑换。归潮印和烟波钓客继续支持积分直购。装备从其入门境界开始，重铸逐阶花目标地图灵植 12、兽材 8 和四倍基准灵石。专属战技在随机普通战、首领战与试剑台按实际回合结算。
+报价变化后重读目录并再次确认；已拥有的永久商品不能重复兑换。归潮印和烟波钓客继续支持积分直购。装备从其入门境界开始，重铸逐阶花目标地图灵植 12、兽材 8 和四倍基准灵石。专属战技在随机普通战、首领战与试剑台按实际回合结算。
 
 每个北京时间自然日，九图共用普通怪 6 场、精英 2 场、探索 3 次领奖机会。按击杀、探索发生的当日扣次。助战及额度耗尽者的战利品份额作废。兽粮只在有灵宠参战且实际触发反击时扣除，一场至多一份，先减免该次反击伤害的 25%（减免量向下取整），再判定回春丹。
 

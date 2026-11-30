@@ -47,6 +47,7 @@ public class ApiV3CultivationProcessor {
         Dispatcher.get("/api/v3/cultivation/catalog", processor::catalog, auth::profileRead);
         Dispatcher.get("/api/v3/me/cultivation", processor::state, auth::profileRead);
         Dispatcher.get("/api/v3/me/cultivation/spar", processor::spar, auth::profileRead);
+        Dispatcher.get("/api/v3/me/cultivation/{action}/receipt", processor::paidReceipt, auth::profileRead);
         Dispatcher.post("/api/v3/me/cultivation/{action}", processor::command, auth::settingsWrite, writes::handle);
     }
 
@@ -66,6 +67,11 @@ public class ApiV3CultivationProcessor {
         ApiV3Requests.read(context, () -> sparring.read(identity(context), context.param("itemId"),
                 context.param("target"), context.param("seal"), context.param("scenario"), context.param("region"),
                 context.param("comparison"), context.param("mark"), context.param("discipline"), context.param("oath")));
+    }
+
+    public void paidReceipt(final RequestContext context) {
+        ApiV3Requests.read(context, () -> cultivation.paidReceipt(identity(context), context.pathVar("action"),
+                ApiV3WriteInputs.idempotencyKey(context)));
     }
 
     public void command(final RequestContext context) {

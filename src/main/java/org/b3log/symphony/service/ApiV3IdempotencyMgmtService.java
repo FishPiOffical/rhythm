@@ -78,13 +78,36 @@ public class ApiV3IdempotencyMgmtService {
         return runAtomicWithOutcome(store, userId, operation, key, normalizedRequest, null, mutation);
     }
 
+    private static String recordId(final String userId, final String operation, final String key) throws Exception {
+        if (null == key || !key.matches("[A-Za-z0-9._:-]{1,128}"))
+            throw new ApiV3Exception(422, "invalid_request", "幂等键格式不合法");
+        return ApiV3TokenUtil.hash("request-key\0" + userId + "\0" + operation + "\0" + key);
+    }
+
+    /** 只查询当次锁内已提交的回执，未找到时也不创建占位或执行原业务。 */
+    static JSONObject readCommitted(final ApiV3MutationStore store, final String userId,
+                                    final String operation, final String key) throws Exception {
+        final String id = recordId(userId, operation, key);
+        if (store.hasTransactionBegun()) throw new IllegalStateException("v3 transaction already active");
+        final Transaction transaction = store.beginTransaction();
+        try {
+            final JSONObject row = store.getForUpdate(id);
+            if (row == null) return null;
+            if (!userId.equals(row.getString(ApiV3Request.USER_ID)) || !operation.equals(row.getString(ApiV3Request.OPERATION)))
+                throw new IllegalStateException("Unexpected receipt owner or operation");
+            final JSONObject receipt = new JSONObject(row.getString(ApiV3Request.RESPONSE_JSON));
+            if (receipt.isEmpty()) throw new ApiV3Exception(409, "operation_outcome_unknown", "上次操作的结果待核对，请保留原幂等键");
+            return receipt;
+        } finally {
+            if (transaction.isActive()) transaction.rollback();
+        }
+    }
+
     private static Execution runAtomicWithOutcome(final ApiV3MutationStore store, final String userId,
                                                    final String operation, final String key, final JSONObject normalizedRequest,
                                                    final JSONObject legacyRequest, final Mutation mutation) throws Exception {
-        if (null == key || !key.matches("[A-Za-z0-9._:-]{1,128}"))
-            throw new ApiV3Exception(422, "invalid_request", "幂等键格式不合法");
         if (store.hasTransactionBegun()) throw new IllegalStateException("v3 transaction already active");
-        final String id = ApiV3TokenUtil.hash("request-key\0" + userId + "\0" + operation + "\0" + key);
+        final String id = recordId(userId, operation, key);
         final String hash = ApiV3TokenUtil.hash("request-body\0" + ApiV3Json.canonical(normalizedRequest));
         final String legacyHash = legacyRequest == null ? null
                 : ApiV3TokenUtil.hash("request-body\0" + ApiV3Json.canonical(legacyRequest));

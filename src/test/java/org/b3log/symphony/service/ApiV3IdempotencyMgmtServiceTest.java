@@ -25,6 +25,7 @@ import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3MutationStore;
 import org.b3log.symphony.util.LivenessRewardClaim;
 import org.json.JSONObject;
+import org.b3log.symphony.model.ApiV3Request;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
@@ -33,6 +34,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Executors;
 import java.util.concurrent.locks.ReentrantLock;
 
@@ -159,6 +162,80 @@ public class ApiV3IdempotencyMgmtServiceTest {
             Assert.fail("Expected historical result to remain unknown");
         } catch (ApiV3Exception e) {
             Assert.assertEquals(e.code, "operation_outcome_unknown");
+        }
+        Assert.assertEquals(store.value, 1);
+        Assert.assertEquals(store.rows.size(), 1);
+    }
+
+    @Test
+    public void lookupReadsOnlyTheUsersCompletedOperation() throws Exception {
+        final Store store = new Store();
+        final String buy = "cultivation.gear-buy", draw = "cultivation.artifact-draw";
+        Assert.assertNull(ApiV3IdempotencyMgmtService.readCommitted(store, "user", buy, "unseen"));
+        Assert.assertTrue(store.rows.isEmpty());
+        try {
+            ApiV3IdempotencyMgmtService.runAtomic(store, "user", buy, "unseen", new JSONObject(), () -> {
+                throw new ApiV3Exception(409, "insufficient_points", "not enough");
+            });
+            Assert.fail("Expected purchase to be refused");
+        } catch (final ApiV3Exception e) {
+            Assert.assertEquals(e.code, "insufficient_points");
+        }
+        Assert.assertNull(ApiV3IdempotencyMgmtService.readCommitted(store, "user", buy, "unseen"));
+        Assert.assertEquals(store.value, 0);
+        Assert.assertTrue(store.rows.isEmpty());
+
+        final JSONObject original = run(store, "user", buy, "confirmed", new JSONObject());
+        Assert.assertNull(ApiV3IdempotencyMgmtService.readCommitted(store, "other", buy, "confirmed"));
+        Assert.assertNull(ApiV3IdempotencyMgmtService.readCommitted(store, "user", draw, "confirmed"));
+        Assert.assertNull(ApiV3IdempotencyMgmtService.readCommitted(store, "user", buy, "different"));
+        Assert.assertEquals(ApiV3IdempotencyMgmtService.readCommitted(store, "user", buy, "confirmed").toString(), original.toString());
+        Assert.assertEquals(store.value, 1);
+        Assert.assertEquals(store.rows.size(), 1);
+    }
+
+    @Test
+    public void incompleteReceiptRemainsUnknown() throws Exception {
+        final Store store = new Store();
+        final String operation = "cultivation.gear-buy";
+        run(store, "user", operation, "key", new JSONObject());
+        store.rows.values().iterator().next().put(ApiV3Request.RESPONSE_JSON, "{}");
+        try {
+            ApiV3IdempotencyMgmtService.readCommitted(store, "user", operation, "key");
+            Assert.fail("Expected incomplete receipt to stay unknown");
+        } catch (final ApiV3Exception e) {
+            Assert.assertEquals(e.code, "operation_outcome_unknown");
+        }
+        Assert.assertEquals(store.value, 1);
+        Assert.assertEquals(store.rows.size(), 1);
+    }
+
+    @Test
+    public void lookupWaitsForAnInFlightTransaction() throws Exception {
+        final Store store = new Store();
+        final String operation = "cultivation.artifact-draw";
+        final var started = new CountDownLatch(1);
+        final var settle = new CountDownLatch(1);
+        final var querying = new CountDownLatch(1);
+        try (final var pool = Executors.newFixedThreadPool(2)) {
+            final var write = pool.submit(() -> ApiV3IdempotencyMgmtService.runAtomic(store, "user", operation, "key",
+                    new JSONObject(), () -> {
+                        started.countDown();
+                        if (!settle.await(3, TimeUnit.SECONDS)) throw new IllegalStateException("test timed out");
+                        return new JSONObject().put("won", false).put("value", store.increment());
+                    }));
+            try {
+                Assert.assertTrue(started.await(3, TimeUnit.SECONDS));
+                final var read = pool.submit(() -> {
+                    querying.countDown();
+                    return ApiV3IdempotencyMgmtService.readCommitted(store, "user", operation, "key");
+                });
+                Assert.assertTrue(querying.await(3, TimeUnit.SECONDS));
+                settle.countDown();
+                Assert.assertEquals(read.get().toString(), write.get().toString());
+            } finally {
+                settle.countDown();
+            }
         }
         Assert.assertEquals(store.value, 1);
         Assert.assertEquals(store.rows.size(), 1);
