@@ -22,6 +22,9 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
+import org.b3log.symphony.repository.CultivationPlayerRepository;
+import org.b3log.symphony.repository.CultivationWorldMonsterRepository;
+import org.b3log.symphony.repository.UserPetRepository;
 import org.b3log.symphony.repository.ParkingGarageRepository;
 import org.b3log.symphony.repository.PartnerMemberRepository;
 import org.b3log.symphony.repository.UserRepository;
@@ -42,6 +45,9 @@ public class ChatGameStatusService {
     @Inject private ParkingGarageRepository garages;
     @Inject private PartnerMemberRepository members;
     @Inject private PartnerOperationsService operations;
+    @Inject private CultivationPlayerRepository cultivation;
+    @Inject private CultivationWorldMonsterRepository monsters;
+    @Inject private UserPetRepository pets;
 
     static List<String> ids(final String raw) {
         if (raw == null || raw.length() > 999) throw ApiV3Requests.invalid();
@@ -80,15 +86,42 @@ public class ChatGameStatusService {
             viewer.verify();
             final String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
             final String uid = "u.oId COLLATE utf8mb4_0900_ai_ci";
-            final var rows = users.select("SELECT u.oId, g.occupant, p.holder, p.price FROM " + users.getName()
-                    + " u LEFT JOIN " + garages.getName() + " g ON g.oId=" + uid
-                    + " LEFT JOIN " + members.getName() + " p ON p.oId=" + uid + " AND p.joined=1"
-                    + " WHERE u.userStatus=0 AND u.oId IN (" + placeholders + ")"
-                    + " AND (g.oId IS NOT NULL OR p.oId IS NOT NULL)", ids.toArray());
+            final var rows = users.select("""
+                    SELECT u.oId, g.occupant, p.holder, p.price, s.realm, s.xp, s.ascended, s.hunting, s.meditating,
+                           s.tripRegion, s.oldRegion, s.tripPath, s.tripPet, s.tripSpecies, s.fightRegion, s.fightGeneration, s.fightUntil,
+                           s.outfit, s.dye, s.relic, JSON_UNQUOTE(s.doll) AS savedLook,
+                           m.generation AS liveGeneration, m.hp AS bossHp,
+                           JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(m.damageJson),m.damageJson,NULL),
+                                        CONCAT('$."',u.oId,'".practicePet.id'))) AS bossPet,
+                           JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(m.damageJson),m.damageJson,NULL),
+                                        CONCAT('$."',u.oId,'".practicePet.species'))) AS bossSpecies,
+                           pet.oId AS homePet, pet.speciesId AS homeSpecies, pet.name AS homeName
+                    FROM %s u
+                    LEFT JOIN %s g ON g.oId=%s
+                    LEFT JOIN %s p ON p.oId=%s AND p.joined=1
+                    LEFT JOIN %s c ON c.oId=%s
+                    LEFT JOIN JSON_TABLE(IF(JSON_VALID(c.stateJson), c.stateJson, '{}'), '$' COLUMNS(
+                        realm INT PATH '$.realm', xp BIGINT PATH '$.xp', ascended TINYINT PATH '$.ascended',
+                        hunting TINYINT PATH '$.hunting', meditating TINYINT PATH '$.meditating',
+                        tripRegion INT PATH '$.expedition.region', oldRegion INT PATH '$.worldRegion',
+                        tripPath VARCHAR(16) PATH '$.expedition.path', tripPet VARCHAR(64) PATH '$.expedition.companion.id',
+                        tripSpecies VARCHAR(32) PATH '$.expedition.companion.species',
+                        fightRegion INT PATH '$.worldFight.region', fightGeneration INT PATH '$.worldFight.generation',
+                        fightTarget VARCHAR(16) PATH '$.worldFight.target', fightUntil BIGINT PATH '$.worldFight.until',
+                        doll JSON PATH '$.gear.paperDoll', outfit VARCHAR(64) PATH '$.gear.equipped.outfit',
+                        dye VARCHAR(64) PATH '$.gear.equipped.dye', relic VARCHAR(64) PATH '$.gear.equipped.relic'
+                    )) s ON TRUE
+                    LEFT JOIN %s m ON s.fightTarget='elite' AND m.oId=CONCAT(s.fightRegion,':elite')
+                    LEFT JOIN %s pet ON c.oId IS NOT NULL AND pet.userId=u.oId COLLATE utf8mb4_bin
+                    WHERE u.userStatus=0 AND u.oId IN (%s)
+                    AND (g.oId IS NOT NULL OR p.oId IS NOT NULL OR c.oId IS NOT NULL)
+                    """.formatted(users.getName(), garages.getName(), uid, members.getName(), uid, cultivation.getName(),
+                    uid, monsters.getName(), pets.getName(), placeholders), ids.toArray());
             final var partners = rows.stream().filter(row -> !row.isNull("holder"))
                     .map(row -> row.getString("oId")).toList();
             final var transfers = operations.effectiveTransfers(partners);
             final var list = new JSONArray();
+            final long now = System.currentTimeMillis();
             for (final var row : rows) {
                 final String id = row.getString("oId");
                 final var entry = new JSONObject().put("userId", id);
@@ -97,7 +130,9 @@ public class ChatGameStatusService {
                     entry.put("partner", new JSONObject().put("full", PartnerService.quote(row) > 200)
                             .put("displayValue", PartnerOperationsService.displayValue(transfers.getOrDefault(id, 0L))));
                 }
-                list.put(entry);
+                final JSONObject profile = ChatCultivationProfile.from(row, now);
+                if (profile != null) entry.put("cultivation", profile);
+                if (entry.length() > 1) list.put(entry);
             }
             tx.commit();
             return new JSONObject().put("list", list);

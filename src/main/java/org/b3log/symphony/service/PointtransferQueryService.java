@@ -285,6 +285,8 @@ public class PointtransferQueryService {
                 if (Pointtransfer.TRANSFER_TYPE_C_APPEARANCE_PURCHASE == type) {
                     // 外观购买没有对应的语言资源，必须在通用 key 查询前单独投影。
                     record.put(Common.DISPLAY_TYPE, "外观购买");
+                } else if (Pointtransfer.TRANSFER_TYPE_C_CULTIVATION_PURCHASE == type) {
+                    record.put(Common.DISPLAY_TYPE, "修仙坊市");
                 } else if (Pointtransfer.TRANSFER_TYPE_C_PET_BRAWL_UPGRADE == type) {
                     record.put(Common.DISPLAY_TYPE, "宠物乱斗强化");
                 } else if (Pointtransfer.TRANSFER_TYPE_C_PET_COFFEE == type) {
@@ -297,7 +299,7 @@ public class PointtransferQueryService {
 
                 String desTemplate;
                 if (Pointtransfer.TRANSFER_TYPE_C_APPEARANCE_PURCHASE == type || Pointtransfer.TRANSFER_TYPE_C_PET_BRAWL_UPGRADE == type
-                        || Pointtransfer.TRANSFER_TYPE_C_PET_COFFEE == type) {
+                        || Pointtransfer.TRANSFER_TYPE_C_PET_COFFEE == type || Pointtransfer.TRANSFER_TYPE_C_CULTIVATION_PURCHASE == type) {
                     desTemplate = Escapes.escapeHTML(dataId);
                 } else if (Pointtransfer.TRANSFER_TYPE_C_APP_ADJUST == type) {
                     desTemplate = buildAppPointDescription(record, userId.equals(toId));
@@ -476,6 +478,7 @@ public class PointtransferQueryService {
                     case Pointtransfer.TRANSFER_TYPE_C_APPEARANCE_PURCHASE:
                     case Pointtransfer.TRANSFER_TYPE_C_PET_BRAWL_UPGRADE:
                     case Pointtransfer.TRANSFER_TYPE_C_PET_COFFEE:
+                    case Pointtransfer.TRANSFER_TYPE_C_CULTIVATION_PURCHASE:
                         break;
                     case Pointtransfer.TRANSFER_TYPE_C_INVITE_REGISTER:
                         final JSONObject newUser = userRepository.get(dataId);

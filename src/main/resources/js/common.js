@@ -29,6 +29,10 @@
  * @static
  */
 var Util = {
+    redPacketSkinClass: function (id) {
+        return ['pet-momota', 'pet-hexiaotun', 'pet-yubingmiao', 'sakura-letter', 'sakura-moon'].includes(id)
+            ? ' fp-packet-skin fp-packet-' + id : '';
+    },
     // 小尾巴与正文分开渲染，不进入引用、复读或 Markdown 解析。
     renderChatTail: function (data) {
         const tail = data && data.tail;

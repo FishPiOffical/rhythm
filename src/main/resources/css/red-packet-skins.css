@@ -1,0 +1,95 @@
+/* Classic chat uses the same packet illustrations as the player site. */
+.fp-packet-pet-momota {
+    --cover: url("../images/redpacket/skins/pet-momota-card.webp");
+    --opened: url("../images/redpacket/skins/pet-momota-detail.webp");
+    --ink: #473126;
+}
+.fp-packet-pet-hexiaotun {
+    --cover: url("../images/redpacket/skins/pet-hexiaotun-card.webp");
+    --opened: url("../images/redpacket/skins/pet-hexiaotun-detail.webp");
+    --ink: #314525;
+}
+.fp-packet-pet-yubingmiao {
+    --cover: url("../images/redpacket/skins/pet-yubingmiao-card.webp");
+    --opened: url("../images/redpacket/skins/pet-yubingmiao-detail.webp");
+    --ink: #432e49;
+}
+.fp-packet-sakura-letter {
+    --cover: url("../images/redpacket/skins/sakura-letter-card.svg");
+    --opened: url("../images/redpacket/skins/sakura-letter-detail.svg");
+    --ink: #683848;
+}
+.fp-packet-sakura-moon {
+    --cover: url("../images/redpacket/skins/sakura-moon-card.webp");
+    --opened: url("../images/redpacket/skins/sakura-moon-detail.webp");
+    --ink: #fff0d9;
+}
+.hongbao__item.fp-packet-skin, .packet-detail-hero.fp-packet-skin {
+    box-sizing: border-box;
+    position: relative;
+    color: var(--ink);
+    background: var(--cover) center / 100% 100% no-repeat;
+    border: 0;
+    box-shadow: none;
+}
+.hongbao__item.fp-packet-skin {
+    width: min(250px, 60vw);
+    min-height: 146px;
+    padding: 20px 0 23px 16px;
+    padding-right: min(84px, 19vw);
+    /* Legacy live updates also set opacity inline when the last share is claimed. */
+    opacity: 1 !important;
+    align-items: center;
+    overflow-wrap: anywhere;
+}
+.hongbao__item.fp-packet-skin.opened { filter: saturate(.6); }
+.hongbao__item.fp-packet-skin .hongbao__icon { display: none; }
+.hongbao__item.fp-packet-skin .ft__fade, .packet-detail-hero.fp-packet-skin :is(.ft__fade, a, .hongbao__count) { color: inherit; }
+.packet-detail-hero.fp-packet-skin {
+    text-align: left;
+    padding: 24px 30% 20px 6%;
+    background-image: var(--opened);
+    overflow-wrap: anywhere;
+}
+.packet-detail-hero.fp-packet-skin .hongbao__count { font-size: 1.65em; }
+.packet-detail-hero.fp-packet-skin :is(.hongbao__count, .ft__smaller) { line-height: 1.45; }
+@media (max-width: 600px) {
+    .fp-packet-skin:not(.opened) .hongbao__finger_guessing {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        justify-content: center;
+        padding: 4px 8px;
+    }
+    .fp-packet-skin .hongbao__finger_guessing_icon {
+        position: static;
+        box-sizing: border-box;
+        width: 44px;
+        height: 44px;
+        flex: 0 0 44px;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    :is(.fp-packet-sakura-letter, .fp-packet-sakura-moon)::after {
+        content: "";
+        position: absolute;
+        width: 7px;
+        height: 5px;
+        top: 13%;
+        right: 25%;
+        border-radius: 90% 15% 90% 15%;
+        pointer-events: none;
+        background: #f6b8ca;
+        box-shadow: 17px -7px 0 -1px #fff0f2;
+        animation: packet-petal-fall 5s ease-in-out 1 both;
+    }
+    .packet-detail-hero:is(.fp-packet-sakura-letter, .fp-packet-sakura-moon)::after,
+    .hongbao__item:is(.fp-packet-sakura-letter, .fp-packet-sakura-moon):is(:hover, :focus-within)::after {
+        animation-iteration-count: infinite;
+    }
+    @keyframes packet-petal-fall {
+        0%, 100% { opacity: 0; }
+        25%, 70% { opacity: .9; }
+        to { transform: translate(-15px, 38px) rotate(80deg); }
+    }
+}

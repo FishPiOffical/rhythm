@@ -22,6 +22,11 @@
     const idPattern = /^[1-9][0-9]{0,18}$/
     const viewer = String(window.Label?.currentUserId || '')
     if (!chats || !idPattern.test(viewer) || !chats.dataset.petHomeUrl) return
+    const scriptURL = new URL(document.currentScript.src, location.href)
+    const artRoot = new URL('../images/chat-cultivation/', scriptURL)
+    const species = new Set(['momota', 'hexiaotun', 'paixiaoyu', 'yubingmiao'])
+    const activities = new Map([['idle', '洞府休憩'], ['meditate', '正在打坐'], ['hunt', '外出历练'], ['boss', '挑战首领']])
+    let portraitScript
     const home = new URL(chats.dataset.petHomeUrl, location.href)
     if (!['http:', 'https:'].includes(home.protocol)) return
     home.pathname = home.pathname.replace(/\/$/, '')
@@ -75,7 +80,7 @@
         return value.slice(0, -places) + (fraction ? '.' + fraction : '') + (places === 8 ? ' 亿' : ' 万')
     }
 
-    function addRow(label, tile, kind, value, href, extra) {
+    function addRow(parent, label, tile, kind, value, href, extra) {
         const link = element('a')
         link.href = href
         const badge = element('span', '', 'chat-game-tile ' + kind)
@@ -84,7 +89,79 @@
         const detail = element('span', value, 'chat-game-value')
         if (extra) detail.append(element('small', extra))
         link.append(badge, element('span', label), detail)
-        panel.append(link)
+        parent.append(link)
+    }
+
+    function authorName(anchor) {
+        return anchor.parentElement.querySelector('.ft-gray')?.textContent.trim() || '道友'
+    }
+
+    function portraitRenderer() {
+        if (window.FishPiChatPortrait) return Promise.resolve(window.FishPiChatPortrait)
+        if (portraitScript) return portraitScript
+        const script = document.createElement('script')
+        const url = new URL(scriptURL.pathname.endsWith('.min.js') ? 'chat-cultivation-art.min.js' : 'chat-cultivation-art.js', scriptURL)
+        url.search = scriptURL.search
+        script.src = url.href
+        portraitScript = new Promise((resolve, reject) => {
+            script.onload = () => window.FishPiChatPortrait ? resolve(window.FishPiChatPortrait) : reject(Error())
+            script.onerror = () => reject(Error())
+            document.head.append(script)
+        }).catch(error => { portraitScript = undefined; throw error }).finally(() => script.remove())
+        return portraitScript
+    }
+
+    function artImage(file, description, kind) {
+        const image = element('img', '', kind)
+        image.alt = description
+        image.src = new URL(file + '.webp', artRoot).href
+        image.decoding = 'async'
+        image.onerror = () => image.remove()
+        return image
+    }
+
+    function addCultivation(container, card) {
+        const scene = element('div', '', 'chat-cult-scene')
+        const background = Number.isInteger(card.region) ? 'map-' + card.region : 'abode-small'
+        scene.append(artImage(background, '', 'chat-cult-backdrop'))
+        const canvas = element('canvas', '', 'chat-cult-portrait')
+        canvas.setAttribute('role', 'img')
+        canvas.setAttribute('aria-label', '道友当前的修仙装扮')
+        scene.append(canvas)
+        if (card.companion) scene.append(artImage(card.companion.species, '', 'chat-cult-companion'))
+        const caption = element('div', '', 'chat-cult-caption')
+        caption.append(element('strong', card.stageName), element('span',
+            [card.mapName, activities.get(card.activity)].filter(Boolean).join(' · ')))
+        if (card.companion) caption.append(element('small', '同行灵宠 · ' + card.companion.name))
+        scene.append(caption)
+        container.append(scene)
+        portraitRenderer().then(art => {
+            if (!scene.isConnected) return
+            const look = art.wearOutfit(card.look, art.wornOutfit(card.look))
+            const sitting = card.activity === 'meditate'
+            art.paintAvatar(canvas, look, card.dyeColor, sitting ? 's' : 'se', 'map', false, window.devicePixelRatio || 1, sitting ? 'meditate' : 'standing')
+            const relic = art.relicArt(card.relic)
+            if (relic) scene.append(artImage('gear-' + card.relic, relic.name, 'chat-cult-relic'))
+        }).catch(() => {
+            if (scene.isConnected) canvas.replaceWith(element('small', '装扮暂未加载', 'chat-cult-art-error'))
+        })
+    }
+
+    function readCultivation(value) {
+        if (!value || !Number.isInteger(value.realm) || value.realm < 0 || value.realm > 8 ||
+            typeof value.ascended !== 'boolean' || !activities.has(value.activity) ||
+            typeof value.realmName !== 'string' || !value.realmName.trim() || value.realmName.length > 12 ||
+            typeof value.stageName !== 'string' || !value.stageName.trim() || value.stageName.length > 40 ||
+            !value.look || !['robe', 'hat', 'basket', 'sword'].every(key => typeof value.look[key] === 'boolean')) return
+        const region = Number.isInteger(value.region) && value.region >= 0 && value.region <= 8 ? value.region : undefined
+        const companion = value.companion
+        return { realm: value.realm, ascended: value.ascended, realmName: value.realmName, stageName: value.stageName,
+            activity: value.activity, look: value.look, region,
+            mapName: region !== undefined && typeof value.mapName === 'string' ? value.mapName.slice(0, 30) : '',
+            dyeColor: typeof value.dyeColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.dyeColor) ? value.dyeColor : undefined,
+            relic: typeof value.relic === 'string' ? value.relic : '',
+            companion: companion && species.has(companion.species) && typeof companion.name === 'string' && companion.name.trim()
+                ? { name: companion.name.slice(0, 256), species: companion.species } : undefined }
     }
 
     function toggle(anchor, button) {
@@ -101,34 +178,45 @@
         panel.id = 'chat-game-status-panel'
         panel.setAttribute('role', 'dialog')
         panel.setAttribute('aria-label', button.getAttribute('aria-label'))
+        const status = entry.status
+        const card = status.cultivation
         const heading = element('div', '', 'chat-game-heading')
         const dismiss = element('button', '×')
         dismiss.type = 'button'
-        dismiss.setAttribute('aria-label', '收起游园状态')
+        dismiss.setAttribute('aria-label', '关闭名片')
         dismiss.onclick = () => close(true)
-        heading.append(element('strong', '游园状态'), dismiss)
+        const name = authorName(anchor)
+        heading.append(element('strong', card ? name + '的修仙名片' : '游园状态'), dismiss)
         panel.append(heading)
-
         const pet = anchor.parentElement.querySelector('a.fp-chat-pet-status')
+        let rows = panel
+        if (card) {
+            panel.classList.add('chat-cult-panel')
+            addCultivation(panel, card)
+            if (pet || typeof status.parkingFree === 'boolean' || status.partner) {
+                rows = element('details', '', 'chat-game-more')
+                rows.append(element('summary', '更多游园状态'))
+                panel.append(rows)
+            }
+        }
         if (pet) {
             const parts = pet.querySelectorAll('.fp-chat-pet-name,.fp-chat-pet-state,.fp-chat-pet-level')
-            addRow('宠物家园', icon('M12 20s-9-5-9-11a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 11-9 11Z'), 'pet', Array.from(parts, part => part.textContent).join(' · '), pet.href)
+            addRow(rows, '宠物家园', icon('M12 20s-9-5-9-11a5 5 0 0 1 9-3 5 5 0 0 1 9 3c0 6-9 11-9 11Z'), 'pet', Array.from(parts, part => part.textContent).join(' · '), pet.href)
         }
-        const status = entry.status
         if (typeof status.parkingFree === 'boolean') {
-            addRow('抢车位', 'P', 'parking', status.parkingFree ? '车位空闲' : '车位已占用', gameLink('parking', 'host', author))
+            addRow(rows, '抢车位', 'P', 'parking', status.parkingFree ? '车位空闲' : '车位已占用', gameLink('parking', 'host', author))
         }
         if (status.partner) {
             const partner = status.partner
-            addRow('抢搭子', icon('M8 7V4h8v3M3 7h18v13H3V7Zm0 5a22 22 0 0 0 18 0M10 12h4v3h-4v-3Z'), 'partner', partner.full ? '已满价' : '名片已开放', gameLink('partners', 'peer', author),
+            addRow(rows, '抢搭子', icon('M8 7V4h8v3M3 7h18v13H3V7Zm0 5a22 22 0 0 0 18 0M10 12h4v3h-4v-3Z'), 'partner', partner.full ? '已满价' : '名片已开放', gameLink('partners', 'peer', author),
                 partner.displayValue ? '身价 ' + formatValue(partner.displayValue) : '')
         }
 
         const rect = button.getBoundingClientRect()
         const gutter = 8
-        const width = Math.min(276, innerWidth - gutter * 2)
+        const width = Math.min(card ? 330 : 276, innerWidth - gutter * 2)
         const below = innerHeight - rect.bottom
-        const above = below < 210 && rect.top > below
+        const above = below < (card ? 320 : 210) && rect.top > below
         panel.style.left = Math.max(gutter, Math.min(rect.left, innerWidth - width - gutter)) + 'px'
         panel.style[above ? 'bottom' : 'top'] = (above ? innerHeight - rect.top : rect.bottom) + 4 + 'px'
         panel.style.maxHeight = Math.max(0, (above ? rect.top : below) - gutter - 4) + 'px'
@@ -140,25 +228,36 @@
 
     function render(anchor) {
         const status = cache.get(anchor.dataset.gameUser)?.status
+        const card = status?.cultivation
+        const line = anchor.parentElement
+        line.classList.toggle('chat-cult-active', !!card)
+        const label = card ? '修仙 · ' + card.realmName : '游园'
         const button = anchor.firstElementChild
         if (!status) {
             if (button && button === opener) close(false)
             if (button) button.remove()
             return
         }
-        if (button) return
-        const trigger = element('button', '游园', 'chat-game-trigger')
-        trigger.prepend(icon('M8 8h8c3 0 4 2 5 8 1 4-3 4-5 0H8c-2 4-6 4-5 0 1-6 2-8 5-8ZM7 11v4m-2-2h4m7-1h.01m2 2h.01'))
+        const variant = card ? (card.ascended ? 'ascended' : String(card.realm)) : 'park'
+        if (button?.dataset.variant === variant) return
+        if (button === opener && button) close(false)
+        const trigger = button || element('button')
+        trigger.className = card ? 'chat-game-trigger chat-cult-seal' : 'chat-game-trigger'
+        trigger.dataset.variant = variant
+        trigger.replaceChildren(document.createTextNode(label))
+        if (card) {
+            trigger.prepend(icon('M3 18l5-9 4 6 4-10 5 13H3Zm7-6 2-4 2 2'))
+        } else trigger.prepend(icon('M8 8h8c3 0 4 2 5 8 1 4-3 4-5 0H8c-2 4-6 4-5 0 1-6 2-8 5-8ZM7 11v4m-2-2h4m7-1h.01m2 2h.01'))
         trigger.type = 'button'
-        const name = anchor.parentElement.querySelector('.ft-gray')?.textContent.trim() || ''
-        trigger.setAttribute('aria-label', '查看' + name + '的游园状态')
+        const name = authorName(anchor)
+        trigger.setAttribute('aria-label', '查看' + name + (card ? '的修仙名片，' + card.realmName : '的游园状态'))
         trigger.setAttribute('aria-haspopup', 'dialog')
         trigger.setAttribute('aria-expanded', 'false')
         trigger.onclick = event => {
             event.stopPropagation()
             toggle(anchor, trigger)
         }
-        anchor.append(trigger)
+        if (!button) anchor.append(trigger)
     }
 
     function decode(result, ids) {
@@ -171,7 +270,9 @@
                 (row.partner !== undefined && (typeof row.partner?.full !== 'boolean' ||
                     (row.partner.displayValue !== undefined && (typeof row.partner.displayValue !== 'string' ||
                         !/^[1-9][0-9]{0,41}$/.test(row.partner.displayValue)))))) throw Error()
-            statuses.set(row.userId, row.parkingFree !== undefined || row.partner ? row : null)
+            const cultivation = readCultivation(row.cultivation)
+            statuses.set(row.userId, row.parkingFree !== undefined || row.partner || cultivation
+                ? { parkingFree: row.parkingFree, partner: row.partner, cultivation } : null)
         }
         return statuses
     }

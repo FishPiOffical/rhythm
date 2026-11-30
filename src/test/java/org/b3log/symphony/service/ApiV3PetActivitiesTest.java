@@ -249,13 +249,49 @@ public class ApiV3PetActivitiesTest {
         System.out.println("PASS 开始/领取各写入点与提交失败整体回滚、回包丢失原键恢复不重复扣费/发奖");
     }
 
+    static void skillBreakdown() throws Exception {
+        try (var f = new Fixture()) {
+            final String id = f.adopt(); // 荷小豚的亲和对应首领，表达对应奇遇。
+            for (var sample : new Object[][]{{"kindness", 24, 2}, {"expression", 12, 2}, {"vitality", 50, 0}}) {
+                sql(f.db, "INSERT INTO pet_skill VALUES(?,?,?,?,?,?,?)", id + ":" + sample[0], "1", id,
+                        sample[0], sample[1], f.clock, sample[2]);
+            }
+            final var before = pet(f).getJSONArray("skills");
+            for (int i = 0; i < before.length(); i++) {
+                final var skill = before.getJSONObject(i);
+                final var detail = skill.getJSONObject("experienceBreakdown");
+                final String key = skill.getString("id");
+                Assert.assertEquals(detail.getInt("home") + detail.getInt("practice"), skill.getInt("experience"));
+                if ("kindness".equals(key)) {
+                    Assert.assertEquals(detail.getString("source"), "boss");
+                    Assert.assertEquals(detail.getInt("home"), 22);
+                    Assert.assertEquals(detail.getInt("practice"), 2);
+                    Assert.assertEquals(detail.getInt("remaining"), 2);
+                } else if ("expression".equals(key)) {
+                    Assert.assertEquals(detail.getString("source"), "encounter");
+                    Assert.assertEquals(detail.getInt("home"), 10);
+                    Assert.assertEquals(detail.getInt("remaining"), 0);
+                } else {
+                    Assert.assertTrue(detail.has("source") && detail.isNull("source"));
+                    Assert.assertEquals(detail.getInt("remaining"), 0);
+                    Assert.assertEquals(detail.getInt("home"), "vitality".equals(key) ? 50 : 0);
+                }
+            }
+            Assert.assertTrue(before.similar(pet(f).getJSONArray("skills")));
+            Assert.assertEquals(f.count("pet_skill"), 3);
+            sql(f.db, "UPDATE pet_skill SET practiceExperience=13 WHERE skillId='expression'");
+            error(503, () -> f.state());
+        }
+    }
+
     static void overflowAndProgress() throws Exception {
         try (var f = new Fixture()) {
             final String id = f.adopt(), activity = begin(f, id, "course", "fitness-basics");
-            sql(f.db, "INSERT INTO pet_skill VALUES(?,?,?,?,?,?)", id + ":vitality", "1", id, "vitality", 95, f.clock);
+            sql(f.db, "INSERT INTO pet_skill VALUES(?,?,?,?,?,?,?)", id + ":vitality", "1", id, "vitality", 95, f.clock, 2);
             f.clock += 600_000L;
             f.pets.claimActivity(identity(), claim(id, activity), "claim");
             Assert.assertEquals(skill(f, "vitality"), 105);
+            Assert.assertEquals(rows(f.db, "SELECT practiceExperience FROM pet_skill").getFirst().getInt("practiceExperience"), 2);
             Assert.assertEquals(pet(f).getJSONArray("skills").getJSONObject(0).getInt("level"), 2);
             final String next = f.pets.startActivity(identity(), start(id, "course", "fitness-basics"), "next").getString("activityId");
             f.clock += 600_000L;
@@ -326,7 +362,7 @@ public class ApiV3PetActivitiesTest {
         final Properties props = new Properties();
         props.setProperty("runtimeDatabase", "NONE"); props.setProperty("contextPath", "");
         Latkes.setLatkeProps(props); Latkes.setLocalProps(props);
-        catalogAndEntries(); timingAndSnapshot(); slotAndIsolation(); validation(); atomicity(); overflowAndProgress(); concurrency(); routes();
+        catalogAndEntries(); timingAndSnapshot(); slotAndIsolation(); validation(); atomicity(); skillBreakdown(); overflowAndProgress(); concurrency(); routes();
         System.out.println("PASS 宠物外出与学校第二批后端专项完成；SQLite不代替真实MySQL锁验收");
     }
 }

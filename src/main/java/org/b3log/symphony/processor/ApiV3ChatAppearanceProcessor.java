@@ -80,7 +80,7 @@ public class ApiV3ChatAppearanceProcessor {
     }
 
     public void catalog(RequestContext c) {
-        ApiV3Requests.read(c, () -> shop.catalog("1".equals(c.param("includeVipWeekly"))));
+        ApiV3Requests.read(c, () -> shop.catalog("1".equals(c.param("includeVipWeekly")), "1".equals(c.param("includeRedPacketSkins"))));
     }
 
     public void inventory(RequestContext c) {
@@ -106,7 +106,7 @@ public class ApiV3ChatAppearanceProcessor {
 
     public void save(RequestContext c) {
         ApiV3Requests.respond(c, () -> appearance.update(identity(c),
-                ApiV3WriteInputs.body(c, Set.of("bubbleId", "frameId"), false, 1024),
+                ApiV3WriteInputs.body(c, Set.of("bubbleId", "frameId", "redPacketSkinId"), false, 1024),
                 ApiV3WriteInputs.idempotencyKey(c)));
     }
 

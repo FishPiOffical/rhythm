@@ -2260,7 +2260,7 @@ border-bottom: none;
                         gesture = (Label.currentUser === result.info.userName ? "你" : result.info.userName) + "出拳:  " + ["石头", "剪刀", "布"][result.info.gesture]
                     }
                     Util.alert(`<style>.dialog-header-bg {border-radius: 4px 4px 0 0; background-color: rgb(210, 63, 49, .8); color: rgb(255, 255, 255);}.dialog-main {height: 456px;overflow: auto;}</style><div class="fn-hr5"></div>
-<div class="ft__center">
+<div class="ft__center packet-detail-hero${Util.redPacketSkinClass?.(result.info.redPacketSkinId) || ''}">
     <div class="fn__flex-inline">
         <img class="avatar avatar--small" src="${result.info.userAvatarURL48}" style="background-image: none; background-color: transparent; width: 20px; height: 20px; margin-right: 0;">
         <div class="fn__space5"></div>
@@ -2336,6 +2336,7 @@ ${result.info.msg}
                 let msgJSON = $.parseJSON(data.md || data.content.replace("<p>", "").replace("</p>", ""));
                 if (msgJSON.msgType === "redPacket") {
                     isRedPacket = true;
+                    const skinClass = Util.redPacketSkinClass?.(data.appearance && data.appearance.redPacketSkinId) || '';
                     if (msgJSON.settlement === 'durable_v3' && /^[1-9][0-9]{0,18}$/.test(String(data.oId))) {
                         const prior = ChatRoom.durableRedPackets.get(String(data.oId));
                         ChatRoom.durableRedPackets.set(String(data.oId), {type: msgJSON.type, senderId: String(msgJSON.senderId),
@@ -2386,7 +2387,7 @@ ${result.info.msg}
                             content = "已开盘"
                         }
                         data.content = '' +
-                            '<div style="opacity: .36;" class="hongbao__item fn__flex-inline" onclick="ChatRoom.unpackRedPacket(\'' + data.oId + '\')">\n' +
+                            '<div style="opacity: .36;" class="hongbao__item opened fn__flex-inline' + skinClass + '" onclick="ChatRoom.unpackRedPacket(\'' + data.oId + '\')">\n' +
                             '    <svg class="ft__red hongbao__icon">\n' +
                             '        <use xlink:href="#redPacketIcon"></use>\n' +
                             '    </svg>\n' +
@@ -2401,7 +2402,7 @@ ${result.info.msg}
                     } else {
                         if (msgJSON.type === 'rockPaperScissors' && msgJSON.senderId != Label.currentUserId) {
                             data.content = '' +
-                                '<div class="hongbao__item fn__flex-inline" >\n' +
+                                '<div class="hongbao__item fn__flex-inline' + skinClass + '" >\n' +
                                 '    <div class="hongbao__finger_guessing">\n' +
                                 '        <div class="hongbao__finger_guessing_icon" onclick="event.stopPropagation();Util.clearAlert();ChatRoom.unpackRedPacket(' + data.oId + ',\'0\');"></div>\n' +
                                 '        <div class="hongbao__finger_guessing_icon" onclick="event.stopPropagation();Util.clearAlert();ChatRoom.unpackRedPacket(' + data.oId + ',\'1\');"></div>\n' +
@@ -2419,7 +2420,7 @@ ${result.info.msg}
                                 '</div>';
                         } else {
                             data.content = '' +
-                                '<div class="hongbao__item fn__flex-inline" onclick="' + onclick + '">\n' +
+                                '<div class="hongbao__item fn__flex-inline' + skinClass + '" onclick="' + onclick + '">\n' +
                                 '    <svg class="ft__red hongbao__icon">\n' +
                                 '        <use xlink:href="#redPacketIcon"></use>\n' +
                                 '    </svg>\n' +

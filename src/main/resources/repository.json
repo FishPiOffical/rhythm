@@ -10,6 +10,187 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "cultivation_economy",
+      "description": "修仙入账日物资汇总",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 80 },
+        { "name": "bookDay", "type": "String", "length": 10 },
+        { "name": "realm", "type": "int" },
+        { "name": "source", "type": "String", "length": 32 },
+        { "name": "direction", "type": "String", "length": 8 },
+        { "name": "stones", "type": "long" },
+        { "name": "herb", "type": "long" },
+        { "name": "beast", "type": "long" },
+        { "name": "dew", "type": "long" },
+        { "name": "grit", "type": "long" },
+        { "name": "marrow", "type": "long" },
+        { "name": "legacyMain", "type": "long" },
+        { "name": "ordinary", "type": "long" },
+        { "name": "fine", "type": "long" },
+        { "name": "rare", "type": "long" },
+        { "name": "perfect", "type": "long" },
+        { "name": "firstAt", "type": "long" }
+      ]
+    },
+    {
+      "name": "cultivation_pet_practice",
+      "description": "按账号和修仙事件去重的家园宠物实际成长",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 64 },
+        { "name": "userId", "type": "String", "length": 19 },
+        { "name": "petId", "type": "String", "length": 19 },
+        { "name": "earnedAt", "type": "long" },
+        { "name": "receiptJson", "type": "String", "length": 2048 }
+      ]
+    },
+    {
+      "name": "cultivation_price",
+      "description": "修仙坊市永久物品的生效报价",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 32 },
+        { "name": "price", "type": "int" },
+        { "name": "revision", "type": "int" }
+      ]
+    },
+    {
+      "name": "cultivation_monster",
+      "description": "区域公共魔兽及有效伤害",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 12
+        },
+        {
+          "name": "generation",
+          "type": "int"
+        },
+        {
+          "name": "hp",
+          "type": "int"
+        },
+        {
+          "name": "respawnAt",
+          "type": "long"
+        },
+        {
+          "name": "damageJson",
+          "type": "String",
+          "length": 65535
+        }
+      ]
+    },
+    {
+      "name": "cultivation_position",
+      "description": "道友在地图上的最近位置",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "region",
+          "type": "int"
+        },
+        {
+          "name": "tileX",
+          "type": "int"
+        },
+        {
+          "name": "tileY",
+          "type": "int"
+        },
+        {
+          "name": "seenAt",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "cultivation_trip_invite",
+      "description": "修仙驿站的自愿同行邀请",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "peer", "type": "String", "length": 19 },
+        { "name": "ticket", "type": "String", "length": 36 },
+        { "name": "expiresAt", "type": "long" },
+        { "name": "accepted", "type": "int" },
+        { "name": "pageJson", "type": "String", "length": 1024 }
+      ]
+    },
+    {
+      "name": "cultivation_daily",
+      "description": "按账号与北京时间日期共享的地图奖励额度",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 30 },
+        { "name": "normal", "type": "int" },
+        { "name": "elite", "type": "int" },
+        { "name": "explore", "type": "int" }
+      ]
+    },
+    {
+      "name": "cultivation_reward",
+      "description": "按有效伤害结算的待领取材料",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 64
+        },
+        {
+          "name": "actor",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "realm",
+          "type": "int"
+        },
+        {
+          "name": "earnedAt",
+          "type": "long"
+        },
+        {
+          "name": "lootJson",
+          "type": "String",
+          "length": 65535
+        }
+      ]
+    },
+    {
+      "name": "cultivation_guild",
+      "description": "宗门和丹坊主题",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "name",
+          "type": "String",
+          "length": 32
+        },
+        {
+          "name": "theme",
+          "type": "int"
+        },
+        {
+          "name": "members",
+          "type": "int"
+        }
+      ]
+    },
+    {
+      "name": "cultivation_player",
+      "description": "修仙账号状态",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "stateJson", "type": "String", "length": 1048576 }
+      ]
+    },
+    {
       "name": "user_ip_lease",
       "description": "有时效的账号来源 IP 租约",
       "keys": [
@@ -781,6 +962,10 @@
         },
         {
           "name": "experience",
+          "type": "int"
+        },
+        {
+          "name": "practiceExperience",
           "type": "int"
         },
         {
@@ -1567,6 +1752,7 @@
           "length": 32,
           "description": "头像框包ID"
         },
+        { "name": "redPacketSkinId", "type": "String", "length": 32, "description": "已选红包封面，classic 为默认" },
         {
           "name": "version",
           "type": "int",

@@ -29,6 +29,7 @@ import org.b3log.symphony.processor.channel.ChatroomChannel;
 import org.b3log.symphony.util.NodeUtil;
 import org.b3log.symphony.util.Symphonys;
 import org.b3log.symphony.util.Vocation;
+import org.b3log.symphony.util.ApiV3Transactions;
 
 import java.util.concurrent.TimeUnit;
 
@@ -134,6 +135,9 @@ public class CronMgmtService {
     @Inject
     private ApiV3PetSeasons petSeasons;
 
+    @Inject
+    private CultivationBossTicker cultivationBossTicker;
+
 
     /**
      * Start all cron tasks.
@@ -142,6 +146,16 @@ public class CronMgmtService {
         long delay = 10000;
 
         livenessMgmtService.initCheckLiveness();
+
+        Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
+            try {
+                cultivationBossTicker.tick();
+            } catch (final Exception e) {
+                LOGGER.log(Level.ERROR, "修仙首领巡查失败", e);
+            } finally {
+                try { ApiV3Transactions.releaseThreadResources(); } finally { Stopwatchs.release(); }
+            }
+        }, delay, CultivationWorld.BOSS_TURN_MS, TimeUnit.MILLISECONDS);
 
         Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
             try {

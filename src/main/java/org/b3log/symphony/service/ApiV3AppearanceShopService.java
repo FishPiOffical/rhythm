@@ -51,13 +51,18 @@ public class ApiV3AppearanceShopService {
     }
 
     public JSONObject catalog(boolean includeVipWeekly) throws RepositoryException {
+        return catalog(includeVipWeekly, false);
+    }
+
+    public JSONObject catalog(boolean includeVipWeekly, boolean includeRedPacketSkins) throws RepositoryException {
         final JSONArray list = new JSONArray();
         final var rows = products.select("SELECT oId,price7,price30,enabled,revision FROM `" + products.getName() + "` ORDER BY oId");
         for (final var row : rows) {
             final var item = ApiV3AppearanceCatalog.find(row.optString("oId"));
             // 旧客户端要求内置商品存在月档，只有显式支持周租的客户端才接收新增商品。
-            if (item == null || item.vipIncluded() && !includeVipWeekly) continue;
-            validatePrice(row, item.vipIncluded());
+            if (item == null) continue;
+            if ("redPacket".equals(item.kind()) ? !includeRedPacketSkins : item.vipIncluded() && !includeVipWeekly) continue;
+            validatePrice(row, item.weekOnly());
             final JSONObject product = new JSONObject().put("id", item.id()).put("kind", item.kind()).put("styleId", item.styleId())
                     .put("name", item.name()).put("version", 1).put("price7", row.getInt("price7"))
                     .put("price30", row.getInt("price30")).put("enabled", row.getInt("enabled") == 1)
@@ -119,12 +124,12 @@ public class ApiV3AppearanceShopService {
                     final var prices = products.select("SELECT oId,price7,price30,enabled,revision FROM `" + products.getName() + "` WHERE oId=? FOR UPDATE", productId);
                     if (prices.size() != 1) throw ApiV3Requests.notFound();
                     final JSONObject price = prices.getFirst();
-                    validatePrice(price, custom || vipWeekly);
+                    validatePrice(price, custom || product.weekOnly());
                     if (price.getInt("enabled") != 1 || custom && !published.active())
                         throw new ApiV3Exception(409, "product_unavailable", "该外观已下架");
                     if (price.getLong("revision") != revision.longValue()) throw new ApiV3Exception(409, "quote_changed", "价格已更新，请重新确认");
                     final int paid = price.getInt(days.intValue() == 7 ? "price7" : "price30");
-                    if (paid == 0 || vipWeekly && days.intValue() != 7)
+                    if (paid == 0 || product != null && product.weekOnly() && days.intValue() != 7)
                         throw new ApiV3Exception(409, "duration_unavailable", "该外观暂未开放此购买时长");
                     if (user.getLong("userPoint") < paid) throw new ApiV3Exception(409, "insufficient_points", "积分不足");
                     final String entitlementId = entitlementId(actor, productId);
@@ -170,14 +175,16 @@ public class ApiV3AppearanceShopService {
                 });
     }
 
-    /** 设置及发消息已持有用户行锁，批量读取两类权益，不改写历史快照。 */
-    public JSONObject effective(String actor, JSONObject appearance, boolean reject) throws RepositoryException {
+    /** 设置及发消息已持有用户行锁，批量读取所选外观的权益，不改写历史快照。 */
+    public JSONObject effective(String actor, JSONObject appearance, Set<String> requested) throws RepositoryException {
         final JSONObject result = new JSONObject(appearance.toString());
         final List<ApiV3AppearanceCatalog.Product> required = new ArrayList<>();
         for (final String kind : List.of("bubble", "frame")) {
             final var item = ApiV3AppearanceCatalog.style(kind, result.optString(kind + "Id"));
             if (item != null) required.add(item);
         }
+        final String skin = ApiV3AppearanceCatalog.redPacketSkin(result.opt("redPacketSkinId"));
+        if (!skin.equals("classic")) required.add(ApiV3AppearanceCatalog.find("red-packet-" + skin));
         if (required.isEmpty()) return result;
         final long time = now();
         if (required.stream().anyMatch(ApiV3AppearanceCatalog.Product::vipIncluded)
@@ -189,8 +196,9 @@ public class ApiV3AppearanceShopService {
         for (final var row : entitlements.select("SELECT productId FROM `" + entitlements.getName() + "` WHERE userId=? AND expiresAt>?", actor, time)) owned.add(row.getString("productId"));
         for (final var item : required) {
             if (owned.contains(item.id())) continue;
-            if (reject) throw new ApiV3Exception(403, "appearance_required", "请先购买或续期该外观");
-            result.put(item.kind() + "Id", item.kind().equals("bubble") ? "classic" : "none");
+            final String field = item.kind().equals("redPacket") ? "redPacketSkinId" : item.kind() + "Id";
+            if (requested.contains(field)) throw new ApiV3Exception(403, "appearance_required", "请先购买或续期该外观");
+            result.put(field, item.kind().equals("frame") ? "none" : "classic");
         }
         return result;
     }

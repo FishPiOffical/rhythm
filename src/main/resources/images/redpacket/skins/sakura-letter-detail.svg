@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 211" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="paper" x2=".8" y2="1"><stop stop-color="#fff9e9"/><stop offset=".55" stop-color="#ffede4"/><stop offset="1" stop-color="#f1c6d8"/></linearGradient>
+    <linearGradient id="pocket" x2="1" y2=".8"><stop stop-color="#fae1e3"/><stop offset="1" stop-color="#e1a2bc"/></linearGradient>
+    <linearGradient id="petal" x2=".8" y2="1"><stop stop-color="#f9c7d3"/><stop offset="1" stop-color="#bb557c"/></linearGradient>
+    <path id="leaf" d="M0-1C-7-2-10-8-8-15Q-6-21-3-20L0-16L4-20Q11-17 8-10Q7-4 0-1Z"/>
+    <g id="flower" fill="url(#petal)" stroke="#b9698a" stroke-width=".6"><use href="#leaf"/><use href="#leaf" transform="rotate(72)"/><use href="#leaf" transform="rotate(144)"/><use href="#leaf" transform="rotate(216)"/><use href="#leaf" transform="rotate(288)"/><circle r="2.6" fill="#e4b968"/></g>
+  </defs>
+  <path d="M0 56L13 23L62 19L101 4L189 12L241 4L322 14L362 5L405 23L418 46L413 130L420 151V211H0Z" fill="#d898af" stroke="#b57591"/>
+  <path d="M1 63L13 28L52 23L102 8L189 17L241 9L320 18L361 10L402 25L415 46L409 173L419 196V211H0Z" fill="url(#paper)" stroke="#cc93aa"/>
+  <path d="M102 9L132 16L106 34L54 32Z" fill="#edd2ce"/>
+  <path d="M360 10L400 25L415 46L373 38Z" fill="#e7bdcb" stroke="#c68ba3"/>
+  <g fill="none" stroke="#deb5bc" stroke-width=".7" opacity=".7"><path d="M243 74L355 69M246 82L346 78M261 91L325 88M253 100L331 97"/></g>
+  <path d="M419 112Q388 149 351 160L294 171Q278 174 266 188Q249 202 219 211H420Z" fill="url(#pocket)" stroke="#cb91a8"/>
+  <path d="M418 125Q380 158 346 166Q285 179 270 193" fill="none" stroke="#ffe9e5" stroke-width="1.5"/>
+  <path d="M419 182Q383 164 372 150Q361 137 352 121M383 164Q376 149 379 137M371 149Q356 142 333 146M367 142Q352 132 346 131" fill="none" stroke="#a86e7b" stroke-width="2"/>
+  <use href="#flower" transform="translate(354 125) rotate(12) scale(.78)"/>
+  <use href="#flower" transform="translate(335 146) rotate(-13) scale(.47)"/>
+  <use href="#flower" transform="translate(380 138) rotate(28) scale(.45)"/>
+  <path d="M320 125Q317 120 325 115Q328 122 322 126ZM311 160Q310 155 318 151Q318 158 313 161Z" fill="#d592ab"/>
+  <path d="M0 194Q26 206 69 211H0Z" fill="#edc3cc"/>
+</svg>
