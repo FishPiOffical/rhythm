@@ -2206,9 +2206,9 @@ border-bottom: none;
     selectGesture: function (oId) {
         Util.alert(`<div class="form fn__flex-column select-center">
 <div>
-   <img width="50" src="${Label.staticServePath}/images/redpacket/gesture/rock.png" onclick="ChatRoom.unpackRedPacket(${oId},'0');Util.clearAlert()"/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-   <img width="50" src="${Label.staticServePath}/images/redpacket/gesture/scissors.png" onclick="ChatRoom.unpackRedPacket(${oId},'1');Util.clearAlert()"/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
-   <img width="50" src="${Label.staticServePath}/images/redpacket/gesture/paper.png" onclick="ChatRoom.unpackRedPacket(${oId},'2');Util.clearAlert()"/>
+   <img width="50" src="https://file.fishpi.cn/yui/files/2026/11/30/275245.png" onclick="ChatRoom.unpackRedPacket(${oId},'0');Util.clearAlert()"/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+   <img width="50" src="https://file.fishpi.cn/yui/files/2026/11/30/275246.png" onclick="ChatRoom.unpackRedPacket(${oId},'1');Util.clearAlert()"/>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;
+   <img width="50" src="https://file.fishpi.cn/yui/files/2026/11/30/275244.png" onclick="ChatRoom.unpackRedPacket(${oId},'2');Util.clearAlert()"/>
 </div>
 </div>`, '出拳');
     },

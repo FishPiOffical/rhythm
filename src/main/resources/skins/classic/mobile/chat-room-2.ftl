@@ -22,10 +22,10 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <@head title="${chatRoomLabel} - ${symphonyLabel}">
+    <@head title="${chatRoomLabel} - ${symphonyLabel}" assetRevision="-rhypic">
         <meta name="description" content="${chatRoomLabel}"/>
     </@head>
-    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}"/>
+    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-rhypic"/>
     <link rel="canonical" href="${servePath}/community">
     <link rel="stylesheet" href="${staticServePath}/css/viewer.min.css"/>
     <link rel="stylesheet" href="${staticServePath}/js/lib/barrager/barrager.css">
@@ -34,7 +34,7 @@
             stroke-width:0;
         }
     </style>
-    <link rel="stylesheet" href="${staticServePath}/css/red-packet-skins.css?${staticResourceVersion}"/>
+    <link rel="stylesheet" href="${staticServePath}/css/red-packet-skins.css?${staticResourceVersion}-rhypic"/>
 </head>
 <body>
 <#include "header.ftl">
@@ -313,7 +313,7 @@
 <script src="${staticServePath}/js/lib/echarts.min.js"></script>
 <script src="${staticServePath}/js/lib/jquery/file-upload/jquery.fileupload.min.js"></script>
 <script src="${staticServePath}/js/channel-2${miniPostfix}.js?${staticResourceVersion}"></script>
-<script src="${staticServePath}/js/chat-room-2${miniPostfix}.js?${staticResourceVersion}"></script>
+<script src="${staticServePath}/js/chat-room-2${miniPostfix}.js?${staticResourceVersion}-rhypic"></script>
 <script src="${staticServePath}/js/lib/viewer.min.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/lib/barrager/jquery.barrager.min.js"></script>
 <script>
@@ -396,7 +396,7 @@
     }
     Label.onlineAvatarData = "";
 </script>
-<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}"></script></#if>
+<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-rhypic"></script></#if>
 <script>
     // 判断消息区是否接近底部（用于决定是否自动跟随新消息滚动）
     ChatRoom.isAtBottom = function (threshold) {
