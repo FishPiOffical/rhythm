@@ -1,27 +1,27 @@
 /* Classic chat uses the same packet illustrations as the player site. */
 .fp-packet-pet-momota {
-    --cover: url("../images/redpacket/skins/pet-momota-card.webp");
-    --opened: url("../images/redpacket/skins/pet-momota-detail.webp");
+    --cover: url("https://file.fishpi.cn/yui/files/2026/11/30/275249.webp");
+    --opened: url("https://file.fishpi.cn/yui/files/2026/11/30/275250.webp");
     --ink: #473126;
 }
 .fp-packet-pet-hexiaotun {
-    --cover: url("../images/redpacket/skins/pet-hexiaotun-card.webp");
-    --opened: url("../images/redpacket/skins/pet-hexiaotun-detail.webp");
+    --cover: url("https://file.fishpi.cn/yui/files/2026/11/30/275247.webp");
+    --opened: url("https://file.fishpi.cn/yui/files/2026/11/30/275248.webp");
     --ink: #314525;
 }
 .fp-packet-pet-yubingmiao {
-    --cover: url("../images/redpacket/skins/pet-yubingmiao-card.webp");
-    --opened: url("../images/redpacket/skins/pet-yubingmiao-detail.webp");
+    --cover: url("https://file.fishpi.cn/yui/files/2026/11/30/275251.webp");
+    --opened: url("https://file.fishpi.cn/yui/files/2026/11/30/275252.webp");
     --ink: #432e49;
 }
 .fp-packet-sakura-letter {
-    --cover: url("../images/redpacket/skins/sakura-letter-card.svg");
-    --opened: url("../images/redpacket/skins/sakura-letter-detail.svg");
+    --cover: url("https://file.fishpi.cn/yui/files/2026/11/30/275287.svg");
+    --opened: url("https://file.fishpi.cn/yui/files/2026/11/30/275254.svg");
     --ink: #683848;
 }
 .fp-packet-sakura-moon {
-    --cover: url("../images/redpacket/skins/sakura-moon-card.webp");
-    --opened: url("../images/redpacket/skins/sakura-moon-detail.webp");
+    --cover: url("https://file.fishpi.cn/yui/files/2026/11/30/275255.webp");
+    --opened: url("https://file.fishpi.cn/yui/files/2026/11/30/275256.webp");
     --ink: #fff0d9;
 }
 .hongbao__item.fp-packet-skin, .packet-detail-hero.fp-packet-skin {

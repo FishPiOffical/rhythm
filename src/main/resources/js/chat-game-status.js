@@ -23,7 +23,29 @@
     const viewer = String(window.Label?.currentUserId || '')
     if (!chats || !idPattern.test(viewer) || !chats.dataset.petHomeUrl) return
     const scriptURL = new URL(document.currentScript.src, location.href)
-    const artRoot = new URL('../images/chat-cultivation/', scriptURL)
+    const images = new Map([
+        ['abode-small', 'https://file.fishpi.cn/yui/files/2026/11/30/275018.webp'],
+        ['gear-ember-banner', 'https://file.fishpi.cn/yui/files/2026/11/30/275075.webp'],
+        ['gear-mist-bell', 'https://file.fishpi.cn/yui/files/2026/11/30/275077.webp'],
+        ['gear-mountain-bell', 'https://file.fishpi.cn/yui/files/2026/11/30/275078.webp'],
+        ['gear-scarlet-fist', 'https://file.fishpi.cn/yui/files/2026/11/30/275082.webp'],
+        ['gear-tide-seal', 'https://file.fishpi.cn/yui/files/2026/11/30/275085.webp'],
+        ['gear-water-mirror', 'https://file.fishpi.cn/yui/files/2026/11/30/275089.webp'],
+        ['gear-wood-seal', 'https://file.fishpi.cn/yui/files/2026/11/30/275090.webp'],
+        ['hexiaotun', 'https://file.fishpi.cn/yui/files/2026/11/13/271705.webp'],
+        ['map-0', 'https://file.fishpi.cn/yui/files/2026/11/30/275098.webp'],
+        ['map-1', 'https://file.fishpi.cn/yui/files/2026/11/30/275099.webp'],
+        ['map-2', 'https://file.fishpi.cn/yui/files/2026/11/30/275100.webp'],
+        ['map-3', 'https://file.fishpi.cn/yui/files/2026/11/30/275101.webp'],
+        ['map-4', 'https://file.fishpi.cn/yui/files/2026/11/30/275102.webp'],
+        ['map-5', 'https://file.fishpi.cn/yui/files/2026/11/30/275103.webp'],
+        ['map-6', 'https://file.fishpi.cn/yui/files/2026/11/30/275104.webp'],
+        ['map-7', 'https://file.fishpi.cn/yui/files/2026/11/30/275105.webp'],
+        ['map-8', 'https://file.fishpi.cn/yui/files/2026/11/30/275106.webp'],
+        ['momota', 'https://file.fishpi.cn/yui/files/2026/11/13/271706.webp'],
+        ['paixiaoyu', 'https://file.fishpi.cn/yui/files/2026/11/13/271707.webp'],
+        ['yubingmiao', 'https://file.fishpi.cn/yui/files/2026/11/13/271708.webp'],
+    ])
     const species = new Set(['momota', 'hexiaotun', 'paixiaoyu', 'yubingmiao'])
     const activities = new Map([['idle', '洞府休憩'], ['meditate', '正在打坐'], ['hunt', '外出历练'], ['boss', '挑战首领']])
     let portraitScript
@@ -114,7 +136,8 @@
     function artImage(file, description, kind) {
         const image = element('img', '', kind)
         image.alt = description
-        image.src = new URL(file + '.webp', artRoot).href
+        const url = images.get(file)
+        if (url) image.src = url
         image.decoding = 'async'
         image.onerror = () => image.remove()
         return image

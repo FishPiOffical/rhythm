@@ -18,7 +18,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 -->
-<#macro head title>
+<#macro head title assetRevision="">
 <meta charset="utf-8" />
 <meta http-equiv="X-UA-Compatible" content="IE=edge">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" />
@@ -28,7 +28,7 @@
 <#nested>
 <meta name="copyright" content="B3log" />
 <meta http-equiv="Window-target" content="_top" />
-<link rel="stylesheet" href="${staticServePath}/css/mobile-base.css?${staticResourceVersion}" />
+<link rel="stylesheet" href="${staticServePath}/css/mobile-base.css?${staticResourceVersion}${assetRevision}" />
 <link rel="stylesheet" href="${staticServePath}/css/profession.css?${staticResourceVersion}&amp;profession-ui-v20260804c" />
 <link rel="icon" type="image/png" href="${iconURL}" />
 <link rel="apple-touch-icon" href="${staticServePath}/images/faviconH.png">
