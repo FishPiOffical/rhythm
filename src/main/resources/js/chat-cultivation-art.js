@@ -226,11 +226,11 @@ var FishPiChatPortrait = (function(exports) {
 		shape$1(c, "M-4 37Q0 39 6 36L6 40Q1 43 -4 40Z", "#ba655d", "#794e4e", 1);
 		c.restore();
 	}
-	function sideLocks(c, hair, p, turn) {
+	function sideLocks(c, hair, p, turn, hat) {
 		const sheen = wash$1(c, -33, -22, 26, 57, p.light, p.mid, p.dark);
 		if (hair === "twin") for (const side of [-1, 1]) {
 			c.save();
-			c.translate(side * (48 - turn * 6) - turn * 7, -24 + side * turn * 5);
+			c.translate(side * ((hat ? 43 : 48) - turn * 6) - turn * 7, (hat ? -17 : -24) + side * turn * 5);
 			c.scale(side, 1);
 			shape$1(c, "M-10 -9C-11 -24 9 -29 17 -16C26 -15 26 2 16 6C25 9 22 23 12 29Q13 20 6 15C-2 10 -2 3 -10 -9Z", sheen, p.line, 1.9);
 			shape$1(c, "M-8 -11C-10 -23 8 -25 14 -15C5 -20 -3 -14 -5 -7Z", p.light);
@@ -242,8 +242,13 @@ var FishPiChatPortrait = (function(exports) {
 		}
 		else if (hair === "pony") {
 			c.save();
-			c.translate(-turn * 15 - 2, -5);
-			c.scale(1.06, 1.3);
+			if (hat) {
+				c.translate(-turn * 8 - 2, 6);
+				c.scale(.88, .82);
+			} else {
+				c.translate(-turn * 15 - 2, -5);
+				c.scale(1.06, 1.3);
+			}
 			shape$1(c, "M-10 -43C-26 -59 -48 -41 -48 -24C-55 -5 -66 6 -62 21Q-59 13 -54 13C-58 25 -53 34 -61 40C-45 44 -34 31 -35 19C-29 6 -18 7 -14 -7Q-9 -20 -4 -27Z", sheen, p.line, 2);
 			shape$1(c, "M-13 -43C-29 -50 -42 -38 -44 -24Q-45 -8 -53 1Q-45 -3 -41 -14C-36 -30 -31 -42 -13 -43Z", p.light);
 			shape$1(c, "M-47 0Q-58 20 -49 29M-41 -22Q-44 -10 -47 -6", void 0, p.light, 1.25);
@@ -280,137 +285,184 @@ var FishPiChatPortrait = (function(exports) {
 		c.restore();
 	}
 	const jaws = {
-		oval: "M-42 -10C-43 10 -41 28 -25 40C-15 47 -5 51 1 52C14 49 33 38 40 23C45 10 42 -2 39 -12Z",
-		square: "M-43 -10C-45 6 -42 26 -36 35Q-24 47 -10 49Q2 53 14 47C29 42 37 36 41 26Q45 9 40 -13Z",
-		round: "M-43 -11C-48 5 -48 21 -38 34C-30 46 -12 51 0 52C16 52 36 43 42 29Q50 10 41 -12Z",
-		heart: "M-44 -11C-49 7 -45 24 -33 33Q-14 43 -2 53Q3 55 9 49C27 37 42 30 43 13Q45 1 39 -13Z"
+		oval: "M-42 -12C-44 6 -40 24 -30 35C-22 43 -10 50 0 50C11 50 23 42 31 34C40 24 44 6 40 -12Z",
+		square: "M-43 -12C-45 4 -43 24 -38 33C-35 38 -28 41 -21 44Q-11 48 -3 48Q5 48.6 12 46.5C25 43 34 38 38 31Q45 16 41 -13Z",
+		round: "M-43 -12C-49 5 -47 21 -40 31C-32 41 -18 47 -2 47C14 47.8 32 42 40 32Q49 20 43 -12Z",
+		heart: "M-44 -12C-48 4 -44 21 -34 30C-25 37 -15 42 -8 47Q-2 51.2 1.5 51Q6 50.5 12 45.7C23 38 35 31 40 22Q45 11 40 -13Z"
 	};
+	const profileCheek = "C39.6 36 38.4 35.1 39.5 34.1C40.5 33 41.5 32.3 40.8 31.2Q40.5 30.1 39.6 29.4Q41.6 27.7 41.1 24.9C44.7 24.7 46.1 23.5 44.9 21.5C43.2 19.5 41.6 17.8 41.4 15.2Q43.6 3.8 39 -13Z";
 	const profileJaws = {
-		oval: "M-33 -22Q-39 9 -22 30Q-8 42 11 49Q21 54 32 45Q39 39 38 34Q46 32 44 25Q53 24 49 20L43 15Q47 4 39 -13Z",
-		square: "M-34 -22Q-41 14 -24 32Q-10 43 9 48Q28 51 37 42Q40 37 39 33Q46 32 44 25Q53 24 49 20L43 15Q47 4 39 -13Z",
-		round: "M-34 -22Q-42 12 -25 33Q-11 50 15 52Q32 53 40 41Q45 35 43 28Q53 24 49 20L43 15Q47 4 39 -13Z",
-		heart: "M-34 -22Q-40 12 -24 30Q-9 38 12 51Q18 58 26 48Q39 41 39 33Q46 32 44 25Q53 24 49 20L43 15Q47 4 39 -13Z"
+		oval: "M-34 -22C-42 6 -23 34 -3 42Q10 49 21 48.5C29 48.2 34 44.2 37.3 39.8Q39 37.9 39.6 36.2" + profileCheek,
+		square: "M-34 -22C-41 8 -27 31 -15 38Q5 49 20 47.8Q30 47.4 36.8 41.7Q39 39.2 39.6 36.2" + profileCheek,
+		round: "M-35 -22C-44 5 -35 29 -17 39C-3 47 13 49 24 46.6Q34.5 44.8 38.1 39.3Q39 38.4 39.6 36.2" + profileCheek,
+		heart: "M-34 -22C-41 5 -27 28 -13 36C-3 41 12 50.5 21 49.7Q29 49.1 36.7 40.3Q39 38.4 39.6 36.2" + profileCheek
 	};
 	function ear(c, x, y, scaleX, p) {
 		c.save();
 		c.translate(x, y);
 		c.scale(scaleX, 1);
-		shape$1(c, "M5 -6C-1 -15 -14 -11 -12 -1C-11 7 -3 12 4 9Q8 7 7 3Z", p.base, p.line, 1.35);
-		shape$1(c, "M-8 -4Q-4 -8 1 -2Q-6 -4 -4 2Q-1 4 1 3", void 0, p.line, 1.15);
+		shape$1(c, "M5 -6C-1 -15 -14 -11 -12 -1C-11 7 -3 12 4 9Q8 7 7 3Z", wash$1(c, -8, -9, 2, 11, p.light, p.base, p.shadow), p.line, 1.3);
+		shape$1(c, "M-8 -3C-7 -9 0 -8 2 -2Q-4 -4 -4 1Q-4 5 -1 6Q-6 6 -7 1Q-3 -3 -8 -3Z", p.shadow);
+		shape$1(c, "M-9 -4Q-6 -10 -2 -7", void 0, p.light, 1);
 		c.restore();
 	}
-	function blush(c, x, y, width, color) {
+	function blush(c, x, y, width, color, angle = 0) {
 		c.save();
 		c.translate(x, y);
-		c.scale(width, 4.5);
-		const g = c.createRadialGradient(0, 0, 0, 0, 0, 1);
-		g.addColorStop(0, color + "84");
-		g.addColorStop(.58, color + "53");
-		g.addColorStop(1, color + "00");
-		oval$1(c, 0, 0, 1, 1, g);
+		c.rotate(angle);
+		c.scale(width, Math.min(7.8, width * .6));
+		const tint = c.createRadialGradient(0, 0, 0, 0, 0, 1);
+		tint.addColorStop(0, color + "63");
+		tint.addColorStop(.5, color + "37");
+		tint.addColorStop(1, color + "00");
+		oval$1(c, 0, 0, 1, 1, tint);
 		c.restore();
 	}
-	const eyeShapes = {
-		calm: "M-11 -3Q-3 -9 7 -4Q10 -3 11 -1Q9 5 2 6Q-6 7 -11 -3Z",
-		keen: "M-12 -6Q-4 -8 6 -3Q9 -2 11 0Q6 6 0 5Q-7 4 -12 -6Z",
-		apricot: "M-11 -2C-7 -10 2 -10 8 -5Q11 -2 11 0Q9 7 1 8Q-8 8 -11 -2Z",
-		smile: "M-11 -1Q-2 -9 8 -3Q10 -2 10 0Q5 4 0 4Q-7 4 -11 -1Z",
-		peach: "M-12 -7Q-7 -4 -2 -6Q6 -7 11 0Q6 6 0 6Q-7 6 -12 -7Z"
+	const eyes = {
+		calm: {
+			top: "M-11.2 .9C-8.6 -3.9 -3.6 -6.3 2 -5.6Q7.8 -5 10.9 .6",
+			bottom: "Q8.1 5 2.8 5.9Q-5.7 7.1 -11.2 .9Z",
+			ink: "Q6.8 -3.9 2.2 -4.2C-3.3 -4.8 -7.2 -2.6 -10 1.3Q-11 2.3 -12.1 .2Z"
+		},
+		keen: {
+			top: "M-12.4 -3.1Q-7.5 -5.9 -2.4 -5.2C2.7 -4.6 7.3 -2.7 11.3 1.7",
+			bottom: "Q6.7 5.1 .5 4.9Q-7.6 4.8 -12.4 -3.1Z",
+			ink: "Q5.1 -2.9 -2.5 -3.8Q-7.5 -4.6 -11.4 -2Q-12.1 -1.9 -13 -3.5Z"
+		},
+		apricot: {
+			top: "M-11.8 1C-9.1 -5.1 -3.7 -7.8 1.8 -7.3Q8.3 -7 10.8 .8",
+			bottom: "Q8.1 7.4 2.5 8Q-5.5 9.4 -11.8 1Z",
+			ink: "Q8 -5.6 2.2 -5.8C-3.5 -6.6 -7.4 -3.5 -10.5 1.8Q-11.7 2.1 -12.7 .6Z"
+		},
+		peach: {
+			top: "M-14 -3.6C-12.1 -2.9 -10.6 -3.6 -8 -4.6C-1.9 -6.9 5.1 -4.8 10.9 1.6",
+			bottom: "Q7.3 5.5 1.5 5.7C-5.3 5.8 -9.5 2.7 -14 -3.6Z",
+			ink: "Q5 -3.2 .3 -3.6C-5.2 -4.6 -8.6 -1.4 -11 -1.8Q-13.1 -1.9 -14 -3.6Z"
+		}
 	};
-	const lids = {
-		calm: "M-14 -7Q-10 -4 -8 -5Q1 -11 10 -3Q12 -1 12 1Q3 -7 -4 -4Q-10 0 -14 -7Z",
-		keen: "M-15 -9Q-11 -7 -8 -7Q2 -7 12 0Q1 -4 -4 -4Q-12 -4 -15 -9Z",
-		apricot: "M-14 -6Q-11 -4 -9 -6Q0 -14 9 -5Q12 -2 12 1Q5 -8 -1 -6Q-7 -6 -10 -1Q-12 -2 -14 -6Z",
-		smile: "M-14 -3Q-11 -2 -8 -4Q1 -11 9 -3L11 0Q4 -5 -2 -3Q-8 -2 -10 1Q-13 0 -14 -3Z",
-		peach: "M-16 -9Q-11 -7 -7 -7Q6 -11 12 1Q5 -6 -1 -4Q-10 -1 -16 -9Z"
-	};
-	function eye(c, face, x, y, sx, sy, gaze, lightSide, closed = false) {
-		const variant = face.eyes;
+	function eye(c, face, x, y, sx, sy, gaze, lightSide, closed) {
+		const skin = illustratedSkinTones[face.skin];
 		c.save();
 		c.translate(x, y);
 		c.scale(sx, sy);
-		if (closed) {
-			shape$1(c, "M-13 -1Q-10 1 -8 1C-2 4 6 4 11 0C9 5 2 7 -6 5Q-11 4 -13 -1Z", "#533d40");
-			shape$1(c, "M-10 0Q-4 -3 3 -2", void 0, illustratedSkinTones[face.skin].line, .8);
+		const lash = wash$1(c, -11, -2, 10, 1, "#564242", "#3f3538", "#8d675b");
+		if (closed || face.eyes === "smile") {
+			shape$1(c, closed ? "M-11 -.8C-7 2.7 -3.5 4.3 1 4Q6 3.8 10.8 .7Q6.2 5.4 .9 5.6Q-6.2 5.7 -11 -.8Z" : "M-11.7 1.2C-8.4 -2.9 -4.8 -5.3 -.8 -5.2Q6.3 -5 10.2 .4Q4.8 -3.6 -.7 -3.6Q-5 -3.6 -10 .8Z", lash);
+			shape$1(c, closed ? "M-7.9 4.9Q-5 6.4 -2.6 6.4" : "M-8.7 4Q-6.5 5.7 -4.3 5.8", void 0, skin.line + "86", .75);
 			c.restore();
 			return;
 		}
-		if (variant === "smile") {
-			shape$1(c, "M-13 0Q-11 1 -9 -2C-3 -8 5 -8 11 0Q12 1 10 1Q1 -4 -7 1Q-11 5 -13 0Z", "#533d40");
-			shape$1(c, "M-9 3Q-4 5 -1.5 3.5", void 0, "#bc8179", 1.02);
-			c.restore();
-			return;
-		}
-		shape$1(c, eyeShapes[variant], "#fff9e9", "#956f68", .96);
+		const contour = eyes[face.eyes];
+		const opening = contour.top + contour.bottom;
+		shape$1(c, opening, wash$1(c, 0, -7, 0, 7, "#d4c4b9", "#fff4e1", "#fff9ec"), wash$1(c, -12, 0, 11, 0, skin.line + "bd", skin.line + "74", skin.base), .85);
 		c.save();
-		c.clip(paths$1.get(eyeShapes[variant]));
-		const palette = irisPaint(variant, face.irisColor);
-		c.translate(gaze, 0);
-		oval$1(c, 0, .4, 6.9, 8.3, wash$1(c, 0, -6, 0, 7, ...palette));
-		oval$1(c, 0, -.55, 3.2, 4.7, "#342d34");
-		shape$1(c, "M-4.1 3.8Q-.6 7.4 4.8 3.2Q3 6.9 -.4 6.8Q-2.5 6.5 -4.1 3.8Z", palette[2]);
-		oval$1(c, lightSide * 2.45, -3.05, 2.05, 1.95, "#fffdf2", -.35 * lightSide);
-		oval$1(c, -lightSide * 3, 2.9, .92, .86, "#fff6da");
+		c.clip(paths$1.get(opening));
+		const [rim, hue, glow] = irisPaint(face.eyes, face.irisColor);
+		c.translate(gaze + .9, -.55);
+		const radius = face.eyes === "apricot" ? 6.8 : 6.45;
+		oval$1(c, 0, 0, radius, radius * 1.14, rim);
+		const iris = c.createLinearGradient(0, -7, 0, 7);
+		iris.addColorStop(0, rim);
+		iris.addColorStop(.37, rim);
+		iris.addColorStop(.62, hue);
+		iris.addColorStop(1, glow);
+		oval$1(c, 0, 0, radius - .65, radius * 1.14 - .7, iris);
+		oval$1(c, lightSide * .15, -.6, 3.05, 3.28, wash$1(c, 0, -3.8, .4, 3.5, "#342c31", rim, rim));
+		shape$1(c, "M-4.2 3.4Q-1.1 6.1 3.5 3.9Q1.4 6.9 -1.3 5.8Q-3.6 5.2 -4.2 3.4Z", glow + "d2");
+		oval$1(c, lightSide * 2.2, -2.35, 1.75, 1.38, "#fff9e9", lightSide * .27);
+		oval$1(c, -lightSide * 3.2, 3.05, .83, .6, glow);
 		c.restore();
-		shape$1(c, lids[variant], "#403138");
-		shape$1(c, "M-10 -4Q-13 -5 -13 -7.1", void 0, "#64454a", 1.2);
-		shape$1(c, "M-7.3 5.1Q-4.3 7.1 -.8 7", void 0, "#c18c80", .85);
+		shape$1(c, contour.top + contour.ink, lash);
+		shape$1(c, face.eyes === "apricot" ? "M-8.8 -5.8Q-4.1 -10 .1 -9.4" : "M-9 -5.9Q-5.6 -8 -2.3 -7.7", void 0, wash$1(c, -10, -6, 1, -8, skin.line + "24", skin.line + "90", skin.line + "12"), .74);
 		c.restore();
 	}
 	const brows = {
-		calm: "M-10 0Q-2 -4 8 -1Q9 0 8 1Q1 -1 -7 1Z",
-		keen: "M-11 -4Q-3 -5 9 1Q9 3 6 3Q-2 -1 -10 -1Z",
-		apricot: "M-10 1Q-6 -6 3 -5Q7 -4 8 -2Q-2 -5 -8 1Z",
-		smile: "M-9 0Q-2 -7 7 -3Q10 -1 9 0Q1 -4 -7 1Z",
-		peach: "M-11 -1Q-6 -1 -1 -4Q5 -7 9 -3Q4 -4 0 -1Q-6 2 -11 -1Z"
+		calm: "M-10.8 .5C-7.1 -2.7 -1.4 -3.4 4.5 -2.1Q8.5 -1.4 9 -.4Q8.8 .3 7.4 .2C1.3 -1.2 -5 -2.4 -10.8 .5Z",
+		keen: "M-11.6 -2.3Q-5.7 -4.5 -.8 -3Q6 -.6 9.7 .4Q10.4 1.3 8.5 1.8Q4.3 1.2 -1.6 -1Q-6.3 -2.8 -11.6 -2.3Z",
+		apricot: "M-10.6 .5C-6.8 -3.7 -2 -5.1 3.4 -3.8Q7.3 -2.8 8.3 -1.8Q7.9 -.9 6.2 -1.5C-.6 -3.9 -5.2 -3.3 -10.6 .5Z",
+		smile: "M-10.7 -.3Q-5.1 -6 .4 -5Q6.6 -4.4 8.4 -2.1Q7.9 -1.4 6.3 -2.2Q-1.3 -6 -10.7 -.3Z",
+		peach: "M-10.6 .3C-7.9 -3.5 -2.5 -4.2 2.5 -3.3Q6.4 -2.7 9 -1.7Q9.6 -.8 7.8 -.6C1.2 -2 -4.6 -3.5 -10.6 .3Z"
 	};
 	function brow(c, face, x, y, sx, p) {
 		c.save();
 		c.translate(x, y);
-		c.scale(sx, 1);
-		shape$1(c, brows[face.eyes], p.line);
+		c.scale(sx, 1.12);
+		shape$1(c, brows[face.eyes], wash$1(c, -10, -2, 9, -1, p.mid + "99", p.line + "e4", p.mid + "cf"));
 		c.restore();
 	}
-	function faceArt(c, face, turn, profile, lightSide, eyesClosed) {
+	const lips = {
+		calm: {
+			seam: "M-5 .1Q-2.8 -.15 -.2 .25Q2.8 .65 5.2 -.35",
+			lower: "M-3.5 .4Q-.5 3.1 2.8 1.6L4.3 .2Q.2 1.1 -3.5 .4Z"
+		},
+		keen: {
+			seam: "M-4.8 .4Q-1.7 -.65 .3 -.35Q2.8 -.05 4.8 -.3",
+			lower: "M-3.3 .35Q-.4 2.3 2.6 1.5L3.8 .2Q-.1 .1 -3.3 .35Z"
+		},
+		apricot: {
+			seam: "M-4.1 .1Q-1 -1 .2 -.6Q2.6 -.1 4.4 .4",
+			lower: "M-4.1 .2Q-1.8 3.8 .7 3.4Q3.1 3.1 4.4 .4Q-.4 -.1 -4.1 .2Z"
+		},
+		peach: {
+			seam: "M-5.7 -.4C-3 .3 -1.4 1.1 .4 .9Q3.1 .8 5.7 -.9",
+			lower: "M-4.8 .15Q-1.5 3.4 1.1 2.6Q3.1 2.3 4.4 .3Q.7 1.8 -4.8 .15Z"
+		},
+		smile: {
+			seam: "M-6.5 -1Q-1.5 .8 1 .4Q4.1 .2 6.2 -1",
+			lower: "M-6.5 -1Q-4.2 4.9 .1 5.2Q3.7 5.5 6.2 -1Q.2 1.5 -6.5 -1Z"
+		}
+	};
+	function mouth(c, face, x, y, sx, closed, skin) {
+		c.save();
+		c.translate(x, y);
+		c.scale(sx, 1);
+		const expression = closed ? "calm" : face.eyes;
+		const lip = lips[expression];
+		shape$1(c, lip.lower, expression === "smile" ? "#bd7a72" : skin.blush + "a6");
+		shape$1(c, lip.seam, void 0, wash$1(c, -6, 0, 6, 0, skin.line + "ae", "#925c56", skin.line + "aa"), 1.05);
+		if (expression === "smile") shape$1(c, "M-2.3 3.4Q1.5 1.6 3.5 2.2Q.7 5.7 -2.3 3.4Z", "#e4a196");
+		c.restore();
+	}
+	function faceArt(c, face, turn, profile, lightSide, eyesClosed, hair) {
 		const skin = illustratedSkinTones[face.skin];
 		c.save();
 		c.translate(turn * 4, 0);
 		const jaw = profile ? profileJaws[face.shape] : jaws[face.shape];
 		c.save();
 		if (!profile) c.transform(1, 0, turn * .26, 1, 0, 0);
-		shape$1(c, jaw, wash$1(c, -19, -8, 17, 54, skin.shadow, skin.light, skin.base), skin.line, 1.65);
+		const light = c.createRadialGradient(-8 + turn * 21, 14, 6, -6 + turn * 20, 14, 63);
+		light.addColorStop(0, skin.light);
+		light.addColorStop(.58, skin.base);
+		light.addColorStop(1, skin.shadow);
+		shape$1(c, jaw, light, skin.line, 1.45);
+		c.clip(paths$1.get(jaw));
+		shape$1(c, profile ? "M-30 24Q-14 44 18 46Q31 47 38 39Q28 55 13 52Q-16 50 -30 30Z" : "M-42 22C-33 38 -12 49 1 47Q21 46 36 31Q20 52 1 53Q-27 50 -42 31Z", skin.shadow + "55");
+		if (!profile) c.transform(1, 0, -turn * .26, 1, 0, 0);
+		c.translate(-turn * 6, 3);
+		shape$1(c, profile ? sideFringe : fringes[face.hair], skin.shadow + "79");
 		c.restore();
-		const eyebrow = hairPaint(face.hair);
-		const smiling = face.eyes === "smile" && !eyesClosed;
 		if (profile) {
-			blush(c, 19, 25, 11, skin.blush);
-			eye(c, face, 28, 12, .71, 1.01, 1.8, lightSide, eyesClosed);
-			brow(c, face, 28, .5, .71, eyebrow);
-			shape$1(c, "M45 25Q43 26 42 25.4", void 0, skin.line, .95);
-			shape$1(c, smiling ? "M31 31.3Q36 33 41.4 30.4Q39 36 36 36Q33 35 31 31.3Z" : "M32 31.8Q36 33.5 41 30.8", smiling ? "#b67770" : void 0, "#945f5a", 1.35);
-			shape$1(c, "M35.4 35.8Q37 36.4 38.8 35.2", void 0, skin.light, 1);
+			blush(c, 21, 26, 15, skin.blush, -.15);
+			eye(c, face, 28, 13.2, .7, .98, 1.7, lightSide, eyesClosed);
+			brow(c, face, 28, 1.5, .73, hair);
+			shape$1(c, "M42.5 23.7Q40.9 24.5 39.9 23.8", void 0, skin.line + "9f", .9);
+			mouth(c, face, 37.9, 31.6, .53, eyesClosed, skin);
 		} else {
-			const near = -16.8 + turn * 14, far = 16.8 + turn * 17;
+			const near = -17.8 + turn * 14, far = 17.8 + turn * 17;
 			const farWidth = 1 - turn * .56;
 			const gaze = turn * 2.8;
-			const eyeY = 13.6;
-			blush(c, near - 6, 26, 11.5, skin.blush);
-			blush(c, far + 4, 25 - turn * 1.8, 11 - turn * 5, skin.blush);
-			eye(c, face, near, eyeY, 1.07, 1.1, gaze, lightSide, eyesClosed);
-			eye(c, face, far, eyeY - turn * 2.8, -1.07 * farWidth, 1.1 - turn * .24, -gaze, -lightSide, eyesClosed);
-			brow(c, face, near, .7, .98, eyebrow);
-			brow(c, face, far, .7 - turn * 1.8, -farWidth, eyebrow);
+			blush(c, near - 7.5, 24.8, 16, skin.blush, .16);
+			blush(c, far + 6, 24.6 - turn * 2, 15 - turn * 6, skin.blush, -.16);
+			eye(c, face, near, 13.2, 1.04, 1.14, gaze, lightSide, eyesClosed);
+			eye(c, face, far, 13.2 - turn * 2.8, -1.04 * farWidth, 1.14 - turn * .24, -gaze, -lightSide, eyesClosed);
+			brow(c, face, near, 1.3, 1, hair);
+			brow(c, face, far, 1.3 - turn * 1.8, -farWidth, hair);
 			c.save();
 			c.translate(turn * 26, 0);
-			shape$1(c, "M-.4 23Q-1.4 25 1.8 24.8", void 0, skin.line, 1.12);
-			oval$1(c, -1.1, 22.3, 1.25, .75, skin.light);
+			shape$1(c, "M1.2 19Q1.7 21.3 3.5 22.8Q3.9 24.3 1.5 25.1Q-.3 25.5 -2.1 24.5Q1.1 24.2 1.6 22.9Z", skin.shadow + "8b");
+			shape$1(c, "M-1.8 22.6Q-.9 22.2 .1 22.3", void 0, skin.light, .98);
 			c.restore();
-			c.save();
-			c.translate(turn * 16.3, 0);
-			c.scale(1 - turn * .16, 1);
-			shape$1(c, smiling ? "M-6.8 32.6Q-.2 34.9 6.9 32.2Q5.4 39.2 .5 39.2Q-4.5 39.2 -6.8 32.6Z" : "M-5.9 33.4Q-1.1 36 5.9 32.9", smiling ? "#b67770" : void 0, "#945f5a", 1.35);
-			shape$1(c, "M-1.9 37Q.6 38.1 3.5 36.6", void 0, skin.light, 1.05);
-			c.restore();
+			mouth(c, face, turn * 16.3, 33.1, 1 - turn * .16, eyesClosed, skin);
 		}
 		c.restore();
 	}
@@ -424,12 +476,16 @@ var FishPiChatPortrait = (function(exports) {
 		wave: "M-47 30C-57 27 -58 15 -52 6C-60 -8 -51 -26 -45 -31Q-39 -51 -13 -54Q-6 -55 -1 -52C21 -63 51 -43 51 -27Q61 -15 53 0C45 15 55 22 47 32Q48 26 42 21Q35 16 39 5Q42 -6 29 -13Q20 -19 20 -26Q19 -15 11 -10Q12 -16 8 -19C8 -5 -10 1 -21 -1Q-11 -4 -10 -11C-23 -7 -29 0 -32 8Q-36 18 -44 17Q-49 20 -47 30Z"
 	};
 	function backCap(c, p, hair, rear) {
+		c.save();
+		if (!rear) c.scale(1, .77);
 		shape$1(c, hair === "short" ? "M-48 -6C-59 6 -46 23 -48 32L-41 28Q-42 38 -30 44L-31 37Q-22 47 -14 47L-14 43Q-5 53 2 49Q14 47 20 40L19 46Q29 43 36 34L36 39Q50 33 48 23Q56 20 52 4Q58 -10 44 -23Z" : "M-48 -9C-56 1 -51 22 -43 28Q-44 36 -38 41Q-35 34 -32 35Q-24 45 -12 47Q-13 42 -11 40Q-1 50 10 47Q9 43 11 40Q25 46 34 37Q32 35 35 30Q39 34 41 37Q49 28 48 21Q55 13 52 -4Q50 -20 39 -24Z", wash$1(c, -42, -9, 30, 49, p.mid, p.dark, p.line), p.line, 1.85);
 		if (rear) {
 			shape$1(c, "M-43 -13Q-50 2 -40 21Q-34 33 -35 37Q-37 30 -41 27Q-53 11 -46 -9ZM-12 12Q-16 30 -6 41Q-9 35 -7 28Z", p.mid);
 			shape$1(c, "M-40 6Q-40 18 -32 25M33 13Q31 27 23 33M-27 28Q-21 35 -17 37", void 0, p.light, 1.1);
 		}
+		c.restore();
 	}
+	const sideFringe = "M-48 26C-56 14 -56 -2 -52 -19C-46 -44 -27 -55 -6 -54C19 -63 43 -49 49 -33Q58 -22 54 -11Q51 -4 47 -2Q48 -9 42 -14Q40 -8 38 -6Q39 -15 33 -23Q36 -9 27 -4Q27 -10 22 -13Q19 -3 11 1Q13 -4 12 -7Q7 -2 3 6Q-4 20 -12 26Q-11 20 -12 16Q-15 26 -24 31L-23 25Q-28 34 -36 38Q-35 34 -37 29Q-43 32 -46 30L-44 23Z";
 	const hairHighlights = {
 		knot: "M-44 -22C-34 -48 -10 -52 -1 -46C-12 -47 -31 -38 -39 -25L-36 -33Q-41 -28 -44 -22ZM6 -45Q32 -44 41 -21Q28 -37 12 -39Q20 -35 21 -30Q16 -39 6 -45Z",
 		short: "M-47 -22Q-36 -46 -14 -46L-20 -41Q-31 -38 -38 -29L-36 -36ZM-8 -43Q4 -51 14 -46L8 -42L9 -38Q1 -41 -7 -35ZM19 -42Q38 -39 44 -22Q34 -32 26 -32L27 -35Z",
@@ -439,38 +495,88 @@ var FishPiChatPortrait = (function(exports) {
 		pony: "M-41 -29Q-28 -49 -7 -47Q-19 -42 -24 -36Q-24 -39 -21 -41Q-34 -36 -41 -29ZM-1 -45Q15 -50 28 -39Q14 -44 8 -38Q5 -43 -1 -45ZM30 -38Q40 -33 44 -21L38 -29Z",
 		wave: "M-45 -23C-40 -37 -26 -48 -14 -46Q-27 -41 -30 -32Q-30 -36 -28 -38Q-39 -31 -45 -23ZM-5 -44Q5 -51 20 -45Q9 -46 7 -40L6 -42L3 -40ZM24 -41Q41 -35 44 -22Q37 -31 28 -33L30 -34Z"
 	};
+	const fringeLocks = {
+		knot: "M14 -44C4 -37 -3 -15 -27 -3Q-6 -15 -3 -29Q-12 -13 -37 1C-17 -16 -11 -39 14 -44ZM23 -39Q35 -27 37 -10L43 0Q31 -9 30 -21Q29 -32 23 -39Z",
+		short: "M-3 -45Q-7 -29 -24 -19L-17 -21Q-26 -10 -40 -6Q-32 -10 -32 -14L-41 -10C-26 -22 -21 -37 -3 -45ZM21 -42Q33 -35 35 -24L40 -19L34 -21L38 -13Q26 -23 21 -42Z",
+		silver: "M9 -47C5 -36 -4 -22 -26 -9C-36 -2 -42 8 -43 16C-46 2 -37 -12 -27 -19Q-4 -33 9 -47ZM20 -43Q21 -31 34 -18C41 -11 47 -2 44 8Q45 -5 32 -15Q18 -28 20 -43Z",
+		twin: "M3 -46Q-3 -25 -22 -14L-16 -16Q-24 -7 -37 -5C-23 -14 -15 -21 -13 -29Q-9 -42 3 -46ZM8 -44Q14 -30 23 -26Q28 -23 34 -17Q20 -20 15 -29Q11 -35 8 -44Z",
+		braid: "M16 -45C11 -35 -1 -23 -22 -17Q-29 -15 -37 -8Q-33 -17 -25 -21C-6 -28 6 -37 16 -45ZM24 -38Q29 -27 40 -19Q47 -13 48 -3Q44 -12 37 -15Q23 -25 24 -38Z",
+		pony: "M14 -45Q-1 -34 -3 -22C-9 -11 -29 -4 -37 6Q-35 -4 -23 -11Q-9 -20 -8 -29Q-12 -21 -16 -19Q-7 -37 14 -45ZM24 -41Q32 -32 35 -22Q39 -14 45 -10C33 -14 29 -26 24 -41Z",
+		wave: "M9 -46C0 -41 -7 -29 -24 -25C-32 -23 -35 -14 -34 -9Q-31 -18 -23 -19C-2 -23 -3 -38 9 -46ZM21 -41Q20 -33 32 -27C43 -21 47 -12 43 -5Q44 -16 31 -21Q18 -27 21 -41Z"
+	};
+	const fringeSilk = {
+		knot: "M11 -44C-7 -37 -9 -18 -28 -8C-10 -20 -8 -38 11 -44ZM22 -39Q30 -32 32 -22Q29 -31 22 -39Z",
+		short: "M3 -44Q-7 -38 -14 -26Q-17 -22 -21 -19Q-15 -23 -11 -31Q-5 -40 3 -44ZM25 -35Q31 -32 34 -25Q30 -30 25 -35Z",
+		silver: "M8 -46C-4 -33 -9 -23 -27 -13Q-37 -6 -39 1C-34 -13 -18 -18 -9 -30Q1 -43 8 -46ZM25 -37Q37 -21 42 -16Q35 -21 25 -37Z",
+		twin: "M0 -44Q-7 -28 -18 -22Q-24 -18 -30 -12Q-25 -19 -18 -23Q-8 -29 0 -44ZM13 -40Q18 -32 23 -30Q17 -31 13 -40Z",
+		braid: "M13 -45C1 -33 -6 -28 -22 -21Q-29 -18 -34 -13Q-30 -19 -23 -22C-9 -28 1 -34 13 -45ZM27 -35Q32 -29 39 -25Q32 -28 27 -35Z",
+		pony: "M11 -44Q0 -36 -6 -25Q-12 -15 -25 -9Q-12 -17 -7 -26Q0 -38 11 -44ZM25 -37Q32 -30 34 -24Q30 -31 25 -37Z",
+		wave: "M8 -46Q-7 -39 -13 -31C-22 -21 -31 -23 -37 -10C-32 -24 -23 -22 -14 -32Q-6 -41 8 -46ZM24 -38C24 -29 34 -28 38 -20Q34 -26 29 -28Q24 -31 24 -38Z"
+	};
+	const rearLocks = {
+		knot: "M-8 -51C-36 -41 -47 -12 -38 15Q-41 -23 -12 -40Q-23 -28 -26 -16Q-17 -35 -4 -44ZM-30 29Q-9 35 7 12C4 28 -15 40 -25 35ZM11 -48Q40 -39 47 -6Q40 -31 16 -41Z",
+		short: "M-10 -48Q-32 -43 -44 -15L-32 -27L-36 -15Q-26 -29 -17 -31ZM18 -43Q34 -36 43 -16L36 -21L41 -9Q31 -20 24 -33ZM-34 15Q-29 30 -17 34L-22 23L-17 26L-22 17ZM9 12Q10 27 1 36Q15 31 20 20L15 23L17 16Z",
+		silver: "M-10 -50C-42 -41 -46 -3 -33 25C-39 0 -35 -28 -19 -39Q-32 -25 -31 -6Q-26 -36 -10 -50ZM9 -45C38 -32 33 8 28 25Q42 -4 33 -27Q26 -43 9 -45Z",
+		twin: "M-2 -49C-4 -27 -17 -14 -42 -7Q-12 -7 -5 -29Q-8 -10 -23 1Q-1 -8 1 -32ZM7 -49Q12 -18 44 -9C24 -10 12 -18 7 -29Q13 -4 30 2C11 -3 3 -21 7 -49Z",
+		braid: "M-8 -50C-40 -34 -44 -5 -36 14Q-40 -12 -18 -33Q-28 -16 -28 0Q-23 -29 -8 -50ZM-36 16Q-31 29 -5 37Q-23 25 -29 15Q-22 34 -2 40Q-25 38 -36 24ZM39 9Q35 29 4 40Q29 24 39 9Z",
+		pony: "M-5 -47C-31 -43 -47 -27 -47 -11Q-37 -32 -15 -37Q-29 -29 -36 -15Q-21 -37 -5 -47ZM-34 17C-11 19 13 2 24 -28Q20 5 -11 18Q-23 24 -34 17ZM-22 33C2 29 15 18 24 4Q18 27 -5 35Z",
+		wave: "M-9 -49C-38 -42 -42 -22 -34 -7Q-30 3 -38 20Q-25 6 -29 -7C-39 -27 -26 -39 -9 -49ZM12 -48C29 -39 38 -29 30 -12Q24 1 33 12Q40 22 32 33Q42 25 39 15C19 -10 50 -22 30 -39Z"
+	};
+	const templeLocks = {
+		knot: "M-5 -13Q6 -11 6 2Q4 12 7 20Q1 17 0 12Q-2 18 -1 23Q-7 17 -6 10Q-3 -1 -5 -13Z",
+		short: "M-6 -12Q4 -9 6 0L4 9L8 8Q7 14 2 17L1 12L-3 20Q-7 15 -5 7L-8 10Q-7 1 -6 -12Z",
+		silver: "M-6 -14Q5 -10 5 2C7 13 -2 26 6 40Q-3 36 -5 26Q-7 32 -5 35C-14 22 -4 5 -6 -14Z",
+		twin: "M-4 -12Q6 -8 5 3Q2 10 7 17Q4 17 1 13L2 20Q-7 16 -5 7Q-4 -1 -4 -12Z",
+		braid: "M-5 -12Q3 -10 5 -1Q5 6 0 13Q-3 18 -1 21Q-8 18 -7 12Q-3 4 -5 -12Z",
+		pony: "M-4 -13C5 -6 5 2 3 9Q-1 20 7 24Q-2 25 -4 16Q-6 21 -4 25C-10 19 -7 10 -5 4Q-3 -5 -4 -13Z",
+		wave: "M-5 -13C7 -8 7 1 3 7C-4 16 -3 20 5 26Q10 31 5 38Q5 33 1 31C-11 25 -12 16 -7 8Q-2 0 -5 -13Z"
+	};
+	function temple(c, hair, p, x, scaleX) {
+		c.save();
+		c.translate(x, -3);
+		c.scale(scaleX, 1);
+		shape$1(c, templeLocks[hair], wash$1(c, 2, -12, -1, 33, p.mid + "00", p.dark, p.mid));
+		shape$1(c, "M-4 -9Q1 -3 0 5Q-1 11 -3 14Q0 4 -2 0Z", p.light + "ac");
+		c.restore();
+	}
 	function crown(c, hair, p, turn, back) {
 		c.save();
 		c.translate(-turn * 2, 0);
-		const cap = wash$1(c, -21, -54, 17, 20, p.light, p.mid, p.dark);
+		const cap = c.createRadialGradient(-19, -30, 4, -12, -22, 70);
+		cap.addColorStop(0, p.light);
+		cap.addColorStop(.47, p.mid);
+		cap.addColorStop(.82, p.dark);
+		cap.addColorStop(1, p.line);
 		const front = fringes[hair];
-		const d = back ? turn ? "M-50 19Q-58 4 -53 -17C-48 -41 -27 -58 -4 -54C18 -61 42 -46 48 -29Q53 -19 51 -9Q51 -2 47 5Q47 -2 45 -4Q45 10 39 15L40 8Q37 24 31 29L32 22Q25 37 11 40L13 35Q0 44 -10 42Q-21 42 -31 32Q-30 36 -31 38Q-42 32 -46 20L-47 25Z" : "M-50 17Q-59 -4 -51 -22C-42 -49 -25 -56 -4 -54C18 -61 44 -46 51 -25Q60 -4 49 20Q48 8 47 8Q46 24 37 30Q40 23 34 26Q21 42 8 42L11 37Q-2 45 -10 42Q-22 41 -33 31Q-32 36 -31 38Q-42 33 -46 19L-46 25Z" : turn > .9 ? "M-48 26C-56 14 -56 -2 -52 -19C-46 -44 -27 -55 -6 -54C19 -63 43 -49 49 -33Q58 -22 54 -11Q51 -4 47 -2Q48 -9 42 -14Q40 -8 38 -6Q39 -15 33 -23Q36 -9 27 -4Q27 -10 22 -13Q19 -3 11 1Q13 -4 12 -7Q7 -2 3 6Q-4 20 -12 26Q-11 20 -12 16Q-15 26 -24 31L-23 25Q-28 34 -36 38Q-35 34 -37 29Q-43 32 -46 30L-44 23Z" : front;
-		shape$1(c, d, cap, p.line, 2.15);
+		const d = back ? turn ? "M-50 19Q-58 4 -53 -17C-48 -41 -27 -58 -4 -54C18 -61 42 -46 48 -29Q53 -19 51 -9Q51 -2 47 5Q47 -2 45 -4Q45 10 39 15L40 8Q37 24 31 29L32 22Q25 37 11 40L13 35Q0 44 -10 42Q-21 42 -31 32Q-30 36 -31 38Q-42 32 -46 20L-47 25Z" : "M-50 17Q-59 -4 -51 -22C-42 -49 -25 -56 -4 -54C18 -61 44 -46 51 -25Q60 -4 49 20Q48 8 47 8Q46 24 37 30Q40 23 34 26Q21 42 8 42L11 37Q-2 45 -10 42Q-22 41 -33 31Q-32 36 -31 38Q-42 33 -46 19L-46 25Z" : turn > .9 ? sideFringe : front;
+		shape$1(c, d, cap, wash$1(c, 0, -39, 0, 23, p.line, p.line, p.dark), back ? 1.8 : 1.45);
 		c.save();
 		c.clip(paths$1.get(d));
-		shape$1(c, hairHighlights[hair], p.light);
-		shape$1(c, "M-40 -31Q-31 -43 -20 -45M15 -45Q23 -45 30 -41", void 0, p.glint, 1.15);
+		shape$1(c, back ? rearLocks[hair] : turn > .9 ? "M16 -46C2 -40 -8 -27 -17 -14Q-26 -4 -38 1Q-22 -10 -17 -22Q-8 -38 9 -44Q-6 -40 -20 -24Q-8 -42 16 -46ZM33 -38Q45 -32 48 -18Q42 -29 33 -32Z" : fringeLocks[hair], wash$1(c, -5, -48, -5, 35, p.mid + "55", p.dark + "be", p.line + "a8"));
+		shape$1(c, hairHighlights[hair], wash$1(c, -36, -32, 29, -17, p.glint + "9c", p.light + "bd", p.mid + "22"));
+		shape$1(c, "M-40 -30Q-33 -40 -22 -43Q-31 -38 -40 -30ZM-15 -45Q-11 -47 -7 -46L-13 -44Z", p.glint + "ce");
 		if (back) {
-			shape$1(c, "M-3 -50C-22 -38 -36 -15 -34 8C-33 19 -29 23 -29 29M-7 -44Q-26 -24 -25 -4M6 -48C22 -39 37 -17 38 2M12 -37Q29 -18 27 7M-8 19Q-5 29 1 34", void 0, p.dark, 1.35);
-			shape$1(c, "M-27 -32Q-40 -14 -38 1M21 -33Q34 -19 34 -12M-18 4Q-17 17 -13 23", void 0, p.light, 1.35);
+			shape$1(c, "M-28 -37Q-39 -22 -39 -9Q-36 -23 -28 -31ZM21 -33Q32 -25 35 -16Q32 -22 29 -22Z", p.light + "ad");
+			if (hair === "silver" || hair === "wave") shape$1(c, "M-1 -49C-15 -42 -24 -28 -24 -11Q-21 -31 -9 -40C-12 -35 -13 -30 -13 -27Q-9 -39 -1 -49ZM3 -46C17 -37 25 -18 22 0Q28 -24 12 -40Z", p.light + "bd");
 		} else if (turn > .9) {
 			shape$1(c, "M9 -46C-8 -31 -16 -8 -29 -1M16 -41Q8 -33 7 -22M-32 -27C-44 -13 -36 2 -42 14M26 -39Q40 -31 42 -18M-16 5Q-21 16 -27 18", void 0, p.dark, 1.2);
-			shape$1(c, "M-17 -27Q-20 -14 -27 -9M34 -34Q42 -27 45 -21", void 0, p.light, 1.5);
-		} else {
-			shape$1(c, "M4 -46C-11 -40 -19 -24 -31 -18M-12 -43Q-28 -35 -33 -24M12 -45Q29 -37 32 -21M-39 -14Q-44 -8 -44 -1", void 0, p.dark, 1.25);
-			shape$1(c, "M-9 -34C-17 -26 -22 -17 -30 -13M17 -37Q23 -32 27 -24", void 0, p.light, 1.6);
-		}
+			shape$1(c, "M-15 -28Q-21 -15 -29 -10Q-22 -17 -20 -22ZM36 -32Q42 -27 45 -21Q41 -25 39 -25Z", p.light + "b8");
+		} else shape$1(c, fringeSilk[hair], wash$1(c, -4, -45, -14, 2, p.glint + "a6", p.light + "a0", p.mid + "38"));
 		c.restore();
 		c.restore();
 	}
 	function flower(c, x, y) {
 		c.save();
 		c.translate(x, y);
+		shape$1(c, "M-1 2Q-6 4 -8 1Q-4 0 -1 2ZM1 -1Q2 -6 6 -7Q6 -3 1 -1Z", "#92aa9a", "#667f74", .55);
+		const petal = wash$1(c, -3, -6, 1, .8, "#fff3dd", "#eed5bd", "#d69b8c");
 		for (let i = 0; i < 5; i++) {
 			c.rotate(Math.PI * .4);
-			shape$1(c, "M0 0Q-4 -1 -4 -4Q-4 -7 -1 -7Q3 -6 0 0Z", "#edd4bd", "#9a7068", .65);
+			shape$1(c, "M0 .1C-1.6 -.4 -4.1 -2.7 -3.2 -5.1Q-2.8 -6.2 -1.7 -5.7Q-.7 -7.4 .7 -6.2C2.9 -4.3 1.7 -1.7 0 .1Z", petal, "#ac8477", .42);
+			shape$1(c, "M-.1 -1.1Q-1.4 -2.5 -1.8 -4.1", void 0, "#ce9986", .35);
 		}
-		oval$1(c, 0, 0, 1.8, 1.8, "#d6aa5e");
+		oval$1(c, 0, 0, 1.35, 1.35, "#b88b53");
+		oval$1(c, -.25, -.4, .63, .54, "#fff1c6");
 		c.restore();
 	}
 	function drawIllustratedHead(c, face, direction, hat, eyesClosed = false) {
@@ -484,7 +590,7 @@ var FishPiChatPortrait = (function(exports) {
 		const rear = direction === "n" || direction === "ne" || direction === "nw";
 		const turn = profile ? 1 : direction === "s" || direction === "n" ? 0 : .58;
 		const p = hairPaint(face.hair, face.hairColor);
-		sideLocks(c, face.hair, p, turn);
+		sideLocks(c, face.hair, p, turn, hat);
 		backCap(c, p, face.hair, rear);
 		if (rear) {
 			if (turn) {
@@ -496,10 +602,12 @@ var FishPiChatPortrait = (function(exports) {
 			crown(c, face.hair, p, turn, true);
 		} else {
 			if (!profile) ear(c, 42 + turn * 2, 16, -.8, illustratedSkinTones[face.skin]);
-			faceArt(c, face, turn, profile, mirrored ? 1 : -1, eyesClosed);
+			faceArt(c, face, turn, profile, mirrored ? 1 : -1, eyesClosed, p);
 			if (!profile) ear(c, -40 + turn * 7, 16, .85, illustratedSkinTones[face.skin]);
 			crown(c, face.hair, p, turn, false);
 			if (profile) ear(c, -8, 15, .74, illustratedSkinTones[face.skin]);
+			else temple(c, face.hair, p, 43 + turn, -.82 + turn * .45);
+			temple(c, face.hair, p, profile ? -5 : -41 + turn * 6, 1);
 		}
 		if (face.hair === "braid") {
 			c.save();
@@ -511,7 +619,7 @@ var FishPiChatPortrait = (function(exports) {
 		if (face.hair === "twin") for (const side of [-1, 1]) {
 			if (profile && side > 0) continue;
 			c.save();
-			c.translate(side * (49 - turn * 7) - turn * 8, -17 + side * turn * 5);
+			c.translate(side * ((hat ? 44 : 49) - turn * 7) - turn * 8, (hat ? -10 : -17) + side * turn * 5);
 			c.scale(side, 1);
 			shape$1(c, "M1 0C0 15 16 24 11 38Q18 36 18 28C17 19 7 11 6 0Z", "#d99389", "#9c6469", .85);
 			shape$1(c, "M6 2Q8 11 14 16Q17 19 16 23", void 0, "#f3cbb1", 1.1);
@@ -621,6 +729,17 @@ var FishPiChatPortrait = (function(exports) {
 		stroke(c, side ? "M-6 -1 L7 -1 Q13 0 16 -4" : rear ? "M-8 -1 Q-1 1 8 -1" : "M-9 -2 Q-4 0 2 -1 Q6 -1 8 -3", "#e0cfab", 1.1);
 		c.restore();
 	}
+	function trainingTrouser(c, hipX, hipY, ankleX, ankleY, near) {
+		const dx = ankleX - hipX, dy = ankleY - hipY;
+		c.save();
+		c.translate(hipX, hipY);
+		c.rotate(-Math.atan2(dx, dy));
+		c.scale(near ? 1 : .91, Math.hypot(dx, dy) / 48);
+		shape(c, "M-9 -3 C-15 8 -16 19 -12 29 Q-9 36 -7 43 Q-8 48 -4 49 Q2 51 6 47 L6 40 C8 32 13 24 12 11 Q12 2 8 -3 Z", wash(c, -14, 6, 11, 38, near ? "#a8b2a8" : "#8a978d", "#73827d", "#495e61"), ink, 1.2);
+		shape(c, "M-10 8 C-14 21 -11 27 -7 33 Q-6 25 -7 21 Z", "#bcc3b2");
+		stroke(c, "M7 15 Q8 25 3 34 M-6 41 Q0 44 6 40 M-5 45 Q0 47 4 44", "#536a68", 1.05);
+		c.restore();
+	}
 	function fisherLeg(c, cloth, profile, direction) {
 		c.save();
 		c.scale(direction < 0 ? -1 : 1, 1);
@@ -671,21 +790,18 @@ var FishPiChatPortrait = (function(exports) {
 		c.scale(1 - Math.abs(turn) * .18, 1);
 		c.rotate(swing * .025);
 		if (rear) {
-			shape(c, "M-10 -9 Q-25 -7 -32 7 L-43 32 L-26 27 Q-14 37 -6 40 L0 49 L7 41 Q19 39 26 29 L42 33 Q36 20 33 8 Q28 -6 10 -10 Z", wash(c, -26, -2, 18, 41, cloth.soft, cloth.base, cloth.dark), ink, 1.45);
-			stroke(c, "M-38 28 L-25 23 Q-12 34 -6 35 L0 43 L7 36 Q19 34 24 25 L37 29", gold, 1.55);
-			bambooSprig(c, -3, 26, .99, -.33);
-			bambooSprig(c, 6, 23, .68, .55);
+			shape(c, "M-10 -9 C-27 -9 -30 4 -33 13 Q-36 26 -44 39 Q-32 36 -28 31 C-24 42 -13 51 -8 52 Q-6 49 -6 44 Q-2 51 6 58 C18 50 23 37 28 29 Q34 34 41 33 C33 22 34 7 27 0 Q20 -8 10 -10 Z", wash(c, -26, -2, 18, 41, cloth.soft, cloth.base, cloth.dark), ink, 1.45);
+			shape(c, "M-18 -1 C-17 18 -23 25 -28 31 Q-25 41 -9 50 Q-14 35 -12 24 Q-10 9 -14 1 Z", cloth.shade);
+			stroke(c, "M-39 35 Q-31 32 -27 27 Q-22 40 -10 47 M-4 42 Q0 49 6 53 Q20 43 27 25 L36 30", gold, 1.35);
+			bambooSprig(c, 6, 36, 1.24, .39);
 		} else {
-			for (const side of [-1, 1]) {
-				c.save();
-				c.scale(side, 1);
-				shape(c, "M5 -8 Q19 -11 30 -1 Q32 6 36 15 L43 30 L30 25 L29 34 L21 29 L14 41 Q15 25 9 15 L2 3 Z", wash(c, 5, -4, 31, 31, cloth.soft, cloth.base, cloth.dark), ink, 1.45);
-				stroke(c, "M7 -5 Q11 6 15 15 Q18 24 16 34 L21 26 L27 30 L28 22 L38 26", gold, 1.3);
-				bambooSprig(c, 25, 15, .54, .38);
-				c.restore();
-			}
-			stroke(c, "M-8 -5 Q0 8 8 -5", gold, 1.7);
-			shape(c, "M0 0 L3 4 L0 9 L-3 4 Z", "#c4ecd7", "#6d8c6c", 1);
+			shape(c, "M-7 -9 Q-23 -10 -31 4 C-34 13 -33 23 -42 32 Q-32 32 -25 26 Q-24 32 -26 37 C-13 33 -8 20 2 11 L7 0 Z", wash(c, -30, -7, -12, 34, cloth.light, cloth.base, cloth.shade), ink, 1.35);
+			shape(c, "M3 -10 Q18 -11 28 -3 C33 3 32 16 35 27 Q38 37 44 41 Q34 42 27 33 Q26 45 13 53 C17 35 8 32 7 19 Q4 11 -2 7 L-8 5 Z", wash(c, 0, -3, 32, 42, cloth.soft, cloth.base, cloth.dark), ink, 1.45);
+			stroke(c, "M-37 29 Q-28 27 -22 19 M-22 31 Q-14 28 -9 17 M10 12 C9 25 20 34 16 46 Q26 35 25 25 Q32 34 38 38", gold, 1.3);
+			bambooSprig(c, 22, 25, .85, -.24);
+			stroke(c, "M-11 1 Q-5 9 5 5", gold, 1.75);
+			oval(c, -7, 6, 3.3, 2.7, paleGold);
+			oval(c, -7, 6, 1.8, 1.45, "#608977");
 		}
 		c.restore();
 	}
@@ -726,13 +842,34 @@ var FishPiChatPortrait = (function(exports) {
 		shape(c, hem, wash(c, -33, 2, 34, 50, "#d8bd82", "#b59660", "#937340", "#b3925e"), "#765c3c", 1.45);
 		c.save();
 		c.clip(path(hem));
-		for (let i = -8; i <= 8; i++) {
-			const root = i * 1.6, mid = i * 4.1, end = i * 5.9 + swing * 2;
+		for (const [i, tip] of [
+			-44,
+			-35,
+			-28,
+			-18,
+			-11,
+			-2,
+			8,
+			16,
+			29,
+			35,
+			43
+		].entries()) {
+			const root = tip * .24, mid = tip * .78, end = tip + swing * 1.8;
+			const length = 76 - Math.abs(tip) * .41 - i % 3 * 3;
 			c.beginPath();
-			c.moveTo(root, -7);
-			c.quadraticCurveTo(mid, 20, end, 79);
-			c.lineWidth = i % 3 === 0 ? 2.3 : 1.25;
-			c.strokeStyle = i % 3 === 0 ? "#947442" : "#e1c78e";
+			c.moveTo(root - 2, -6);
+			c.quadraticCurveTo(mid - 4, 16, end - 3, length - 9);
+			c.lineTo(end, length);
+			c.quadraticCurveTo(mid + 2, 20, root + 1, -6);
+			c.closePath();
+			c.fillStyle = i % 2 ? "#9b7a4a" : "#c6a36a";
+			c.fill();
+			c.beginPath();
+			c.moveTo(mid * .45, 7);
+			c.quadraticCurveTo(mid, 23, end - 1, length - 5);
+			c.lineWidth = i % 3 === 0 ? 1.5 : .85;
+			c.strokeStyle = "#ecd09b";
 			c.stroke();
 		}
 		c.restore();
@@ -758,26 +895,18 @@ var FishPiChatPortrait = (function(exports) {
 		c.translate(0, 37);
 		c.rotate(swing * .024);
 		if (!robe) {
-			shape(c, "M-20 -1 Q-7 1 0 5 Q10 1 20 -1 L22 17 Q20 27 14 41 Q8 45 2 39 Q1 24 0 17 Q-2 27 -6 40 Q-12 44 -18 39 Q-25 15 -20 -1 Z", wash(c, -19, 0, 19, 34, "#aab7ab", "#73827e", "#465c60"), ink);
-			stroke(c, "M-14 12 Q-10 21 -10 32 M13 12 Q8 24 9 32", "#ced3bb", 1.4);
-			shape(c, "M-20 -6 Q-3 -1 19 -6 L25 15 Q17 22 7 20 L3 11 L0 23 Q-10 25 -25 17 Z", wash(c, -22, 0, 14, 20, "#fff3d4", "#d9d7c2", "#afbdac"), "#697a71");
-			stroke(c, "M-23 14 Q-10 20 0 18 M7 15 Q15 19 22 14", "#ac9366", 1.15);
+			shape(c, "M-20 -6 Q-3 -1 19 -6 C19 1 19 8 25 14 Q21 19 14 20 L9 17 Q4 21 -2 24 Q-14 23 -25 17 Q-21 8 -20 -6 Z", wash(c, -22, 0, 14, 20, "#fff3d4", "#d9d7c2", "#afbdac"), "#697a71");
+			stroke(c, rear ? "M-22 15 Q-9 21 -2 20 Q7 18 11 14 M15 16 L21 14" : "M13 -2 Q10 13 -3 20 Q-14 20 -22 15 M14 17 L21 14", "#a69067", 1.2);
 		} else {
-			shape(c, "M-18 -6 C-20 5 -29 28 -33 41 Q-26 44 -19 43 Q-10 52 -1 46 Q10 53 16 47 Q25 48 32 41 Q24 13 18 -5 Z", wash(c, -30, 8, 26, 47, color.shade, color.dark, color.shade), ink, 1.4);
-			shape(c, "M-12 -1 Q-9 3 2 1 Q3 21 9 44 Q5 47 1 47 L-5 44 Q-9 47 -15 45 Q-10 18 -12 -1 Z", wash(c, -10, 5, 7, 43, "#dad5b1", "#faf3d9", "#bdcbb8"), "#7d9488", .85);
-			stroke(c, "M-4 5 Q-3 27 -6 39 M1 7 Q2 24 5 39", "#b1b8a2", .9);
-			shape(c, "M-20 -5 Q-9 0 1 -2 Q-6 8 -5 26 L-7 38 Q-16 45 -33 40 C-27 28 -25 8 -20 -5 Z", wash(c, -34, 10, -4, 33, color.light, color.base, color.shade), ink);
-			shape(c, "M9 -6 Q15 -6 21 -3 Q23 9 26 21 Q30 32 36 40 Q27 46 16 42 Q11 45 8 42 C10 25 4 13 -3 0 Z", wash(c, 0, 7, 33, 37, color.shade, color.base, color.soft), ink);
-			shape(c, "M-20 0 Q-23 21 -29 37 Q-23 38 -22 36 Q-19 11 -12 0 Z", color.soft);
-			shape(c, "M15 3 Q20 27 29 40 Q24 42 21 39 Q15 15 11 9 Z", color.shade);
-			stroke(c, "M-31 37 Q-20 42 -9 36 M9 39 Q13 42 17 39 Q26 43 33 38", gold, 1.55);
-			stroke(c, "M-30 35 Q-23 38 -21 37 M19 37 Q27 40 32 37", paleGold, .7);
-			cloud(c, -19, 32, .54, "#f4dfac");
-			cloud(c, 21, 32, .47, "#d9c790");
-			if (!rear) {
-				shape(c, "M-4 -4 Q3 -4 8 -6 Q5 15 10 31 Q15 43 14 48 L7 45 L3 52 Q2 30 -4 18 Q-9 4 -4 -4 Z", wash(c, -7, 2, 13, 43, color.soft, color.base, color.shade), color.dark, .95);
-				stroke(c, "M5 3 Q1 14 8 32 Q11 40 11 44", "#e7ce94", 1.1);
-			} else stroke(c, "M-1 7 Q-1 24 1 36", gold, .85);
+			shape(c, "M-18 -6 C-20 7 -27 32 -37 47 Q-28 53 -18 51 Q-8 58 -1 53 Q9 60 20 52 Q29 53 34 46 Q24 14 18 -5 Z", wash(c, -30, 8, 26, 47, color.shade, color.dark, color.shade), ink, 1.4);
+			shape(c, "M-13 -1 Q-8 3 6 1 Q4 23 13 50 Q6 55 -1 53 Q-9 56 -18 52 Q-9 26 -13 -1 Z", wash(c, -10, 5, 7, 43, "#dad5b1", "#faf3d9", "#bdcbb8"), "#7d9488", .85);
+			stroke(c, "M-5 9 Q-2 28 -9 47 M1 18 Q0 34 5 47", "#b1b8a2", .9);
+			shape(c, "M-19 -5 Q-7 -1 1 -3 C4 13 -3 29 -13 48 Q-24 54 -39 45 C-29 35 -26 18 -25 11 Z", wash(c, -32, 8, -5, 41, color.light, color.base, color.shade), ink, 1.2);
+			shape(c, "M2 -6 Q15 -5 20 -3 C21 11 25 34 39 43 Q30 52 16 50 L7 54 C9 33 2 22 -5 13 Q-8 2 2 -6 Z", wash(c, 2, 7, 31, 45, color.shade, color.base, color.soft), ink, 1.25);
+			shape(c, "M-17 3 Q-19 24 -31 42 C-21 37 -16 24 -15 17 Z", color.soft);
+			shape(c, "M10 5 C10 21 16 38 25 46 Q18 47 16 40 Q12 22 7 17 Z", color.shade);
+			stroke(c, "M-36 44 Q-26 50 -14 45 M9 49 Q10 34 -1 14 M17 46 Q28 48 35 42", gold, 1.55);
+			if (!rear) cloud(c, 26, 39, .52, paleGold);
 		}
 		c.restore();
 	}
@@ -826,6 +955,16 @@ var FishPiChatPortrait = (function(exports) {
 			c.restore();
 		}
 	}
+	function trainingSash(c, cloth, rear, turn, swing) {
+		shape(c, "M-18 27 C-6 30 8 31 19 27 L18 35 Q1 41 -18 35 Z", wash(c, -11, 27, 9, 38, "#51696c", cloth.shade, "#344d53"), ink, 1.1);
+		stroke(c, "M-16 32 Q-7 34 4 32 Q12 31 17 30", "#94a69a", 1);
+		c.save();
+		c.translate(rear ? -14 : -9 + turn * 11, 34);
+		c.rotate(swing * .065);
+		shape(c, "M1 -3 C-2 4 -5 9 -12 11 L-16 16 Q-7 17 0 9 L-2 24 L3 22 Q7 12 5 0 Z", wash(c, -4, 0, 2, 18, "#80938b", "#526c70", cloth.dark), ink, 1);
+		shape(c, "M-4 -1 Q0 -5 5 -1 L4 3 L0 5 L-4 2 Z", "#778e85", ink, .85);
+		c.restore();
+	}
 	function sashEnds(c, color, swing) {
 		c.save();
 		c.rotate(swing * .12);
@@ -869,9 +1008,16 @@ var FishPiChatPortrait = (function(exports) {
 	function sleeve(c, color, robe, side, skin, fisher) {
 		c.save();
 		c.scale(side, 1);
-		const bell = robe ? "M-3 -4 Q7 -5 11 5 C15 17 19 26 24 31 Q19 39 7 41 Q3 36 2 30 Q-3 19 -7 11 Q-8 0 -3 -4 Z" : "M-3 -4 Q6 -6 11 4 L16 20 Q12 25 6 26 Q4 18 -6 11 Q-8 0 -3 -4 Z";
-		const cuffY = robe ? 38 : 24;
-		const cuffX = robe ? 15 : 11;
+		const bell = robe ? "M-5 -5 Q2 -8 9 -2 C15 2 15 14 18 19 Q22 27 28 29 C26 36 21 42 11 46 Q0 49 -6 45 Q-1 38 -1 31 C-2 23 -8 16 -9 10 Q-11 0 -5 -5 Z" : "M-3 -4 Q6 -6 11 4 L16 20 Q12 25 6 26 Q4 18 -6 11 Q-8 0 -3 -4 Z";
+		const cuffY = robe ? 38 : 34;
+		const cuffX = robe ? 20 : 14;
+		if (!robe) {
+			shape(c, "M6 20 Q11 19 15 16 Q18 21 17 27 L19 35 Q16 39 11 37 Q9 35 9 31 L5 25 Z", wash(c, 5, 22, 18, 34, skin.light, skin.base, skin.shadow), skin.line, 1.05);
+			if (!fisher) {
+				shape(c, "M7 23 Q12 24 17 19 L18 30 Q14 35 10 33 Z", wash(c, 7, 22, 18, 31, "#91a59f", "#536d70"), ink, .95);
+				stroke(c, "M9 26 L16 27 L11 30 M12 32 L17 29", "#c1c7ab", 1.05);
+			}
+		}
 		c.save();
 		c.translate(cuffX, cuffY);
 		shape(c, "M-3 -3 Q-1 -5 2 -3 Q5 -4 6 -1 Q7 2 5 5 Q5 8 2 8 Q-2 8 -4 5 Q-6 3 -5 1 Z", wash(c, -4, -2, 5, 7, skin.light, skin.base, skin.shadow), skin.line, 1);
@@ -886,10 +1032,12 @@ var FishPiChatPortrait = (function(exports) {
 		}
 		shape(c, bell, wash(c, -5, 0, 20, 33, robe ? color.light : "#fff0d4", robe ? color.soft : "#efe6cd", robe ? color.base : "#c6cebb"), ink, 1.35);
 		if (robe) {
-			shape(c, "M0 1 Q10 6 13 18 Q10 15 5 11 Q4 7 0 1 Z", color.light);
-			shape(c, "M4 29 Q13 29 21 24 L25 32 Q21 39 7 42 Z", wash(c, 6, 31, 23, 38, "#f2e7c7", "#cedbc4", "#99b6a7"), color.shade, 1.05);
-			stroke(c, "M6 31 Q14 33 22 27 M8 38 Q16 38 23 32", gold, 1.45);
-			cloud(c, 12, 26, .36, color.light);
+			shape(c, "M-3 3 Q7 4 11 17 C7 13 3 13 -1 11 Q-4 8 -3 3 Z", color.light);
+			shape(c, "M2 18 Q1 29 3 33 Q9 36 15 30 Q6 32 5 28 Z", color.shade);
+			shape(c, "M-4 40 C7 40 17 31 24 25 L28 30 Q23 41 11 45 Q3 49 -6 45 Z", wash(c, -5, 40, 21, 32, "#abc1b2", "#e3e4c9", "#fff0d1"), color.shade, 1);
+			stroke(c, "M-3 42 Q9 44 25 29", gold, 1.45);
+			shape(c, "M-3 45 Q10 46 25 34 Q20 42 10 46 Q3 48 -3 45 Z", color.dark);
+			cloud(c, 9, 24, .43, color.light);
 		} else {
 			shape(c, "M4 21 Q10 20 16 16 L18 23 Q13 27 6 29 Z", color.shade, ink, 1);
 			stroke(c, "M6 24 Q13 23 17 19", gold, 1.3);
@@ -904,20 +1052,18 @@ var FishPiChatPortrait = (function(exports) {
 		shape(c, "M-65 49 C-59 43 -36 36 -10 32 C11 29 43 32 65 41 Q76 45 65 50 C44 61 15 64 -13 64 C-38 64 -65 59 -69 54 Q-71 51 -65 49 Z", wash(c, -48, 38, 18, 65, "#e5c58e", "#8a633e", "#715034"), "#674d38", 1.7);
 		stroke(c, "M-64 53 C-39 62 -5 65 25 60 Q54 57 65 49", "#cfa76f", 1.7);
 		c.translate(-tilt * 3, rear ? 1 : 0);
-		shape(c, "M-67 50 Q-48 41 -31 26 Q-14 12 -5 7 Q1 4 8 10 Q22 23 36 31 Q53 39 67 42 C57 47 44 50 33 51 C1 57 -34 59 -67 53 Q-70 52 -67 50 Z", wash(c, -33, 9, 31, 55, "#ffebbd", "#ead09a", "#d8af73", "#b98a56"), "#765739", 1.45);
-		[
-			"M-4 10 Q-24 33 -52 48",
-			"M-2 11 Q-15 32 -37 50",
-			"M-1 12 Q-8 32 -19 51",
-			"M1 12 Q0 31 -3 51",
-			"M3 12 Q7 33 13 50",
-			"M5 12 Q15 31 29 47",
-			"M7 12 Q25 31 46 44"
-		].forEach((d) => stroke(c, d, "#bc975e", .9));
-		stroke(c, "M-23 22 Q-7 26 10 23 M-35 31 Q-1 38 27 31 M-47 41 Q-13 48 30 41", "#f3dba5", 1.15);
-		stroke(c, "M-63 50 C-27 58 27 51 63 42", "#fae7aa", 2.2);
-		shape(c, "M-16 16 Q-9 8 -6 7 Q0 2 7 8 L15 16 Q3 20 -16 16 Z", wash(c, -8, 7, 10, 18, "#718d81", "#3b6662"), "#695a40", 1.2);
-		stroke(c, "M-12 15 Q1 18 12 15", paleGold, 1.2);
+		const crown = "M-68 50 C-55 45 -44 39 -32 27 Q-16 13 -8 10 Q-2 6 5 9 C15 13 24 25 39 31 Q55 38 68 41 Q67 45 58 48 C34 56 -6 61 -35 58 Q-56 58 -68 53 Z";
+		shape(c, crown, wash(c, -35, 12, 37, 54, "#fff0c6", "#e3cb98", "#c7a26e", "#997547"), "#755c40", 1.35);
+		c.save();
+		c.clip(path(crown));
+		stroke(c, "M-7 13 Q-28 38 -59 49 M-3 13 Q-16 33 -40 52 M5 13 Q13 34 25 50 M8 13 Q22 31 45 45", "#b28e5f", 1.05);
+		stroke(c, "M-17 18 Q-1 23 14 19 M-31 29 Q-3 35 28 28 M-45 38 Q-18 45 6 42 M11 41 Q33 38 45 34", "#f5dfab", 1.3);
+		stroke(c, "M-30 31 Q-15 34 -5 34 M16 43 Q38 40 50 36", "#ba9966", .8);
+		shape(c, "M-69 51 Q-34 56 1 51 C26 48 48 44 70 39 L71 44 Q18 65 -49 60 L-69 56Z", wash(c, 0, 42, 2, 58, "#826745", "#a58756", "#dac188"));
+		stroke(c, "M-65 52 C-26 60 32 50 64 43", "#f4e0a9", 1.6);
+		c.restore();
+		shape(c, "M-16 15 Q-10 10 -8 9 Q-2 4 5 8 L12 13 Q7 17 -9 18 Z", wash(c, -8, 7, 8, 18, "#9baf8d", "#556e61", "#4a6157"), "#73674f", 1);
+		stroke(c, "M-14 16 Q1 20 12 14", "#e1c386", 1.35);
 		c.restore();
 	}
 	function foldedLeg(c, cloth, side, robe, fisher) {
@@ -965,13 +1111,19 @@ var FishPiChatPortrait = (function(exports) {
 		else if (fisher) fisherTunic(c, cloth, false, 0, 0);
 		else {
 			jacket(c, cloth, false, 0, robe);
-			belt(c, cloth, false, 0, 0);
+			if (robe) belt(c, cloth, false, 0, 0);
+			else trainingSash(c, cloth, false, 0, 0);
 		}
 		foldedLeg(c, cloth, 1, robe, fisher);
 		c.save();
 		c.translate(0, 3);
 		foldedLeg(c, cloth, -1, robe, fisher);
 		c.restore();
+		if (robe) {
+			shape(c, "M-13 35 Q-9 40 0 39 C7 45 21 49 33 49 Q44 50 48 57 Q38 64 19 61 C4 59 -9 52 -26 55 Q-34 56 -39 54 Q-28 41 -13 35 Z", wash(c, -25, 37, 31, 62, cloth.soft, cloth.base, cloth.shade), cloth.dark, 1.15);
+			stroke(c, "M-34 52 C-15 46 -4 53 13 57 Q33 63 44 56", gold, 1.35);
+			stroke(c, "M-12 38 Q-8 46 8 49 Q2 45 -1 41", cloth.light, .95);
+		}
 		if (fisher) {
 			c.save();
 			c.scale(1, .7);
@@ -995,7 +1147,7 @@ var FishPiChatPortrait = (function(exports) {
 		if (look.hat) hat(c, 0, false);
 		c.restore();
 	}
-	function drawIllustratedBody(c, look, dye, direction, phase, drawHead) {
+	function drawIllustratedBody(c, look, dye, direction, phase, drawHead, showHat = true) {
 		const yaw = facing[direction] * Math.PI / 4;
 		const lateral = Math.sin(yaw), depth = Math.cos(yaw);
 		const profile = Math.abs(lateral), rear = depth < -.1;
@@ -1042,8 +1194,12 @@ var FishPiChatPortrait = (function(exports) {
 		c.restore();
 		for (const side of [far, near]) {
 			const step = side * swing;
+			const hipX = 128 + side * 12 * depth;
+			const footX = hipX + lateral * (side === near ? -3 : 3) + step * 14 * lateral;
+			const footY = 240 + (side === near ? 1 : -1) + step * 3 * depth - Math.max(0, step) * 7;
+			if (!look.robe && !bamboo && !fisher) trainingTrouser(c, hipX, 171 + bob, footX, footY - 21, side === near);
 			c.save();
-			c.translate(128 + side * 12 * depth + lateral * (side === near ? -3 : 3) + step * 14 * lateral, 240 + (side === near ? 1 : -1) + step * 3 * depth - Math.max(0, step) * 7);
+			c.translate(footX, footY);
 			c.rotate(-lateral * step * .2);
 			if (bamboo) bambooBoot(c, cloth, rear, profile, Math.sign(lateral));
 			else if (fisher) fisherLeg(c, cloth, profile, Math.sign(lateral));
@@ -1069,10 +1225,12 @@ var FishPiChatPortrait = (function(exports) {
 		else if (fisher) fisherTunic(c, cloth, rear, lateral, swing);
 		else {
 			jacket(c, cloth, rear, lateral, look.robe);
-			belt(c, cloth, rear, lateral, swing);
+			if (look.robe) belt(c, cloth, rear, lateral, swing);
+			else trainingSash(c, cloth, rear, lateral, swing);
 		}
 		c.restore();
 		if (fisher) {
+			drawArm(near);
 			c.save();
 			c.translate(128, 134 + bob);
 			rushCape(c, rear, lateral, swing);
@@ -1090,7 +1248,7 @@ var FishPiChatPortrait = (function(exports) {
 			c.restore();
 		}
 		if (look.basket && (fisher || rear)) drawCreel();
-		drawArm(near);
+		if (!fisher) drawArm(near);
 		if (bamboo) {
 			c.save();
 			c.translate(128, 134 + bob);
@@ -1100,7 +1258,7 @@ var FishPiChatPortrait = (function(exports) {
 		c.save();
 		c.translate(lateral * swing * .55, bob);
 		drawHead();
-		if (look.hat) hat(c, yaw, rear);
+		if (look.hat && showHat) hat(c, yaw, rear);
 		c.restore();
 		c.restore();
 	}
@@ -1129,33 +1287,61 @@ var FishPiChatPortrait = (function(exports) {
 			basket: fisher
 		};
 	}
-	function paintAvatar(canvas, look, dye, direction, size, walking, pixelRatio, pose = "standing") {
+	const swatchViews = {
+		head: {
+			x: 51.5,
+			y: 5,
+			width: 153,
+			height: 153
+		},
+		shape: {
+			x: 68,
+			y: 26,
+			width: 120,
+			height: 120
+		},
+		eyes: {
+			x: 89,
+			y: 70,
+			width: 78,
+			height: 39
+		}
+	};
+	function paintAvatar(canvas, look, dye, direction, size, walking, pixelRatio, pose = "standing", focus = "head") {
 		const face = look.face ?? defaultCultivationFace;
-		const portrait = size === "portrait" || size === "swatch";
-		const frames = walking && !portrait && pose === "standing" ? 13 : 1;
+		const frames = walking && !(size === "portrait" || size === "swatch") && pose === "standing" ? 13 : 1;
+		const halfStride = 6;
+		const columns = frames > 1 ? 7 : 1;
+		const rows = frames > 1 ? 2 : 1;
 		const logicalSize = {
 			large: 304,
-			portrait: 112,
+			portrait: 192,
 			swatch: 56,
 			small: 64,
 			map: 108
 		}[size];
-		const pixels = Math.min(frames > 1 ? 304 : 512, Math.round(logicalSize * Math.max(1, Math.min(2, pixelRatio))));
-		canvas.width = pixels * frames;
-		canvas.height = pixels;
+		const pixels = Math.min(Math.floor(4095 / columns), Math.round(logicalSize * Math.max(1, Math.min(2, pixelRatio))));
+		const swatch = swatchViews[focus];
+		canvas.width = pixels * columns;
+		canvas.height = size === "swatch" ? Math.round(pixels * swatch.height / swatch.width) : pixels * rows;
 		const ctx = canvas.getContext("2d");
 		if (!ctx) throw new Error("无法绘制角色");
 		for (let i = 0; i < frames; i++) {
 			ctx.save();
 			try {
-				ctx.translate(i * pixels, 0);
+				const column = i === 0 ? 0 : (i - 1) % halfStride + 1;
+				ctx.translate(column * pixels, i > halfStride ? pixels : 0);
 				ctx.beginPath();
 				ctx.rect(0, 0, pixels, pixels);
 				ctx.clip();
-				if (portrait) {
-					ctx.scale(pixels / 153, pixels / 153);
-					ctx.translate(-51.5, -5);
+				if (size === "swatch") {
+					ctx.scale(pixels / swatch.width, pixels / swatch.width);
+					ctx.translate(-swatch.x, -swatch.y);
 					drawIllustratedHead(ctx, face, "s", false);
+				} else if (size === "portrait") {
+					ctx.scale(pixels / 157, pixels / 157);
+					ctx.translate(-49.5, -2);
+					drawIllustratedBody(ctx, look, dye, "s", null, () => drawIllustratedHead(ctx, face, "s", false), false);
 				} else {
 					ctx.scale(pixels / 256, pixels / 256);
 					if (pose === "meditate") drawMeditatingBody(ctx, look, dye, () => drawIllustratedHead(ctx, face, "s", look.hat, true));
