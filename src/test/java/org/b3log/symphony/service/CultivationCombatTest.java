@@ -126,6 +126,13 @@ public final class CultivationCombatTest {
     }
 
     public static void main(String[] args) {
+        var untrained = CultivationRules.initial(1);
+        var unguarded = CultivationCombat.spar(untrained, CultivationCombat.bare(), 0, true, false, null, null, 120);
+        untrained.put("wardPercent", 40);
+        var guarded = CultivationCombat.spar(untrained, CultivationCombat.bare(), 0, true, false, null, null, 120);
+        if (unguarded.getInt("wardBlocked") != 0 || guarded.getInt("wardBlocked") != 36
+                || unguarded.getInt("damageTaken") - guarded.getInt("damageTaken") != 36 || untrained.getInt("wardPercent") != 40)
+            throw new AssertionError("金甲试打显示真实挡伤，只消耗试打副本的药效");
         accessoryCombat();
         markedCombat();
         for (int realm = 0; realm < 9; realm++) {

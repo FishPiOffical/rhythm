@@ -205,7 +205,7 @@ final class CultivationCombat {
         }
         return new JSONObject().put("hits", hit.getInt("hits")).put("counters", hit.optInt("counters"))
                 .put("remainingHp", fighter.getInt("hp")).put("monsterRemainingHp", remaining).put("won", remaining == 0)
-                .put("totalDamage", monsterHp - remaining).put("damageTaken", damageTaken)
+                .put("totalDamage", monsterHp - remaining).put("damageTaken", damageTaken).put("wardBlocked", hit.optInt("wardBlocked"))
                 .put("markDamage", markDamage).put("markBlocked", markBlocked).put("markTriggers", edgeTriggers + guardTriggers)
                 .put("accessoryDamage", accessoryDamage).put("accessoryBlocked", accessoryBlocked)
                 .put("edgeTriggers", edgeTriggers).put("guardTriggers", guardTriggers)

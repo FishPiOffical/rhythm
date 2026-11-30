@@ -115,6 +115,7 @@
         "markBlocked": {"type": "integer", "minimum": 0, "description": "器纹实际减免的伤害。"},
         "edgeTriggers": {"type": "integer", "minimum": 0, "description": "破锋生效次数。"},
         "guardTriggers": {"type": "integer", "minimum": 0, "description": "守元生效次数。"},
+        "wardBlocked": {"type": "integer", "minimum": 0, "description": "本场试打中金甲丹实际抵挡的反击伤害，未触发为 0。"},
         "markTriggers": {"type": "integer", "minimum": 0, "description": "器纹实际生效的次数。"},
         "techniqueDamage": {"type": "integer", "minimum": 0, "description": "专属战技实际追加的伤害。"},
         "techniqueBlocked": {"type": "integer", "minimum": 0, "description": "专属战技实际减免的伤害。"},
@@ -720,6 +721,10 @@
             "region": {"type": "integer", "minimum": 0, "maximum": 8}, "generation": {"type": "integer"},
             "at": {"type": "integer", "format": "int64"}, "outcome": {"type": "string", "enum": ["victory", "exhausted"]},
             "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt"},
+            "remainingHp": {"type": "integer", "minimum": 0, "description": "本人最后一回合结束时的气血，旧记录可能缺省。"},
+            "maxHp": {"type": "integer", "minimum": 1, "description": "本人该回合的气血上限。"},
+            "monsterRemainingHp": {"type": "integer", "minimum": 0, "description": "力竭时首领余血，胜利时为 0。"},
+            "monsterMaxHp": {"type": "integer", "minimum": 1, "description": "当代首领的气血上限。"},
             "wardBlocked": {"type": "integer", "minimum": 0, "description": "本代首领战金甲丹累计实际减伤。"},
             "rewarded": {"type": "boolean"}, "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
           }

@@ -71,7 +71,34 @@ public final class CultivationWorldTest {
         }
     }
 
+    private static void bossHistory() {
+        var player = CultivationRules.initial(1);
+        var hit = new JSONObject().put("remainingHp", 0).put("maxHp", 1000)
+                .put("monsterRemainingHp", 192).put("monsterMaxHp", 480).put("exhausted", true);
+        CultivationWorldService.rememberBoss(player, 0, 6, 100, "exhausted", false, hit);
+        var first = player.getJSONArray("bossReports").getJSONObject(0);
+        check(first.getInt("remainingHp") == 0 && first.getInt("maxHp") == 1000
+                && first.getInt("monsterRemainingHp") == 192 && first.getInt("monsterMaxHp") == 480
+                && !first.has("petReport") && !first.has("markDamage") && !first.has("markBlocked"));
+        var reward = new JSONObject().put("battleReport", CultivationWorldService.bossReport(hit, true));
+        player.put("hp", 1000);
+        CultivationWorldService.rememberBoss(player, 0, 6, 150, "exhausted", true, reward);
+        var history = player.getJSONArray("bossReports");
+        check(history.length() == 1 && history.getJSONObject(0).getBoolean("rewarded")
+                && history.getJSONObject(0).getInt("remainingHp") == 0 && history.getJSONObject(0).getInt("monsterRemainingHp") == 192);
+        var helper = new JSONObject().put("remainingHp", 640).put("maxHp", 1000)
+                .put("monsterRemainingHp", 24).put("monsterMaxHp", 480);
+        var result = new JSONObject().put("battleReport", CultivationWorldService.bossReport(helper, true));
+        CultivationWorldService.rememberBoss(player, 0, 7, 200, "victory", false, result);
+        var win = player.getJSONArray("bossReports").getJSONObject(1);
+        check(win.getString("outcome").equals("victory") && !win.getBoolean("rewarded")
+                && win.getInt("remainingHp") == 640 && win.getInt("monsterRemainingHp") == 0);
+        CultivationWorldService.rememberBoss(player, 0, 8, 300, "exhausted", false, new JSONObject());
+        check(!player.getJSONArray("bossReports").getJSONObject(2).has("remainingHp"));
+    }
+
     public static void main(String[] args) throws Exception {
+        bossHistory();
         guildCreationRealm();
         guildExitConfirmation();
         String midnight = "2026-11-27T16:00:00Z";

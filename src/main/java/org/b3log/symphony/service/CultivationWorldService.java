@@ -225,7 +225,7 @@ public class CultivationWorldService {
                 loot.put("homeGrowth", growth);
                 if (growth != null && !growth.getBoolean("archived")) changedHome = true;
             }
-            if (loot.has("petTalent") || loot.has("wardBlocked") || loot.has("battleReport")) {
+            if (loot.has("generation")) {
                 rememberBoss(p, realm, loot.getInt("generation"), row.getLong("earnedAt"),
                         loot.optBoolean("exhausted") ? "exhausted" : "victory", rewarded, loot);
             }
@@ -489,6 +489,8 @@ public class CultivationWorldService {
                 live.getInt("hp"), seal).put("at", at).put("generation", generation);
         final int damage = result.getInt("damage"), hp = result.getInt("remaining");
         credit(hit, damage, 0);
+        hit.put("remainingHp", p.getInt("hp")).put("maxHp", p.getInt("maxHp"))
+                .put("monsterRemainingHp", hp).put("monsterMaxHp", live.getInt("maxHp"));
         hit.put("auto", fight.getBoolean("auto") && p.getInt("hp") > 0).put("lastHitAt", at);
         long respawn = 0;
         if (hp == 0) {
@@ -499,8 +501,6 @@ public class CultivationWorldService {
                 var participant = contributions.getJSONObject(share.actor());
                 boolean eligible = !"assist".equals(mode(participant)) && reserve(share.actor(), Quota.elite, killedAt);
                 var talent = participant.optJSONObject("petTalent");
-                var battleReport = CultivationCombat.battleReport(participant);
-                if (!eligible && !participant.optBoolean("auto") && talent == null && !participant.has("wardBlocked") && battleReport.isEmpty()) continue;
                 JSONObject loot;
                 if (eligible) {
                     Loot sorted = CultivationExpedition.sortLoot(share.loot(), participant.optBoolean("preferHerbs"));
@@ -511,9 +511,9 @@ public class CultivationWorldService {
                 }
                 if (eligible && actor.equals(share.actor())) result.put("reward", new JSONObject(loot.toString()));
                 // 与该参与者的唯一胜利回执同行，保留助战者的报告；只存该物种实际触发的字段。
-                if (!battleReport.isEmpty()) loot.put("battleReport", battleReport).put("generation", generation);
-                if (talent != null) loot.put("petTalent", talent).put("generation", generation);
-                if (participant.has("wardBlocked")) loot.put("wardBlocked", participant.getInt("wardBlocked")).put("generation", generation);
+                loot.put("generation", generation).put("battleReport", bossReport(participant, true));
+                if (talent != null) loot.put("petTalent", talent);
+                if (participant.has("wardBlocked")) loot.put("wardBlocked", participant.getInt("wardBlocked"));
                 if (eligible) loot.put("practicePet", participant.optJSONObject("practicePet"));
                 if (participant.optBoolean("exhausted")) loot.put("exhausted", true);
                 rewards.add(new JSONObject().put("oId", fightId + ":" + share.actor()).put("actor", share.actor())
@@ -539,12 +539,22 @@ public class CultivationWorldService {
         return result.put("pathReport", CultivationPathCombat.report(hit)).put("petReport", CultivationPetTalent.report(hit));
     }
 
+    private static final String[] BOSS_VITALS = {"remainingHp", "maxHp", "monsterRemainingHp", "monsterMaxHp"};
+
+    static JSONObject bossReport(JSONObject hit, boolean bossDefeated) {
+        var report = CultivationCombat.attachReport(new JSONObject(hit, BOSS_VITALS), CultivationCombat.battleReport(hit));
+        // 同伴终结战斗时沿用本人最后一回合的气血。已力竭者同时保留退场时的首领气血。
+        if (bossDefeated && !hit.optBoolean("exhausted")) {
+            report.put("monsterRemainingHp", 0);
+        }
+        return report;
+    }
+
     /** 力竭后若仍分到战利品，用同一代的完整结算替换旧报告。迟领的旧代不会冲掉新战报。 */
     static void rememberBoss(JSONObject p, int realm, int generation, long at, String outcome, boolean rewarded, JSONObject details) {
         var report = CultivationPetTalent.report(details);
         var battleReport = details.optJSONObject("battleReport");
-        if (battleReport == null) battleReport = CultivationCombat.battleReport(details);
-        if (report == null && !details.has("wardBlocked") && battleReport.isEmpty()) return;
+        if (battleReport == null) battleReport = bossReport(details, false);
         var entry = new JSONObject().put("region", realm).put("generation", generation).put("at", at)
                 .put("outcome", outcome).put("rewarded", rewarded).put("petReport", report).put("wardBlocked", details.optInt("wardBlocked"))
                 .put("homeGrowth", details.optJSONObject("homeGrowth"));
