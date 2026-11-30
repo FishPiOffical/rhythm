@@ -6,6 +6,7 @@
 
 ## 受保护入口与运行模式
 
+- 验证码盾优化优先防止误放行。应受验证的请求缺少有效放行依据时，保持拦截，允许偶发误拦。
 - 验证码盾集中在 `util/AnonymousCaptchaShield`；原中间件保留身份解析与匿名阅读限制，全局入口须在 CC 后、CORS 前调用黑名单拦截。极验共享校验、状态及开关只经此类访问；未经阿达明确允许，禁止修改、移动、删除该类及各处受保护调用，禁止增加绕过分支。修改获批后才可同步策略版本、`tools/captcha-shield-lock.json` 与回归；部署前运行 `python tools/check-captcha-shield.py`，不得自动重建指纹来消除失败。范围和验收见 `docs/captcha-shield.md`。
 - `AnonymousViewCheckMidware#handle` 解析适用身份后调用 `AnonymousCaptchaShield.checkAnonymous`。匿名判定按已验证蜘蛛、公开信息页、显式白名单、有效账号 IP 租约和首访/周期规则处理。旧页面每 10 次、V3 独立计数每 30 次；非 V3 的 `/api/` 只跳过匿名首访和周期判定，已有验证码黑名单、CC 和接口鉴权不变。V3 挑战返回 403 `captcha_required`，旧页面仍跳转 `/test`；具体边界见[验证码盾说明](../captcha-shield.md)，本文不授予修改权限。
 - 验证码盾和 `Firewall` 共用 `UserIpLeaseService` 的有效租约查询；禁止从 `UserCache` 的最近登录 IP 推断身份或将租约写入进程白名单。认证后立即更新内存，按分钟合并写库；查明细只走后台现有安全管理员会话。规则、迁移和验收见[账号 IP 租约](../captcha-shield.md#版本-10账号-ip-租约)。
