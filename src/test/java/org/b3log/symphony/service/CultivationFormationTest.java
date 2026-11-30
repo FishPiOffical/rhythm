@@ -217,8 +217,35 @@ public final class CultivationFormationTest {
         equal(state(cap,T+HOUR).getLong("remainingMs"),remaining);
     }
 
+    private static void ascensionQuote() {
+        JSONObject p = fresh(T).put("realm", 8).put("xp", 112_500_000_000L).put("formationLevel", 8)
+                .put("stones", 5_000_000).put("entryGrade", 0).put("failures", 3);
+        JSONObject before = state(p, T).getJSONObject("next");
+        equal(before.getLong("dailyGain"), 1_250_000);
+        check(!before.getBoolean("ascended"), "飞升前的升阵报价");
+        JSONObject order = new JSONObject().put("level", 9).put("cost", 4_320_000).put("realm", 8)
+                .put("ascended", before.getBoolean("ascended"));
+        CultivationRules.command(p, "breakthrough", new JSONObject(), T);
+        reject(() -> CultivationRules.command(p, "formation-upgrade", order, T));
+        equal(p.getLong("stones"), 5_000_000);
+        equal(p.getInt("formationLevel"), 8);
+        JSONObject after = state(p, T).getJSONObject("next");
+        check(after.getBoolean("ascended") && after.getBoolean("unlocked"), "飞升后仍可升级外观");
+        equal(after.getLong("dailyGain"), 0);
+        equal(after.getLong("cost"), before.getLong("cost"));
+        CultivationRules.command(p, "formation-upgrade", order.put("ascended", after.getBoolean("ascended")), T);
+        equal(p.getLong("stones"), 680_000);
+        equal(p.getInt("formationLevel"), 9);
+        mode(p, "meditate", true, T);
+        JSONObject result = CultivationRules.settle(p, T + 2 * HOUR);
+        equal(result.getLong("naturalXp"), 0);
+        equal(result.getLong("formationXp"), 0);
+        equal(p.getLong("xp"), 112_500_000_000L);
+    }
+
     public static void main(String[] args) {
         quotes();
+        ascensionQuote();
         switchModes();
         midnightAndOffline();
         upgradeAndCap();

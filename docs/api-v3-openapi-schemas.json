@@ -647,7 +647,7 @@
               "guard": {"type": "string", "enum": ["guard", "violet"]},
               "grade": {"type": "integer", "minimum": 0, "maximum": 4},
               "quantity": {"type": "integer", "format": "int64"},
-              "consumes": {"type": "boolean"},
+              "consumes": {"type": "boolean", "description": "护劫丹能提高本次最终成功率时消耗一枚。裸渡已到 95% 或必过时保留。"},
               "bonus": {"type": "integer", "minimum": 0, "maximum": 100},
               "chance": {"type": "integer", "minimum": 0, "maximum": 100}
             }
@@ -832,7 +832,7 @@
         "guildId": {"type": "string"},
         "event": {"type": "string"},
         "success": {"type": "boolean"},
-        "consumedGuard": {"type": "boolean"},
+        "consumedGuard": {"type": "boolean", "description": "本次渡劫实际是否扣除了护劫丹。历史回执保留当次结果。"},
         "active": {"type": "boolean"},
         "realm": {"type": "integer", "minimum": 0, "maximum": 8},
         "grade": {"type": "integer", "minimum": 0, "maximum": 4},
@@ -914,8 +914,9 @@
               {"type": "null"},
               {"allOf": [
                 {"$ref": "#/components/schemas/CultivationFormationLevel"},
-                {"type": "object", "required": ["dailyGain", "unlocked"], "properties": {
-                  "dailyGain": {"type": "integer", "format": "int64", "description": "按当前人物境界，每日阵时用满时比现级多得的修为。"},
+                {"type": "object", "required": ["dailyGain", "unlocked", "ascended"], "properties": {
+                  "dailyGain": {"type": "integer", "format": "int64", "description": "按当前人物境界，每日阵时用满时比现级多得的修为。飞升后为 0。"},
+                  "ascended": {"type": "boolean", "description": "这份升阵报价对应的人物飞升状态。"},
                   "unlocked": {"type": "boolean", "description": "是否达到下一重所需的境界。"}
                 }}
               ]}
@@ -5320,6 +5321,7 @@
             "description": "formation-upgrade：确认目标重数及本次灵石报价，再升一重。",
             "type": "object", "additionalProperties": false, "required": ["level", "cost"], "properties": {
               "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "ascended": {"type": "boolean", "description": "报价中 next.ascended 的原值。状态变化时须重新确认。"},
               "level": {"type": "integer", "minimum": 1, "maximum": 9},
               "cost": {"type": "integer", "minimum": 1, "maximum": 2147483647}
             }

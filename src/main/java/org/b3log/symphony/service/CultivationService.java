@@ -286,6 +286,10 @@ public class CultivationService {
             default -> throw ApiV3Requests.notFound();
         };
         for (String field : input.keySet()) {
+            if ("formation-upgrade".equals(action) && "ascended".equals(field)) {
+                ApiV3WriteInputs.bool(input, "ascended", false);
+                continue;
+            }
             if ("refine".equals(action) && "recipe".equals(field) && "regional".equals(input.opt(field))) continue;
             if ("hunt".equals(action) && Set.of("region", "path", "petId", "feed", "preferHerbs", "suppliesOnlyWhenRewarded").contains(field)) continue;
             if (!"realm".equals(field) && !required.contains(field)) throw ApiV3WriteInputs.invalid();

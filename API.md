@@ -12090,7 +12090,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | stones | 九境共用的灵石余额 | 600 |
 | hp | 当前气血 | 1000 |
 | maxHp | 气血上限 | 1000 |
-| formation | level 为当前阵法重数（0 表示尚未布阵），percent 为当前加速百分数，mode 为 idle（暂停）、hunt（巡猎）或 meditate（打坐）。remainingMs 为本账号在当前北京时间自然日剩余的阵时（阵法未建时为 0）；next 提供下一重的 level、所需 realm、percent、单次 cost、按当前人物境界用满两小时比现级多出的修为 dailyGain 及是否满足境界 unlocked，九重时为 null。unlocked 只表示境界，余额见 stones | `{"level":2,"mode":"hunt","percent":5,"remainingMs":3600000,"next":{"level":3,"realm":2,"percent":7,"cost":19200,"dailyGain":1000,"unlocked":true}}` |
+| formation | level 为当前阵法重数（0 表示尚未布阵），percent 为当前加速百分数，mode 为 idle（暂停）、hunt（巡猎）或 meditate（打坐）。remainingMs 为本账号在当前北京时间自然日剩余的阵时（阵法未建时为 0）；next 提供下一重的 level、所需 realm、percent、单次 cost、按当前人物境界用满两小时比现级多出的修为 dailyGain、是否满足境界 unlocked 及报价时的飞升状态 ascended。飞升后仍可升重更换外观，dailyGain 为 0。九重时 next 为 null。unlocked 只表示境界，余额见 stones | `{"level":2,"mode":"hunt","percent":5,"remainingMs":3600000,"next":{"level":3,"realm":2,"percent":7,"cost":19200,"dailyGain":1000,"unlocked":true,"ascended":false}}` |
 | hunting | 是否正在后台历练 | true |
 | expedition | 本次历练地点、路线、同行灵宠、普通战喂食设置、开始时间、有效历练时长、累计遇怪和奇遇次数、最近 16 条见闻。每条有奖见闻的可选 reward 记录实际掉落，材料名称按该条的 region 解释。旧服务可省略 | `{"region":0,"path":"footprints","companion":null,"feed":false,"startedAt":1800000000000,"elapsedMs":7200000,"battles":5,"encounters":2,"recent":[]}` |
 | inventory | 按境界、丹名、品质堆叠的背包 | `[{"realm":1,"pill":"qi","grade":0,"quantity":2}]` |
@@ -12100,7 +12100,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | previews | 当前境界所有丹药品质的实际收益及是否能用。修为药效说明按本境门槛显示百分比，actual 保留整数修为 | `[{"pill":"qi","grade":0,"usable":true,"actual":4000,"unit":"修为","reason":"","detail":"立即增加修为（占本境门槛 0.25%）"}]` |
 | buffs | spiritMs、treasureMs 为剩余有效巡猎毫秒。spiritDurationMs 为本颗药完整生效所需的有效巡猎毫秒，未生效为 0。spiritRealmPercent 为本颗聚灵丹完整药效占本境门槛的百分比，无新药时为 0。旧存档中已服的加速丹继续使用 spiritPct 表示原速度加成，直至到期。treasurePct 为寻珍丹额外抽取率。wardPercent 为下次本境首领反击的减伤百分数，forageHerb 为下次本境有奖奇遇额外采得的灵植份数；0 表示无药效 | `{"spiritMs":28800000,"spiritDurationMs":28800000,"treasureMs":0,"spiritRealmPercent":0.6,"spiritPct":0,"treasurePct":0,"wardPercent":0,"forageHerb":0}` |
 | autoheal | 回春丹指定品质与自动使用气血百分比阈值，0 关闭 | `{"grade":0,"threshold":0}` |
-| trial | 下次突破目标、基础率、失败加成、保底、调息截止时间及各护劫丹选项。`entryBonus` 为本次不使用护劫丹时，引境丹相对下品实际增加的成功率百分点。首次筑基与第四次保底均为 0 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
+| trial | 下次突破目标、基础率、失败加成、保底、调息截止时间及各护劫丹选项。`entryBonus` 为本次不使用护劫丹时，引境丹相对下品实际增加的成功率百分点。首次筑基与第四次保底均为 0。护劫丹选项的 consumes 表示选用后是否能提高本次成功率并消耗一枚 | `{"target":"结丹","base":85,"entryBonus":0,"failBonus":0,"failures":0,"chance":85,"guaranteed":false,"opened":false,"readyAt":0,"options":[]}` |
 | gear | 每件持有物含图纸 id 与具体 instanceId。随机出炉的装备另有四档 grade、主属性百分数 power 及 affix。equipped 保留按部位的图纸 ID；equippedInstances 给出所穿实例，activeInstance 为激活战技的实例。 points 是当前社区积分；owned 是已获得物品及当前境阶，mark 为已刻器纹 ID（空串表示未刻，旧服务可省略）。equipped 列出武器 weapon、法衣 robe、本命法宝 relic、头冠 crown、护腕 bracer、战靴 boots、时装 outfit 及配色 dye；active 为当前共鸣的专属物品 ID，空串表示未选。永久装备、时装与配色可重复换装 | `{"points":1234,"owned":[{"id":"tide-sword","realm":0}],"equipped":{"weapon":"tide-sword","robe":"","relic":"","outfit":"","dye":""},"active":"tide-sword"}` |
 | world.companion | 本人当前灵宠，含 id、name、species；尚未领养时为 null | `{"id":"1800000000000","name":"小竹","species":"yubingmiao"}` |
 | world.encounterJournal | 九图奇遇手记，依首次收录时间排列，最多 18 页。region（0–8）和 path 共同标识一页。首次遇见即收录，当日奇遇奖励已满也可补页。title、story、at 及同行灵宠快照 companion 保留首次出游的值；旧青竹谷手记归入 region=0 | `[{"region":1,"path":"scent","title":"松烟里的干草香","story":"小竹循着干草香穿过山雾。","at":1800000000000,"companion":{"id":"1800000000000","name":"小竹","species":"yubingmiao"}}]` |
@@ -12198,13 +12198,13 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | refine | pill、grade，可选 recipe | 默认使用丹药目录的基础方；聚灵丹、回春丹和寻珍丹可传 `"recipe":"regional"` 选地方方。按选方一次扣除主材、副材、指定药引和炉费，回执 grade 为实际成丹品质 |
 | synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
 | use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
-| breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚；保底时保留护劫丹 |
+| breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚。成功率提高时消耗，裸渡已达 95% 或必过时保留 |
 | hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed、preferHerbs、suppliesOnlyWhenRewarded | 摸摸獭的 preferHerbs 默认为 false，开启后以本人的 1 份兽材换回 2 份同图灵植。开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。普通战补给保护 suppliesOnlyWhenRewarded 可随独行或携宠路线设置，省略时保留上次选择，首次默认 true。只传 active 时沿用已保存的设置 |
 | meditate | active | true 开始打坐并结束巡猎，false 停止打坐。主动开始巡猎会离开打坐，两种活动共用每日阵时 |
 | artifact-draw | artifact、price | artifact 为 bottle 凝霞丹瓶、mirror 山海留影镜、mist-bell 听澜铃（结丹）或 bamboo-traveler 青篁行者（炼气）。price 为确认时的社区积分价格。每抽 256 积分，独立命中所选目标的概率为 1/400，无保底。四件按账号共用北京时间周一零点起算的每周 5 抽；已拥有的目标不能再抽。命中与未命中均返回 won、paidPoints 和本周累计次数 weeklyUsed |
 | artifact-convert | realm、pill、grade | 持有凝霞丹瓶后可选已解锁境阶的一枚上品（2）或极品（3）丹，分别消耗 2、1 次瓶息，另付目标境阶两倍基准灵石，必得同丹同阶的神品（4）。首次获得满 3 息，此后每满 24 小时恢复 1 息，上限 3。回执 spentGrade 为原品级，chargesUsed 为花费瓶息，cost 为本次实付成本 |
 | artifact-designate | region、event | 持镜者指定已解锁地图及 herbs（灵草药脉）、ore（灵石矿脉）、healer（山间药师）之一。该图下一次有奖奇遇兑现，沿用探索领奖额度。其他地图或无奖探索保留预约。每天至多兑现一次，按北京时间、实际事件时间结算；未兑现可跨天保留 |
-| formation-upgrade | level、cost | 将阵法升到报价中指定的下一重。传回本人状态 next.level 和 next.cost，境界、当前重数、价格及灵石余额由服务端重新确认 |
+| formation-upgrade | level、cost，可选 realm、ascended | 传回目标重数与本次灵石报价。建议同时传本人 realm 和 next.ascended，升阵前会重新核对境界和飞升状态。报价期间飞升会返回 409，须查看新的修为收益再确认 |
 | autoheal | threshold、grade | 设置每场战斗至多服用一枚回春丹；气血阈值为 0–99 的整数百分比 |
 | rubbing | realm、ink | 制作已解锁地图的图录，ink 取 plain（素墨）或 color（彩墨）；可重复制作 |
 | gear-buy | item、revision、price | 按确认时的报价版本与整数价格兑换一件永久积分商品。境界、前置物品、余额与重复持有在结算时核对 |

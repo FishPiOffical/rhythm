@@ -425,19 +425,20 @@ public final class CultivationRules {
 
     private static JSONObject trial(JSONObject p) {
         int r = p.getInt("realm");
-        final boolean guaranteed = chance(p, 0) == 100;
+        final int unguardedChance = chance(p, 0);
         final JSONArray options = new JSONArray();
         for (Pill pill : List.of(Pill.guard, Pill.violet)) {
             for (int grade = 0; grade < pill.effects.length; grade++) {
                 int bonus = pill.effects[grade];
+                int guardedChance = chance(p, bonus);
                 options.put(new JSONObject().put("guard", pill.name()).put("grade", grade).put("bonus", bonus)
-                        .put("chance", chance(p, bonus)).put("consumes", !guaranteed)
+                        .put("chance", guardedChance).put("consumes", guardedChance > unguardedChance)
                         .put("quantity", quantity(p, r, pill, grade)));
             }
         }
         return new JSONObject().put("target", r == 8 ? "飞升" : REALMS[r + 1]).put("base", BASE[r])
                 .put("entryBonus", entryGain(r, p.optInt("failures"), entryPotency(p))).put("failBonus", 10 * p.optInt("failures")).put("failures", p.optInt("failures"))
-                .put("guaranteed", guaranteed).put("chance", chance(p, 0)).put("opened", p.getInt("entryGrade") >= 0)
+                .put("guaranteed", unguardedChance == 100).put("chance", unguardedChance).put("opened", p.getInt("entryGrade") >= 0)
                 .put("readyAt", p.optLong("readyAt")).put("options", options);
     }
 
@@ -698,8 +699,14 @@ public final class CultivationRules {
                 yield new JSONObject().put("threshold", threshold).put("grade", grade)
                         .put("message", threshold == 0 ? "已关闭自动服用回春丹" : "已保存气血阈值和回春丹品质");
             }
-            case "formation-upgrade" -> CultivationFormation.upgrade(p, integer(input, "level", 1, REALMS.length),
-                    integer(input, "cost", 1, Integer.MAX_VALUE));
+            case "formation-upgrade" -> {
+                if (input.has("ascended")) {
+                    require(Boolean.valueOf(p.getBoolean("ascended")).equals(input.opt("ascended")),
+                            "飞升状态已变化，请查看新的升阵收益并重新确认");
+                }
+                yield CultivationFormation.upgrade(p, integer(input, "level", 1, REALMS.length),
+                        integer(input, "cost", 1, Integer.MAX_VALUE));
+            }
             case "meditate" -> {
                 require(input.opt("active") instanceof Boolean, "请选择是否打坐");
                 yield CultivationFormation.meditate(p, input.getBoolean("active"));
@@ -827,7 +834,7 @@ public final class CultivationRules {
         final int grade = guard == null ? 0 : integer(input, "grade", 0, GRADES.size() - 1);
         final int guardBonus = guard == null ? 0 : guard.effects[grade];
         final int chance = chance(p, guardBonus);
-        final boolean consumes = guard != null && chance(p, 0) < 100;
+        final boolean consumes = guard != null && chance > chance(p, 0);
         if (consumes) changeStack(p, r, guard, grade, -1);
         final boolean success = chance == 100 || rng.nextInt(100) < chance;
         final JSONObject receipt = new JSONObject().put("success", success).put("chance", chance).put("base", BASE[r])

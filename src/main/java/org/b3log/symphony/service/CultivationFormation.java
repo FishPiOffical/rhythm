@@ -51,8 +51,10 @@ final class CultivationFormation {
         JSONObject view = new JSONObject().put("level", level).put("percent", PERCENT[level]).put("mode", mode)
                 .put("remainingMs", level == 0 ? 0 : DAILY_MS - window.used).put("next", JSONObject.NULL);
         if (next < COST.length) {
-            long gain = daily * PERCENT[next] / 1200 - daily * PERCENT[level] / 1200;
-            view.put("next", tier(next).put("dailyGain", gain).put("unlocked", p.getInt("realm") >= next - 1));
+            boolean ascended = p.getBoolean("ascended");
+            long gain = ascended ? 0 : daily * PERCENT[next] / 1200 - daily * PERCENT[level] / 1200;
+            view.put("next", tier(next).put("dailyGain", gain).put("ascended", ascended)
+                    .put("unlocked", p.getInt("realm") >= next - 1));
         }
         return view;
     }

@@ -559,6 +559,43 @@ public final class CultivationRulesTest {
         equal(guardOption(CultivationRules.view(ceiling,T).getJSONObject("trial"), "violet", 3).getInt("chance"),95);
     }
 
+    private static void guardAtChanceCap() {
+        JSONObject p = personal(1, 1_600_000).put("entryGrade", 0);
+        give(p, "guard", 3, 2);
+        give(p, "violet", 3, 1);
+        JSONObject choice = new JSONObject().put("guard", "guard").put("grade", 3);
+        JSONObject gate = CultivationRules.view(p, T).getJSONObject("trial");
+        equal(gate.getInt("chance"), 85);
+        JSONObject option = guardOption(gate, "guard", 3);
+        equal(option.getInt("chance"), 95);
+        check(option.getBoolean("consumes"), "尚有十点增益时应扣丹");
+        JSONObject failure = trial(p, choice, T, 99);
+        equal(failure.getInt("chance"), 95);
+        check(failure.getBoolean("consumedGuard"), "部分生效的丹药仍扣一枚");
+        equal(p.getJSONObject("stacks").getInt("1/guard/3"), 1);
+
+        long readyAt = p.getLong("readyAt");
+        gate = CultivationRules.view(p, readyAt).getJSONObject("trial");
+        equal(gate.getInt("chance"), 95);
+        check(!gate.getBoolean("guaranteed"), "95% 仍有失败的可能");
+        for (Object row : gate.getJSONArray("options")) {
+            option = (JSONObject) row;
+            equal(option.getInt("chance"), 95);
+            check(!option.getBoolean("consumes"), "两种护劫丹的全部品质均应保留");
+        }
+        for (String guard : new String[]{"guard", "violet"}) {
+            JSONObject attempt = trial(p, choice.put("guard", guard), readyAt, guard.equals("guard") ? 99 : 0);
+            equal(attempt.getInt("chance"), 95);
+            equal(attempt.getInt("guardBonus"), 0);
+            check(!attempt.getBoolean("consumedGuard"), "在上限渡劫成功或失败均保留护劫丹");
+            equal(p.getJSONObject("stacks").getInt("1/" + guard + "/3"), 1);
+            readyAt = p.optLong("readyAt");
+        }
+        JSONObject old = new JSONObject().put("action", "breakthrough").put("realm", 1).put("chance", 95)
+                .put("entryBonus", 0).put("failBonus", 10).put("guardBonus", 20).put("consumedGuard", true);
+        check(CultivationRules.presentReceipt(old).getBoolean("consumedGuard"), "旧渡劫回执保留原扣药结果");
+    }
+
     private static JSONObject guardOption(JSONObject trial, String pill, int grade) {
         for (Object row : trial.getJSONArray("options")) {
             JSONObject option = (JSONObject) row;
@@ -930,6 +967,7 @@ public final class CultivationRulesTest {
         hunt();
         entryPillChance();
         gates();
+        guardAtChanceCap();
         realmHistory();
         fight();
         ascensionSchedules();
