@@ -44,6 +44,15 @@
         return result;
     }
 
+    async function requestUserProfile(userName, apiKey) {
+        const query = new URLSearchParams({ apiKey });
+        const response = await fetch('/user/' + encodeURIComponent(userName) + '?' + query);
+        if (!response.ok) throw new Error('请求失败（' + response.status + '）');
+        const profile = await response.json();
+        if (!profile || typeof profile.oId !== 'string') throw new Error('未找到该用户');
+        return profile;
+    }
+
     function postMedal(path, fields) {
         return requestJSON('/api/medal/admin/' + path, {
             method: 'POST',
@@ -503,12 +512,9 @@
             review.textContent = '查询中…';
             setNotice(errorNode, '');
             try {
-                const query = new URLSearchParams({ apiKey: window.apiKey ?? '' });
-                const user = await requestJSON('/user/' + encodeURIComponent(userName) + '?' + query);
+                const user = await requestUserProfile(userName, window.apiKey ?? '');
                 if (!isCurrent()) return;
-                const profile = user.data;
-                const userId = typeof profile?.oId === 'string' ? profile.oId : '';
-                if (!userId) throw new Error('未找到该用户');
+                const userId = user.oId;
                 if (mode === 'membership') {
                     const { data: membership } = await requestJSON('/api/membership/' + encodeURIComponent(userId));
                     if (!isCurrent()) return;
@@ -517,7 +523,7 @@
                     if (membership.expiresAt == null || !Number.isSafeInteger(expireTime) || expireTime < 0) throw new Error('会员到期时间无效');
                     if (expireTime !== 0 && expireTime <= Date.now()) throw new Error('该用户的会员已到期');
                 }
-                this.setGrantReview({ userName: profile.userName || userName, payload: { medalId, userId, expireTime: String(expireTime), data } });
+                this.setGrantReview({ userName: user.userName || userName, payload: { medalId, userId, expireTime: String(expireTime), data } });
                 this.find('btnGrantMedalToUser').focus();
             } catch (error) {
                 if (isCurrent()) setNotice(errorNode, error.message);
