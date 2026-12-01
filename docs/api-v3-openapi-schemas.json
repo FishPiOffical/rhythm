@@ -6216,6 +6216,77 @@
         }
       }
     },
+    "GET /api/v3/admin/cultivation/draws": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "view": {"type": "string", "enum": ["detail", "player"]},
+          "asOf": {"type": "integer", "minimum": 0, "format": "int64"},
+          "summary": {
+            "type": "object",
+            "properties": {
+              "spentPoints": {"type": "integer", "minimum": 0, "format": "int64"},
+              "drawCount": {"type": "integer", "minimum": 0, "format": "int64"},
+              "playerCount": {"type": "integer", "minimum": 0, "format": "int64"},
+              "winCount": {"type": "integer", "minimum": 0, "format": "int64"}
+            },
+            "required": ["spentPoints", "drawCount", "playerCount", "winCount"]
+          },
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}},
+              "required": ["id", "name"]
+            }
+          },
+          "pagination": {
+            "type": "object",
+            "properties": {
+              "page": {"type": "integer", "minimum": 0, "format": "int64"},
+              "pageSize": {"type": "integer", "minimum": 0, "format": "int64"},
+              "total": {"type": "integer", "minimum": 0, "format": "int64"},
+              "pageCount": {"type": "integer", "minimum": 0, "format": "int64"}
+            },
+            "required": ["page", "pageSize", "total", "pageCount"]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "userId": {"type": "string"},
+                    "userName": {"type": ["string", "null"]},
+                    "transferId": {"type": "string"},
+                    "at": {"type": "integer", "minimum": 0, "format": "int64"},
+                    "target": {"type": ["string", "null"]},
+                    "targetName": {"type": ["string", "null"]},
+                    "result": {"type": "string", "enum": ["won", "missed", "unknown"]},
+                    "spentPoints": {"type": "integer", "minimum": 0, "format": "int64"}
+                  },
+                  "required": ["userId", "userName", "transferId", "at", "target", "targetName", "result", "spentPoints"]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "userId": {"type": "string"},
+                    "userName": {"type": ["string", "null"]},
+                    "drawCount": {"type": "integer", "minimum": 0, "format": "int64"},
+                    "winCount": {"type": "integer", "minimum": 0, "format": "int64"},
+                    "unknownCount": {"type": "integer", "minimum": 0, "format": "int64"},
+                    "spentPoints": {"type": "integer", "minimum": 0, "format": "int64"}
+                  },
+                  "required": ["userId", "userName", "drawCount", "winCount", "unknownCount", "spentPoints"]
+                }
+              ]
+            }
+          }
+        },
+        "required": ["view", "asOf", "summary", "targets", "pagination", "items"]
+      }
+    },
     "GET /api/v3/admin/cultivation/economy": {
       "data": {
         "type": "object",

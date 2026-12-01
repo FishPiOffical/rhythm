@@ -10,6 +10,15 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "cultivation_draw_result",
+      "description": "按社区积分原始流水号记录修仙抽奖结果",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "artifact", "type": "String", "length": 32 },
+        { "name": "won", "type": "int" }
+      ]
+    },
+    {
       "name": "cultivation_economy",
       "description": "修仙入账日物资汇总",
       "keys": [

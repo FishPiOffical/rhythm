@@ -27,6 +27,7 @@ import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.CultivationService;
 import org.b3log.symphony.service.CultivationEconomyService;
+import org.b3log.symphony.service.CultivationDrawReportService;
 import org.b3log.symphony.service.CultivationSparService;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3WriteInputs;
@@ -36,6 +37,7 @@ import org.json.JSONObject;
 public class ApiV3CultivationProcessor {
     @Inject private CultivationService cultivation;
     @Inject private CultivationEconomyService economy;
+    @Inject private CultivationDrawReportService drawReports;
     @Inject private CultivationSparService sparring;
 
     public static void register() {
@@ -44,6 +46,7 @@ public class ApiV3CultivationProcessor {
         final var auth = beans.getReference(ApiV3AuthMidware.class);
         final var writes = beans.getReference(ApiV3WriteMidware.class);
         Dispatcher.get("/api/v3/admin/cultivation/economy", processor::economy, auth::profileRead);
+        Dispatcher.get("/api/v3/admin/cultivation/draws", processor::drawReport, auth::profileRead);
         Dispatcher.get("/api/v3/cultivation/catalog", processor::catalog, auth::profileRead);
         Dispatcher.get("/api/v3/me/cultivation", processor::state, auth::profileRead);
         Dispatcher.get("/api/v3/me/cultivation/spar", processor::spar, auth::profileRead);
@@ -53,6 +56,14 @@ public class ApiV3CultivationProcessor {
 
     public void economy(final RequestContext context) {
         ApiV3Requests.read(context, () -> economy.report(identity(context), context.param("from"), context.param("to"), context.param("realm")));
+    }
+
+    public void drawReport(final RequestContext context) {
+        ApiV3Requests.read(context, () -> drawReports.report(identity(context), context.param("from"), context.param("to"),
+                ApiV3Requests.text(context.param("player"), 64, false), ApiV3Requests.text(context.param("target"), 32, false),
+                ApiV3Requests.text(context.param("result"), 12, false),
+                ApiV3Requests.choice(context, "view", "detail", java.util.Set.of("detail", "player")),
+                ApiV3Requests.number(context, "page", 1, Integer.MAX_VALUE / 100), ApiV3Requests.number(context, "pageSize", 20, 100)));
     }
 
     public void catalog(final RequestContext context) {
