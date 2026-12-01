@@ -210,6 +210,10 @@ public final class CultivationRules {
 
     private static long nextStage(int r, long xp) { return Math.ceilDiv(stage(r, xp) * THRESHOLDS[r], stages(r)); }
 
+    static int realmCount() { return REALMS.length; }
+
+    static long realmThreshold(int realm) { return THRESHOLDS[realm]; }
+
     static JSONObject publicRealm(int realm, long xp, boolean ascended) {
         if (realm < 0 || realm >= REALMS.length || xp < 0 || xp > THRESHOLDS[realm]
                 || ascended && realm != REALMS.length - 1) return null;

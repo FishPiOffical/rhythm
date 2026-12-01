@@ -12066,6 +12066,42 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {accessToken}'
 ```
 
+##### 读取修为榜
+
+`GET /api/v3/cultivation/ranking`
+
+使用与修仙目录相同的 Bearer 授权，需要 `profile.read`。榜单按已保存的修行进度排名。已飞升的玩家并列第一，其余先比较大境界，同境界再比较本境修为。例如两人并列第 2 名，下一人排第 4 名。排名和并列标记在全榜计算，翻页后仍有效。读取榜单不会创建角色或结算离线收益。
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 可选，页码，从 1 开始，默认 1 | 1 |
+| size | 可选，每页条数，默认 20，最多 50 | 20 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.list | 当前页榜单条目 | 数组 |
+| data.me | 本人的同格式榜单条目，未上榜为 null。可在任意页读取 | 对象或 null |
+| data.pagination | 当前页、每页条数、上榜人数、总页数 | `{"page":1,"pageSize":20,"total":21,"pageCount":2}` |
+
+每个榜单条目包含以下字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| rank | 全榜名次，从 1 开始 | 2 |
+| tied | 是否有其他玩家与其并列 | true |
+| userId | 玩家 ID | 字符串 |
+| userName | 用户名 | example-player |
+| userNickname | 昵称，未设置时可为空字符串 | 示例道友 |
+| realm | 大境界编号，0 至 8，飞升后仍为 8 | 2 |
+| realmName | 显示用大境界名称 | 结丹 |
+| stageName | 完整的小境界名称，飞升后为“已飞升” | 结丹初期一重 |
+| xp | 当前大境界已结算修为，整数 | 120000 |
+| ascended | 是否已经飞升 | false |
+
 ##### 读取本人修仙状态
 
 `GET /api/v3/me/cultivation`

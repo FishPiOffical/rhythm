@@ -780,6 +780,22 @@
         }
       }
     },
+    "CultivationRankingEntry": {
+      "type": "object",
+      "required": ["rank", "tied", "userId", "userName", "userNickname", "realm", "realmName", "stageName", "xp", "ascended"],
+      "properties": {
+        "rank": {"type": "integer", "minimum": 1, "description": "全榜名次，同进度共享名次。"},
+        "tied": {"type": "boolean", "description": "全榜是否有其他同名次玩家。"},
+        "userId": {"type": "string", "description": "玩家 ID。"},
+        "userName": {"type": "string", "description": "用户名。"},
+        "userNickname": {"type": "string", "description": "昵称，可为空字符串。"},
+        "realm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "大境界编号。"},
+        "realmName": {"type": "string", "description": "大境界名称。"},
+        "stageName": {"type": "string", "description": "完整小境界或已飞升。"},
+        "xp": {"type": "integer", "format": "int64", "minimum": 0, "description": "本境已结算修为。"},
+        "ascended": {"type": "boolean", "description": "是否已飞升。"}
+      }
+    },
     "CultivationReceipt": {
       "type": "object",
       "properties": {
@@ -5226,6 +5242,24 @@
             "else": {"not": {"anyOf": [{"required": ["base"]}, {"required": ["trained"]}]}}
           }
         ]
+      }
+    },
+    "GET /api/v3/cultivation/ranking": {
+      "data": {
+        "type": "object", "required": ["list", "me", "pagination"],
+        "properties": {
+          "list": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationRankingEntry"}},
+          "me": {"anyOf": [{"$ref": "#/components/schemas/CultivationRankingEntry"}, {"type": "null"}]},
+          "pagination": {
+            "type": "object", "required": ["page", "pageSize", "total", "pageCount"],
+            "properties": {
+              "page": {"type": "integer", "minimum": 1},
+              "pageSize": {"type": "integer", "minimum": 1, "maximum": 50},
+              "total": {"type": "integer", "minimum": 0},
+              "pageCount": {"type": "integer", "minimum": 0}
+            }
+          }
+        }
       }
     },
     "GET /api/v3/cultivation/catalog": {"data": {"$ref": "#/components/schemas/CultivationCatalog"}},
