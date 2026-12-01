@@ -11500,6 +11500,13 @@ curl --request POST 'https://fishpi.cn/api/v3/me/game-saves/evolve-save/migratio
 
 写回执只包含 `{operation,petId,committedAt}`，客户端再读取聚合状态，不把旧回执当当前余额。未知结果使用原内容和原键恢复，不自动创建另一笔消费。
 
+#### 宠物互动小院
+
+`GET /api/v3/me/pet` 在有在养宠物时还可返回 `courtyard`，包含版本 `revision`、当前布景 `scene`、是否持有雨夜 `rainOwned`、价格 `rainPrice`、已摆放的收藏 ID 数组 `placed` 和相框中当前宠物的姿态 `pose`（可为 null）。小院归账号，换宠后原宠物的姿态不会显示在新宠物身上。
+
+- `POST /api/v3/me/pet/courtyard` 保存小院。第一方 `settings.write`，携带 `Idempotency-Key`。请求体含 `petId,revision,action,value`。摆上或收起用 `place/remove` 加已有收藏 ID，拍照用 `pose` 加 `idle/play/sleep`，换景用 `scene` 加 `yard/rain`。购买雨夜用 `buy` 加 `rain` 和已确认的整数 `price`。购买成功在同一事务扣游园币并换上布景。回执给出操作、值、实际扣币和新版本。写后重读本人状态，旧版本返回 409。
+- `GET /api/v3/me/pet/courtyard/receipt` 使用第一方 `profile.read` 和原 `Idempotency-Key`，只查原操作。未找到返回 `{status:"not_found"}`，已成返回 `{status:"completed",receipt}`。未成交的购买须重新确认。
+
 #### 宠物外出与学校（第二批）
 
 继续使用上述本人第一方授权与幂等写入。
@@ -12464,6 +12471,14 @@ curl 'https://fishpi.cn/api/v3/me/parking/weekly' -H 'Authorization: Bearer <tok
 - 首签 100，每次转手加 20，成交 200 后本轮满价。转手退上任成交本金并另给 14，搭子分 4，回收 2。放手或退出只退 100。退出结束双向所有关系，保留已购位置及当日计时。默认营业收入按实际成交价每小时 40 至 50，本人搭班另计每小时 2。跨日离线按日累计，在打开玩法或相关交易时自动入账。
 
 - 服务暂不可用时返回 HTTP 503（`partner_busy`）。读取可稍后重试，写入请用原操作、请求体和 `Idempotency-Key` 核对结果。无效或已撤销的令牌返回 401，权限不足返回 403。
+
+##### 双人鱼丸摊
+
+搭子大厅的 `stallAvailable` 表示支持夜市。跑堂从当前搭班鱼友中选择掌勺，留下客单和两张不同的备料牌。接单前变更搭班关系会让旧邀请失效；接单后由原两位继续，顾客评价和首次菜谱分别保存在两人自己的摊位。夜市出餐没有营业收入。
+
+- `GET /api/v3/me/partners/stall` 使用第一方 `profile.read`。返回摊位、可搭班的 `peers`、当前客单 `active`、最近结果 `last`、首次做过的 `recipes`、钱包和主题报价。参与者名与 ID 留在客单上；选人用本次关系标识 `relation`。
+- 写入沿用 `POST /api/v3/me/partners/{action}` 的第一方 `settings.write` 和 `Idempotency-Key`。`stall-invite` 提交 `{peer,relation,customer,cards}`；`stall-accept/stall-decline/stall-cancel` 提交 `{order}`；`stall-serve` 提交 `{order,dish}`。装饰购买 `stall-decor-buy` 提交已确认的 `{price}`，以游园币结算。免费切换已拥有的外观 `stall-decor-equip` 提交 `{theme}`。客单写回执含 `action,order`。购置回执含 `action,paidCoins`。
+- `GET /api/v3/me/partners/stall/receipt` 用第一方 `profile.read` 和原 `Idempotency-Key` 查询本人上次购置摊幌的结果。返回 `{status:"completed",receipt}` 或 `{status:"not_found"}`。查询不会扣款。
 
 ##### 搭子名片和本人动态
 

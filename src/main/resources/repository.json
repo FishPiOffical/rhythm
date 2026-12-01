@@ -999,6 +999,14 @@
       ]
     },
     {
+      "name": "partner_stall",
+      "description": "搭子夜市客单与首制菜谱",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
       "name": "partner_trade",
       "keys": [
         {
@@ -1355,6 +1363,11 @@
         {
           "name": "coins",
           "type": "int"
+        },
+        {
+          "name": "courtyardJson",
+          "type": "String",
+          "length": 1024
         },
         {
           "name": "supplyDate",

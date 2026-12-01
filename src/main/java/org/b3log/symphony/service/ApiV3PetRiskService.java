@@ -49,7 +49,7 @@ public class ApiV3PetRiskService {
     private static final long GRANT_TTL = 15 * MINUTE;
     private static final int COMMAND_LIMIT = 128;
     private static final Set<String> OPERATIONS = Set.of("adoption", "readoption", "story-claim", "name", "action",
-            "supplies", "purchase", "coffee", "craft", "activity-start", "activity-claim", "brawl-fight", "brawl-upgrade", "brawl-enroll", "brawl-match", "brawl-quote", "brawl-confirm", "brawl-socket", "brawl-season-claim", "brawl-invite", "brawl-invite-decision");
+            "supplies", "purchase", "coffee", "courtyard", "craft", "activity-start", "activity-claim", "brawl-fight", "brawl-upgrade", "brawl-enroll", "brawl-match", "brawl-quote", "brawl-confirm", "brawl-socket", "brawl-season-claim", "brawl-invite", "brawl-invite-decision");
     private static final Set<String> BUSINESS_DENIALS = Set.of("coffee_off_sale", "coffee_price_changed", "coffee_daily_limit", "date_changed",
             "brawl_season_open", "brawl_season_unranked", "care_cooldown", "already_full", "not_enough_energy",
             "not_enough_coins", "not_enough_hunger", "not_enough_water", "not_enough_items", "not_enough_food",

@@ -81,6 +81,8 @@ public class ApiV3PetProcessor {
         Dispatcher.post("/api/v3/me/pet/coffee", processor::buyCoffee, auth::settingsWrite);
         Dispatcher.post("/api/v3/me/pet/supplies", processor::supplies, auth::settingsWrite);
         Dispatcher.post("/api/v3/me/pet/purchases", processor::purchase, auth::settingsWrite);
+        Dispatcher.post("/api/v3/me/pet/courtyard", processor::courtyard, auth::settingsWrite);
+        Dispatcher.get("/api/v3/me/pet/courtyard/receipt", processor::courtyardReceipt, auth::profileRead);
         Dispatcher.post("/api/v3/me/pet/crafts", processor::craft, auth::settingsWrite);
         Dispatcher.get("/api/v3/me/pet/journal", processor::journal, auth::profileRead);
         Dispatcher.get("/api/v3/me/pet/activities", processor::history, auth::profileRead);
@@ -219,6 +221,15 @@ public class ApiV3PetProcessor {
     public void purchase(final RequestContext context) {
         respond(context, () -> pets.purchase(identity(context),
                 body(context, Set.of("petId", "itemId", "quantity", "catalogVersion")), ApiV3WriteInputs.idempotencyKey(context)));
+    }
+
+    public void courtyard(final RequestContext context) {
+        respond(context, () -> pets.courtyard(identity(context), body(context, Set.of("petId", "action", "value", "revision", "price")),
+                ApiV3WriteInputs.idempotencyKey(context)));
+    }
+
+    public void courtyardReceipt(final RequestContext context) {
+        ApiV3Requests.read(context, () -> pets.courtyardReceipt(identity(context), ApiV3WriteInputs.idempotencyKey(context)));
     }
 
     public void craft(final RequestContext context) {

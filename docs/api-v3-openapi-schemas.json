@@ -1,5 +1,53 @@
 {
   "schemas": {
+    "PartnerStallOrder": {
+      "type": "object",
+      "required": ["id", "runner", "cook", "runnerName", "cookName", "customer", "cards", "status", "theme", "dish", "stars", "review", "at", "expiresAt"],
+      "properties": {
+        "id": {"type": "string"},
+        "runner": {"type": "string"},
+        "cook": {"type": "string"},
+        "runnerName": {"type": "string"},
+        "cookName": {"type": "string"},
+        "customer": {"type": "string", "enum": ["commuter", "musician", "fisher"]},
+        "cards": {"type": "array", "items": {"type": "string", "enum": ["broth", "cup", "chili", "skewer", "kelp", "pot"]}, "minItems": 2, "maxItems": 2, "uniqueItems": true},
+        "status": {"type": "string", "enum": ["invited", "accepted", "declined", "cancelled", "served", "expired"]},
+        "theme": {"type": "string", "enum": ["plain", "lantern"], "description": "开摊时的外观。"},
+        "dish": {"type": "string", "enum": ["", "clear-cup", "pepper-skewer", "kelp-pot"]},
+        "stars": {"type": "integer", "minimum": 0, "maximum": 3},
+        "review": {"type": "string"},
+        "at": {"type": "integer", "format": "int64"},
+        "expiresAt": {"type": "integer", "format": "int64"}
+      }
+    },
+    "PartnerStall": {
+      "type": "object",
+      "required": ["joined", "coins", "peers", "active", "last", "recipes", "lanternOwned", "theme", "lanternPrice"],
+      "properties": {
+        "joined": {"type": "boolean"},
+        "coins": {"type": "integer", "minimum": 0},
+        "peers": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "relation": {"type": "string"}}, "required": ["id", "name", "relation"]}},
+        "active": {"oneOf": [{"$ref": "#/components/schemas/PartnerStallOrder"}, {"type": "null"}]},
+        "last": {"oneOf": [{"$ref": "#/components/schemas/PartnerStallOrder"}, {"type": "null"}]},
+        "recipes": {"type": "array", "items": {"$ref": "#/components/schemas/PartnerStallOrder"}},
+        "lanternOwned": {"type": "boolean"},
+        "theme": {"type": "string", "enum": ["plain", "lantern"], "description": "本人目前选用的摊位外观。"},
+        "lanternPrice": {"type": "integer", "minimum": 1}
+      }
+    },
+    "PetCourtyard": {
+      "type": "object",
+      "required": ["revision", "scene", "rainOwned", "rainPrice", "placed", "pose"],
+      "properties": {
+        "revision": {"type": "integer", "minimum": 0},
+        "scene": {"type": "string", "enum": ["yard", "rain"]},
+        "rainOwned": {"type": "boolean"},
+        "rainPrice": {"type": "integer", "minimum": 1},
+        "placed": {"type": "array", "items": {"type": "string", "enum": ["reed-boat", "forest-chime", "shell-frame"]}, "uniqueItems": true},
+        "pose": {"oneOf": [{"type": "string", "enum": ["idle", "play", "sleep"]}, {"type": "null"}]}
+      }
+    },
+    "PetCourtyardReceipt": {"allOf": [{"$ref": "#/components/schemas/PetOperationReceipt"}, {"type": "object", "properties": {"operation": {"type": "string", "enum": ["courtyard"]}, "action": {"type": "string", "enum": ["place", "remove", "pose", "scene", "buy"]}, "value": {"type": "string"}, "paidCoins": {"type": "integer", "minimum": 0}, "revision": {"type": "integer", "minimum": 0}}, "required": ["operation", "action", "value", "paidCoins", "revision"]}]},
     "ChatGameDisplayChoice": {
       "type": "string",
       "enum": ["pet", "cultivation", "parking", "partner"],
@@ -8836,6 +8884,7 @@
       "data": {
         "type": "object",
         "properties": {
+          "stallAvailable": {"type": "boolean"},
           "joined": {
             "type": "boolean"
           },
@@ -8888,6 +8937,22 @@
           }
         }
       }
+    },
+    "GET /api/v3/me/partners/stall": {
+      "data": {"$ref": "#/components/schemas/PartnerStall"}
+    },
+    "GET /api/v3/me/partners/stall/receipt": {
+      "data": {"oneOf": [{"type": "object", "properties": {"status": {"type": "string", "enum": ["not_found"]}}, "required": ["status"]}, {"type": "object", "properties": {"status": {"type": "string", "enum": ["completed"]}, "receipt": {"type": "object", "properties": {"action": {"type": "string", "enum": ["stall-decor-buy"]}, "paidCoins": {"type": "integer", "minimum": 0}}, "required": ["action", "paidCoins"]}}, "required": ["status", "receipt"]}]},
+      "idempotencyKey": true
+    },
+    "GET /api/v3/me/pet/courtyard/receipt": {
+      "data": {"oneOf": [{"type": "object", "properties": {"status": {"type": "string", "enum": ["not_found"]}}, "required": ["status"]}, {"type": "object", "properties": {"status": {"type": "string", "enum": ["completed"]}, "receipt": {"$ref": "#/components/schemas/PetCourtyardReceipt"}}, "required": ["status", "receipt"]}]},
+      "idempotencyKey": true
+    },
+    "POST /api/v3/me/pet/courtyard": {
+      "request": {"oneOf": [{"type": "object", "properties": {"petId": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}, "action": {"type": "string", "enum": ["place", "remove"]}, "value": {"type": "string", "enum": ["reed-boat", "forest-chime", "shell-frame"]}}, "required": ["petId", "revision", "action", "value"], "additionalProperties": false}, {"type": "object", "properties": {"petId": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}, "action": {"type": "string", "enum": ["pose"]}, "value": {"type": "string", "enum": ["idle", "play", "sleep"]}}, "required": ["petId", "revision", "action", "value"], "additionalProperties": false}, {"type": "object", "properties": {"petId": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}, "action": {"type": "string", "enum": ["scene"]}, "value": {"type": "string", "enum": ["yard", "rain"]}}, "required": ["petId", "revision", "action", "value"], "additionalProperties": false}, {"type": "object", "properties": {"petId": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}, "action": {"type": "string", "enum": ["buy"]}, "value": {"type": "string", "enum": ["rain"]}, "price": {"type": "integer", "minimum": 1}}, "required": ["petId", "revision", "action", "value", "price"], "additionalProperties": false}]},
+      "data": {"$ref": "#/components/schemas/PetCourtyardReceipt"},
+      "idempotencyKey": true
     },
     "GET /api/v3/me/partners/activity": {
       "data": {
@@ -8953,6 +9018,7 @@
       "data": {
         "type": "object",
         "properties": {
+          "courtyard": {"$ref": "#/components/schemas/PetCourtyard"},
           "serverNow": {
             "type": "integer"
           },
@@ -12862,6 +12928,8 @@
       "data": {
         "type": "object",
         "properties": {
+          "order": {"type": "string", "description": "夜市客单编号。"},
+          "paidCoins": {"type": "integer", "minimum": 0, "description": "购置摊幌实扣游园币。"},
           "action": {
             "type": "string"
           }
@@ -12871,8 +12939,13 @@
         ]
       },
       "request": {
-        "description": "join 传空对象；unlock、leave 传 revision；hire、release 传 peer 和 revision，只有 hire 支持 rateVersion。",
+        "description": "join 传空对象；unlock、leave 传 revision；hire、release 传 peer 和 revision，只有 hire 支持 rateVersion。夜市按操作提交邀请、客单编号、出餐方式或装饰报价。",
         "oneOf": [
+          {"type": "object", "properties": {"peer": {"type": "string"}, "relation": {"type": "string"}, "customer": {"type": "string", "enum": ["commuter", "musician", "fisher"]}, "cards": {"type": "array", "items": {"type": "string", "enum": ["broth", "cup", "chili", "skewer", "kelp", "pot"]}, "minItems": 2, "maxItems": 2, "uniqueItems": true}}, "required": ["peer", "relation", "customer", "cards"], "additionalProperties": false},
+          {"type": "object", "properties": {"order": {"type": "string"}}, "required": ["order"], "additionalProperties": false},
+          {"type": "object", "properties": {"order": {"type": "string"}, "dish": {"type": "string", "enum": ["clear-cup", "pepper-skewer", "kelp-pot"]}}, "required": ["order", "dish"], "additionalProperties": false},
+          {"type": "object", "properties": {"price": {"type": "integer", "minimum": 1}}, "required": ["price"], "additionalProperties": false},
+          {"type": "object", "properties": {"theme": {"type": "string", "enum": ["plain", "lantern"], "description": "开摊时的外观。"}}, "required": ["theme"], "additionalProperties": false},
           {
             "$ref": "#/components/schemas/EmptyJsonObject"
           },

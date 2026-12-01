@@ -199,6 +199,26 @@ class OpenApiSchemaTest(unittest.TestCase):
         self.assertEqual(['heal', 'ward'], supply['if']['properties']['item']['enum'])
         self.assertEqual(0, supply['then']['properties']['grade']['const'])
 
+    def test_park_decorations_quotes_and_read_only_receipts(self):
+        schemas = self.spec['components']['schemas']
+        for path, model, price in [('me/partners/stall', 'PartnerStall', 'lanternPrice'),
+                                   ('me/pet/courtyard', 'PetCourtyard', 'rainPrice')]:
+            self.assertIn(price, schemas[model]['required'])
+            lookup = self.operation(path + '/receipt')
+            self.assertTrue(any(p['in'] == 'header' and p['name'] == 'Idempotency-Key' and p['required']
+                                for p in lookup['parameters']))
+            self.assertNotIn('requestBody', lookup)
+            branches = self.response_field(path + '/receipt', 'data')['oneOf']
+            self.assertEqual([['not_found'], ['completed']],
+                             [b['properties']['status']['enum'] for b in branches])
+            self.assertIn('receipt', branches[1]['required'])
+        command = self.operation('me/pet/courtyard', 'post')['requestBody']['content']['application/json']['schema']
+        purchase = next(b for b in command['oneOf'] if b['properties']['action']['enum'] == ['buy'])
+        self.assertEqual({'action', 'value', 'petId', 'revision', 'price'}, set(purchase['required']))
+        order = schemas['PartnerStallOrder']
+        self.assertEqual({'plain', 'lantern'}, set(order['properties']['theme']['enum']))
+        self.assertTrue({'runner', 'cook', 'runnerName', 'cookName', 'theme'}.issubset(order['required']))
+
     def test_realtime_tickets_do_not_require_an_idempotency_header(self):
         for path in ('realtime/tickets', 'me/messages/realtime-ticket', 'chat/realtime-ticket',
                      'articles/{articleId}/realtime-ticket', 'breezemoons/realtime-ticket'):
