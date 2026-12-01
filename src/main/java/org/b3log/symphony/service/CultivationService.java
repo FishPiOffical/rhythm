@@ -25,6 +25,7 @@ import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.PointtransferSource;
+import org.b3log.symphony.repository.CultivationDrawResultRepository;
 import org.b3log.symphony.repository.CultivationPriceRepository;
 import org.b3log.symphony.repository.PointtransferRedcRepository;
 import org.b3log.symphony.repository.UserRepository;
@@ -59,6 +60,7 @@ public class CultivationService {
     @Inject private CultivationJourneyService journey;
     @Inject private CultivationEconomyService economy;
     @Inject private CultivationPriceRepository prices;
+    @Inject private CultivationDrawResultRepository drawResults;
     @Inject private PointtransferMgmtService points;
     @Inject private PointtransferRedcRepository transferIndex;
     @Inject private UserRepository users;
@@ -251,8 +253,11 @@ public class CultivationService {
     private JSONObject drawArtifact(String actor, JSONObject player, JSONObject input, long now) throws Exception {
         var target = CultivationArtifacts.target(input);
         var result = CultivationArtifacts.draw(player, target, now);
-        spendPoints(actor, CultivationArtifacts.PRICE, "修仙神器抽取·" + target.title, "cultivation.artifact-draw", Ids.genTimeMillisId(), now);
-        return result;
+        String transferId = spendPoints(actor, CultivationArtifacts.PRICE, "修仙神器抽取·" + target.title,
+                "cultivation.artifact-draw", Ids.genTimeMillisId(), now);
+        drawResults.add(new JSONObject().put("oId", transferId).put("artifact", target.id)
+                .put("won", result.getBoolean("won") ? 1 : 0));
+        return result.put("transferId", transferId);
     }
 
     private String spendPoints(String actor, int amount, String description, String scene, String ref, long now) throws Exception {

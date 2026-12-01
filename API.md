@@ -12066,6 +12066,42 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {accessToken}'
 ```
 
+##### 读取修为榜
+
+`GET /api/v3/cultivation/ranking`
+
+使用与修仙目录相同的 Bearer 授权，需要 `profile.read`。榜单按已保存的修行进度排名。已飞升的玩家并列第一，其余先比较大境界，同境界再比较本境修为。例如两人并列第 2 名，下一人排第 4 名。排名和并列标记在全榜计算，翻页后仍有效。读取榜单不会创建角色或结算离线收益。
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 可选，页码，从 1 开始，默认 1 | 1 |
+| size | 可选，每页条数，默认 20，最多 50 | 20 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.list | 当前页榜单条目 | 数组 |
+| data.me | 本人的同格式榜单条目，未上榜为 null。可在任意页读取 | 对象或 null |
+| data.pagination | 当前页、每页条数、上榜人数、总页数 | `{"page":1,"pageSize":20,"total":21,"pageCount":2}` |
+
+每个榜单条目包含以下字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| rank | 全榜名次，从 1 开始 | 2 |
+| tied | 是否有其他玩家与其并列 | true |
+| userId | 玩家 ID | 字符串 |
+| userName | 用户名 | example-player |
+| userNickname | 昵称，未设置时可为空字符串 | 示例道友 |
+| realm | 大境界编号，0 至 8，飞升后仍为 8 | 2 |
+| realmName | 显示用大境界名称 | 结丹 |
+| stageName | 完整的小境界名称，飞升后为“已飞升” | 结丹初期一重 |
+| xp | 当前大境界已结算修为，整数 | 120000 |
+| ascended | 是否已经飞升 | false |
+
 ##### 读取本人修仙状态
 
 `GET /api/v3/me/cultivation`
@@ -12213,7 +12249,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | status | 字符串，已成交为 `completed`，截至查询时尚无成交记录为 `not_found` | completed |
 | receipt | 仅已成交时返回。包含原操作的 action、at（毫秒）、message 和 paidPoints（已付积分） | `{"action":"artifact-draw","at":1700000000000,"message":"花费 256 社区积分，本次未抽中山海留影镜","artifact":"mirror","won":false,"paidPoints":256,"weeklyUsed":5}` |
 
-兑换回执另含商品 `item`、当时报价版本 `revision`、兑换单号 `id` 和积分流水编号 `transferId`。抽奖回执另含原目标 `artifact`、是否命中 `won` 和结算当周截至该次的累计次数 `weeklyUsed`；未命中同样有回执。
+兑换回执另含商品 `item`、当时报价版本 `revision`、兑换单号 `id` 和积分流水编号 `transferId`。抽奖回执另含原目标 `artifact`、是否命中 `won` 和结算当周截至该次的累计次数 `weeklyUsed`；未命中同样有回执。新抽奖回执同时返回积分流水编号 `transferId`，历史回执可缺省该字段。
 
 查无记录时，需要玩家按当前价格和次数重新确认付费；同一请求再次确认沿用原键。查询出错时可用原键再次查询。当前积分、持有物和周次数请另行读取本人状态。
 
@@ -13964,6 +14000,38 @@ curl 'https://fishpi.cn/api/v3/admin/tasks/1234567890123' \
 | data.asOf | 当前快照的 Unix 毫秒时间 | 1800000009999 |
 | data.flows | 按入账日、材料境阶、来源、收支方向汇总。数量均为正数或零。catalysts 依次为普通、精制、珍稀、极品药引。reagents 按 dew、grit、marrow 汇总副材的实际收支，修行境和巡猎地图不同时，副材计入实际地图；丹方来源带丹名 ID，例如 refine:entry。聚灵阵升级的灵石支出使用 formation-upgrade | `[{"date":"2026-11-28","realm":1,"source":"refine:entry","direction":"expense","stones":1600,"herb":16,"beast":8,"reagents":{"dew":0,"grit":0,"marrow":0},"legacyMain":0,"catalysts":[1,0,0,0]}]` |
 | data.gates | 按境界统计已修满且未开关的角色。分别列出已持引境丹、可以开炉和缺灵植、兽材、药引、灵石的人数；同一人可能缺多种材料 | `[{"realm":1,"waiting":2,"hasPill":0,"canRefine":1,"shortHerb":1,"shortBeast":0,"shortCatalyst":0,"shortStones":1}]` |
+
+#### 后台修仙抽奖积分
+
+`GET /api/v3/admin/cultivation/draws`
+
+仅限第一方管理端，需管理员身份及 `profile.read`。只读查询已扣社区积分的抽奖。实扣积分、抽数、不同玩家数和已确认中奖数按全部筛选结果汇总。查询原回执不会增加金额或次数。
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| from | 可选，北京时间起始日 YYYY-MM-DD，与 to 一起传。省略两者查询累计 | 2026-12-01 |
+| to | 可选，北京时间结束日，含当日。区间最多 31 天，不能晚于今天 | 2026-12-01 |
+| player | 可选，玩家 ID 或完整用户名 | example-player |
+| target | 可选，定向奖品 ID，可从 targets 获取 | bottle |
+| result | 可选，won 已抽中，missed 未抽中，unknown 历史结果未知 | won |
+| view | 可选，detail 逐笔明细（默认），player 按玩家汇总 | detail |
+| page | 可选，从 1 开始的页码，默认 1 | 1 |
+| pageSize | 可选，每页数量，默认 20，最多 100 | 20 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.view | 当前视图 | detail |
+| data.asOf | 本次读取的 Unix 毫秒时间 | 1800000000000 |
+| data.targets | 可用于筛选的奖品目录 | `[{"id":"bottle","name":"凝霞丹瓶"}]` |
+| data.summary | 同条件的实扣积分、付费抽数、参与人数、已确认中奖数 | `{"spentPoints":512,"drawCount":2,"playerCount":1,"winCount":1}` |
+| data.pagination | 页码、每页数量、结果条数和总页数 | `{"page":1,"pageSize":20,"total":2,"pageCount":1}` |
+| data.items | 明细按时间倒序，含流水号 transferId、时间 at（毫秒）、玩家 userId/userName、定向奖品 target/targetName、结果 result 和实扣 spentPoints。缺失的名称或目标可为空。汇总按实扣降序，返回 userId、userName、drawCount、winCount、unknownCount 和 spentPoints | 数组 |
+
+已确认中奖时，实际获得的奖品就是本笔的定向目标。历史扣款缺少能唯一对应的结果时标为 unknown，仍计入支出与抽数。
 
 #### 后台宠物管理
 
