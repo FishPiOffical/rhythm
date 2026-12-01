@@ -61,6 +61,8 @@ public final class ApiV3MembershipConfiguration {
         if (!(raw instanceof String input)) throw unavailable();
         bounded(input);
         final JSONObject defaults = input.isBlank() ? new JSONObject() : stored(input);
+        // 旧档位用 CSS 颜色名 red，读取默认值时转换为新版使用的十六进制颜色。
+        if ("red".equals(defaults.opt("color"))) defaults.put("color", "#ff0000");
         for (final String key : FIELDS) {
             if (!defaults.has(key)) continue;
             final Object value = defaults.opt(key);

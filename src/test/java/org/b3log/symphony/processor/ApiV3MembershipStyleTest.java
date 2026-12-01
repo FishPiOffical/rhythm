@@ -24,6 +24,7 @@ import org.b3log.latke.http.handler.RouteHandler;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.symphony.repository.*;
 import org.b3log.symphony.service.ApiV3MembershipStyleQueryService;
+import org.b3log.symphony.util.ApiV3MembershipConfiguration;
 import org.json.*;
 import io.netty.handler.codec.http.*;
 
@@ -155,14 +156,20 @@ public final class ApiV3MembershipStyleTest {
         }
         System.out.println("PASS snapshot 1 actual route/profile scope, no Cookie/apiKey fallback and strict optional version rejects pollution/legacy userIds before SQL");
         try (var f = new F()) {
-            f.level("VIP4_YEAR", "{\"bold\":true,\"underline\":false,\"color\":\"#FFFFFF\",\"autoCheckin\":true}");
+            final String legacyBenefits = "{\"bold\":true,\"underline\":false,\"color\":\"red\",\"autoCheckin\":true}";
+            f.level("VIP4_YEAR", legacyBenefits);
+            f.level("VIP2_MONTH", legacyBenefits);
+            equal(ApiV3MembershipConfiguration.defaults(
+                    new JSONObject().put("lvCode", "VIP4_YEAR").put("benefits", legacyBenefits)).getString("color"), "#ff0000");
             f.membership("1", "VIP4_YEAR", 0, "{\"bold\":false,\"underline\":true,\"color\":\"galaxy\",\"secret\":\"PRIVATE\"}");
-            f.membership("2", "VIP4_YEAR", 2000, "{\"color\":\"#123456\"}");
+            f.membership("2", "VIP2_MONTH", 2000, "{\"color\":\"#123456\"}");
             final var response = f.http("profile", null);
             equal(data(response).getJSONArray("list").length(), 2);
             equal(config(response, "1").keySet(), Set.of("bold", "underline", "color"));
             equal(config(response, "1").getString("color"), "galaxy");
             check(!config(response, "1").getBoolean("bold"), "false preserved");
+            equal(config(response, "2").keySet(), Set.of("color"));
+            equal(config(response, "2").getString("color"), "#123456");
             check(item(response, "1").keySet().equals(Set.of("userId", "configJson")), "only normalized display config, no level/expiry/secrets");
             equal(data(response).getLong("maxAgeMs"), 1000L);
             equal(f.db.sql.size(), 2);
