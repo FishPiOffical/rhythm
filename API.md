@@ -12163,7 +12163,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | stageName | 完整小境界名 | 筑基初期一重 |
 | xp | 本境已修修为 | 10000 |
 | threshold | 本境总门槛 | 1600000 |
-| daily | 连续修炼 24 小时的基础日修为。打坐与巡猎使用同一本境速率，聚灵阵额外加成由 formation 给出 | 200000 |
+| daily | 当前角色连续修炼 24 小时的基础日修为。打坐与巡猎共用本境速率，聚灵阵额外加成见 formation。飞升后此值为 0，目录 realms[].daily 仍是各境的标准日修为 | 200000 |
 | bonusUsed | 已使用的本境丹药额外修为 | 4000 |
 | bonusLimit | 本境丹药额外修为额度 | 48000 |
 | ascended | 已飞升 | false |
@@ -12231,7 +12231,11 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 使用 `profile.read`。提供 scenario 时，以当前装备、人物满血、相同回春设置与背包副本，对比独行及四种灵宠。默认无预存水势，不喂兽粮。wounded 以首领最大气血的 25% 开战，其他场景从魔兽满血开始。省略 scenario 时比较装备，两组从满血出发，在本人当前境界面对同一只满血魔兽。已拥有的候选战斗装备用个人持有境阶；尚未拥有的积分装备用商品入门境阶，普通装备用当前境阶。候选专属装备自动激活其战技。自动回春按本人设置与库存副本结算，试打结束后背包、战利品、领奖次数均与开始前相同。
 
-路线试修传 `comparison=path` 与 `discipline`，可用 scenario 和 region 选择目标。未定主修时预览基础功法，两组均借用同境试用主手。化神及以上可在自己的装配上预览仙魔，也可在确定主修前查看两种道途。正式定主修后只可体验本门。两场战报沿用相同同行宠物和耗材副本，current 使用当前功法，candidate 使用候选功法。试打不建立存档、不支出材料、不消耗每日领奖次数。战报中 pathReport 的 damage、blocked 和 triggers 分别是实际追加伤害、实际抵挡与触发次数。有效时 lastDamageHit 或 lastBlockCounter 提供最近一次对应出招或反击的序号。实战首领、普通遇怪和试剑的 affixDamage／affixBlocked、markDamage／markBlocked 分别归因词缀与器纹。
+路线试修传 `comparison=path` 与 `discipline`，可用 scenario 和 region 选择目标。未定主修时预览基础功法，两组均借用同境试用主手。化神及以上可在自己的装配上预览仙魔，也可在确定主修前查看两种道途。正式定主修后只可体验本门。两场战报沿用相同同行宠物和耗材副本，current 使用当前功法，candidate 使用候选功法。试打不建立存档、不支出材料、不消耗每日领奖次数。战报中 pathReport 的 damage、blocked 和 triggers 分别是实际追加伤害、实际抵挡与触发次数。有效时 lastDamageHit 或 lastBlockCounter 提供最近一次对应出招或反击的序号。实战首领、普通遇怪和试剑的 `markDamage`、`markBlocked` 保留器纹贡献。
+
+装备战报从第一击起记录 `powerDamage`、`powerBlocked`，分别表示成品主属性相对标准图纸的有效伤害和减伤差。两项允许为负，零表示在这场没有实际差别。`affixDamage`、`affixBlocked` 只记主属性之后、仍在原有 5% 共同上限和有效气血内的词缀收益，缺省按零展示。例如筑基阶 12% 主属性、没有词缀的青竹飞剑，十二击可以比标准图纸多打 12 点，词缀贡献为 0。
+
+历史战报及升级前已出手的首领参与者整场沿用旧口径，均缺少 `powerDamage` 和 `powerBlocked`。如需显示这类记录的 `affixDamage`、`affixBlocked`，应标为「装备随机加成合计」。跨版本续战时，升级后单次出招的回执仍能逐项显示该回合的贡献。发生反击时，`counterattack.powerBlocked` 和 `counterattack.affixBlocked` 对应这一次反击。
 
 请求：
 

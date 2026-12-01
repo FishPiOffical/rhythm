@@ -134,7 +134,7 @@
         "markTriggers": {"type": "integer", "minimum": 0, "description": "器纹实际生效的次数。"},
         "techniqueDamage": {"type": "integer", "minimum": 0, "description": "专属战技实际追加的伤害。"},
         "techniqueBlocked": {"type": "integer", "minimum": 0, "description": "专属战技实际减免的伤害。"},
-        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
         "hits": {"type": "integer", "format": "int64"},
         "counters": {"type": "integer", "format": "int64"},
         "remainingHp": {"type": "integer", "format": "int64"},
@@ -377,7 +377,7 @@
               "map": {"type": "string"},
               "source": {"type": "string"},
               "threshold": {"type": "integer", "format": "int64"},
-              "daily": {"type": "integer", "format": "int64"},
+              "daily": {"type": "integer", "format": "int64", "description": "此境界连续修炼 24 小时的标准基础修为。"},
               "stages": {"type": "integer", "format": "int64"},
               "base": {"type": "integer", "minimum": 0, "maximum": 100},
               "entryName": {"type": "string"},
@@ -741,7 +741,7 @@
             "monsterRemainingHp": {"type": "integer", "minimum": 0, "description": "力竭时首领余血，胜利时为 0。"},
             "monsterMaxHp": {"type": "integer", "minimum": 1, "description": "当代首领的气血上限。"},
             "wardBlocked": {"type": "integer", "minimum": 0, "description": "本代首领战金甲丹累计实际减伤。"},
-            "rewarded": {"type": "boolean"}, "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
+            "rewarded": {"type": "boolean"}, "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
           }
         }},
         "monsters": {
@@ -761,7 +761,7 @@
                 "anyOf": [{"type": "string", "enum": ["reward", "assist"]}, {"type": "null"}],
                 "description": "本人在本世代首次有效出手时锁定的选择；尚未出手时为 null。"
               },
-              "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+              "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
               "queuedSeal": {"type": ["string", "null"], "enum": ["attack", "guard", null], "description": "预定下次满蓄归潮印的方向，没有预定时为 null。"},
               "autoBattle": {"type": "boolean", "description": "本人是否正在自动迎战本代首领。"},
               "countered": {"type": "boolean", "description": "本人本场已经遭遇首次反击。"},
@@ -814,7 +814,7 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
-        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0},
+        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"},
         "discipline": {"type": "string", "enum": ["", "body", "qi"]},
         "oath": {"type": "string", "enum": ["", "immortal", "demon"]},
         "instanceId": {"type": "string"},
@@ -897,6 +897,8 @@
             "blocked": {"type": "integer", "format": "int64", "description": "兽粮对本次反击实际减免的伤害。"},
             "wardBlocked": {"type": "integer", "minimum": 0, "description": "金甲丹在此次本境首领反击实际挡下的气血。"},
             "markBlocked": {"type": "integer", "minimum": 0, "description": "这次反击中守元实际挡下的气血。"},
+            "powerBlocked": {"type": "integer", "description": "此次反击中装备主属性相对标准图纸的实际减伤差，负值表示多承伤。旧回执缺省。"},
+            "affixBlocked": {"type": "integer", "minimum": 0, "description": "此次反击中词缀实际挡下的气血。缺少 powerBlocked 的旧回执为装备随机减伤合计。"},
             "accessoryBlocked": {"type": "integer", "minimum": 0, "description": "头冠、护腕和战靴在此次反击保住的气血。"},
             "gearBlocked": {"type": "integer", "format": "int64", "description": "本次由装备实际减免的反击伤害。"}
           }
@@ -980,7 +982,7 @@
                 "at": {"type": "integer", "format": "int64", "description": "事件发生的 Unix 毫秒时间。"},
                 "kind": {"type": "string", "enum": ["battle", "encounter"]},
                 "message": {"type": "string", "description": "可直接展示的战报或奇遇经过。"},
-                "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+                "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
                 "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt"},
                 "rewarded": {"type": "boolean", "description": "是否取得本次事件奖励。"},
                 "reward": {"$ref": "#/components/schemas/CultivationReward", "description": "本条已入账的实际灵植、兽材、四档药引、灵石和兽粮。未获奖或旧记录省略。"},
@@ -1006,7 +1008,7 @@
         "serverNow": {"type": "integer", "format": "int64"},
         "xp": {"type": "integer", "format": "int64"},
         "threshold": {"type": "integer", "format": "int64"},
-        "daily": {"type": "integer", "format": "int64"},
+        "daily": {"type": "integer", "format": "int64", "minimum": 0, "description": "当前角色连续修炼 24 小时的基础修为，飞升后为 0。"},
         "bonusUsed": {"type": "integer", "format": "int64"},
         "bonusLimit": {"type": "integer", "format": "int64"},
         "stones": {"type": "integer", "format": "int64"},

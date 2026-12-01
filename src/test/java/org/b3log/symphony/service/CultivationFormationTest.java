@@ -218,6 +218,11 @@ public final class CultivationFormationTest {
     }
 
     private static void ascensionQuote() {
+        JSONObject mortal = fresh(T).put("realm", 8);
+        equal(CultivationRules.view(mortal, T).getLong("daily"), 500_000_000L);
+        mode(mortal, "meditate", true, T);
+        equal(CultivationRules.settle(mortal, T + DAY).getLong("naturalXp"), 500_000_000L);
+        equal(CultivationRules.catalog().getJSONArray("realms").getJSONObject(8).getLong("daily"), 500_000_000L);
         JSONObject p = fresh(T).put("realm", 8).put("xp", 112_500_000_000L).put("formationLevel", 8)
                 .put("stones", 5_000_000).put("entryGrade", 0).put("failures", 3);
         JSONObject before = state(p, T).getJSONObject("next");
@@ -226,6 +231,7 @@ public final class CultivationFormationTest {
         JSONObject order = new JSONObject().put("level", 9).put("cost", 4_320_000).put("realm", 8)
                 .put("ascended", before.getBoolean("ascended"));
         CultivationRules.command(p, "breakthrough", new JSONObject(), T);
+        equal(CultivationRules.view(p, T).getLong("daily"), 0);
         reject(() -> CultivationRules.command(p, "formation-upgrade", order, T));
         equal(p.getLong("stones"), 5_000_000);
         equal(p.getInt("formationLevel"), 8);
@@ -237,10 +243,11 @@ public final class CultivationFormationTest {
         equal(p.getLong("stones"), 680_000);
         equal(p.getInt("formationLevel"), 9);
         mode(p, "meditate", true, T);
-        JSONObject result = CultivationRules.settle(p, T + 2 * HOUR);
+        JSONObject result = CultivationRules.settle(p, T + DAY);
         equal(result.getLong("naturalXp"), 0);
         equal(result.getLong("formationXp"), 0);
         equal(p.getLong("xp"), 112_500_000_000L);
+        equal(CultivationRules.view(p, T + DAY).getLong("daily"), 0);
     }
 
     public static void main(String[] args) {
