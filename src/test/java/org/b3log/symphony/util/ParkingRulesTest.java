@@ -22,6 +22,11 @@ import org.testng.Assert;
 import org.json.JSONObject;
 import org.testng.annotations.Test;
 
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+
 import static org.b3log.symphony.util.ParkingRules.*;
 
 public final class ParkingRulesTest {
@@ -29,7 +34,6 @@ public final class ParkingRulesTest {
     public void paintIsOwnedPerCarAndOnlyPurchasedOnce() {
         var garage = new JSONObject();
         var shop = paintShop(garage);
-        Assert.assertEquals(shop.getJSONArray("catalog").length(), 4);
         Assert.assertEquals(shop.getJSONArray("owned").length(), 0);
         Assert.assertEquals(equippedPaint(garage, "creek"), "");
         Assert.assertEquals(selectPaint(garage, "creek", "", null), 0);
@@ -48,6 +52,43 @@ public final class ParkingRulesTest {
         Assert.assertEquals(shop.getJSONArray("equipped").length(), 1);
         Assert.assertEquals(shop.getJSONArray("equipped").getJSONObject(0).getString("paint"), "koi");
         Assert.assertEquals(equippedPaint(garage, "punch"), "");
+        Assert.assertEquals(selectPaint(garage, "waffle", "berry", 360), 360);
+        Assert.expectThrows(ApiV3Exception.class, () -> selectPaint(garage, "pine", "berry", null));
+        Assert.assertEquals(selectPaint(garage, "pine", "berry", 360), 360);
+        Assert.assertEquals(selectPaint(garage, "waffle", "", null), 0);
+        Assert.assertEquals(equippedPaint(garage, "pine"), "berry");
+    }
+
+    @Test
+    public void completeFleetFitsExistingGarages() {
+        final var garage = new JSONObject("{\"creek\":{\"owned\":[\"koi\"],\"equipped\":\"koi\"}}");
+        final var catalog = paintShop(garage).getJSONArray("catalog");
+        final Map<String, Set<String>> offers = new HashMap<>();
+        final Map<String, String> longest = new HashMap<>();
+        for (int i = 0; i < catalog.length(); i++) {
+            final var item = catalog.getJSONObject(i);
+            final String car = item.getString("car"), paint = item.getString("paint");
+            Assert.assertTrue(offers.computeIfAbsent(car, key -> new HashSet<>()).add(paint));
+            Assert.assertEquals(item.getInt("price"), 360);
+            if (!car.equals("creek") || !paint.equals("koi")) {
+                Assert.assertEquals(selectPaint(garage, car, paint, 360), 360);
+            }
+            longest.merge(car, paint, (a, b) -> a.length() >= b.length() ? a : b);
+        }
+        Assert.assertEquals(offers.size(), CARS.size());
+        for (Car car : CARS) {
+            Assert.assertEquals(offers.get(car.id()).size(), 4);
+            Assert.assertEquals(selectPaint(garage, car.id(), longest.get(car.id()), null), 0);
+        }
+        // 每辆车都选中最长的配色 ID，验证现有车库字段能装下整套藏漆。
+        Assert.assertTrue(garage.toString().length() <= 2048);
+        final var saved = new JSONObject(garage.toString());
+        final var shop = paintShop(saved);
+        Assert.assertEquals(shop.getJSONArray("owned").length(), 40);
+        Assert.assertEquals(shop.getJSONArray("equipped").length(), 10);
+        Assert.assertEquals(selectPaint(saved, "creek", "", null), 0);
+        Assert.assertEquals(equippedPaint(saved, "punch"), longest.get("punch"));
+        Assert.assertEquals(selectPaint(saved, "creek", "koi", null), 0);
     }
 
     @Test
