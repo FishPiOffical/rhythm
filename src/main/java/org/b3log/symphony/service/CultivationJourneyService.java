@@ -41,13 +41,14 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
-/** 驿站与灵圃只产生画页和染方，随修仙命令的原子事务保存。 */
+/** 驿站出游、补给和灵圃随修仙命令的原子事务保存。 */
 @Service
 public class CultivationJourneyService {
     private static final int GROW_HOURS = 8;
     private static final long HOUR = 3_600_000L;
     private static final int PENDING = 0, ACCEPTED = 1, DECLINED = 2;
     @Inject private CultivationAtelierService atelier;
+    @Inject private GameWalletService wallet;
     @Inject private CultivationTripInviteRepository invites;
     @Inject private PartnerMemberRepository members;
     @Inject private UserRepository users;
@@ -188,7 +189,10 @@ public class CultivationJourneyService {
                 + " WHERE ((i.oId=? OR i.peer=?) AND i.accepted=? AND i.expiresAt>?)"
                 + " OR (i.oId=? AND i.accepted IN (?,?)) ORDER BY i.expiresAt";
         var invitations = invitationState(actor, invites.select(query, actor, actor, PENDING, now, actor, ACCEPTED, DECLINED));
-        return invitations.put("atelier", atelier.view(actor, p)).put("partners", partners(actor))
+        Long balance = wallet.balance(actor);
+        long coins = balance == null ? 0L : balance;
+        return invitations.put("atelier", atelier.view(actor, p, coins)).put("supplies", CultivationSupplies.view(p, coins, now))
+                .put("partners", partners(actor))
                 .put("pages", pages(p, "journeyPages")).put("reflections", pages(p, "journeyReflections"))
                 .put("framed", p.optString("journeyFrame"))
                 .put("seeds", p.optJSONArray("gardenSeeds") == null ? new JSONArray() : p.getJSONArray("gardenSeeds"))
@@ -224,13 +228,14 @@ public class CultivationJourneyService {
     }
 
     public boolean supports(String action) {
-        return CultivationAtelierService.ACTIONS.contains(action) || switch (action) {
+        return CultivationSupplies.PURCHASE.equals(action) || CultivationAtelierService.ACTIONS.contains(action) || switch (action) {
             case "trip-go", "trip-invite", "trip-accept", "trip-cancel", "trip-frame", "garden-gather", "garden-plant", "garden-harvest" -> true;
             default -> false;
         };
     }
 
     public JSONObject command(String actor, JSONObject p, String action, JSONObject input, long now) throws RepositoryException {
+        if (CultivationSupplies.PURCHASE.equals(action)) return CultivationSupplies.buy(wallet, actor, p, input, now);
         if (CultivationAtelierService.ACTIONS.contains(action)) return atelier.command(actor, p, action, input, now);
         Set<String> required = switch (action) {
             case "trip-go" -> Set.of("region","route");

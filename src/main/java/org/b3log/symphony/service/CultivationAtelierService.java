@@ -86,7 +86,7 @@ public class CultivationAtelierService {
         return found;
     }
 
-    JSONObject view(String actor, JSONObject player) throws RepositoryException {
+    JSONObject view(String actor, JSONObject player, long coins) throws RepositoryException {
         var works = new JSONArray();
         var gifts = new JSONArray();
         for (var row : prints.select("SELECT " + WORK_COLUMNS + " FROM " + prints.getName()
@@ -104,8 +104,7 @@ public class CultivationAtelierService {
         sources.values().stream().sorted(Comparator.<Source>comparingLong(s -> s.page.optLong("completedAt")).reversed()
                 .thenComparing(Source::id)).forEach(s -> originals.put(new JSONObject().put("id", s.id)
                 .put("page", s.page).put("pairEligible", !s.peer.isEmpty() && !reserved.contains(s.id))));
-        Long balance = wallet.balance(actor);
-        return new JSONObject().put("coins", balance == null ? 0L : balance)
+        return new JSONObject().put("coins", coins)
                 .put("prices", new JSONObject().put("single", SINGLE).put("pair", PAIR).put("bamboo", BAMBOO))
                 .put("bamboo", player.optBoolean("atelierBamboo")).put("sources", originals)
                 .put("works", works).put("gifts", gifts).put("mounted", player.optString("mountedPrint"));

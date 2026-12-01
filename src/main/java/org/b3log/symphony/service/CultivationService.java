@@ -186,10 +186,11 @@ public class CultivationService {
     }
 
     public JSONObject paidReceipt(final JSONObject identity, final String action, final String key) throws Exception {
-        if (!PAID_ACTIONS.contains(action) && !CultivationAtelierService.PURCHASES.contains(action)) throw ApiV3Requests.notFound();
+        boolean coinPurchase = CultivationSupplies.PURCHASE.equals(action) || CultivationAtelierService.PURCHASES.contains(action);
+        if (!PAID_ACTIONS.contains(action) && !coinPurchase) throw ApiV3Requests.notFound();
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         final String actor = identity.getJSONObject("user").getString("oId");
-        if (CultivationAtelierService.PURCHASES.contains(action)) return readReceipt(identity, actor, action, key);
+        if (coinPurchase) return readReceipt(identity, actor, action, key);
         return points.executeWithTransferLocks(actor, List.of(Pointtransfer.ID_C_SYS), () -> readReceipt(identity, actor, action, key));
     }
 

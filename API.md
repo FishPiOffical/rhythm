@@ -12187,6 +12187,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | world.groveJournal | 兼容原来的青竹谷手记。只含地区 0 的零至两页，仍返回 path、title、story、at、companion 五个字段 | `[{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}]` |
 | journey | 本人可邀请的搭子 partners、待处理的来邀 incoming 和发邀 outgoing、发邀答复 outgoingResult、手记 pages、装裱页 framed、种样 seeds 与灵圃 plot。每个 region 与 route 只收藏首张画页。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"outgoingResult":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
 | journey.outgoingResult | 本人发出的这封邀请收到的答复，首次同行和重游均可读取。ticket 为原邀请编号，toName 为受邀搭子的展示名，region 和 route 为邀请的目的地和路线。status 为 accepted（接受）或 declined（婉拒） | `{"ticket":"{inviteTicket}","toName":"望潮","region":1,"route":"cart","status":"declined"}` |
+| journey.supplies | 驿站补给。coins 为本人游园币余额，date 为北京时间日期，realm 是报价时的本人境阶。items 各项包含 id、每份数量 amount、每份价格 price、今天可买份数 remaining（0 或 1）。每账号每天每种限一份，升境不重置次数。 | `{"coins":300,"realm":1,"date":"2026-12-01","items":[{"id":"food","amount":3,"price":120,"remaining":1},{"id":"heal","amount":1,"price":180,"remaining":1},{"id":"ward","amount":1,"price":240,"remaining":0}]}` |
 | journey.atelier | 可选，青竹谷装裱铺。coins 为本人游园币余额，prices.single / pair / bamboo 为单幅、双份、永久竹框的当前整数报价。bamboo 为本人是否已解锁竹框。mounted 为洞府挂起的作品编号，空串表示未挂装裱作品 | `{"coins":800,"prices":{"single":360,"pair":600,"bamboo":2400},"bamboo":false,"sources":[],"works":[],"gifts":[],"mounted":""}` |
 | journey.atelier.sources[] | id 为原片编号，page 字段同 journey.pages[]，pairEligible 为本次可选双份。来源包括青竹谷首游、已存神器留影以及每条路线最近一次新行程。旧记录缺少同行账号依据时仅可选单幅 | `{"id":"原片编号","page":{"region":0,"route":"foot","story":"竹溪听雨","pet":"","mount":""},"pairEligible":false}` |
 | journey.atelier.works[] / gifts[] | 本人已收藏 / 待领取的作品。id 和 source 分别为作品和原片编号；page 保存制作时的原片字段，frame 为 plain 或 bamboo，inscription 为 story 或 place，signature 为布尔值 | `{"id":"作品编号","source":"原片编号","page":{"region":0,"route":"foot","story":"竹溪听雨","pet":"","mount":""},"frame":"plain","inscription":"place","signature":true}` |
@@ -12283,7 +12284,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| action | 路径参数，支持 `gear-buy`（坊市兑换）、`artifact-draw`（神器抽奖）、`trip-print`（装裱）和 `trip-frame-buy`（购框） | gear-buy |
+| action | 路径参数，支持 `gear-buy`（坊市兑换）、`artifact-draw`（神器抽奖）、`trip-print`（装裱）、`trip-frame-buy`（购框）和 `supply-buy`（驿站补给） | gear-buy |
 | Idempotency-Key | 必填请求头，字符串，使用原付费请求的键 | payment-example-001 |
 
 返回：
@@ -12295,7 +12296,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 兑换回执另含商品 `item`、当时报价版本 `revision`、兑换单号 `id` 和积分流水编号 `transferId`。抽奖回执另含原目标 `artifact`、是否命中 `won` 和结算当周截至该次的累计次数 `weeklyUsed`；未命中同样有回执。新抽奖回执同时返回积分流水编号 `transferId`，历史回执可缺省该字段。
 
-装裱回执另含原片 source、版本 edition、框样 frame、题签 inscription、落款开关 signature 和购买人得到的作品编号 work。购框回执含 paidCoins。
+装裱回执另含原片 source、版本 edition、框样 frame、题签 inscription、落款开关 signature 和购买人得到的作品编号 work。购框回执含 paidCoins。补给回执含原商品 item、原订单的境阶 realm 和北京时间日期 date、实际发放数量 amount、每份报价 price 与实扣 paidCoins；丹药另含 grade（0，下品）。
 
 查无记录时，需要玩家按当前价格和次数重新确认付费；同一请求再次确认沿用原键。查询出错时可用原键再次查询。当前积分、持有物和周次数请另行读取本人状态。
 
@@ -12333,6 +12334,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | trip-invite | region、route、peer | 按搭子 ID 发出一份同行邀请 |
 | trip-accept | ticket | 受邀人接受同行 |
 | trip-cancel | ticket | 受邀人婉拒，或发起人撤回自己的邀请 |
+| supply-buy | item、realm、price、date | 按 journey.supplies 报价购买一份。food 为兽粮 3 份 / 120 游园币，heal 为本人当境下品回春丹 1 枚 / 180 币，ward 为本人当境下品金甲丹 1 枚 / 240 币。当天已买该商品、余额不足或报价日期、境阶、价格发生变化时返回 409。断线后先用原键读取成交回执，支付前须重新确认最新报价。 |
 | trip-print | source、edition、frame、inscription、signature、price | 用游园币装裱青竹谷原片。edition 为 single / pair，frame 为 plain / bamboo，inscription 为 story / place，signature 为布尔值，price 为确认的整数价格。可核实同行的双方可选双份，由购买方付款，同行方待领。每位玩家在同次行程最多获得一幅 |
 | trip-frame-buy | price | 用已确认的整数价格永久购买青竹溪石框 |
 | trip-print-claim | work | 免费领取本人待收的同行画 |

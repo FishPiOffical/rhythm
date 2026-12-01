@@ -284,6 +284,13 @@ public final class CultivationRules {
 
     private static String key(int r, Pill pill, int grade) { return r + "/" + pill.name() + "/" + grade; }
 
+    static void addSupply(JSONObject player, CultivationSupplies item) {
+        switch (item) {
+            case food -> player.put("food", Math.addExact(player.getLong("food"), item.amount));
+            case heal, ward -> changeStack(player, player.getInt("realm"), Pill.valueOf(item.name()), 0, item.amount);
+        }
+    }
+
     private static long quantity(JSONObject p, int r, Pill pill, int grade) {
         return p.getJSONObject("stacks").optLong(key(r, pill, grade));
     }

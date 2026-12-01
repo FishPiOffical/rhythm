@@ -863,6 +863,10 @@
         "herbVeins": {"type": "integer", "format": "int64"},
         "extraDraws": {"type": "integer", "format": "int64"},
         "unit": {"type": "string"},
+        "paidCoins": {"type": "integer", "minimum": 0, "description": "本次实际支出的游园币。"},
+        "price": {"type": "integer", "minimum": 1, "description": "驿站补给的每份确认价格。"},
+        "date": {"type": "string", "format": "date", "description": "购买补给时的北京时间日期。"},
+        "amount": {"type": "integer", "minimum": 1, "description": "本次实际发放的补给数量。"},
         "action": {"type": "string"},
         "message": {"type": "string"},
         "guildId": {"type": "string"},
@@ -1149,6 +1153,22 @@
         "journey": {
           "type": "object",
           "properties": {
+            "supplies": {
+              "type": "object", "required": ["coins", "realm", "date", "items"],
+              "properties": {
+                "coins": {"type": "integer", "format": "int64", "minimum": 0, "description": "本人当前游园币余额。"},
+                "realm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "生成报价时的本人境阶。"},
+                "date": {"type": "string", "format": "date", "description": "生成报价时的北京时间日期。"},
+                "items": {"type": "array", "items": {
+                  "type": "object", "required": ["id", "amount", "price", "remaining"], "properties": {
+                    "id": {"type": "string", "enum": ["food", "heal", "ward"], "description": "兽粮、回春丹、金甲丹。"},
+                    "amount": {"type": "integer", "minimum": 1, "description": "每份包含的数量。"},
+                    "price": {"type": "integer", "minimum": 1, "description": "每份游园币价格。"},
+                    "remaining": {"type": "integer", "enum": [0, 1], "description": "今日还可购买的份数。"}
+                  }
+                }}
+              }
+            },
             "partners": {
               "type": "array",
               "items": {
@@ -5304,15 +5324,25 @@
               "status": {"type": "string", "const": "completed"},
               "receipt": {
                 "$ref": "#/components/schemas/CultivationReceipt",
-                "required": ["paidPoints"],
+                "required": ["action", "at", "message"],
                 "oneOf": [
                   {
                     "properties": {"action": {"const": "gear-buy"}, "item": {"type": "string"}},
-                    "required": ["item", "revision", "id", "transferId"]
+                    "required": ["paidPoints", "item", "revision", "id", "transferId"]
                   },
                   {
                     "properties": {"action": {"const": "artifact-draw"}},
-                    "required": ["artifact", "won", "weeklyUsed"]
+                    "required": ["paidPoints", "artifact", "won", "weeklyUsed"]
+                  },
+                  {
+                    "properties": {"action": {"enum": ["trip-print", "trip-frame-buy"]}},
+                    "required": ["paidCoins"]
+                  },
+                  {
+                    "properties": {"action": {"const": "supply-buy"}, "item": {"type": "string", "enum": ["food", "heal", "ward"]}},
+                    "required": ["item", "amount", "realm", "date", "paidCoins", "price"],
+                    "if": {"properties": {"item": {"enum": ["heal", "ward"]}}},
+                    "then": {"required": ["grade"], "properties": {"grade": {"const": 0}}}
                   }
                 ]
               }
@@ -5326,6 +5356,14 @@
       "idempotencyKey": true,
       "request": {
         "anyOf": [
+          {
+            "type": "object", "description": "supply-buy 按本人的当日境阶报价购买游园币补给。", "additionalProperties": false,
+            "required": ["item", "realm", "price", "date"], "properties": {
+              "item": {"type": "string", "enum": ["food", "heal", "ward"]},
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "price": {"type": "integer", "minimum": 1}, "date": {"type": "string", "format": "date"}
+            }
+          },
           {"type": "object", "properties": {"discipline": {"type": "string", "enum": ["body", "qi"]}}, "required": ["discipline"], "additionalProperties": false, "description": "path-discipline"},
           {"type": "object", "properties": {"oath": {"type": "string", "enum": ["immortal", "demon"]}}, "required": ["oath"], "additionalProperties": false, "description": "path-oath"},
           {"type": "object", "properties": {"level": {"type": "integer", "minimum": 2, "maximum": 4}}, "required": ["level"], "additionalProperties": false, "description": "path-refine"},
