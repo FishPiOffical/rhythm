@@ -24,7 +24,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <@head title="${chatRoomLabel} - ${symphonyLabel}" assetRevision="-rhypic">
+    <@head title="${chatRoomLabel} - ${symphonyLabel}" assetRevision="-display">
         <meta name="description" content="${chatRoomLabel}"/>
     </@head>
     <link rel="stylesheet" href="${staticServePath}/css/viewer.min.css"/>
@@ -128,6 +128,7 @@
                         <div class="fn-right" style="margin-top: 6px">
                             <button class="button" onclick="switchTheme()">切换样式：简约</button>
                             <button class="button" onclick="ChatRoom.toggleSmoothMode()">流畅模式: <span id="smoothMode">关闭</span></button>
+                            <#if currentUser??><button type="button" class="button" id="chat-game-display-settings">游戏展示</button></#if>
                             <button class="button" id="nodeButton" onclick="ChatRoom.switchNode()"><svg style='vertical-align: -2px;'><use xlink:href="#server"></use></svg> 选择大区</button>
                             <#if level3Permitted == true>
                                 <button id="groupRevoke" onclick="ChatRoom.startGroupRevoke()" class="button">
@@ -253,6 +254,7 @@
             <use xlink:href="#toTopIcon"></use>
         </svg>
     </a></div>
+<#assign chatRoomScriptRevision="-display">
 <#include "footer.ftl">
 <script>
     Label.uploadLabel = "${uploadLabel}";
@@ -336,7 +338,7 @@
     }
     Label.onlineAvatarData = "";
 </script>
-<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-rhypic"></script></#if>
+<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-display"></script></#if>
 <script type="text/javascript">
     function getActivityStatus() {
         let liveness = ${liveness};

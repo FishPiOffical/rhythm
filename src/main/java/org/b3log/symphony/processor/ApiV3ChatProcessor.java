@@ -30,6 +30,7 @@ import org.b3log.symphony.service.ApiV3ChatPublicationService;
 import org.b3log.symphony.service.ApiV3ChatQueryService;
 import org.b3log.symphony.service.ApiV3RankingQueryService;
 import org.b3log.symphony.service.ChatGameStatusService;
+import org.b3log.symphony.service.ChatGameDisplayService;
 import org.b3log.symphony.service.ChatMessageWithdrawalMgmtService;
 import org.b3log.symphony.service.ChatOnlineQueryService;
 import org.b3log.symphony.service.LogsService;
@@ -54,6 +55,8 @@ public class ApiV3ChatProcessor {
     @Inject
     private ChatGameStatusService gameStatus;
     @Inject
+    private ChatGameDisplayService gameDisplay;
+    @Inject
     private ApiV3ChatPublicationService publication;
     @Inject
     private ChatMessageWithdrawalMgmtService withdrawals;
@@ -73,6 +76,8 @@ public class ApiV3ChatProcessor {
         Dispatcher.delete("/api/v3/chat/messages/{messageId}", p::withdraw, auth::contentWrite, writes::handle);
         Dispatcher.get("/api/v3/chat/messages", p::list, auth::contentRead);
         Dispatcher.get("/api/v3/chat/online-users", p::online, auth::contentRead);
+        Dispatcher.get("/api/v3/me/settings/chat-game-display", p::readGameDisplay, auth::profileRead);
+        Dispatcher.put("/api/v3/me/settings/chat-game-display", p::saveGameDisplay, auth::settingsWrite, writes::handle);
         Dispatcher.get("/api/v3/chat/game-status", p::gameStatus, auth::contentRead);
         Dispatcher.get("/api/v3/chat/topic", p::topic, auth::contentRead);
         Dispatcher.put("/api/v3/chat/topic", p::setTopic, auth::contentWrite, writes::handle);
@@ -118,6 +123,15 @@ public class ApiV3ChatProcessor {
 
     public void online(final RequestContext c) {
         ApiV3Requests.read(c, () -> onlineQuery.list(ApiV3Requests.page(c), ApiV3Requests.size(c)));
+    }
+
+    public void readGameDisplay(final RequestContext c) {
+        ApiV3Requests.read(c, () -> gameDisplay.read((JSONObject) c.attr(ApiV3Processor.IDENTITY)));
+    }
+
+    public void saveGameDisplay(final RequestContext c) {
+        ApiV3Requests.respond(c, () -> gameDisplay.update((JSONObject) c.attr(ApiV3Processor.IDENTITY),
+                ApiV3WriteInputs.body(c, Set.of("gameDisplay"), false, 256), ApiV3WriteInputs.idempotencyKey(c)));
     }
 
     public void gameStatus(final RequestContext c) {

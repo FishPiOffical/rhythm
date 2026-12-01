@@ -22,10 +22,10 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <@head title="${chatRoomLabel} - ${symphonyLabel}" assetRevision="-rhypic">
+    <@head title="${chatRoomLabel} - ${symphonyLabel}" assetRevision="-display">
         <meta name="description" content="${chatRoomLabel}"/>
     </@head>
-    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-rhypic"/>
+    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-display"/>
     <link rel="canonical" href="${servePath}/community">
     <link rel="stylesheet" href="${staticServePath}/css/viewer.min.css"/>
     <link rel="stylesheet" href="${staticServePath}/js/lib/barrager/barrager.css">
@@ -198,6 +198,7 @@
                         </#if>
                         <button class="button chat-room__top-btn" onclick="switchTheme()">切换样式：经典</button>
                         <button class="button chat-room__top-btn" onclick="ChatRoom.toggleSmoothMode()">流畅模式: <span id="smoothMode">关闭</span></button>
+                        <#if currentUser??><button type="button" class="button chat-room__top-btn" id="chat-game-display-settings">游戏展示</button></#if>
                         <button class="button chat-room__top-btn" onclick="ChatRoom.showSiGuoYar()">思过崖</button>
                         <button class="button chat-room__top-btn" onclick="ChatRoom.flashScreen()">返回底部并清屏</button>
                         <script>
@@ -216,7 +217,7 @@
 <script src="${staticServePath}/js/symbol-defs${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/lib/compress/libs.min.js?${staticResourceVersion}"></script>
 <script src="https://file.fishpi.cn/vditor/latest/dist/index.min.js"></script>
-<script src="${staticServePath}/js/common${miniPostfix}.js?${staticResourceVersion}"></script>
+<script src="${staticServePath}/js/common${miniPostfix}.js?${staticResourceVersion}-display"></script>
 <script>
     var Label = {
         commentEditorPlaceholderLabel: '${commentEditorPlaceholderLabel}',
@@ -396,7 +397,7 @@
     }
     Label.onlineAvatarData = "";
 </script>
-<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-rhypic"></script></#if>
+<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-display"></script></#if>
 <script>
     // 判断消息区是否接近底部（用于决定是否自动跟随新消息滚动）
     ChatRoom.isAtBottom = function (threshold) {

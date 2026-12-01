@@ -4343,8 +4343,10 @@ curl --request GET 'https://fishpi.cn/api/v3/chat/barrager/price' \
 
 `GET /api/v3/chat/game-status?userIds=1,2`
 
-第一方登录态需要 `content.read` 和 `profile.read`。参数是 1 到 50 个以半角逗号分隔的用户编号。响应的 `data.list` 通过 `userId` 关联作者，未建车位、未开放搭子名片且未建立修仙角色的账号，以及不可展示的账号，均省略。
+第一方登录态需要 `content.read` 和 `profile.read`。参数是 1 到 50 个以半角逗号分隔的用户编号。响应的 `data.list` 通过 `userId` 关联作者，不可展示的账号会省略；没有可展示的游戏状态、也没有明确选择的账号会省略。
 
+- 已选展示游戏的账号返回 `gameDisplay`，取值为 `pet`（宠物）、`cultivation`（修仙）、`parking`（抢车位）、`partner`（搭子）；即使对应玩法暂无状态，仍返回其选择。未设置时省略，兼容原展示规则。
+- 作者明确选择宠物且当前仍领养宠物时，返回 `petStatus`（宠名 `name`、状态 `state`、等级 `level`、品种 `speciesId`、编号 `petId`）。这是当前状态，和普通发言随消息保存的宠物快照分别读取。
 - 已有车位的账号返回 `parkingFree` 布尔值，表示该用户自己的车位当前是否空闲。
 - 已开放搭子名片的账号返回 `partner.displayValue`（十进制身价字符串）和 `partner.full`（已到最高成交档）。
 - 修仙角色返回 `cultivation`，包含 `realm`（0 到 8 依次为炼气至渡劫）、`ascended`、`realmName`（大境界）、`stageName`（完整小境界）和 `activity`。飞升后 `realm` 仍为 8，大境界显示「飞升」。
@@ -5002,6 +5004,39 @@ version 为样式目录版本；客户端应保留已支持版本的历史视觉
 - `GET /api/v3/chat/bubbles` 需要登录和 `profile.read`。返回 `{list}`，元素为 `{id,name,access,style,bubbleRevision}`，仅含已发布上架的免费和 VIP 气泡。积分气泡及独立报价版本纳入现有外观商城目录。
 
 - 动态气泡消息的 `appearance` 额外包含 `bubbleRevision` 与发送时的完整 `bubbleStyle`。目录更新、下架、会员或积分权益到期均不改变历史快照。下架后停止首次装备和购买，当前已装备的免费/VIP 气泡可继续使用，积分气泡可用到权益到期。
+
+#### API v3 聊天室昵称旁的游戏展示
+
+##### 读取本人展示偏好
+
+`GET /api/v3/me/settings/chat-game-display`
+
+使用第一方网站 Bearer 和 `profile.read`。
+
+| 响应字段 | 说明 | 示例 |
+| --- | --- | --- |
+| data.gameDisplay | 可选。本人保存的选择；未选时省略。 | `cultivation` |
+| data.petStatus | 可选。本人当前在养宠物的公开摘要，用于选择预览。无当前宠物时省略。 | `{"petId":"123","name":"阿荷","speciesId":"hexiaotun","level":28,"state":"idle"}` |
+
+##### 保存本人展示偏好
+
+`PUT /api/v3/me/settings/chat-game-display`
+
+使用第一方网站 Bearer、`settings.write` 和 `Idempotency-Key`，请求体为 `application/json`。输入的唯一字段 `gameDisplay` 须为四个有效值之一。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| gameDisplay | 必填，`pet`、`cultivation`、`parking` 或 `partner` | `cultivation` |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.gameDisplay | 本次操作保存的展示选择；核对当前值请重新 GET。 | `cultivation` |
+
+本人设置跨新旧站共享。经典聊天室使用同源网页 Cookie 访问 `/chat-room/game-display`，GET 和 PUT 的字段相同，PUT 同样需要 `Idempotency-Key`。
 
 #### API v3 聊天室小尾巴
 

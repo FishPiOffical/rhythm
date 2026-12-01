@@ -1,5 +1,20 @@
 {
   "schemas": {
+    "ChatGameDisplayChoice": {
+      "type": "string",
+      "enum": ["pet", "cultivation", "parking", "partner"],
+      "description": "作者选择在聊天室昵称旁展示的游戏。"
+    },
+    "ChatCurrentPetStatus": {
+      "type": "object", "additionalProperties": false, "required": ["name", "state", "petId", "level", "speciesId"],
+      "properties": {
+        "name": {"type": "string", "description": "当前在养宠物的名字。"},
+        "state": {"type": "string", "enum": ["idle", "rest", "outing", "course", "work", "claimable"]},
+        "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+        "level": {"type": "integer", "minimum": 1},
+        "speciesId": {"type": "string", "enum": ["momota","hexiaotun","yubingmiao","paixiaoyu"]}
+      }
+    },
     "CultivationFace": {
       "type": "object",
       "properties": {
@@ -7822,6 +7837,8 @@
                 "userId": {
                   "type": "string"
                 },
+                "gameDisplay": {"$ref": "#/components/schemas/ChatGameDisplayChoice"},
+                "petStatus": {"$ref": "#/components/schemas/ChatCurrentPetStatus"},
                 "parkingFree": {
                   "type": "boolean"
                 },
@@ -14849,6 +14866,25 @@
           "cardBg"
         ],
         "additionalProperties": false
+      }
+    },
+    "GET /api/v3/me/settings/chat-game-display": {
+      "data": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "gameDisplay": {"$ref": "#/components/schemas/ChatGameDisplayChoice"},
+          "petStatus": {"$ref": "#/components/schemas/ChatCurrentPetStatus"}
+        }
+      }
+    },
+    "PUT /api/v3/me/settings/chat-game-display": {
+      "request": {
+        "type": "object", "additionalProperties": false, "required": ["gameDisplay"],
+        "properties": {"gameDisplay": {"$ref": "#/components/schemas/ChatGameDisplayChoice"}}
+      },
+      "data": {
+        "type": "object", "additionalProperties": false, "required": ["gameDisplay"],
+        "properties": {"gameDisplay": {"$ref": "#/components/schemas/ChatGameDisplayChoice"}}
       }
     },
     "PUT /api/v3/me/settings/chat-tail": {

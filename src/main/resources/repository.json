@@ -1781,6 +1781,7 @@
           "length": 32,
           "description": "头像框包ID"
         },
+        { "name": "gameDisplay", "type": "String", "length": 16, "description": "昵称旁展示的游戏；缺省使用原有展示规则" },
         { "name": "redPacketSkinId", "type": "String", "length": 32, "description": "已选红包封面，classic 为默认" },
         {
           "name": "version",

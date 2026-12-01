@@ -26,6 +26,8 @@ import org.b3log.symphony.repository.CultivationPlayerRepository;
 import org.b3log.symphony.repository.CultivationWorldMonsterRepository;
 import org.b3log.symphony.repository.UserPetRepository;
 import org.b3log.symphony.repository.ParkingGarageRepository;
+import org.b3log.symphony.repository.UserChatAppearanceRepository;
+import org.b3log.symphony.repository.PetActivityRepository;
 import org.b3log.symphony.repository.PartnerMemberRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3Requests;
@@ -48,6 +50,8 @@ public class ChatGameStatusService {
     @Inject private CultivationPlayerRepository cultivation;
     @Inject private CultivationWorldMonsterRepository monsters;
     @Inject private UserPetRepository pets;
+    @Inject private PetActivityRepository petActivities;
+    @Inject private UserChatAppearanceRepository appearances;
 
     static List<String> ids(final String raw) {
         if (raw == null || raw.length() > 999) throw ApiV3Requests.invalid();
@@ -87,7 +91,7 @@ public class ChatGameStatusService {
             final String placeholders = String.join(",", Collections.nCopies(ids.size(), "?"));
             final String uid = "u.oId COLLATE utf8mb4_0900_ai_ci";
             final var rows = users.select("""
-                    SELECT u.oId, g.occupant, p.holder, p.price, s.realm, s.xp, s.ascended, s.hunting, s.meditating,
+                    SELECT u.oId, appearance.gameDisplay, g.occupant, p.holder, p.price, s.realm, s.xp, s.ascended, s.hunting, s.meditating,
                            s.tripRegion, s.oldRegion, s.tripPath, s.tripPet, s.tripSpecies, s.fightRegion, s.fightGeneration, s.fightUntil,
                            s.outfit, s.dye, s.relic, JSON_UNQUOTE(s.doll) AS savedLook,
                            m.generation AS liveGeneration, m.hp AS bossHp,
@@ -97,6 +101,7 @@ public class ChatGameStatusService {
                                         CONCAT('$."',u.oId,'".practicePet.species'))) AS bossSpecies,
                            pet.oId AS homePet, pet.speciesId AS homeSpecies, pet.name AS homeName
                     FROM %s u
+                    LEFT JOIN %s appearance ON appearance.oId=u.oId COLLATE utf8mb4_bin
                     LEFT JOIN %s g ON g.oId=%s
                     LEFT JOIN %s p ON p.oId=%s AND p.joined=1
                     LEFT JOIN %s c ON c.oId=%s
@@ -114,17 +119,22 @@ public class ChatGameStatusService {
                     LEFT JOIN %s m ON s.fightTarget='elite' AND m.oId=CONCAT(s.fightRegion,':elite')
                     LEFT JOIN %s pet ON c.oId IS NOT NULL AND pet.userId=u.oId COLLATE utf8mb4_bin
                     WHERE u.userStatus=0 AND u.oId IN (%s)
-                    AND (g.oId IS NOT NULL OR p.oId IS NOT NULL OR c.oId IS NOT NULL)
-                    """.formatted(users.getName(), garages.getName(), uid, members.getName(), uid, cultivation.getName(),
+                    AND (g.oId IS NOT NULL OR p.oId IS NOT NULL OR c.oId IS NOT NULL OR appearance.gameDisplay IS NOT NULL AND appearance.gameDisplay!='')
+                    """.formatted(users.getName(), appearances.getName(), garages.getName(), uid, members.getName(), uid, cultivation.getName(),
                     uid, monsters.getName(), pets.getName(), placeholders), ids.toArray());
             final var partners = rows.stream().filter(row -> !row.isNull("holder"))
                     .map(row -> row.getString("oId")).toList();
             final var transfers = operations.effectiveTransfers(partners);
             final var list = new JSONArray();
             final long now = System.currentTimeMillis();
+            final var petOwners = rows.stream().filter(row -> "pet".equals(row.optString("gameDisplay")))
+                    .map(row -> row.getString("oId")).toList();
+            final var currentPets = ChatPetStatusQuery.read(pets, petActivities, petOwners, now);
             for (final var row : rows) {
                 final String id = row.getString("oId");
                 final var entry = new JSONObject().put("userId", id);
+                ChatGameDisplayService.addStoredSelection(entry, row);
+                entry.put("petStatus", ChatPetStatusQuery.current(currentPets.get(id)));
                 if (!row.isNull("occupant")) entry.put("parkingFree", row.getString("occupant").isEmpty());
                 if (!row.isNull("holder")) {
                     entry.put("partner", new JSONObject().put("full", PartnerService.quote(row) > 200)
