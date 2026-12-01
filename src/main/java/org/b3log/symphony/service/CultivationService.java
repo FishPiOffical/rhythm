@@ -186,16 +186,19 @@ public class CultivationService {
     }
 
     public JSONObject paidReceipt(final JSONObject identity, final String action, final String key) throws Exception {
-        if (!PAID_ACTIONS.contains(action)) throw ApiV3Requests.notFound();
+        if (!PAID_ACTIONS.contains(action) && !CultivationAtelierService.PURCHASES.contains(action)) throw ApiV3Requests.notFound();
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         final String actor = identity.getJSONObject("user").getString("oId");
-        return points.executeWithTransferLocks(actor, List.of(Pointtransfer.ID_C_SYS), () -> {
-            final JSONObject original = ApiV3IdempotencyMgmtService.readCommitted(guarded(identity, "profile.read"),
-                    actor, "cultivation." + action, key);
-            if (original == null) return new JSONObject().put("status", "not_found");
-            if (!action.equals(original.getString("action"))) throw new IllegalStateException("Unexpected receipt action");
-            return new JSONObject().put("status", "completed").put("receipt", original);
-        });
+        if (CultivationAtelierService.PURCHASES.contains(action)) return readReceipt(identity, actor, action, key);
+        return points.executeWithTransferLocks(actor, List.of(Pointtransfer.ID_C_SYS), () -> readReceipt(identity, actor, action, key));
+    }
+
+    private JSONObject readReceipt(JSONObject identity, String actor, String action, String key) throws Exception {
+        final JSONObject original = ApiV3IdempotencyMgmtService.readCommitted(guarded(identity, "profile.read"),
+                actor, "cultivation." + action, key);
+        if (original == null) return new JSONObject().put("status", "not_found");
+        if (!action.equals(original.getString("action"))) throw new IllegalStateException("Unexpected receipt action");
+        return new JSONObject().put("status", "completed").put("receipt", original);
     }
 
     private JSONObject execute(JSONObject identity, String actor, String action, String key, JSONObject input) throws Exception {

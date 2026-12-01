@@ -47,6 +47,7 @@ public class CultivationJourneyService {
     private static final int GROW_HOURS = 8;
     private static final long HOUR = 3_600_000L;
     private static final int PENDING = 0, ACCEPTED = 1, DECLINED = 2;
+    @Inject private CultivationAtelierService atelier;
     @Inject private CultivationTripInviteRepository invites;
     @Inject private PartnerMemberRepository members;
     @Inject private UserRepository users;
@@ -147,6 +148,7 @@ public class CultivationJourneyService {
         JSONObject pages = p.optJSONObject("journeyPages");
         if (pages == null) p.put("journeyPages", pages = new JSONObject());
         String key = page.getInt("region") + "/" + page.getString("route");
+        CultivationAtelierService.remember(p, page);
         if (!pages.has(key)) {
             pages.put(key, page);
             return;
@@ -186,7 +188,7 @@ public class CultivationJourneyService {
                 + " WHERE ((i.oId=? OR i.peer=?) AND i.accepted=? AND i.expiresAt>?)"
                 + " OR (i.oId=? AND i.accepted IN (?,?)) ORDER BY i.expiresAt";
         var invitations = invitationState(actor, invites.select(query, actor, actor, PENDING, now, actor, ACCEPTED, DECLINED));
-        return invitations.put("partners", partners(actor))
+        return invitations.put("atelier", atelier.view(actor, p)).put("partners", partners(actor))
                 .put("pages", pages(p, "journeyPages")).put("reflections", pages(p, "journeyReflections"))
                 .put("framed", p.optString("journeyFrame"))
                 .put("seeds", p.optJSONArray("gardenSeeds") == null ? new JSONArray() : p.getJSONArray("gardenSeeds"))
@@ -217,18 +219,19 @@ public class CultivationJourneyService {
     private static JSONArray pages(JSONObject p, String field) {
         var result = new JSONArray();
         var saved = p.optJSONObject(field);
-        if (saved != null) saved.keySet().stream().sorted().forEach(key -> result.put(saved.getJSONObject(key)));
+        if (saved != null) saved.keySet().stream().sorted().forEach(key -> result.put(CultivationAtelierService.publicPage(saved.getJSONObject(key))));
         return result;
     }
 
     public boolean supports(String action) {
-        return switch (action) {
+        return CultivationAtelierService.ACTIONS.contains(action) || switch (action) {
             case "trip-go", "trip-invite", "trip-accept", "trip-cancel", "trip-frame", "garden-gather", "garden-plant", "garden-harvest" -> true;
             default -> false;
         };
     }
 
     public JSONObject command(String actor, JSONObject p, String action, JSONObject input, long now) throws RepositoryException {
+        if (CultivationAtelierService.ACTIONS.contains(action)) return atelier.command(actor, p, action, input, now);
         Set<String> required = switch (action) {
             case "trip-go" -> Set.of("region","route");
             case "trip-invite" -> Set.of("region","route","peer");
@@ -246,6 +249,7 @@ public class CultivationJourneyService {
             var pages = p.optJSONObject(reflection ? "journeyReflections" : "journeyPages");
             String route = reflection ? key.substring("mirror:".length()) : key;
             if (!key.isEmpty() && (pages == null || !pages.has(route))) throw conflict("请先走完这条路线并收录画页");
+            p.remove("mountedPrint");
             p.put("journeyFrame", key);
             return message(key.isEmpty() ? "已收起画页" : "画页已挂入洞府");
         }
@@ -263,6 +267,9 @@ public class CultivationJourneyService {
         };
         var page = page(actor, region, route);
         if (action.equals("trip-go")) {
+            if (region == 0) {
+                page.put("printSource", UUID.randomUUID().toString()).put("authorName", authorName(actor));
+            }
             collect(p, page.put("completedAt", now));
             return message(page.getString("story"));
         }
@@ -320,6 +327,9 @@ public class CultivationJourneyService {
         page.remove("holdingRef");
         if (p.getInt("realm") < page.getInt("region")) throw conflict("当前境界尚未解锁目的地");
         var travelers = travelerNames(sender, actor);
+        if (page.getInt("region") == 0) {
+            page.put("printSource", ticket).put("printHost", sender).put("printGuest", actor);
+        }
         page.put("completedAt", answeredAt).put("travelers", travelers)
                 .put("story", page.getString("story") + " 你与搭子在终点会合，一同记下沿途见闻。");
         collect(p, page);
@@ -337,6 +347,11 @@ public class CultivationJourneyService {
         var rows = members.select("SELECT JSON_UNQUOTE(JSON_EXTRACT(meters,'$[0].holdingRef')) holdingRef FROM "
                 + members.getName() + " WHERE oId=? AND holder=? AND joined=1 FOR SHARE", peer, actor);
         return rows.isEmpty() ? null : rows.getFirst().optString("holdingRef", "");
+    }
+
+    String authorName(String actor) throws RepositoryException {
+        var rows = users.select("SELECT COALESCE(NULLIF(userNickname,''),userName) AS name FROM " + users.getName() + " WHERE oId=?", actor);
+        return rows.getFirst().getString("name");
     }
 
     private JSONObject travelerNames(String host, String guest) throws RepositoryException {

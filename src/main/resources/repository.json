@@ -10,6 +10,21 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "cultivation_print",
+      "description": "青竹谷装裱成品及待领同行画",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 36 },
+        { "name": "ownerId", "type": "String", "length": 19 },
+        { "name": "sourceId", "type": "String", "length": 36 },
+        { "name": "pageJson", "type": "String", "length": 2048 },
+        { "name": "frameStyle", "type": "String", "length": 8 },
+        { "name": "inscription", "type": "String", "length": 8 },
+        { "name": "signedPrint", "type": "int" },
+        { "name": "received", "type": "int" },
+        { "name": "madeAt", "type": "long" }
+      ]
+    },
+    {
       "name": "cultivation_draw_result",
       "description": "按社区积分原始流水号记录修仙抽奖结果",
       "keys": [
