@@ -19,11 +19,37 @@
 package org.b3log.symphony.util;
 
 import org.testng.Assert;
+import org.json.JSONObject;
 import org.testng.annotations.Test;
 
 import static org.b3log.symphony.util.ParkingRules.*;
 
 public final class ParkingRulesTest {
+    @Test
+    public void paintIsOwnedPerCarAndOnlyPurchasedOnce() {
+        var garage = new JSONObject();
+        var shop = paintShop(garage);
+        Assert.assertEquals(shop.getJSONArray("catalog").length(), 4);
+        Assert.assertEquals(shop.getJSONArray("owned").length(), 0);
+        Assert.assertEquals(equippedPaint(garage, "creek"), "");
+        Assert.assertEquals(selectPaint(garage, "creek", "", null), 0);
+        Assert.expectThrows(ApiV3Exception.class, () -> selectPaint(garage, "punch", "koi", 360));
+        Assert.expectThrows(ApiV3Exception.class, () -> selectPaint(garage, "creek", "koi", 359));
+        Assert.expectThrows(ApiV3Exception.class, () -> selectPaint(garage, "creek", "koi", null));
+        Assert.assertEquals(selectPaint(garage, "creek", "koi", 360), 360);
+        Assert.assertEquals(equippedPaint(garage, "creek"), "koi");
+        Assert.assertEquals(selectPaint(garage, "creek", "celadon", 360), 360);
+        Assert.expectThrows(ApiV3Exception.class, () -> selectPaint(garage, "creek", "koi", 360));
+        Assert.assertEquals(equippedPaint(garage, "creek"), "celadon");
+        Assert.assertEquals(selectPaint(garage, "creek", "", null), 0);
+        Assert.assertEquals(selectPaint(garage, "creek", "koi", null), 0);
+        shop = paintShop(new JSONObject(garage.toString()));
+        Assert.assertEquals(shop.getJSONArray("owned").length(), 2);
+        Assert.assertEquals(shop.getJSONArray("equipped").length(), 1);
+        Assert.assertEquals(shop.getJSONArray("equipped").getJSONObject(0).getString("paint"), "koi");
+        Assert.assertEquals(equippedPaint(garage, "punch"), "");
+    }
+
     @Test
     public void catalogAndOfflineIncome() {
         Assert.assertEquals(CARS.size(), 10);

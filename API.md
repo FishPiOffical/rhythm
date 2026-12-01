@@ -12367,18 +12367,22 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/refine' -H 'Authorization: Bearer 
 
 `GET /api/v3/me/parking` 使用第一方 Bearer 和 `profile.read`。返回服务器时间戳 `serverNow`、整数游园币余额 `coins`、车型目录 `catalog`、本人已拥有的车型 ID `owned`、正在出停和占用本人车位的记录 `driving/occupant`（空闲为 null）、本人最近五次结算 `recent`，以及可选车位 `spaces`。每页最多 20 个车位，非空的 `next` 作为下一次读取的 `after`。
 
+支持喷漆的版本另有 `paintShop`。其中 `catalog[]` 提供每款车漆的车型 ID `car`、车漆 ID `paint`、展示名 `name` 和游园币售价 `price`。`owned[]` 和 `equipped[]` 中每项都包含 `car`、`paint`。前者表示本人已永久解锁；后者列出当前使用特殊车漆的车型，其余车型使用原厂漆。停车中的 `driving.paint`、`occupant.paint` 随车主当前配色变化，空串为原厂漆。
+
 `POST /api/v3/me/parking/{action}` 使用第一方 Bearer、`settings.write` 和 `Idempotency-Key`。按动作提交以下 JSON 字段。
 
 | action | 字段 | 效果 |
 |---|---|---|
 | starter | car | 免费领取三款初始车之一并开放一个车位 |
 | buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认 |
+| paint-buy | car、paint、expectedPrice | 先拥有车辆，按确认时的整数报价永久解锁并换上此漆；已解锁时不能重复扣费 |
+| paint-equip | car、paint | 免费换上本车已解锁的车漆；paint 空串恢复原厂漆 |
 | park | car、hostId，可选 note、petId | 驾驶已拥有的车停入其他玩家的空位，可留预设便签或携带宠物副驾 |
 | collect | sessionId | 车主收回该次停车 |
 | ticket | sessionId | 车位主人结束该次停车 |
 | pardon | sessionId | 车位主人对本单放行，到八小时计费期满前不能再贴条；车主可随时收车 |
 
-停车每账号限同时出停一辆，按开始时的小时费率计满整数，最多累计八小时。两种结束方式都只向车主入账，独立于宠物兼职每日额度。回执包含 action、amount，有停车记录时包含 sessionId。结果未知时用原动作、原输入及原键恢复，确认后重读当前状态。停车要求人机验证时返回 `parking_verification_required`，使用既有宠物验证接口、操作名 `parking-start` 与原键，验证后继续原请求。
+停车每账号限同时出停一辆，按开始时的小时费率计满整数，最多累计八小时。两种结束方式都只向车主入账，独立于宠物兼职每日额度。回执包含 action、amount，有停车记录时包含 sessionId。车漆回执另含 car、paint，amount 为实际游园币变化。买漆断线时先重读当前状态，已解锁的漆可免费换上；仍未解锁时由玩家重新确认后才提交原单。其他操作结果未知时用原动作、原输入及原键恢复，确认后重读当前状态。停车要求人机验证时返回 `parking_verification_required`，使用既有宠物验证接口、操作名 `parking-start` 与原键，验证后继续原请求。
 
 车位列表可传 `scope=following` 只看自己关注的鱼友，或传 `host`（用户 ID）查看指定车位及空闲标记 `free`。未开放的车位返回空列表。车型的 `enabled` 为在售状态；已购车辆下架后仍可出停。出车时冻结费率、当前装备的有效座驾外观及便签。便签值为 `hello`（来串个门）、`thanks`（谢谢你的车位）、`coffee`（请你喝杯咖啡）。本人车位与出停车记录附带 `mountStyle`、`note`、`pardoned`。
 
@@ -14154,7 +14158,7 @@ curl -X PUT 'https://fishpi.cn/api/v3/admin/parking/models/punch' \
 | parkingModel | 更新的车型 | punch |
 | version | 保存后的目录版本 | 2 |
 
-`GET /api/v3/admin/parking/ledger` 分页读取停车结算和购车流水，需第一方管理员和 `profile.read`。可传 `userId` 精确筛选，分页参数为 `p`、`size`。返回 `list` 和 `pagination`；每笔包含 `oId`、`userId`、`operation`、`referenceId`、`coinDelta`、`createdAt`。停车结算关联停车单号，购车关联车型 ID。
+`GET /api/v3/admin/parking/ledger` 分页读取停车结算、购车和购买车漆的流水，需第一方管理员和 `profile.read`。可传 `userId` 精确筛选，分页参数为 `p`、`size`。返回 `list` 和 `pagination`；每笔包含 `oId`、`userId`、`operation`、`referenceId`、`coinDelta`、`createdAt`。停车结算关联停车单号，购车关联车型 ID，购买车漆的 `parking-paint` 流水关联 `车型ID/车漆ID`。
 
 #### 近七日停车指标
 

@@ -1,7 +1,9 @@
 -- 游园币钱包迁移完成后执行。仅已领车的玩家开放一个私人车位。
+-- 升级已有车库时须执行 sql/20261201_parking_paint.sql 添加涂装字段。
 CREATE TABLE IF NOT EXISTS symphony_parking_garage (
   oId VARCHAR(19) NOT NULL PRIMARY KEY,
   cars VARCHAR(256) NOT NULL,
+  paintwork VARCHAR(2048) NOT NULL DEFAULT '{}',
   driving VARCHAR(19) NOT NULL DEFAULT '',
   occupant VARCHAR(19) NOT NULL DEFAULT '',
   KEY idx_parking_free (occupant,oId)

@@ -1121,6 +1121,11 @@
       "name": "parking_garage",
       "keys": [
         {
+          "name": "paintwork",
+          "type": "String",
+          "length": 2048
+        },
+        {
           "name": "oId",
           "type": "String",
           "length": 19

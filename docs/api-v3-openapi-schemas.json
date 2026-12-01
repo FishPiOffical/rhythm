@@ -3497,6 +3497,14 @@
         "state"
       ]
     },
+    "ParkingCarPaint": {
+      "type": "object",
+      "properties": {
+        "car": { "type": "string", "description": "车型 ID" },
+        "paint": { "type": "string", "description": "该车型的车漆 ID" }
+      },
+      "required": ["car", "paint"]
+    },
     "ParkingModel": {
       "type": "object",
       "properties": {
@@ -8558,6 +8566,30 @@
       "data": {
         "type": "object",
         "properties": {
+          "paintShop": {
+            "type": "object",
+            "properties": {
+              "catalog": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ParkingCarPaint" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string", "description": "车漆展示名" },
+                        "price": { "type": "integer", "minimum": 1, "description": "游园币售价" }
+                      },
+                      "required": ["name", "price"]
+                    }
+                  ]
+                }
+              },
+              "owned": { "type": "array", "items": { "$ref": "#/components/schemas/ParkingCarPaint" }, "description": "本人已永久解锁的车漆" },
+              "equipped": { "type": "array", "items": { "$ref": "#/components/schemas/ParkingCarPaint" }, "description": "当前使用特殊车漆的车型，其余为原厂漆" }
+            },
+            "required": ["catalog", "owned", "equipped"]
+          },
           "serverNow": {
             "type": "integer"
           },
@@ -8582,6 +8614,7 @@
               "null"
             ],
             "properties": {
+              "paint": { "type": "string", "description": "车主当前装备的车漆，原厂为空串" },
               "id": {
                 "type": "string"
               },
@@ -8623,6 +8656,7 @@
               "null"
             ],
             "properties": {
+              "paint": { "type": "string", "description": "对方当前装备的车漆，原厂为空串" },
               "id": {
                 "type": "string"
               },
@@ -12665,6 +12699,8 @@
       "data": {
         "type": "object",
         "properties": {
+          "car": { "type": "string", "description": "喷漆回执的车型 ID" },
+          "paint": { "type": "string", "description": "喷漆回执的配色 ID，原厂为空串" },
           "action": {
             "type": "string"
           },
@@ -12683,6 +12719,23 @@
       "request": {
         "description": "根据路径 action 选择对应字段；starter 与 buy 可以只传 car。",
         "oneOf": [
+          {
+            "type": "object", "description": "paint-buy 购买并换上车漆",
+            "properties": {
+              "car": { "type": "string", "minLength": 1 },
+              "paint": { "type": "string", "minLength": 1 },
+              "expectedPrice": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+            },
+            "required": ["car", "paint", "expectedPrice"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "paint-equip 免费换漆",
+            "properties": {
+              "car": { "type": "string", "minLength": 1 },
+              "paint": { "type": "string", "description": "已解锁的车漆 ID 或空串恢复原厂漆" }
+            },
+            "required": ["car", "paint"], "additionalProperties": false
+          },
           {
             "type": "object",
             "properties": {
