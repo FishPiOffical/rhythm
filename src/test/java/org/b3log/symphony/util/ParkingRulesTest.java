@@ -57,6 +57,9 @@ public final class ParkingRulesTest {
         Assert.assertEquals(selectPaint(garage, "pine", "berry", 360), 360);
         Assert.assertEquals(selectPaint(garage, "waffle", "", null), 0);
         Assert.assertEquals(equippedPaint(garage, "pine"), "berry");
+        Assert.assertEquals(selectPaint(garage, "scarlet", "glacier", 360), 360);
+        Assert.expectThrows(ApiV3Exception.class, () -> selectPaint(garage, "nightray", "glacier", null));
+        Assert.assertEquals(selectPaint(garage, "nightray", "glacier", 360), 360);
     }
 
     @Test
@@ -84,8 +87,8 @@ public final class ParkingRulesTest {
         Assert.assertTrue(garage.toString().length() <= 2048);
         final var saved = new JSONObject(garage.toString());
         final var shop = paintShop(saved);
-        Assert.assertEquals(shop.getJSONArray("owned").length(), 40);
-        Assert.assertEquals(shop.getJSONArray("equipped").length(), 10);
+        Assert.assertEquals(shop.getJSONArray("owned").length(), 44);
+        Assert.assertEquals(shop.getJSONArray("equipped").length(), CARS.size());
         Assert.assertEquals(selectPaint(saved, "creek", "", null), 0);
         Assert.assertEquals(equippedPaint(saved, "punch"), longest.get("punch"));
         Assert.assertEquals(selectPaint(saved, "creek", "koi", null), 0);
@@ -93,9 +96,10 @@ public final class ParkingRulesTest {
 
     @Test
     public void catalogAndOfflineIncome() {
-        Assert.assertEquals(CARS.size(), 10);
-        Assert.assertEquals(CARS.stream().map(Car::id).distinct().count(), 10L);
+        Assert.assertEquals(CARS.size(), 11);
+        Assert.assertEquals(CARS.stream().map(Car::id).distinct().count(), (long) CARS.size());
         Assert.assertEquals(CARS.stream().filter(Car::starter).count(), 3L);
+        Assert.assertEquals(car("nightray"), new Car("nightray", "夜鳐 GT", 6000, 90, false));
         for (Car car : CARS) {
             Assert.assertTrue(car.rate() > 0 && car.price() > 0);
             final long firstCoin = (HOUR + car.rate() - 1) / car.rate();

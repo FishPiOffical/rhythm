@@ -12369,7 +12369,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/refine' -H 'Authorization: Bearer 
 
 支持喷漆的版本另有 `paintShop`。其中 `catalog[]` 提供每款车漆的车型 ID `car`、车漆 ID `paint`、展示名 `name` 和游园币售价 `price`。`owned[]` 和 `equipped[]` 中每项都包含 `car`、`paint`。前者表示本人已永久解锁；后者列出当前使用特殊车漆的车型，其余车型使用原厂漆。停车中的 `driving.paint`、`occupant.paint` 随车主当前配色变化，空串为原厂漆。
 
-当前十款车型各有四款配色。展示和购买均按 `car` 与 `paint` 的组合识别。不同车型可以有相同的车漆 ID，各自独立解锁。价格取该组合的目录报价。
+当前十一款车型各有四款配色。展示和购买均按 `car` 与 `paint` 的组合识别。不同车型可以有相同的车漆 ID，各自独立解锁。例如夜鳐 GT（`nightray`）的 `glacier` 为霜刃极光，绯红八六（`scarlet`）的 `glacier` 为冰川双线。价格取该组合的目录报价。
 
 `POST /api/v3/me/parking/{action}` 使用第一方 Bearer、`settings.write` 和 `Idempotency-Key`。按动作提交以下 JSON 字段。
 
