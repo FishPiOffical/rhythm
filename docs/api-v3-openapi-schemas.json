@@ -12717,7 +12717,7 @@
         ]
       },
       "request": {
-        "description": "根据路径 action 选择对应字段；starter 与 buy 可以只传 car。",
+        "description": "根据路径 action 选择对应字段。buy 应提交玩家确认的目录售价 expectedPrice。旧客户端只传 car 时按车型原始售价核对，夜鳐 GT 的原始报价是 6,000；与实际售价不符时返回 409，须重新确认。",
         "oneOf": [
           {
             "type": "object", "description": "paint-buy 购买并换上车漆",

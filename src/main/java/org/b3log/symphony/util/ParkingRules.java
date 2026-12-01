@@ -42,7 +42,7 @@ public final class ParkingRules {
             new Car("moon", "清风明月·望月跑车", 4200, 75, false),
             new Car("fin", "橙鳍", 6000, 90, false),
             new Car("scarlet", "绯红八六", 6000, 90, false),
-            new Car("nightray", "夜鳐 GT", 6000, 90, false));
+            new Car("nightray", "夜鳐 GT", 18_888, 90, false));
 
     private ParkingRules() { }
 
@@ -87,10 +87,10 @@ public final class ParkingRules {
             new Paint("scarlet", "sakura", "夜樱弯道", 360),
             new Paint("scarlet", "rally", "落日拉力", 360),
             new Paint("scarlet", "glacier", "冰川双线", 360),
-            new Paint("nightray", "glacier", "霜刃极光", 360),
-            new Paint("nightray", "ember", "熔核余烬", 360),
-            new Paint("nightray", "ion", "紫电裂空", 360),
-            new Paint("nightray", "eclipse", "日蚀鎏金", 360));
+            new Paint("nightray", "glacier", "霜刃极光", 2_000),
+            new Paint("nightray", "ember", "熔核余烬", 2_000),
+            new Paint("nightray", "ion", "紫电裂空", 2_000),
+            new Paint("nightray", "eclipse", "日蚀鎏金", 2_000));
 
     public static JSONObject paintShop(final JSONObject paintwork) {
         final var catalog = new JSONArray();

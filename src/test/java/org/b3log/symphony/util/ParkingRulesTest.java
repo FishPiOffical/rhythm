@@ -59,7 +59,13 @@ public final class ParkingRulesTest {
         Assert.assertEquals(equippedPaint(garage, "pine"), "berry");
         Assert.assertEquals(selectPaint(garage, "scarlet", "glacier", 360), 360);
         Assert.expectThrows(ApiV3Exception.class, () -> selectPaint(garage, "nightray", "glacier", null));
-        Assert.assertEquals(selectPaint(garage, "nightray", "glacier", 360), 360);
+        var stale = Assert.expectThrows(ApiV3Exception.class, () -> selectPaint(garage, "nightray", "glacier", 360));
+        Assert.assertEquals(stale.code, "parking_price_changed");
+        Assert.assertEquals(equippedPaint(garage, "nightray"), "");
+        Assert.assertEquals(selectPaint(garage, "nightray", "glacier", 2_000), 2_000);
+        var legacy = new JSONObject("{\"nightray\":{\"owned\":[\"ion\"],\"equipped\":\"\"}}");
+        Assert.assertEquals(selectPaint(legacy, "nightray", "ion", null), 0);
+        Assert.assertEquals(equippedPaint(legacy, "nightray"), "ion");
     }
 
     @Test
@@ -72,9 +78,10 @@ public final class ParkingRulesTest {
             final var item = catalog.getJSONObject(i);
             final String car = item.getString("car"), paint = item.getString("paint");
             Assert.assertTrue(offers.computeIfAbsent(car, key -> new HashSet<>()).add(paint));
-            Assert.assertEquals(item.getInt("price"), 360);
+            final int price = car.equals("nightray") ? 2_000 : 360;
+            Assert.assertEquals(item.getInt("price"), price);
             if (!car.equals("creek") || !paint.equals("koi")) {
-                Assert.assertEquals(selectPaint(garage, car, paint, 360), 360);
+                Assert.assertEquals(selectPaint(garage, car, paint, price), price);
             }
             longest.merge(car, paint, (a, b) -> a.length() >= b.length() ? a : b);
         }
@@ -99,7 +106,7 @@ public final class ParkingRulesTest {
         Assert.assertEquals(CARS.size(), 11);
         Assert.assertEquals(CARS.stream().map(Car::id).distinct().count(), (long) CARS.size());
         Assert.assertEquals(CARS.stream().filter(Car::starter).count(), 3L);
-        Assert.assertEquals(car("nightray"), new Car("nightray", "夜鳐 GT", 6000, 90, false));
+        Assert.assertEquals(car("nightray"), new Car("nightray", "夜鳐 GT", 18_888, 90, false));
         for (Car car : CARS) {
             Assert.assertTrue(car.rate() > 0 && car.price() > 0);
             final long firstCoin = (HOUR + car.rate() - 1) / car.rate();

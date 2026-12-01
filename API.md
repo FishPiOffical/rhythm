@@ -12369,14 +12369,14 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/refine' -H 'Authorization: Bearer 
 
 支持喷漆的版本另有 `paintShop`。其中 `catalog[]` 提供每款车漆的车型 ID `car`、车漆 ID `paint`、展示名 `name` 和游园币售价 `price`。`owned[]` 和 `equipped[]` 中每项都包含 `car`、`paint`。前者表示本人已永久解锁；后者列出当前使用特殊车漆的车型，其余车型使用原厂漆。停车中的 `driving.paint`、`occupant.paint` 随车主当前配色变化，空串为原厂漆。
 
-当前十一款车型各有四款配色。展示和购买均按 `car` 与 `paint` 的组合识别。不同车型可以有相同的车漆 ID，各自独立解锁。例如夜鳐 GT（`nightray`）的 `glacier` 为霜刃极光，绯红八六（`scarlet`）的 `glacier` 为冰川双线。价格取该组合的目录报价。
+当前十一款车型各有四款配色。展示和购买均按 `car` 与 `paint` 的组合识别。夜鳐 GT（`nightray`）的四款专属漆每款 2,000 游园币，其余车型每款 360 游园币。例如夜鳐的 `glacier` 为霜刃极光，绯红八六（`scarlet`）的 `glacier` 为冰川双线，各自独立解锁。购买时提交该组合的目录报价。
 
 `POST /api/v3/me/parking/{action}` 使用第一方 Bearer、`settings.write` 和 `Idempotency-Key`。按动作提交以下 JSON 字段。
 
 | action | 字段 | 效果 |
 |---|---|---|
 | starter | car | 免费领取三款初始车之一并开放一个车位 |
-| buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认 |
+| buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认。夜鳐 GT 默认价为 18,888 游园币，以实际目录为准。旧客户端省略 expectedPrice 时仍按夜鳐原价 6,000 核对 |
 | paint-buy | car、paint、expectedPrice | 先拥有车辆，按确认时的整数报价永久解锁并换上此漆；已解锁时不能重复扣费 |
 | paint-equip | car、paint | 免费换上本车已解锁的车漆；paint 空串恢复原厂漆 |
 | park | car、hostId，可选 note、petId | 驾驶已拥有的车停入其他玩家的空位，可留预设便签或携带宠物副驾 |

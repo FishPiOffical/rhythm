@@ -294,7 +294,9 @@ public class ParkingService {
         for (int i = 0; i < owned.length(); i++) if (model.id().equals(owned.getString(i))) hasCar = true;
         if ("buy".equals(action)) {
             if (!offer.getBoolean("enabled")) throw conflict("car_off_sale","车辆已下架");
-            if (input.optInt("expectedPrice",car(modelId).price()) != model.price()) throw conflict("parking_price_changed","车价已变更，请重新确认");
+            // 老客户端省略报价时按车型最初的售价核对，避免调价后自动多扣币。
+            final int legacyPrice = modelId.equals("nightray") ? 6_000 : car(modelId).price();
+            if (input.optInt("expectedPrice", legacyPrice) != model.price()) throw conflict("parking_price_changed","车价已变更，请重新确认");
             if (hasCar) throw conflict("car_owned", "已拥有这辆车");
             if (!model.starter()) metrics.milestone(actor, "upgrade", now);
             wallet.change(actor, -model.price(), "parking-buy", model.id(), now);
