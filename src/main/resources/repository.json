@@ -10,6 +10,16 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "frontend_usage",
+      "description": "新旧网页使用的账号日标记",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 32 },
+        { "name": "usageDay", "type": "String", "length": 10 },
+        { "name": "modern", "type": "int" },
+        { "name": "classic", "type": "int" }
+      ]
+    },
+    {
       "name": "cultivation_draw_result",
       "description": "按社区积分原始流水号记录修仙抽奖结果",
       "keys": [

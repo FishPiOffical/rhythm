@@ -20,6 +20,7 @@
 -->
 <!DOCTYPE html>
 <html lang="zh-hans">
+<#include "/classic/shared/frontend-usage.ftl">
     <script type="text/javascript" src="../../../../js/lib/jquery/jquery.min.js"></script>
     <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
     <meta name="keywords" content="Emoji真假小黄脸" />

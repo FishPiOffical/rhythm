@@ -39,6 +39,7 @@
     ${siteVisitStatCode}
     <script src="${staticServePath}/js/lib/compress/libs.min.js?${staticResourceVersion}"></script>
     <script src="${staticServePath}/js/shop${miniPostfix}.js?${staticResourceVersion}"></script>
+<#include "/classic/shared/frontend-usage.ftl">
 </head>
 <body>
 <div class="main">

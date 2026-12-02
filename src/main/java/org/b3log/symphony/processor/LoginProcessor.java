@@ -60,6 +60,7 @@ import org.b3log.symphony.util.PasswordResetQuota;
 import org.b3log.symphony.util.AccountSmsQuota;
 import org.b3log.symphony.util.RegistrationVerificationQuota;
 import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ApiV3ConsentSecurity;
 
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -80,6 +81,8 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Singleton
 public class LoginProcessor {
+    @Inject
+    private FrontendUsageService frontendUsage;
     @Inject private AccountPasswordResetService passwordResets;
     @Inject private AccountRegistrationService registrations;
     @Inject private AccountRegistrationRequestService registrationRequests;
@@ -188,6 +191,7 @@ public class LoginProcessor {
         Dispatcher.get("/reset-pwd", loginProcessor::showResetPwd);
         Dispatcher.post("/reset-pwd", loginProcessor::resetPwd, anonymous::handle);
         Dispatcher.get("/api/reset-pwd/meta", loginProcessor::resetPwdMeta);
+        Dispatcher.post("/api/website/frontend-usage", loginProcessor::recordClassicFrontendUsage);
         Dispatcher.get("/register", loginProcessor::showRegister);
         Dispatcher.get("/verify", loginProcessor::verify);
         Dispatcher.post("/register", loginProcessor::register, anonymous::handle, userRegisterValidationMidware::handle);
@@ -265,6 +269,35 @@ public class LoginProcessor {
         dataModel.put(User.USERS, users);
 
         dataModelService.fillHeaderAndFooter(context, dataModel);
+    }
+
+    /** 经典站页面只能为当前有效 Cookie 对应的账号登记当天访问。 */
+    public void recordClassicFrontendUsage(final RequestContext context) {
+        context.setHeader("Cache-Control", "no-store");
+        if (!ApiV3ConsentSecurity.sameOrigin(Latkes.getServePath(), context.header("Origin"),
+                context.header("Referer"), context.header("Sec-Fetch-Site"))) {
+            context.setStatus(403);
+            context.renderJSON(StatusCodes.ERR);
+            return;
+        }
+        final JSONObject user = Sessions.currentCookieUser(context.getRequest());
+        if (user == null) {
+            context.setStatus(401);
+            context.renderJSON(StatusCodes.ERR);
+            return;
+        }
+        if (!ApiV3ConsentSecurity.validCsrf(Sessions.getCSRFTokenForUser(user), context.header("csrfToken"))) {
+            context.setStatus(403);
+            context.renderJSON(StatusCodes.ERR);
+            return;
+        }
+        try {
+            final var day = frontendUsage.record(user.optString(Keys.OBJECT_ID), FrontendUsageService.Frontend.CLASSIC);
+            context.renderJSON(new JSONObject().put("code", 0).put("data", new JSONObject().put("date", day.toString())));
+        } catch (final ApiV3Exception e) {
+            context.setStatus(e.status);
+            context.renderJSON(StatusCodes.ERR);
+        }
     }
 
     /**

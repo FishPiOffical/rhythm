@@ -19,6 +19,7 @@
 package org.b3log.symphony.processor;
 
 import org.b3log.latke.Keys;
+import org.b3log.latke.Latkes;
 import org.b3log.latke.http.Dispatcher;
 import org.b3log.latke.http.RequestContext;
 import org.b3log.latke.ioc.BeanManager;
@@ -26,8 +27,12 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.processor.middleware.AnonymousViewCheckMidware;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
+import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.ApiV3PersonalQueryService;
+import org.b3log.symphony.service.FrontendUsageService;
 import org.b3log.symphony.util.ApiV3Requests;
+import org.b3log.symphony.util.ApiV3UserCapabilities;
+import org.b3log.symphony.util.ApiV3WebsiteOAuth;
 import org.json.JSONObject;
 
 /**
@@ -37,6 +42,8 @@ import org.json.JSONObject;
 public class ApiV3PersonalProcessor {
     @Inject
     private ApiV3PersonalQueryService personal;
+    @Inject
+    private FrontendUsageService frontendUsage;
 
     public static void register() {
         final BeanManager beans = BeanManager.getInstance();
@@ -44,6 +51,8 @@ public class ApiV3PersonalProcessor {
         final ApiV3AuthMidware auth = beans.getReference(ApiV3AuthMidware.class);
         final AnonymousViewCheckMidware anonymous = beans.getReference(AnonymousViewCheckMidware.class);
         registerMemberPoints(processor, auth, anonymous);
+        final ApiV3WriteMidware writes = beans.getReference(ApiV3WriteMidware.class);
+        Dispatcher.put("/api/v3/me/frontend-usage", processor::recordFrontendUsage, auth::profileRead, writes::handle);
         Dispatcher.get("/api/v3/me/settings", processor::settings, auth::profileRead);
         Dispatcher.get("/api/v3/me/checkin", processor::checkin, auth::activityRead);
         Dispatcher.get("/api/v3/me/bag", processor::bag, auth::activityRead);
@@ -68,6 +77,19 @@ public class ApiV3PersonalProcessor {
 
     public void settings(final RequestContext context) {
         ApiV3Requests.read(context, () -> personal.settings(ApiV3Requests.viewer(context)));
+    }
+
+    /** 只记新版网页本人当天的使用。日期、账号及渠道均由服务端决定。 */
+    public void recordFrontendUsage(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> {
+            final JSONObject identity = (JSONObject) context.attr(ApiV3Processor.IDENTITY);
+            final boolean development = Latkes.getRuntimeMode() == Latkes.RuntimeMode.DEVELOPMENT;
+            if (!ApiV3UserCapabilities.website(identity)
+                    || !ApiV3WebsiteOAuth.allowedOrigin(context.header("Origin"), development)) {
+                throw ApiV3Requests.forbidden();
+            }
+            return new JSONObject().put("date", frontendUsage.record(userId(context), FrontendUsageService.Frontend.MODERN).toString());
+        });
     }
 
     public void checkin(final RequestContext context) {

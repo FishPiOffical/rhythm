@@ -454,6 +454,35 @@ curl 'https://fishpi.cn/api/v3/me' --header 'Authorization: Bearer TOKEN'
 >
 > capabilities 仅是网站入口提示，不代替资源接口的当前鉴权；第三方访问令牌的以上能力均为 false，不扩大其 OAuth 授权。角色名称和 ID 仅用于展示，不能据此推导管理权限。历史查看与后台入口取当前角色的真实权限配置，权限回收后重新读取即更新；isAdmin 仍只代表管理员，不包含 OP 或纪律委员。
 
+##### 记录本人当天使用新版网页
+
+`PUT /api/v3/me/frontend-usage`
+
+供新版网页记录当前登录账号当天的使用。同一账号当天多次打开、刷新或换设备使用新版，在新版人数中只计一次。当天也使用过经典版的账号会同时计入两个站点，在两站合计中只计一次。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 新版网页当前账号的第一方 Bearer 访问令牌，需 `profile.read` 权限 | Bearer TOKEN |
+| Origin | 必填请求头，由浏览器提供新版网页来源 | https://new.fishpi.cn |
+
+请求示例：
+
+```bash
+curl --request PUT 'https://fishpi.cn/api/v3/me/frontend-usage' \
+  --header 'Authorization: Bearer TOKEN' \
+  --header 'Origin: https://new.fishpi.cn'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.date | 已计入统计的北京时间自然日，格式为 YYYY-MM-DD | 2026-12-01 |
+
+> 请求无正文。成功返回 HTTP 200；收到成功回执后再标记当日已记录。未登录返回 401，使用第三方令牌或不受支持的来源返回 403。
+
 #### API v3 第三方授权
 
 应用需先登记 client_id、允许的权限及完整回调地址。支持 HTTPS；开发环境支持 HTTP 回环地址；原生应用支持预登记的反向域名专用 scheme，例如 `com.example.app:/oauth2redirect`。回调地址含端口、路径和查询参数必须精确匹配，不允许片段、用户凭据及预置 OAuth 响应参数。
@@ -12531,6 +12560,15 @@ curl 'https://fishpi.cn/api/v3/admin/dashboard' \
 | - capabilities | 最新后台权限与菜单矩阵 | {} |
 | - todos | 待办计数，无权或缺失数据源时为 `null` | `{"pendingReports":3,"pendingIdentityApplications":1}` |
 | - communityStats | 社区基础统计项，缺少数据源时为 `null` | {} |
+| - frontendUsage | 网页活跃账号日报。权限不足、尚无首笔记录或数据不可用时为 `null` | {} |
+| -- timezone | 自然日使用的时区 | Asia/Shanghai |
+| -- since | 两端中最早采集到已登录账号的日期 | 2026-12-01 |
+| -- days | 最近七个自然日，从新到旧。只含采集开始日及之后的日期 | [] |
+| --- date | 统计日期，今天的数字随采集更新 | 2026-12-02 |
+| --- modern | 当天使用新版网页的去重账号数 | 5 |
+| --- classic | 当天使用经典网页的去重账号数 | 4 |
+| --- both | 当天在两端都出现的账号数，已分别包含在前两项中 | 2 |
+| --- total | 当天使用任一网页的去重账号数 | 7 |
 | - recentOperations | 最近 10 条管理操作审计记录 | `[]` |
 | - meta | 数据来源与说明摘要 | {} |
 
@@ -14210,6 +14248,18 @@ curl -X PUT 'https://fishpi.cn/api/v3/admin/parking/models/punch' \
 ## 旧版及兼容 API
 
 ### 接入与鉴权
+
+#### 经典网页使用记录
+
+`POST /api/website/frontend-usage`
+
+经典网页在已登录并实际展示时登记当天使用。使用当前网页的登录 Cookie 和 `csrfToken` 请求头，同源发送，无请求体。成功时返回 `code: 0` 和 `data.date`（北京时间的 `YYYY-MM-DD`）。同一账号在当日多次打开经典网页只计一次。
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.date | 本次成功记录的北京时间自然日（字符串） | 2026-12-02 |
 
 #### 注意事项
 

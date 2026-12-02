@@ -38,6 +38,7 @@
     <link rel="stylesheet" type="text/css" href="../../games/2048/css/normalize.css">
     <link rel="stylesheet" type="text/css" href="../../games/2048/css/fontello-embedded.css">
     <link rel="stylesheet" type="text/css" href="../../games/2048/css/2048.css">
+<#include "/classic/shared/frontend-usage.ftl">
 </head>
 <body>
 <div class='container'>
