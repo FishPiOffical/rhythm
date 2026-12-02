@@ -47,11 +47,18 @@ public class ApiV3CultivationProcessor {
         final var processor = beans.getReference(ApiV3CultivationProcessor.class);
         final var auth = beans.getReference(ApiV3AuthMidware.class);
         final var writes = beans.getReference(ApiV3WriteMidware.class);
+        registerRoutes(processor, auth, writes);
+    }
+
+    public static void registerRoutes(final ApiV3CultivationProcessor processor, final ApiV3AuthMidware auth,
+                                      final ApiV3WriteMidware writes) {
         Dispatcher.get("/api/v3/admin/cultivation/economy", processor::economy, auth::profileRead);
         Dispatcher.get("/api/v3/admin/cultivation/draws", processor::drawReport, auth::profileRead);
         Dispatcher.get("/api/v3/cultivation/ranking", processor::ranking, auth::profileRead);
         Dispatcher.get("/api/v3/cultivation/catalog", processor::catalog, auth::profileRead);
         Dispatcher.get("/api/v3/me/cultivation", processor::state, auth::profileRead);
+        Dispatcher.get("/api/v3/me/cultivation/portrait-style", processor::portraitStyle, auth::profileRead);
+        Dispatcher.put("/api/v3/me/cultivation/portrait-style", processor::setPortraitStyle, auth::settingsWrite, writes::handle);
         Dispatcher.get("/api/v3/me/cultivation/spar", processor::spar, auth::profileRead);
         Dispatcher.get("/api/v3/me/cultivation/{action}/receipt", processor::paidReceipt, auth::profileRead);
         Dispatcher.post("/api/v3/me/cultivation/{action}", processor::command, auth::settingsWrite, writes::handle);
@@ -79,6 +86,15 @@ public class ApiV3CultivationProcessor {
 
     public void state(final RequestContext context) {
         ApiV3Requests.read(context, () -> cultivation.state(identity(context), "2".equals(context.param("facePalette"))));
+    }
+
+    public void portraitStyle(final RequestContext context) {
+        ApiV3Requests.read(context, () -> cultivation.portraitStyle(identity(context)));
+    }
+
+    public void setPortraitStyle(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> cultivation.setPortraitStyle(identity(context),
+                ApiV3WriteInputs.idempotencyKey(context), ApiV3WriteInputs.objectBody(context, false, 128)));
     }
 
     public void spar(final RequestContext context) {

@@ -4351,6 +4351,7 @@ curl --request GET 'https://fishpi.cn/api/v3/chat/barrager/price' \
 - 已开放搭子名片的账号返回 `partner.displayValue`（十进制身价字符串）和 `partner.full`（已到最高成交档）。
 - 修仙角色返回 `cultivation`，包含 `realm`（0 到 8 依次为炼气至渡劫）、`ascended`、`realmName`（大境界）、`stageName`（完整小境界）和 `activity`。飞升后 `realm` 仍为 8，大境界显示「飞升」。
 - `activity` 为 `idle`（洞府休息）、`meditate`（打坐）、`hunt`（后台历练）或 `boss`（迎战首领）。历练和首领战能确认地点时附 `region`（0 至 8 的地图编号）、`mapName`。确认本次同行且仍是当前灵宠时附 `companion`，仅含 `species` 和 `name`。消息原有的家园宠物快照独立展示。
+- 可选的 `portraitVariant` 是该作者已选的立绘款式（`male` 男款、`female` 女款）。省略时按男款展示。
 - `look` 是角色实际公开的纸娃娃，四个布尔图层为 `robe`、`hat`、`basket`、`sword`。具名套装可有 `outfit`，已公开的捏脸可有 `face`。已穿戴有效染色或本命时分别附 `dyeColor`（六位十六进制色值）和 `relic`（装备 ID）。
 - 读取显示最近一次已结算的境界，保留已有角色的选择，不推进历练、战斗或营业，不为未游玩者建档。
 
@@ -12144,6 +12145,44 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | xp | 当前大境界已结算修为，整数 | 120000 |
 | ascended | 是否已经飞升 | false |
 
+##### 读取本人修仙立绘款式
+
+`GET /api/v3/me/cultivation/portrait-style`
+
+网站第一方 Bearer 需要 `profile.read`。返回当前账号在衣橱和设置中共用的立绘款式，首次选择前默认为男款。尚未创建修仙角色也能读取。
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 立绘款式，`male` 男款或 `female` 女款 | `male` |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/cultivation/portrait-style' -H 'Authorization: Bearer <access_token>'
+```
+
+##### 保存本人修仙立绘款式
+
+`PUT /api/v3/me/cultivation/portrait-style`
+
+网站第一方 Bearer 需要 `settings.write`。发送 JSON 和必填的 `Idempotency-Key` 请求头。所选款式随账号保存，可随时切换；这项选择不改变个人资料性别、已拥有的时装或修行进度。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 必填字符串，`male` 男款或 `female` 女款 | `female` |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 本次保存的立绘款式。相同请求用原键重试会返回原结果；查询最新款式使用上面的 GET | `female` |
+
+```bash
+curl -X PUT 'https://fishpi.cn/api/v3/me/cultivation/portrait-style' -H 'Authorization: Bearer <access_token>' -H 'Idempotency-Key: <request_id>' -H 'Content-Type: application/json' --data '{"variant":"female"}'
+```
+
 ##### 读取本人修仙状态
 
 `GET /api/v3/me/cultivation`
@@ -12366,7 +12405,9 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 目录支持自定颜色时，face 可另带 `hairColor`（发色）、`irisColor`（瞳色）。每项独立处理。传 `"#35A8C2"` 这类六位十六进制颜色可覆盖原色，传 JSON `null` 可恢复当前造型原色，省略则保留该项上一次的选择。例如 `{"shape":"heart","skin":"rose","hair":"wave","eyes":"peach","hairColor":"#35A8C2","irisColor":null}` 会保留波浪发型、更新发色并恢复桃花眼本色。本人保存的 `gear.face` 和启用搭配的 `paperDoll.face` 以小写 `#rrggbb` 返回自定色，使用原色的项会省略。同图道友读取当前启用的搭配时使用相同结构。
 
-首次有效出手锁定本人与该世代魔兽的主修、道途、功法重数、本命和装备，此后重连沿用同一进度。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。本人 gear.equipped.relic 与同图道友 world.nearby[].relic 分别表示各自穿戴的本命法宝，值为 wood-seal（青木印）、tide-seal（归潮印）、mist-bell（听澜铃）、mountain-bell（镇岳钟）、scarlet-fist（赤煞拳印）、water-mirror（照水灵镜）、ember-banner（烬魂幡）或空串（未穿戴）。搭配纸娃娃或使用固定立绘时均独立展示；切换共鸣及旧衣橱佩剑开关只改变各自对应的设置。旧版服务的同图行可省略 relic。
+首次有效出手锁定本人与该世代魔兽的主修、道途、功法重数、本命和装备，此后重连沿用同一进度。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].portraitVariant` 是该玩家已选的立绘款式（`male` 或 `female`），省略时按男款展示。固定穿搭仅有本人保留的捏脸记忆时，公开角色使用当前款式的默认脸。
+
+同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。本人 gear.equipped.relic 与同图道友 world.nearby[].relic 分别表示各自穿戴的本命法宝，值为 wood-seal（青木印）、tide-seal（归潮印）、mist-bell（听澜铃）、mountain-bell（镇岳钟）、scarlet-fist（赤煞拳印）、water-mirror（照水灵镜）、ember-banner（烬魂幡）或空串（未穿戴）。搭配纸娃娃或使用固定立绘时均独立展示；切换共鸣及旧衣橱佩剑开关只改变各自对应的设置。旧版服务的同图行可省略 relic。
 
 持有山海留影镜后，已完成过的路线再次成行会在本人 journey.reflections 保存最近一张重游留影，字段同 journey.pages。原首游画页保留。
 

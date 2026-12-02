@@ -31,10 +31,10 @@ final class ChatCultivationProfile {
         if (profile == null) return null;
 
         JSONObject look = CultivationEquipment.publicChatLook(savedLook(row.optString("savedLook")), row.optString("outfit"));
-        profile.put("look", look);
+        profile.put("look", look).put("portraitVariant", CultivationEquipment.publicPortraitVariant(row));
         String outfit = CultivationEquipment.outfitForLook(look, "");
         String dye = CultivationEquipment.publicAppearance(outfit, row.optString("dye")).getString("dye");
-        if (look.getBoolean("robe")) profile.put("dyeColor", CultivationJourneyService.dyeSwatch(dye));
+        profile.put("dyeColor", CultivationJourneyService.dyeSwatch(dye));
         String relic = CultivationEquipment.publicRelic(row.optString("relic"));
         if (!relic.isEmpty()) profile.put("relic", relic);
 
