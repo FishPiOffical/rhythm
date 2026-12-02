@@ -284,6 +284,13 @@ public final class CultivationRules {
 
     private static String key(int r, Pill pill, int grade) { return r + "/" + pill.name() + "/" + grade; }
 
+    static void addSupply(JSONObject player, CultivationSupplies item) {
+        switch (item) {
+            case food -> player.put("food", Math.addExact(player.getLong("food"), item.amount));
+            case heal, ward -> changeStack(player, player.getInt("realm"), Pill.valueOf(item.name()), 0, item.amount);
+        }
+    }
+
     private static long quantity(JSONObject p, int r, Pill pill, int grade) {
         return p.getJSONObject("stacks").optLong(key(r, pill, grade));
     }
@@ -463,6 +470,8 @@ public final class CultivationRules {
     public static JSONObject view(JSONObject p, long now) {
         int r = p.getInt("realm");
         long xp = p.getLong("xp");
+        final boolean ascended = p.getBoolean("ascended");
+        final long daily = ascended ? 0 : DAILY[r];
         final JSONArray inventory = new JSONArray(), previews = new JSONArray();
         for (int tier = 0; tier <= r; tier++) {
             for (Pill pill : Pill.values()) {
@@ -474,13 +483,13 @@ public final class CultivationRules {
                 }
             }
         }
-        return new JSONObject().put("realm", r).put("realmName", p.getBoolean("ascended") ? "飞升" : REALMS[r])
+        return new JSONObject().put("realm", r).put("realmName", ascended ? "飞升" : REALMS[r])
                 .put("realmHistory", realmHistory(p))
-                .put("stage", stage(r, xp)).put("stageName", p.getBoolean("ascended") ? "已飞升" : stageName(r, xp))
-                .put("xp", xp).put("threshold", THRESHOLDS[r]).put("daily", DAILY[r]).put("ascended", p.getBoolean("ascended"))
+                .put("stage", stage(r, xp)).put("stageName", ascended ? "已飞升" : stageName(r, xp))
+                .put("xp", xp).put("threshold", THRESHOLDS[r]).put("daily", daily).put("ascended", ascended)
                 .put("bonusUsed", p.getLong("bonusUsed")).put("bonusLimit", THRESHOLDS[r] * 3 / 100)
                 .put("stones", p.getLong("stones")).put("hp", p.getInt("hp")).put("maxHp", p.getInt("maxHp"))
-                .put("formation", CultivationFormation.view(p, now, DAILY[r])).put("path", CultivationPath.view(p))
+                .put("formation", CultivationFormation.view(p, now, daily)).put("path", CultivationPath.view(p))
                 .put("hunting", p.getBoolean("hunting")).put("expedition", CultivationExpedition.view(p))
                 .put("inventory", inventory).put("materials", p.getJSONArray("materials"))
                 .put("food", p.getLong("food")).put("rubbings", p.getJSONArray("rubbings"))

@@ -4343,8 +4343,10 @@ curl --request GET 'https://fishpi.cn/api/v3/chat/barrager/price' \
 
 `GET /api/v3/chat/game-status?userIds=1,2`
 
-第一方登录态需要 `content.read` 和 `profile.read`。参数是 1 到 50 个以半角逗号分隔的用户编号。响应的 `data.list` 通过 `userId` 关联作者，未建车位、未开放搭子名片且未建立修仙角色的账号，以及不可展示的账号，均省略。
+第一方登录态需要 `content.read` 和 `profile.read`。参数是 1 到 50 个以半角逗号分隔的用户编号。响应的 `data.list` 通过 `userId` 关联作者，不可展示的账号会省略；没有可展示的游戏状态、也没有明确选择的账号会省略。
 
+- 已选展示游戏的账号返回 `gameDisplay`，取值为 `pet`（宠物）、`cultivation`（修仙）、`parking`（抢车位）、`partner`（搭子）；即使对应玩法暂无状态，仍返回其选择。未设置时省略，兼容原展示规则。
+- 作者明确选择宠物且当前仍领养宠物时，返回 `petStatus`（宠名 `name`、状态 `state`、等级 `level`、品种 `speciesId`、编号 `petId`）。这是当前状态，和普通发言随消息保存的宠物快照分别读取。
 - 已有车位的账号返回 `parkingFree` 布尔值，表示该用户自己的车位当前是否空闲。
 - 已开放搭子名片的账号返回 `partner.displayValue`（十进制身价字符串）和 `partner.full`（已到最高成交档）。
 - 修仙角色返回 `cultivation`，包含 `realm`（0 到 8 依次为炼气至渡劫）、`ascended`、`realmName`（大境界）、`stageName`（完整小境界）和 `activity`。飞升后 `realm` 仍为 8，大境界显示「飞升」。
@@ -5002,6 +5004,39 @@ version 为样式目录版本；客户端应保留已支持版本的历史视觉
 - `GET /api/v3/chat/bubbles` 需要登录和 `profile.read`。返回 `{list}`，元素为 `{id,name,access,style,bubbleRevision}`，仅含已发布上架的免费和 VIP 气泡。积分气泡及独立报价版本纳入现有外观商城目录。
 
 - 动态气泡消息的 `appearance` 额外包含 `bubbleRevision` 与发送时的完整 `bubbleStyle`。目录更新、下架、会员或积分权益到期均不改变历史快照。下架后停止首次装备和购买，当前已装备的免费/VIP 气泡可继续使用，积分气泡可用到权益到期。
+
+#### API v3 聊天室昵称旁的游戏展示
+
+##### 读取本人展示偏好
+
+`GET /api/v3/me/settings/chat-game-display`
+
+使用第一方网站 Bearer 和 `profile.read`。
+
+| 响应字段 | 说明 | 示例 |
+| --- | --- | --- |
+| data.gameDisplay | 可选。本人保存的选择；未选时省略。 | `cultivation` |
+| data.petStatus | 可选。本人当前在养宠物的公开摘要，用于选择预览。无当前宠物时省略。 | `{"petId":"123","name":"阿荷","speciesId":"hexiaotun","level":28,"state":"idle"}` |
+
+##### 保存本人展示偏好
+
+`PUT /api/v3/me/settings/chat-game-display`
+
+使用第一方网站 Bearer、`settings.write` 和 `Idempotency-Key`，请求体为 `application/json`。输入的唯一字段 `gameDisplay` 须为四个有效值之一。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| gameDisplay | 必填，`pet`、`cultivation`、`parking` 或 `partner` | `cultivation` |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.gameDisplay | 本次操作保存的展示选择；核对当前值请重新 GET。 | `cultivation` |
+
+本人设置跨新旧站共享。经典聊天室使用同源网页 Cookie 访问 `/chat-room/game-display`，GET 和 PUT 的字段相同，PUT 同样需要 `Idempotency-Key`。
 
 #### API v3 聊天室小尾巴
 
@@ -11465,6 +11500,13 @@ curl --request POST 'https://fishpi.cn/api/v3/me/game-saves/evolve-save/migratio
 
 写回执只包含 `{operation,petId,committedAt}`，客户端再读取聚合状态，不把旧回执当当前余额。未知结果使用原内容和原键恢复，不自动创建另一笔消费。
 
+#### 宠物互动小院
+
+`GET /api/v3/me/pet` 在有在养宠物时还可返回 `courtyard`，包含版本 `revision`、当前布景 `scene`、是否持有雨夜 `rainOwned`、价格 `rainPrice`、已摆放的收藏 ID 数组 `placed` 和相框中当前宠物的姿态 `pose`（可为 null）。小院归账号，换宠后原宠物的姿态不会显示在新宠物身上。
+
+- `POST /api/v3/me/pet/courtyard` 保存小院。第一方 `settings.write`，携带 `Idempotency-Key`。请求体含 `petId,revision,action,value`。摆上或收起用 `place/remove` 加已有收藏 ID，拍照用 `pose` 加 `idle/play/sleep`，换景用 `scene` 加 `yard/rain`。购买雨夜用 `buy` 加 `rain` 和已确认的整数 `price`。购买成功在同一事务扣游园币并换上布景。回执给出操作、值、实际扣币和新版本。写后重读本人状态，旧版本返回 409。
+- `GET /api/v3/me/pet/courtyard/receipt` 使用第一方 `profile.read` 和原 `Idempotency-Key`，只查原操作。未找到返回 `{status:"not_found"}`，已成返回 `{status:"completed",receipt}`。未成交的购买须重新确认。
+
 #### 宠物外出与学校（第二批）
 
 继续使用上述本人第一方授权与幂等写入。
@@ -12128,7 +12170,7 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | stageName | 完整小境界名 | 筑基初期一重 |
 | xp | 本境已修修为 | 10000 |
 | threshold | 本境总门槛 | 1600000 |
-| daily | 连续修炼 24 小时的基础日修为。打坐与巡猎使用同一本境速率，聚灵阵额外加成由 formation 给出 | 200000 |
+| daily | 当前角色连续修炼 24 小时的基础日修为。打坐与巡猎共用本境速率，聚灵阵额外加成见 formation。飞升后此值为 0，目录 realms[].daily 仍是各境的标准日修为 | 200000 |
 | bonusUsed | 已使用的本境丹药额外修为 | 4000 |
 | bonusLimit | 本境丹药额外修为额度 | 48000 |
 | ascended | 已飞升 | false |
@@ -12152,6 +12194,12 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | world.groveJournal | 兼容原来的青竹谷手记。只含地区 0 的零至两页，仍返回 path、title、story、at、companion 五个字段 | `[{"path":"footprints","title":"溪边足印","story":"沿足印来到溪边。","at":1800000000000,"companion":null}]` |
 | journey | 本人可邀请的搭子 partners、待处理的来邀 incoming 和发邀 outgoing、发邀答复 outgoingResult、手记 pages、装裱页 framed、种样 seeds 与灵圃 plot。每个 region 与 route 只收藏首张画页。邀请以 ticket 为标识，有效期和成熟时间均为 Unix 毫秒 | `{"partners":[],"incoming":[],"outgoing":null,"outgoingResult":null,"pages":[],"framed":"","seeds":[],"plot":null}` |
 | journey.outgoingResult | 本人发出的这封邀请收到的答复，首次同行和重游均可读取。ticket 为原邀请编号，toName 为受邀搭子的展示名，region 和 route 为邀请的目的地和路线。status 为 accepted（接受）或 declined（婉拒） | `{"ticket":"{inviteTicket}","toName":"望潮","region":1,"route":"cart","status":"declined"}` |
+| journey.supplies | 驿站补给。coins 为本人游园币余额，date 为北京时间日期，realm 是报价时的本人境阶。items 各项包含 id、每份数量 amount、每份价格 price、今天可买份数 remaining（0 或 1）。每账号每天每种限一份，升境不重置次数。 | `{"coins":300,"realm":1,"date":"2026-12-01","items":[{"id":"food","amount":3,"price":120,"remaining":1},{"id":"heal","amount":1,"price":180,"remaining":1},{"id":"ward","amount":1,"price":240,"remaining":0}]}` |
+| journey.atelier | 可选，青竹谷装裱铺。coins 为本人游园币余额，prices.single / pair / bamboo 为单幅、双份、永久竹框的当前整数报价。bamboo 为本人是否已解锁竹框。mounted 为洞府挂起的作品编号，空串表示未挂装裱作品 | `{"coins":800,"prices":{"single":360,"pair":600,"bamboo":2400},"bamboo":false,"sources":[],"works":[],"gifts":[],"mounted":""}` |
+| journey.atelier.sources[] | id 为原片编号，page 字段同 journey.pages[]，pairEligible 为本次可选双份。来源包括青竹谷首游、已存神器留影以及每条路线最近一次新行程。旧记录缺少同行账号依据时仅可选单幅 | `{"id":"原片编号","page":{"region":0,"route":"foot","story":"竹溪听雨","pet":"","mount":""},"pairEligible":false}` |
+| journey.atelier.works[] / gifts[] | 本人已收藏 / 待领取的作品。id 和 source 分别为作品和原片编号；page 保存制作时的原片字段，frame 为 plain 或 bamboo，inscription 为 story 或 place，signature 为布尔值 | `{"id":"作品编号","source":"原片编号","page":{"region":0,"route":"foot","story":"竹溪听雨","pet":"","mount":""},"frame":"plain","inscription":"place","signature":true}` |
+| journey.pages[].sourceId | 可选，青竹谷新行程的稳定原片编号，供画页直接选择对应的装裱原片。已装裱作品内的 page 也保留此编号 | 原片编号 |
+| journey.pages[].authorName | 可选，新版青竹谷独行画页记录成行时的本人展示名。历史缺项不补录 | 青竹客 |
 | journey.pages[].completedAt | 可选。首次旅程完成的 Unix 毫秒时间。独行取出发成功时，结伴取应邀成功时 | 1800000000000 |
 | journey.pages[].travelers | 可选。成功应邀且取得双方展示名时记录，双方收到同一份同行快照；各自已有同路线画页时，优先保留各自首篇 | `{"hostName":"泊舟","guestName":"望潮"}` |
 | journey.pages[].petName | 可选。灵宠路线在独行或发约时保存发起人灵宠的名字，pet 同时记录它的物种。驿车副驾仅记录 pet 物种 | 小竹 |
@@ -12191,7 +12239,11 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 使用 `profile.read`。提供 scenario 时，以当前装备、人物满血、相同回春设置与背包副本，对比独行及四种灵宠。默认无预存水势，不喂兽粮。wounded 以首领最大气血的 25% 开战，其他场景从魔兽满血开始。省略 scenario 时比较装备，两组从满血出发，在本人当前境界面对同一只满血魔兽。已拥有的候选战斗装备用个人持有境阶；尚未拥有的积分装备用商品入门境阶，普通装备用当前境阶。候选专属装备自动激活其战技。自动回春按本人设置与库存副本结算，试打结束后背包、战利品、领奖次数均与开始前相同。
 
-路线试修传 `comparison=path` 与 `discipline`，可用 scenario 和 region 选择目标。未定主修时预览基础功法，两组均借用同境试用主手。化神及以上可在自己的装配上预览仙魔，也可在确定主修前查看两种道途。正式定主修后只可体验本门。两场战报沿用相同同行宠物和耗材副本，current 使用当前功法，candidate 使用候选功法。试打不建立存档、不支出材料、不消耗每日领奖次数。战报中 pathReport 的 damage、blocked 和 triggers 分别是实际追加伤害、实际抵挡与触发次数。有效时 lastDamageHit 或 lastBlockCounter 提供最近一次对应出招或反击的序号。实战首领、普通遇怪和试剑的 affixDamage／affixBlocked、markDamage／markBlocked 分别归因词缀与器纹。
+路线试修传 `comparison=path` 与 `discipline`，可用 scenario 和 region 选择目标。未定主修时预览基础功法，两组均借用同境试用主手。化神及以上可在自己的装配上预览仙魔，也可在确定主修前查看两种道途。正式定主修后只可体验本门。两场战报沿用相同同行宠物和耗材副本，current 使用当前功法，candidate 使用候选功法。试打不建立存档、不支出材料、不消耗每日领奖次数。战报中 pathReport 的 damage、blocked 和 triggers 分别是实际追加伤害、实际抵挡与触发次数。有效时 lastDamageHit 或 lastBlockCounter 提供最近一次对应出招或反击的序号。实战首领、普通遇怪和试剑的 `markDamage`、`markBlocked` 保留器纹贡献。
+
+装备战报从第一击起记录 `powerDamage`、`powerBlocked`，分别表示成品主属性相对标准图纸的有效伤害和减伤差。两项允许为负，零表示在这场没有实际差别。`affixDamage`、`affixBlocked` 只记主属性之后、仍在原有 5% 共同上限和有效气血内的词缀收益，缺省按零展示。例如筑基阶 12% 主属性、没有词缀的青竹飞剑，十二击可以比标准图纸多打 12 点，词缀贡献为 0。
+
+历史战报及升级前已出手的首领参与者整场沿用旧口径，均缺少 `powerDamage` 和 `powerBlocked`。如需显示这类记录的 `affixDamage`、`affixBlocked`，应标为「装备随机加成合计」。跨版本续战时，升级后单次出招的回执仍能逐项显示该回合的贡献。发生反击时，`counterattack.powerBlocked` 和 `counterattack.affixBlocked` 对应这一次反击。
 
 请求：
 
@@ -12233,13 +12285,13 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 `GET /api/v3/me/cultivation/{action}/receipt`
 
-使用第一方 Bearer 和 `profile.read`。用本人的原幂等键查询当时的结果。这次读取不花积分，也不使用抽数。
+使用第一方 Bearer 和 `profile.read`。用本人的原幂等键查询当时的结果。此查询只返回原成交记录。
 
 请求：
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| action | 路径参数，只支持 `gear-buy`（坊市兑换）和 `artifact-draw`（神器抽奖） | gear-buy |
+| action | 路径参数，支持 `gear-buy`（坊市兑换）、`artifact-draw`（神器抽奖）、`trip-print`（装裱）、`trip-frame-buy`（购框）和 `supply-buy`（驿站补给） | gear-buy |
 | Idempotency-Key | 必填请求头，字符串，使用原付费请求的键 | payment-example-001 |
 
 返回：
@@ -12247,9 +12299,11 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
 | status | 字符串，已成交为 `completed`，截至查询时尚无成交记录为 `not_found` | completed |
-| receipt | 仅已成交时返回。包含原操作的 action、at（毫秒）、message 和 paidPoints（已付积分） | `{"action":"artifact-draw","at":1700000000000,"message":"花费 256 社区积分，本次未抽中山海留影镜","artifact":"mirror","won":false,"paidPoints":256,"weeklyUsed":5}` |
+| receipt | 仅已成交时返回。包含原操作的 action、at（毫秒）、message，以及 paidPoints（已付积分）或 paidCoins（已付游园币） | `{"action":"artifact-draw","at":1700000000000,"message":"花费 256 社区积分，本次未抽中山海留影镜","artifact":"mirror","won":false,"paidPoints":256,"weeklyUsed":5}` |
 
 兑换回执另含商品 `item`、当时报价版本 `revision`、兑换单号 `id` 和积分流水编号 `transferId`。抽奖回执另含原目标 `artifact`、是否命中 `won` 和结算当周截至该次的累计次数 `weeklyUsed`；未命中同样有回执。新抽奖回执同时返回积分流水编号 `transferId`，历史回执可缺省该字段。
+
+装裱回执另含原片 source、版本 edition、框样 frame、题签 inscription、落款开关 signature 和购买人得到的作品编号 work。购框回执含 paidCoins。补给回执含原商品 item、原订单的境阶 realm 和北京时间日期 date、实际发放数量 amount、每份报价 price 与实扣 paidCoins；丹药另含 grade（0，下品）。
 
 查无记录时，需要玩家按当前价格和次数重新确认付费；同一请求再次确认沿用原键。查询出错时可用原键再次查询。当前积分、持有物和周次数请另行读取本人状态。
 
@@ -12257,7 +12311,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 `POST /api/v3/me/cultivation/{action}`
 
-使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时，坊市兑换与神器抽奖使用上方的只读查询；其他操作使用原路径、键和请求体恢复。收到成功回执后，重新读取本人当前状态。
+使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时，坊市兑换、神器抽奖、游园币装裱与购框均使用上方的只读查询；其他操作使用原路径、键和请求体恢复。收到成功回执后，重新读取本人当前状态。
 
 | action | JSON 字段 | 用途 |
 | --- | --- | --- |
@@ -12287,6 +12341,12 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | trip-invite | region、route、peer | 按搭子 ID 发出一份同行邀请 |
 | trip-accept | ticket | 受邀人接受同行 |
 | trip-cancel | ticket | 受邀人婉拒，或发起人撤回自己的邀请 |
+| supply-buy | item、realm、price、date | 按 journey.supplies 报价购买一份。food 为兽粮 3 份 / 120 游园币，heal 为本人当境下品回春丹 1 枚 / 180 币，ward 为本人当境下品金甲丹 1 枚 / 240 币。当天已买该商品、余额不足或报价日期、境阶、价格发生变化时返回 409。断线后先用原键读取成交回执，支付前须重新确认最新报价。 |
+| trip-print | source、edition、frame、inscription、signature、price | 用游园币装裱青竹谷原片。edition 为 single / pair，frame 为 plain / bamboo，inscription 为 story / place，signature 为布尔值，price 为确认的整数价格。可核实同行的双方可选双份，由购买方付款，同行方待领。每位玩家在同次行程最多获得一幅 |
+| trip-frame-buy | price | 用已确认的整数价格永久购买青竹溪石框 |
+| trip-print-claim | work | 免费领取本人待收的同行画 |
+| trip-print-style | work、frame | 为已领取的作品免费更换已解锁的框样 |
+| trip-print-hang | work | 在洞府展示本人已领取的作品；空串收起。与原画页共用一个展示位 |
 | trip-frame | page | 将本人已获手记装裱；首游标识为 `region/route`，最近重游留影为 `mirror:region/route`，空串收起 |
 | garden-gather、garden-plant | region | 采集对应地图种样，或在本人灵圃种植 |
 | garden-harvest | 空对象 | 在成熟后收取染方，配色从衣橱选择 |
@@ -12355,18 +12415,24 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/refine' -H 'Authorization: Bearer 
 
 `GET /api/v3/me/parking` 使用第一方 Bearer 和 `profile.read`。返回服务器时间戳 `serverNow`、整数游园币余额 `coins`、车型目录 `catalog`、本人已拥有的车型 ID `owned`、正在出停和占用本人车位的记录 `driving/occupant`（空闲为 null）、本人最近五次结算 `recent`，以及可选车位 `spaces`。每页最多 20 个车位，非空的 `next` 作为下一次读取的 `after`。
 
+支持喷漆的版本另有 `paintShop`。其中 `catalog[]` 提供每款车漆的车型 ID `car`、车漆 ID `paint`、展示名 `name` 和游园币售价 `price`。`owned[]` 和 `equipped[]` 中每项都包含 `car`、`paint`。前者表示本人已永久解锁；后者列出当前使用特殊车漆的车型，其余车型使用原厂漆。停车中的 `driving.paint`、`occupant.paint` 随车主当前配色变化，空串为原厂漆。
+
+当前十一款车型各有四款配色。展示和购买均按 `car` 与 `paint` 的组合识别。夜鳐 GT（`nightray`）的四款专属漆每款 2,000 游园币，其余车型每款 360 游园币。例如夜鳐的 `glacier` 为霜刃极光，绯红八六（`scarlet`）的 `glacier` 为冰川双线，各自独立解锁。购买时提交该组合的目录报价。
+
 `POST /api/v3/me/parking/{action}` 使用第一方 Bearer、`settings.write` 和 `Idempotency-Key`。按动作提交以下 JSON 字段。
 
 | action | 字段 | 效果 |
 |---|---|---|
 | starter | car | 免费领取三款初始车之一并开放一个车位 |
-| buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认 |
+| buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认。夜鳐 GT 默认价为 18,888 游园币，以实际目录为准。旧客户端省略 expectedPrice 时仍按夜鳐原价 6,000 核对 |
+| paint-buy | car、paint、expectedPrice | 先拥有车辆，按确认时的整数报价永久解锁并换上此漆；已解锁时不能重复扣费 |
+| paint-equip | car、paint | 免费换上本车已解锁的车漆；paint 空串恢复原厂漆 |
 | park | car、hostId，可选 note、petId | 驾驶已拥有的车停入其他玩家的空位，可留预设便签或携带宠物副驾 |
 | collect | sessionId | 车主收回该次停车 |
 | ticket | sessionId | 车位主人结束该次停车 |
 | pardon | sessionId | 车位主人对本单放行，到八小时计费期满前不能再贴条；车主可随时收车 |
 
-停车每账号限同时出停一辆，按开始时的小时费率计满整数，最多累计八小时。两种结束方式都只向车主入账，独立于宠物兼职每日额度。回执包含 action、amount，有停车记录时包含 sessionId。结果未知时用原动作、原输入及原键恢复，确认后重读当前状态。停车要求人机验证时返回 `parking_verification_required`，使用既有宠物验证接口、操作名 `parking-start` 与原键，验证后继续原请求。
+停车每账号限同时出停一辆，按开始时的小时费率计满整数，最多累计八小时。两种结束方式都只向车主入账，独立于宠物兼职每日额度。回执包含 action、amount，有停车记录时包含 sessionId。车漆回执另含 car、paint，amount 为实际游园币变化。买漆断线时先重读当前状态，已解锁的漆可免费换上；仍未解锁时由玩家重新确认后才提交原单。其他操作结果未知时用原动作、原输入及原键恢复，确认后重读当前状态。停车要求人机验证时返回 `parking_verification_required`，使用既有宠物验证接口、操作名 `parking-start` 与原键，验证后继续原请求。
 
 车位列表可传 `scope=following` 只看自己关注的鱼友，或传 `host`（用户 ID）查看指定车位及空闲标记 `free`。未开放的车位返回空列表。车型的 `enabled` 为在售状态；已购车辆下架后仍可出停。出车时冻结费率、当前装备的有效座驾外观及便签。便签值为 `hello`（来串个门）、`thanks`（谢谢你的车位）、`coffee`（请你喝杯咖啡）。本人车位与出停车记录附带 `mountStyle`、`note`、`pardoned`。
 
@@ -12405,6 +12471,14 @@ curl 'https://fishpi.cn/api/v3/me/parking/weekly' -H 'Authorization: Bearer <tok
 - 首签 100，每次转手加 20，成交 200 后本轮满价。转手退上任成交本金并另给 14，搭子分 4，回收 2。放手或退出只退 100。退出结束双向所有关系，保留已购位置及当日计时。默认营业收入按实际成交价每小时 40 至 50，本人搭班另计每小时 2。跨日离线按日累计，在打开玩法或相关交易时自动入账。
 
 - 服务暂不可用时返回 HTTP 503（`partner_busy`）。读取可稍后重试，写入请用原操作、请求体和 `Idempotency-Key` 核对结果。无效或已撤销的令牌返回 401，权限不足返回 403。
+
+##### 双人鱼丸摊
+
+搭子大厅的 `stallAvailable` 表示支持夜市。跑堂从当前搭班鱼友中选择掌勺，留下客单和两张不同的备料牌。接单前变更搭班关系会让旧邀请失效；接单后由原两位继续，顾客评价和首次菜谱分别保存在两人自己的摊位。夜市出餐没有营业收入。
+
+- `GET /api/v3/me/partners/stall` 使用第一方 `profile.read`。返回摊位、可搭班的 `peers`、当前客单 `active`、最近结果 `last`、首次做过的 `recipes`、钱包和主题报价。参与者名与 ID 留在客单上；选人用本次关系标识 `relation`。
+- 写入沿用 `POST /api/v3/me/partners/{action}` 的第一方 `settings.write` 和 `Idempotency-Key`。`stall-invite` 提交 `{peer,relation,customer,cards}`；`stall-accept/stall-decline/stall-cancel` 提交 `{order}`；`stall-serve` 提交 `{order,dish}`。装饰购买 `stall-decor-buy` 提交已确认的 `{price}`，以游园币结算。免费切换已拥有的外观 `stall-decor-equip` 提交 `{theme}`。客单写回执含 `action,order`。购置回执含 `action,paidCoins`。
+- `GET /api/v3/me/partners/stall/receipt` 用第一方 `profile.read` 和原 `Idempotency-Key` 查询本人上次购置摊幌的结果。返回 `{status:"completed",receipt}` 或 `{status:"not_found"}`。查询不会扣款。
 
 ##### 搭子名片和本人动态
 
@@ -14142,7 +14216,7 @@ curl -X PUT 'https://fishpi.cn/api/v3/admin/parking/models/punch' \
 | parkingModel | 更新的车型 | punch |
 | version | 保存后的目录版本 | 2 |
 
-`GET /api/v3/admin/parking/ledger` 分页读取停车结算和购车流水，需第一方管理员和 `profile.read`。可传 `userId` 精确筛选，分页参数为 `p`、`size`。返回 `list` 和 `pagination`；每笔包含 `oId`、`userId`、`operation`、`referenceId`、`coinDelta`、`createdAt`。停车结算关联停车单号，购车关联车型 ID。
+`GET /api/v3/admin/parking/ledger` 分页读取停车结算、购车和购买车漆的流水，需第一方管理员和 `profile.read`。可传 `userId` 精确筛选，分页参数为 `p`、`size`。返回 `list` 和 `pagination`；每笔包含 `oId`、`userId`、`operation`、`referenceId`、`coinDelta`、`createdAt`。停车结算关联停车单号，购车关联车型 ID，购买车漆的 `parking-paint` 流水关联 `车型ID/车漆ID`。
 
 #### 近七日停车指标
 

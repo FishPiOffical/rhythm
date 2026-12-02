@@ -95,7 +95,9 @@ public final class CultivationMirrorTest {
     }
 
     private static void reflections() throws Exception {
-        var journey = new CultivationJourneyService();
+        var journey = new CultivationJourneyService() {
+            @Override String authorName(String actor) { return "听泉"; }
+        };
         var p = player(0, false);
         var page = choose(0, "ore").put("route", "foot").put("story", "首游");
         page.remove("event");

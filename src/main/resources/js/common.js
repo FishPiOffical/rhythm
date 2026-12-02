@@ -94,6 +94,11 @@ var Util = {
             element.appendChild(badge);
         }
         element.title = '宠物：' + pet.name + ' · ' + state.textContent + (level === null ? '' : ' · Lv.' + level) + (destination ? (ownPet ? ' · 前往宠物家园' : ' · 查看宠物资料') : '');
+        // The public preference is loaded in batches. Keep any old message-time pet inert until that read succeeds.
+        if (Label.currentUserId && home) {
+            if (!Util.renderChatGameAnchor(data)) return '';
+            return '<template class="chat-game-pet-snapshot">' + element.outerHTML + '</template>';
+        }
         return element.outerHTML;
     },
 

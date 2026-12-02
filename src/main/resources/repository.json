@@ -10,6 +10,21 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "cultivation_print",
+      "description": "青竹谷装裱成品及待领同行画",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 36 },
+        { "name": "ownerId", "type": "String", "length": 19 },
+        { "name": "sourceId", "type": "String", "length": 36 },
+        { "name": "pageJson", "type": "String", "length": 2048 },
+        { "name": "frameStyle", "type": "String", "length": 8 },
+        { "name": "inscription", "type": "String", "length": 8 },
+        { "name": "signedPrint", "type": "int" },
+        { "name": "received", "type": "int" },
+        { "name": "madeAt", "type": "long" }
+      ]
+    },
+    {
       "name": "cultivation_draw_result",
       "description": "按社区积分原始流水号记录修仙抽奖结果",
       "keys": [
@@ -984,6 +999,14 @@
       ]
     },
     {
+      "name": "partner_stall",
+      "description": "搭子夜市客单与首制菜谱",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
       "name": "partner_trade",
       "keys": [
         {
@@ -1105,6 +1128,11 @@
     {
       "name": "parking_garage",
       "keys": [
+        {
+          "name": "paintwork",
+          "type": "String",
+          "length": 2048
+        },
         {
           "name": "oId",
           "type": "String",
@@ -1335,6 +1363,11 @@
         {
           "name": "coins",
           "type": "int"
+        },
+        {
+          "name": "courtyardJson",
+          "type": "String",
+          "length": 1024
         },
         {
           "name": "supplyDate",
@@ -1761,6 +1794,7 @@
           "length": 32,
           "description": "头像框包ID"
         },
+        { "name": "gameDisplay", "type": "String", "length": 16, "description": "昵称旁展示的游戏；缺省使用原有展示规则" },
         { "name": "redPacketSkinId", "type": "String", "length": 32, "description": "已选红包封面，classic 为默认" },
         {
           "name": "version",

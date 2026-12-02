@@ -25,7 +25,7 @@
     <@head title="${chatRoomLabel} - ${symphonyLabel}">
         <meta name="description" content="${chatRoomLabel}"/>
     </@head>
-    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-rhypic"/>
+    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-display"/>
     <link rel="canonical" href="${servePath}/community">
     <link rel="stylesheet" href="${staticServePath}/css/viewer.min.css"/>
     <link rel="stylesheet" href="${staticServePath}/js/lib/barrager/barrager.css">
@@ -117,6 +117,7 @@
                                     </#if>
                                     <button class="button" onclick="switchTheme()">切换样式：简约</button>
                                     <button class="button" onclick="ChatRoom.toggleSmoothMode()">流畅模式: <span id="smoothMode">关闭</span></button>
+                                    <#if currentUser??><button type="button" class="button" id="chat-game-display-settings">游戏展示</button></#if>
                                     <button class="button" onclick="ChatRoom.showSiGuoYar()">思过崖</button>
                                     <button class="button" onclick="ChatRoom.flashScreen()">清屏</button>
                                     <button class="green" onclick="ChatRoom.send()">发送</button>
@@ -263,6 +264,7 @@
     </div>
     <div id="robotMsgList"></div>
 </div>
+<#assign chatRoomScriptRevision="-display">
 <#include "footer.ftl">
 <script>
     Label.uploadLabel = "${uploadLabel}";
@@ -347,7 +349,7 @@
     }
     Label.onlineAvatarData = "";
 </script>
-<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-rhypic"></script></#if>
+<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-display"></script></#if>
 <script>
     $(window).scroll(
         function() {

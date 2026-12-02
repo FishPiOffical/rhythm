@@ -36,6 +36,7 @@ import org.b3log.symphony.util.ApiV3Json;
 import org.b3log.symphony.util.ApiV3MutationStore;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3TokenUtil;
+import org.b3log.symphony.util.ApiV3Transactions;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -112,6 +113,7 @@ public class ParkingService {
             final Long coins = wallet.balance(actor);
             final JSONObject garage = garage(actor);
             final JSONObject result = new JSONObject().put("serverNow", now).put("catalog", offers.models().getJSONArray("models"))
+                    .put("paintShop", paintShop(garage == null ? new JSONObject() : new JSONObject(garage.getString("paintwork"))))
                     .put("coins", coins == null ? 0L : coins).put("owned", garage == null ? new JSONArray() : new JSONArray(garage.getString("cars")))
                     .put("driving", activity(garage, "driving", now)).put("occupant", activity(garage, "occupant", now));
             final List<Object> params = new ArrayList<>();
@@ -179,7 +181,14 @@ public class ParkingService {
         final var names = users.select("SELECT userName,userNickname FROM `" + users.getName() + "` WHERE oId=?", other);
         final var visit = visits.get(row.getString("oId"));
         final var passenger = passengers.get(row.getString("oId"));
-        return new JSONObject().put("passengerSpecies", passenger == null ? JSONObject.NULL : passenger.getString("speciesId")).put("note", visit == null ? "" : visit.getString("note"))
+        // 车漆随车主切换；查看自己的车位时只读驾驶人的涂装，避免与对方车库互相等待。
+        String paintwork = garage.getString("paintwork");
+        if ("occupant".equals(field)) {
+            final var driver = garages.select("SELECT paintwork FROM `" + garages.getName() + "` WHERE oId=?", row.getString("driverId"));
+            paintwork = driver.isEmpty() ? "{}" : driver.getFirst().getString("paintwork");
+        }
+        return new JSONObject().put("paint", equippedPaint(new JSONObject(paintwork), row.getString("car")))
+                .put("passengerSpecies", passenger == null ? JSONObject.NULL : passenger.getString("speciesId")).put("note", visit == null ? "" : visit.getString("note"))
                 .put("mountStyle", visit == null ? "" : visit.getString("mountStyle"))
                 .put("pardoned", visit != null && visit.getLong("pardonedAt") > 0).put("id", row.getString("oId")).put("car", row.getString("car"))
                 .put("otherName", names.isEmpty() ? "已离开的玩家" : displayName(names.getFirst()))
@@ -191,6 +200,8 @@ public class ParkingService {
         final Set<String> fields = switch (action) {
             case "starter" -> Set.of("car");
             case "buy" -> input.has("expectedPrice") ? Set.of("car","expectedPrice") : Set.of("car");
+            case "paint-buy" -> Set.of("car", "paint", "expectedPrice");
+            case "paint-equip" -> Set.of("car", "paint");
             case "park" -> {
                 final Set<String> accepted = new HashSet<>(Set.of("car", "hostId"));
                 if (input.has("note")) accepted.add("note");
@@ -204,6 +215,7 @@ public class ParkingService {
         if (fields.contains("note") && !NOTES.contains(ApiV3WriteInputs.string(input,"note",16,false))) throw ApiV3WriteInputs.invalid();
         if (fields.contains("expectedPrice")) ApiV3WriteInputs.integer(input,"expectedPrice",-1,1,1_000_000);
         if (fields.contains("car")) car(ApiV3WriteInputs.string(input, "car", 24, false));
+        if (fields.contains("paint")) ApiV3WriteInputs.string(input, "paint", 24, false);
         for (String field : List.of("hostId", "sessionId", "petId")) {
             if (fields.contains(field) && !ApiV3WriteInputs.string(input, field, 19, false).matches("[1-9][0-9]{0,18}"))
                 throw ApiV3WriteInputs.invalid();
@@ -216,7 +228,7 @@ public class ParkingService {
         final String parkSample = "park".equals(action) ? ApiV3TokenUtil.hash(commandId + "/" + ApiV3Json.canonical(input)) : null;
         // 原键回执也要重新确认本人权限；已提交的重试先返回，不能重复计入异常样本。
         final ApiV3MutationStore guarded = new ApiV3MutationStore() {
-            public Transaction beginTransaction() { return requests.beginTransaction(); }
+            public Transaction beginTransaction() { return ApiV3Transactions.strict(requests.beginTransaction()); }
             public boolean hasTransactionBegun() { return requests.hasTransactionBegun(); }
             public JSONObject getForUpdate(String id) throws RepositoryException {
                 proofs.authorizeFirstPartyInCurrentTransaction(identity, "settings.write");
@@ -255,7 +267,7 @@ public class ParkingService {
             wallet.open(actor);
             metrics.milestone(actor, "starter", now);
             garages.add(new JSONObject().put("oId", actor).put("cars", new JSONArray().put(model.id()).toString())
-                    .put("driving", "").put("occupant", ""));
+                    .put("driving", "").put("occupant", "").put("paintwork", "{}"));
             return receipt;
         }
         if (own == null) throw conflict("garage_missing", "请先领取初始车");
@@ -282,7 +294,9 @@ public class ParkingService {
         for (int i = 0; i < owned.length(); i++) if (model.id().equals(owned.getString(i))) hasCar = true;
         if ("buy".equals(action)) {
             if (!offer.getBoolean("enabled")) throw conflict("car_off_sale","车辆已下架");
-            if (input.optInt("expectedPrice",car(modelId).price()) != model.price()) throw conflict("parking_price_changed","车价已变更，请重新确认");
+            // 老客户端省略报价时按车型最初的售价核对，避免调价后自动多扣币。
+            final int legacyPrice = modelId.equals("nightray") ? 6_000 : car(modelId).price();
+            if (input.optInt("expectedPrice", legacyPrice) != model.price()) throw conflict("parking_price_changed","车价已变更，请重新确认");
             if (hasCar) throw conflict("car_owned", "已拥有这辆车");
             if (!model.starter()) metrics.milestone(actor, "upgrade", now);
             wallet.change(actor, -model.price(), "parking-buy", model.id(), now);
@@ -290,6 +304,14 @@ public class ParkingService {
             return receipt.put("amount", -model.price());
         }
         if (!hasCar) throw conflict("car_unowned", "请先购买这辆车");
+        if ("paint-buy".equals(action) || "paint-equip".equals(action)) {
+            final String paint = input.getString("paint");
+            final var paintwork = new JSONObject(own.getString("paintwork"));
+            final int cost = selectPaint(paintwork, modelId, paint, input.has("expectedPrice") ? input.getInt("expectedPrice") : null);
+            if (cost > 0) wallet.change(actor, -cost, "parking-paint", modelId + "/" + paint, now);
+            garages.update(actor, own.put("paintwork", paintwork.toString()), "paintwork");
+            return receipt.put("amount", -cost).put("car", modelId).put("paint", paint);
+        }
         return start(actor, input, key, own, model, now, receipt);
     }
 

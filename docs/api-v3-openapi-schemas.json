@@ -1,5 +1,68 @@
 {
   "schemas": {
+    "PartnerStallOrder": {
+      "type": "object",
+      "required": ["id", "runner", "cook", "runnerName", "cookName", "customer", "cards", "status", "theme", "dish", "stars", "review", "at", "expiresAt"],
+      "properties": {
+        "id": {"type": "string"},
+        "runner": {"type": "string"},
+        "cook": {"type": "string"},
+        "runnerName": {"type": "string"},
+        "cookName": {"type": "string"},
+        "customer": {"type": "string", "enum": ["commuter", "musician", "fisher"]},
+        "cards": {"type": "array", "items": {"type": "string", "enum": ["broth", "cup", "chili", "skewer", "kelp", "pot"]}, "minItems": 2, "maxItems": 2, "uniqueItems": true},
+        "status": {"type": "string", "enum": ["invited", "accepted", "declined", "cancelled", "served", "expired"]},
+        "theme": {"type": "string", "enum": ["plain", "lantern"], "description": "开摊时的外观。"},
+        "dish": {"type": "string", "enum": ["", "clear-cup", "pepper-skewer", "kelp-pot"]},
+        "stars": {"type": "integer", "minimum": 0, "maximum": 3},
+        "review": {"type": "string"},
+        "at": {"type": "integer", "format": "int64"},
+        "expiresAt": {"type": "integer", "format": "int64"}
+      }
+    },
+    "PartnerStall": {
+      "type": "object",
+      "required": ["joined", "coins", "peers", "active", "last", "recipes", "lanternOwned", "theme", "lanternPrice"],
+      "properties": {
+        "joined": {"type": "boolean"},
+        "coins": {"type": "integer", "minimum": 0},
+        "peers": {"type": "array", "items": {"type": "object", "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "relation": {"type": "string"}}, "required": ["id", "name", "relation"]}},
+        "active": {"oneOf": [{"$ref": "#/components/schemas/PartnerStallOrder"}, {"type": "null"}]},
+        "last": {"oneOf": [{"$ref": "#/components/schemas/PartnerStallOrder"}, {"type": "null"}]},
+        "recipes": {"type": "array", "items": {"$ref": "#/components/schemas/PartnerStallOrder"}},
+        "lanternOwned": {"type": "boolean"},
+        "theme": {"type": "string", "enum": ["plain", "lantern"], "description": "本人目前选用的摊位外观。"},
+        "lanternPrice": {"type": "integer", "minimum": 1}
+      }
+    },
+    "PetCourtyard": {
+      "type": "object",
+      "required": ["revision", "scene", "rainOwned", "rainPrice", "placed", "pose"],
+      "properties": {
+        "revision": {"type": "integer", "minimum": 0},
+        "scene": {"type": "string", "enum": ["yard", "rain"]},
+        "rainOwned": {"type": "boolean"},
+        "rainPrice": {"type": "integer", "minimum": 1},
+        "placed": {"type": "array", "items": {"type": "string", "enum": ["reed-boat", "forest-chime", "shell-frame"]}, "uniqueItems": true},
+        "pose": {"oneOf": [{"type": "string", "enum": ["idle", "play", "sleep"]}, {"type": "null"}]}
+      }
+    },
+    "PetCourtyardReceipt": {"allOf": [{"$ref": "#/components/schemas/PetOperationReceipt"}, {"type": "object", "properties": {"operation": {"type": "string", "enum": ["courtyard"]}, "action": {"type": "string", "enum": ["place", "remove", "pose", "scene", "buy"]}, "value": {"type": "string"}, "paidCoins": {"type": "integer", "minimum": 0}, "revision": {"type": "integer", "minimum": 0}}, "required": ["operation", "action", "value", "paidCoins", "revision"]}]},
+    "ChatGameDisplayChoice": {
+      "type": "string",
+      "enum": ["pet", "cultivation", "parking", "partner"],
+      "description": "作者选择在聊天室昵称旁展示的游戏。"
+    },
+    "ChatCurrentPetStatus": {
+      "type": "object", "additionalProperties": false, "required": ["name", "state", "petId", "level", "speciesId"],
+      "properties": {
+        "name": {"type": "string", "description": "当前在养宠物的名字。"},
+        "state": {"type": "string", "enum": ["idle", "rest", "outing", "course", "work", "claimable"]},
+        "petId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"},
+        "level": {"type": "integer", "minimum": 1},
+        "speciesId": {"type": "string", "enum": ["momota","hexiaotun","yubingmiao","paixiaoyu"]}
+      }
+    },
     "CultivationFace": {
       "type": "object",
       "properties": {
@@ -119,7 +182,7 @@
         "markTriggers": {"type": "integer", "minimum": 0, "description": "器纹实际生效的次数。"},
         "techniqueDamage": {"type": "integer", "minimum": 0, "description": "专属战技实际追加的伤害。"},
         "techniqueBlocked": {"type": "integer", "minimum": 0, "description": "专属战技实际减免的伤害。"},
-        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
         "hits": {"type": "integer", "format": "int64"},
         "counters": {"type": "integer", "format": "int64"},
         "remainingHp": {"type": "integer", "format": "int64"},
@@ -362,7 +425,7 @@
               "map": {"type": "string"},
               "source": {"type": "string"},
               "threshold": {"type": "integer", "format": "int64"},
-              "daily": {"type": "integer", "format": "int64"},
+              "daily": {"type": "integer", "format": "int64", "description": "此境界连续修炼 24 小时的标准基础修为。"},
               "stages": {"type": "integer", "format": "int64"},
               "base": {"type": "integer", "minimum": 0, "maximum": 100},
               "entryName": {"type": "string"},
@@ -726,7 +789,7 @@
             "monsterRemainingHp": {"type": "integer", "minimum": 0, "description": "力竭时首领余血，胜利时为 0。"},
             "monsterMaxHp": {"type": "integer", "minimum": 1, "description": "当代首领的气血上限。"},
             "wardBlocked": {"type": "integer", "minimum": 0, "description": "本代首领战金甲丹累计实际减伤。"},
-            "rewarded": {"type": "boolean"}, "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
+            "rewarded": {"type": "boolean"}, "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"}
           }
         }},
         "monsters": {
@@ -746,7 +809,7 @@
                 "anyOf": [{"type": "string", "enum": ["reward", "assist"]}, {"type": "null"}],
                 "description": "本人在本世代首次有效出手时锁定的选择；尚未出手时为 null。"
               },
-              "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+              "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
               "queuedSeal": {"type": ["string", "null"], "enum": ["attack", "guard", null], "description": "预定下次满蓄归潮印的方向，没有预定时为 null。"},
               "autoBattle": {"type": "boolean", "description": "本人是否正在自动迎战本代首领。"},
               "countered": {"type": "boolean", "description": "本人本场已经遭遇首次反击。"},
@@ -799,7 +862,7 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
-        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0},
+        "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"},
         "discipline": {"type": "string", "enum": ["", "body", "qi"]},
         "oath": {"type": "string", "enum": ["", "immortal", "demon"]},
         "instanceId": {"type": "string"},
@@ -848,6 +911,10 @@
         "herbVeins": {"type": "integer", "format": "int64"},
         "extraDraws": {"type": "integer", "format": "int64"},
         "unit": {"type": "string"},
+        "paidCoins": {"type": "integer", "minimum": 0, "description": "本次实际支出的游园币。"},
+        "price": {"type": "integer", "minimum": 1, "description": "驿站补给的每份确认价格。"},
+        "date": {"type": "string", "format": "date", "description": "购买补给时的北京时间日期。"},
+        "amount": {"type": "integer", "minimum": 1, "description": "本次实际发放的补给数量。"},
         "action": {"type": "string"},
         "message": {"type": "string"},
         "guildId": {"type": "string"},
@@ -882,6 +949,8 @@
             "blocked": {"type": "integer", "format": "int64", "description": "兽粮对本次反击实际减免的伤害。"},
             "wardBlocked": {"type": "integer", "minimum": 0, "description": "金甲丹在此次本境首领反击实际挡下的气血。"},
             "markBlocked": {"type": "integer", "minimum": 0, "description": "这次反击中守元实际挡下的气血。"},
+            "powerBlocked": {"type": "integer", "description": "此次反击中装备主属性相对标准图纸的实际减伤差，负值表示多承伤。旧回执缺省。"},
+            "affixBlocked": {"type": "integer", "minimum": 0, "description": "此次反击中词缀实际挡下的气血。缺少 powerBlocked 的旧回执为装备随机减伤合计。"},
             "accessoryBlocked": {"type": "integer", "minimum": 0, "description": "头冠、护腕和战靴在此次反击保住的气血。"},
             "gearBlocked": {"type": "integer", "format": "int64", "description": "本次由装备实际减免的反击伤害。"}
           }
@@ -965,7 +1034,7 @@
                 "at": {"type": "integer", "format": "int64", "description": "事件发生的 Unix 毫秒时间。"},
                 "kind": {"type": "string", "enum": ["battle", "encounter"]},
                 "message": {"type": "string", "description": "可直接展示的战报或奇遇经过。"},
-                "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "affixDamage": {"type": "integer", "minimum": 0}, "affixBlocked": {"type": "integer", "minimum": 0}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
+                "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"}, "markDamage": {"type": "integer", "minimum": 0}, "markBlocked": {"type": "integer", "minimum": 0}, "petReport": {"$ref": "#/components/schemas/CultivationPetReport"},
                 "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt"},
                 "rewarded": {"type": "boolean", "description": "是否取得本次事件奖励。"},
                 "reward": {"$ref": "#/components/schemas/CultivationReward", "description": "本条已入账的实际灵植、兽材、四档药引、灵石和兽粮。未获奖或旧记录省略。"},
@@ -991,7 +1060,7 @@
         "serverNow": {"type": "integer", "format": "int64"},
         "xp": {"type": "integer", "format": "int64"},
         "threshold": {"type": "integer", "format": "int64"},
-        "daily": {"type": "integer", "format": "int64"},
+        "daily": {"type": "integer", "format": "int64", "minimum": 0, "description": "当前角色连续修炼 24 小时的基础修为，飞升后为 0。"},
         "bonusUsed": {"type": "integer", "format": "int64"},
         "bonusLimit": {"type": "integer", "format": "int64"},
         "stones": {"type": "integer", "format": "int64"},
@@ -1132,6 +1201,22 @@
         "journey": {
           "type": "object",
           "properties": {
+            "supplies": {
+              "type": "object", "required": ["coins", "realm", "date", "items"],
+              "properties": {
+                "coins": {"type": "integer", "format": "int64", "minimum": 0, "description": "本人当前游园币余额。"},
+                "realm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "生成报价时的本人境阶。"},
+                "date": {"type": "string", "format": "date", "description": "生成报价时的北京时间日期。"},
+                "items": {"type": "array", "items": {
+                  "type": "object", "required": ["id", "amount", "price", "remaining"], "properties": {
+                    "id": {"type": "string", "enum": ["food", "heal", "ward"], "description": "兽粮、回春丹、金甲丹。"},
+                    "amount": {"type": "integer", "minimum": 1, "description": "每份包含的数量。"},
+                    "price": {"type": "integer", "minimum": 1, "description": "每份游园币价格。"},
+                    "remaining": {"type": "integer", "enum": [0, 1], "description": "今日还可购买的份数。"}
+                  }
+                }}
+              }
+            },
             "partners": {
               "type": "array",
               "items": {
@@ -3497,6 +3582,14 @@
         "state"
       ]
     },
+    "ParkingCarPaint": {
+      "type": "object",
+      "properties": {
+        "car": { "type": "string", "description": "车型 ID" },
+        "paint": { "type": "string", "description": "该车型的车漆 ID" }
+      },
+      "required": ["car", "paint"]
+    },
     "ParkingModel": {
       "type": "object",
       "properties": {
@@ -5279,15 +5372,25 @@
               "status": {"type": "string", "const": "completed"},
               "receipt": {
                 "$ref": "#/components/schemas/CultivationReceipt",
-                "required": ["paidPoints"],
+                "required": ["action", "at", "message"],
                 "oneOf": [
                   {
                     "properties": {"action": {"const": "gear-buy"}, "item": {"type": "string"}},
-                    "required": ["item", "revision", "id", "transferId"]
+                    "required": ["paidPoints", "item", "revision", "id", "transferId"]
                   },
                   {
                     "properties": {"action": {"const": "artifact-draw"}},
-                    "required": ["artifact", "won", "weeklyUsed"]
+                    "required": ["paidPoints", "artifact", "won", "weeklyUsed"]
+                  },
+                  {
+                    "properties": {"action": {"enum": ["trip-print", "trip-frame-buy"]}},
+                    "required": ["paidCoins"]
+                  },
+                  {
+                    "properties": {"action": {"const": "supply-buy"}, "item": {"type": "string", "enum": ["food", "heal", "ward"]}},
+                    "required": ["item", "amount", "realm", "date", "paidCoins", "price"],
+                    "if": {"properties": {"item": {"enum": ["heal", "ward"]}}},
+                    "then": {"required": ["grade"], "properties": {"grade": {"const": 0}}}
                   }
                 ]
               }
@@ -5301,6 +5404,14 @@
       "idempotencyKey": true,
       "request": {
         "anyOf": [
+          {
+            "type": "object", "description": "supply-buy 按本人的当日境阶报价购买游园币补给。", "additionalProperties": false,
+            "required": ["item", "realm", "price", "date"], "properties": {
+              "item": {"type": "string", "enum": ["food", "heal", "ward"]},
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "price": {"type": "integer", "minimum": 1}, "date": {"type": "string", "format": "date"}
+            }
+          },
           {"type": "object", "properties": {"discipline": {"type": "string", "enum": ["body", "qi"]}}, "required": ["discipline"], "additionalProperties": false, "description": "path-discipline"},
           {"type": "object", "properties": {"oath": {"type": "string", "enum": ["immortal", "demon"]}}, "required": ["oath"], "additionalProperties": false, "description": "path-oath"},
           {"type": "object", "properties": {"level": {"type": "integer", "minimum": 2, "maximum": 4}}, "required": ["level"], "additionalProperties": false, "description": "path-refine"},
@@ -7814,6 +7925,8 @@
                 "userId": {
                   "type": "string"
                 },
+                "gameDisplay": {"$ref": "#/components/schemas/ChatGameDisplayChoice"},
+                "petStatus": {"$ref": "#/components/schemas/ChatCurrentPetStatus"},
                 "parkingFree": {
                   "type": "boolean"
                 },
@@ -8558,6 +8671,30 @@
       "data": {
         "type": "object",
         "properties": {
+          "paintShop": {
+            "type": "object",
+            "properties": {
+              "catalog": {
+                "type": "array",
+                "items": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/ParkingCarPaint" },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": { "type": "string", "description": "车漆展示名" },
+                        "price": { "type": "integer", "minimum": 1, "description": "游园币售价" }
+                      },
+                      "required": ["name", "price"]
+                    }
+                  ]
+                }
+              },
+              "owned": { "type": "array", "items": { "$ref": "#/components/schemas/ParkingCarPaint" }, "description": "本人已永久解锁的车漆" },
+              "equipped": { "type": "array", "items": { "$ref": "#/components/schemas/ParkingCarPaint" }, "description": "当前使用特殊车漆的车型，其余为原厂漆" }
+            },
+            "required": ["catalog", "owned", "equipped"]
+          },
           "serverNow": {
             "type": "integer"
           },
@@ -8582,6 +8719,7 @@
               "null"
             ],
             "properties": {
+              "paint": { "type": "string", "description": "车主当前装备的车漆，原厂为空串" },
               "id": {
                 "type": "string"
               },
@@ -8623,6 +8761,7 @@
               "null"
             ],
             "properties": {
+              "paint": { "type": "string", "description": "对方当前装备的车漆，原厂为空串" },
               "id": {
                 "type": "string"
               },
@@ -8745,6 +8884,7 @@
       "data": {
         "type": "object",
         "properties": {
+          "stallAvailable": {"type": "boolean"},
           "joined": {
             "type": "boolean"
           },
@@ -8797,6 +8937,22 @@
           }
         }
       }
+    },
+    "GET /api/v3/me/partners/stall": {
+      "data": {"$ref": "#/components/schemas/PartnerStall"}
+    },
+    "GET /api/v3/me/partners/stall/receipt": {
+      "data": {"oneOf": [{"type": "object", "properties": {"status": {"type": "string", "enum": ["not_found"]}}, "required": ["status"]}, {"type": "object", "properties": {"status": {"type": "string", "enum": ["completed"]}, "receipt": {"type": "object", "properties": {"action": {"type": "string", "enum": ["stall-decor-buy"]}, "paidCoins": {"type": "integer", "minimum": 0}}, "required": ["action", "paidCoins"]}}, "required": ["status", "receipt"]}]},
+      "idempotencyKey": true
+    },
+    "GET /api/v3/me/pet/courtyard/receipt": {
+      "data": {"oneOf": [{"type": "object", "properties": {"status": {"type": "string", "enum": ["not_found"]}}, "required": ["status"]}, {"type": "object", "properties": {"status": {"type": "string", "enum": ["completed"]}, "receipt": {"$ref": "#/components/schemas/PetCourtyardReceipt"}}, "required": ["status", "receipt"]}]},
+      "idempotencyKey": true
+    },
+    "POST /api/v3/me/pet/courtyard": {
+      "request": {"oneOf": [{"type": "object", "properties": {"petId": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}, "action": {"type": "string", "enum": ["place", "remove"]}, "value": {"type": "string", "enum": ["reed-boat", "forest-chime", "shell-frame"]}}, "required": ["petId", "revision", "action", "value"], "additionalProperties": false}, {"type": "object", "properties": {"petId": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}, "action": {"type": "string", "enum": ["pose"]}, "value": {"type": "string", "enum": ["idle", "play", "sleep"]}}, "required": ["petId", "revision", "action", "value"], "additionalProperties": false}, {"type": "object", "properties": {"petId": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}, "action": {"type": "string", "enum": ["scene"]}, "value": {"type": "string", "enum": ["yard", "rain"]}}, "required": ["petId", "revision", "action", "value"], "additionalProperties": false}, {"type": "object", "properties": {"petId": {"type": "string"}, "revision": {"type": "integer", "minimum": 0}, "action": {"type": "string", "enum": ["buy"]}, "value": {"type": "string", "enum": ["rain"]}, "price": {"type": "integer", "minimum": 1}}, "required": ["petId", "revision", "action", "value", "price"], "additionalProperties": false}]},
+      "data": {"$ref": "#/components/schemas/PetCourtyardReceipt"},
+      "idempotencyKey": true
     },
     "GET /api/v3/me/partners/activity": {
       "data": {
@@ -8862,6 +9018,7 @@
       "data": {
         "type": "object",
         "properties": {
+          "courtyard": {"$ref": "#/components/schemas/PetCourtyard"},
           "serverNow": {
             "type": "integer"
           },
@@ -12665,6 +12822,8 @@
       "data": {
         "type": "object",
         "properties": {
+          "car": { "type": "string", "description": "喷漆回执的车型 ID" },
+          "paint": { "type": "string", "description": "喷漆回执的配色 ID，原厂为空串" },
           "action": {
             "type": "string"
           },
@@ -12681,8 +12840,25 @@
         ]
       },
       "request": {
-        "description": "根据路径 action 选择对应字段；starter 与 buy 可以只传 car。",
+        "description": "根据路径 action 选择对应字段。buy 应提交玩家确认的目录售价 expectedPrice。旧客户端只传 car 时按车型原始售价核对，夜鳐 GT 的原始报价是 6,000；与实际售价不符时返回 409，须重新确认。",
         "oneOf": [
+          {
+            "type": "object", "description": "paint-buy 购买并换上车漆",
+            "properties": {
+              "car": { "type": "string", "minLength": 1 },
+              "paint": { "type": "string", "minLength": 1 },
+              "expectedPrice": { "type": "integer", "minimum": 1, "maximum": 1000000 }
+            },
+            "required": ["car", "paint", "expectedPrice"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "paint-equip 免费换漆",
+            "properties": {
+              "car": { "type": "string", "minLength": 1 },
+              "paint": { "type": "string", "description": "已解锁的车漆 ID 或空串恢复原厂漆" }
+            },
+            "required": ["car", "paint"], "additionalProperties": false
+          },
           {
             "type": "object",
             "properties": {
@@ -12752,6 +12928,8 @@
       "data": {
         "type": "object",
         "properties": {
+          "order": {"type": "string", "description": "夜市客单编号。"},
+          "paidCoins": {"type": "integer", "minimum": 0, "description": "购置摊幌实扣游园币。"},
           "action": {
             "type": "string"
           }
@@ -12761,8 +12939,13 @@
         ]
       },
       "request": {
-        "description": "join 传空对象；unlock、leave 传 revision；hire、release 传 peer 和 revision，只有 hire 支持 rateVersion。",
+        "description": "join 传空对象；unlock、leave 传 revision；hire、release 传 peer 和 revision，只有 hire 支持 rateVersion。夜市按操作提交邀请、客单编号、出餐方式或装饰报价。",
         "oneOf": [
+          {"type": "object", "properties": {"peer": {"type": "string"}, "relation": {"type": "string"}, "customer": {"type": "string", "enum": ["commuter", "musician", "fisher"]}, "cards": {"type": "array", "items": {"type": "string", "enum": ["broth", "cup", "chili", "skewer", "kelp", "pot"]}, "minItems": 2, "maxItems": 2, "uniqueItems": true}}, "required": ["peer", "relation", "customer", "cards"], "additionalProperties": false},
+          {"type": "object", "properties": {"order": {"type": "string"}}, "required": ["order"], "additionalProperties": false},
+          {"type": "object", "properties": {"order": {"type": "string"}, "dish": {"type": "string", "enum": ["clear-cup", "pepper-skewer", "kelp-pot"]}}, "required": ["order", "dish"], "additionalProperties": false},
+          {"type": "object", "properties": {"price": {"type": "integer", "minimum": 1}}, "required": ["price"], "additionalProperties": false},
+          {"type": "object", "properties": {"theme": {"type": "string", "enum": ["plain", "lantern"], "description": "开摊时的外观。"}}, "required": ["theme"], "additionalProperties": false},
           {
             "$ref": "#/components/schemas/EmptyJsonObject"
           },
@@ -14796,6 +14979,25 @@
           "cardBg"
         ],
         "additionalProperties": false
+      }
+    },
+    "GET /api/v3/me/settings/chat-game-display": {
+      "data": {
+        "type": "object", "additionalProperties": false,
+        "properties": {
+          "gameDisplay": {"$ref": "#/components/schemas/ChatGameDisplayChoice"},
+          "petStatus": {"$ref": "#/components/schemas/ChatCurrentPetStatus"}
+        }
+      }
+    },
+    "PUT /api/v3/me/settings/chat-game-display": {
+      "request": {
+        "type": "object", "additionalProperties": false, "required": ["gameDisplay"],
+        "properties": {"gameDisplay": {"$ref": "#/components/schemas/ChatGameDisplayChoice"}}
+      },
+      "data": {
+        "type": "object", "additionalProperties": false, "required": ["gameDisplay"],
+        "properties": {"gameDisplay": {"$ref": "#/components/schemas/ChatGameDisplayChoice"}}
       }
     },
     "PUT /api/v3/me/settings/chat-tail": {

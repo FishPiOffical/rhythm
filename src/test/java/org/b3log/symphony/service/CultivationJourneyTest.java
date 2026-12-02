@@ -104,6 +104,29 @@ public final class CultivationJourneyTest {
                 && catalog.getJSONArray("seeds").length() == 9, "驿站和灵圃目录");
     }
 
+    private static void atelierSnapshots() {
+        var player = CultivationRules.initial(NOW);
+        var old = new JSONObject().put("region", 0).put("route", "foot").put("story", "初游")
+                .put("pet", "").put("mount", "").put("travelers", new JSONObject().put("hostName", "甲").put("guestName", "乙"));
+        CultivationJourneyService.collect(player, old);
+        var legacy = CultivationAtelierService.sources("1", player).values().iterator().next();
+        check(legacy.peer().isEmpty() && !legacy.page().has("completedAt"), "旧名片不能证明受赠人或成行时间");
+        var revisit = new JSONObject(old.toString()).put("story", "重游").put("completedAt", NOW + 2)
+                .put("printSource", "trip-new").put("printHost", "1").put("printGuest", "2");
+        CultivationJourneyService.collect(player, revisit);
+        CultivationJourneyService.collect(player, new JSONObject(revisit.toString()).put("completedAt", NOW + 1)
+                .put("printSource", "earlier").put("story", "较早的旧回执"));
+        var originals = CultivationAtelierService.sources("1", player);
+        check(originals.size() == 2 && originals.containsKey(legacy.id()) && originals.get(legacy.id()).page().similar(old),
+                "重游保留旧原画与稳定编号");
+        var latest = originals.get("trip-new");
+        check(latest != null && latest.peer().equals("2") && latest.page().getString("story").equals("重游")
+                && latest.page().getString("sourceId").equals(latest.id()) && !latest.page().has("printSource")
+                && !latest.page().has("printHost") && !latest.page().has("printGuest"), "最近原片取真实同行，公开画面只显示公开编号");
+        check(CultivationAtelierService.sources("2", player).get(latest.id()).peer().equals("1"),
+                "同次行程双方按同一编号识别对方");
+    }
+
     private static void parkingSnapshots() {
         for (var car : ParkingRules.CARS) {
             var page = new JSONObject();
@@ -174,7 +197,9 @@ public final class CultivationJourneyTest {
     }
 
     private static void allMaps() throws Exception {
-        var journey = new CultivationJourneyService();
+        var journey = new CultivationJourneyService() {
+            @Override String authorName(String actor) { return "青竹道友"; }
+        };
         var catalog = journey.catalog();
         var seeds = catalog.getJSONArray("seeds");
         var regions = new HashSet<Integer>();
@@ -249,6 +274,7 @@ public final class CultivationJourneyTest {
 
     public static void main(String[] args) throws Exception {
         collectedPages();
+        atelierSnapshots();
         parkingSnapshots();
         invitationResults();
         serverOwnedFields();

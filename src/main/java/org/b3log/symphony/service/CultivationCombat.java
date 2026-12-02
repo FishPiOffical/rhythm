@@ -54,8 +54,14 @@ final class CultivationCombat {
     }
 
     /** 六槽随机器物共享本次的5%新增预算，按原始攻防一次取整；固定战技、器纹和宠物独立结算。 */
-    private static int rollAdjustment(JSONObject hit, int map, int turn, int raw, int standard,
-                                      boolean attack, boolean spell) {
+    record GearRoll(int power, int total) { }
+
+    private static int cappedRoll(int raw, int standard, int change) {
+        return Math.min(raw * 5 / 100, raw * (100 + standard + change) / 100 - raw * (100 + standard) / 100);
+    }
+
+    private static GearRoll rollAdjustment(JSONObject hit, int map, int turn, int raw, int standard,
+                                           boolean attack, boolean spell) {
         JSONObject gear = hit.getJSONObject("loadout");
         int pct = attack ? rollPercent(gear, "weapon", map, 10, 2, 2)
                 : rollPercent(gear, "robe", map, 6, 1, 1) + rollPercent(gear, "relic", map, 2, 1, 1);
@@ -65,6 +71,8 @@ final class CultivationCombat {
                 pct += rollPercent(gear, piece.slot, map, piece.percent, 1, 1);
             }
         }
+        // 同一取整和封顶规则先算图纸主属性浮动，再将真正触发词缀的边际效果归给词缀。
+        int power = cappedRoll(raw, standard, pct);
         for (String slot : SLOTS) {
             String affix = gear.optString(slot + "Affix");
             pct += switch (affix) {
@@ -76,12 +84,12 @@ final class CultivationCombat {
                 default -> 0;
             };
         }
-        return Math.min(raw * 5 / 100, raw * (100 + standard + pct) / 100 - raw * (100 + standard) / 100);
+        return new GearRoll(power, cappedRoll(raw, standard, pct));
     }
 
-    static int guardRoll(JSONObject hit, int map, int turn, int raw) {
+    static GearRoll guardRoll(JSONObject hit, int map, int turn, int raw) {
         var gear = hit.optJSONObject("loadout");
-        if (gear == null) return 0;
+        if (gear == null) return new GearRoll(0, 0);
         int standard = bonus(map, gear.optInt("robeRealm", -1), 6, 1, 1) + bonus(map, gear.optInt("relicRealm", -1), 2, 1, 1);
         return rollAdjustment(hit, map, turn, raw, standard, false, false);
     }
@@ -93,7 +101,7 @@ final class CultivationCombat {
     /** 仅复制可展示的贡献。每个角色独立计算，战报不泄露装配或参与者的私有战斗状态。 */
     static JSONObject battleReport(JSONObject hit) {
         if (hit == null) return new JSONObject();
-        var report = new JSONObject(hit, new String[]{"markDamage", "markBlocked", "affixDamage", "affixBlocked"});
+        var report = new JSONObject(hit, new String[]{"markDamage", "markBlocked", "powerDamage", "powerBlocked", "affixDamage", "affixBlocked"});
         return report.put("pathReport", CultivationPathCombat.report(hit));
     }
 
@@ -124,12 +132,15 @@ final class CultivationCombat {
         if ("mist-bell".equals(active) && hits % 4 == 0) extra = strength * 16 / 100;
         if ("attack".equals(seal)) extra = strength / 4;
         if ("tide-seal".equals(active)) charge = seal == null ? Math.min(4, charge + 1) : 0;
+        // 旧首领已打过的回合只有合计，整场继续保留旧口径。新场从第一次有效出招起标记分项（含零）。
+        if (hits == 1 && hit.optInt("damage") == 0) hit.put("powerDamage", 0).put("powerBlocked", 0);
+        boolean split = hit.has("powerDamage");
         hit.put("hits", hits).put("charge", charge);
         int pathPercent = CultivationPathCombat.attackPercent(hit, enemyHp, CultivationWorld.maxHp(map, elite));
         boolean spell = CultivationPathCombat.spell(hit, pathPercent);
-        int gearRoll = rollAdjustment(hit, map, hits, base, weaponPct, true, spell);
+        var roll = rollAdjustment(hit, map, hits, base, weaponPct, true, spell);
         hit.remove("counterAffixReady");
-        int ordinary = strength + Math.min(0, gearRoll);
+        int ordinary = strength + Math.min(0, roll.total());
         int equippedDamage = Math.min(enemyHp, ordinary + extra);
         int techniqueDamage = Math.max(0, equippedDamage - ordinary);
         int markDamage = 0;
@@ -141,16 +152,25 @@ final class CultivationCombat {
         equippedDamage += accessoryDamage;
         int damage = equippedDamage + CultivationPetTalent.attack(hit, hits, elite, CultivationWorld.maxHp(map, elite),
                 enemyHp, strength, equippedDamage);
-        int rollDamage = Math.min(enemyHp - damage, Math.max(0, gearRoll));
+        int rollDamage = Math.min(enemyHp - damage, Math.max(0, roll.total()));
         damage += rollDamage;
         int pathDamage = Math.min(enemyHp - damage, strength * pathPercent / 100);
         CultivationPathCombat.record(hit, "damage", pathDamage);
         damage += pathDamage;
         accumulate(hit, "markDamage", markDamage);
-        accumulate(hit, "affixDamage", rollDamage);
         int remaining = enemyHp - damage;
+        // 保留其他来源已经分得的有效伤害。尾刀剩余空间不足时，图纸、主属性、词缀都按相同余血截断。
+        int actualStrike = Math.min(enemyHp, ordinary) + rollDamage;
+        int available = actualStrike + remaining;
+        int withPower = Math.min(available, strength + roll.power());
+        int powerDamage = withPower - Math.min(available, strength);
+        int affixDamage = actualStrike - withPower;
+        if (split) accumulate(hit, "powerDamage", powerDamage);
+        accumulate(hit, "affixDamage", split ? affixDamage : rollDamage);
         JSONObject outcome = new JSONObject().put("damage", damage).put("remaining", remaining)
-                .put("affixDamage", rollDamage).put("accessoryDamage", accessoryDamage).put("extraDamage", techniqueDamage).put("techniqueDamage", techniqueDamage).put("markDamage", markDamage);
+                .put("powerDamage", powerDamage).put("powerBlocked", 0).put("affixDamage", affixDamage).put("affixBlocked", 0)
+                .put("accessoryDamage", accessoryDamage).put("extraDamage", techniqueDamage)
+                .put("techniqueDamage", techniqueDamage).put("markDamage", markDamage);
         if (remaining > 0) {
             int counters = hit.optInt("counters") + 1;
             hit.put("counters", counters);
@@ -164,9 +184,12 @@ final class CultivationCombat {
             outcome.put("techniqueBlocked", Math.min(hpBefore, beforeTechnique) - Math.min(hpBefore, reduced));
             var counter = CultivationWorld.counterattack(player, hit, reduced, pet, feed, elite, map);
             accumulate(hit, "markBlocked", counter.optInt("markBlocked"));
-            accumulate(hit, "affixBlocked", counter.optInt("affixBlocked"));
+            int powerBlocked = counter.getInt("powerBlocked"), affixBlocked = counter.getInt("affixBlocked");
+            if (split) accumulate(hit, "powerBlocked", powerBlocked);
+            accumulate(hit, "affixBlocked", split ? affixBlocked : Math.max(0, powerBlocked + affixBlocked));
             CultivationPathCombat.afterCounter(hit, counter.getInt("damage"));
             outcome.put("counterattack", counter.put("gearBlocked", raw - reduced)).put("markBlocked", counter.optInt("markBlocked"))
+                    .put("powerBlocked", powerBlocked).put("affixBlocked", affixBlocked)
                     .put("accessoryBlocked", counter.getInt("accessoryBlocked"));
         }
         return outcome;
@@ -210,6 +233,7 @@ final class CultivationCombat {
                 .put("accessoryDamage", accessoryDamage).put("accessoryBlocked", accessoryBlocked)
                 .put("edgeTriggers", edgeTriggers).put("guardTriggers", guardTriggers)
                 .put("techniqueDamage", techniqueDamage).put("techniqueBlocked", techniqueBlocked)
+                .put("powerDamage", hit.getInt("powerDamage")).put("powerBlocked", hit.getInt("powerBlocked"))
                 .put("affixDamage", hit.optInt("affixDamage")).put("affixBlocked", hit.optInt("affixBlocked"))
                 .put("pathReport", CultivationPathCombat.report(hit)).put("petReport", CultivationPetTalent.report(hit));
     }

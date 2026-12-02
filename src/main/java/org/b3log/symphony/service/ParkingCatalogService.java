@@ -77,7 +77,7 @@ public class ParkingCatalogService {
             final JSONObject result;
             if (transactions) {
                 final var args = new ArrayList<Object>();
-                String from = " FROM `" + ledger.getName() + "` WHERE operation IN ('parking-income','parking-buy')";
+                String from = " FROM `" + ledger.getName() + "` WHERE operation IN ('parking-income','parking-buy','parking-paint')";
                 if (uid != null && !uid.isEmpty()) {
                     if (!uid.matches("[1-9][0-9]{0,18}")) throw ApiV3WriteInputs.invalid();
                     from += " AND userId=?";

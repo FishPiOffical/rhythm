@@ -74,6 +74,7 @@ import org.b3log.symphony.service.ArticleQueryService;
 import org.b3log.symphony.service.AvatarQueryService;
 import org.b3log.symphony.service.ChatRoomService;
 import org.b3log.symphony.service.ChatGameStatusService;
+import org.b3log.symphony.service.ChatGameDisplayService;
 import org.b3log.symphony.service.ApiV3ChatRedPacketService;
 import org.b3log.symphony.util.ApiV3ChatTail;
 import org.b3log.symphony.service.ChatMessageMgmtService;
@@ -247,6 +248,7 @@ public class ChatroomProcessor {
     private RoleQueryService roleQueryService;
 
     @Inject private ChatGameStatusService chatGameStatus;
+    @Inject private ChatGameDisplayService chatGameDisplay;
     @Inject private ChatMessageMgmtService chatMessageMgmtService;
     @Inject private ChatTopicWriteService chatTopicWrites;
     @Inject private ChatMessageWithdrawalMgmtService chatMessageWithdrawals;
@@ -274,6 +276,8 @@ public class ChatroomProcessor {
         Dispatcher.get("/chat-room/more", chatroomProcessor::getMore);
         Dispatcher.get("/chat-room/getMessage", chatroomProcessor::getContextMessage);
         Dispatcher.get("/chat-room/online-users", chatroomProcessor::getChatRoomUsers);
+        Dispatcher.get("/chat-room/game-display", chatroomProcessor::getGameDisplay);
+        Dispatcher.put("/chat-room/game-display", chatroomProcessor::saveGameDisplay);
         Dispatcher.get("/chat-room/game-status", chatroomProcessor::getGameStatus);
         Dispatcher.get("/cr/raw/{id}", chatroomProcessor::getChatRaw, anonymousViewCheckMidware::handle);
         Dispatcher.delete("/chat-room/revoke/{oId}", chatroomProcessor::revokeMessage, loginCheck::handle);
@@ -286,6 +290,25 @@ public class ChatroomProcessor {
 
         Dispatcher.get("/gen", chatroomProcessor::genMetalGif, loginCheck::handle);
         Dispatcher.get("/gen/maker", chatroomProcessor::genMetalMaker, loginCheck::handle);
+    }
+
+    public void getGameDisplay(final RequestContext context) {
+        ApiV3Requests.read(context, () -> {
+            context.setHeader("Vary", "Cookie");
+            return chatGameDisplay.readForSession(Sessions.currentCookieUser(context.getRequest()));
+        });
+    }
+
+    public void saveGameDisplay(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> {
+            context.setHeader("Vary", "Cookie");
+            final JSONObject owner = Sessions.currentCookieUser(context.getRequest());
+            if (owner == null) throw new ApiV3Requests.ApiException(401, "unauthorized", "请先登录");
+            if (!ApiV3ConsentSecurity.sameOrigin(Latkes.getServePath(), context.header("Origin"),
+                    context.header("Referer"), context.header("Sec-Fetch-Site"))) throw ApiV3Requests.forbidden();
+            return chatGameDisplay.updateForSession(owner, ApiV3WriteInputs.body(context, java.util.Set.of("gameDisplay"), false, 256),
+                    ApiV3WriteInputs.idempotencyKey(context));
+        });
     }
 
     public void getGameStatus(final RequestContext context) {

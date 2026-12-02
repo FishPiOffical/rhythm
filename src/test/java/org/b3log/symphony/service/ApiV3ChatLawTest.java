@@ -36,6 +36,7 @@ import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3AppearanceCatalog;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ArticlePublicationCaches;
+import org.b3log.symphony.util.ApiV3ChatMessageDto;
 import org.b3log.symphony.util.ChatMessageRestrictions;
 import org.b3log.symphony.util.ChatMessageText;
 import org.json.JSONObject;
@@ -91,7 +92,6 @@ public class ApiV3ChatLawTest {
         Fixture() throws Exception {
             raw.headers().set("X-Real-IP", "127.0.0.1");
             raw.headers().set("User-Agent", "chat-law-test");
-            sql(db, "ALTER TABLE u ADD COLUMN userRole TEXT DEFAULT 'defaultRole'");
             sql(db, "ALTER TABLE u ADD COLUMN userName TEXT DEFAULT 'tester'");
             sql(db, "ALTER TABLE u ADD COLUMN userPhone TEXT DEFAULT 'test-phone'");
             sql(db, "ALTER TABLE u ADD COLUMN userLatestCmtTime BIGINT DEFAULT 0");
@@ -249,6 +249,17 @@ public class ApiV3ChatLawTest {
             final var message = new JSONObject(row.getString("content"));
             Assert.assertEquals(message.getJSONObject("petStatus").getString("petId"), "80");
         }
+    }
+
+    @Test
+    public void currentPetBadgeRequiresAnIdentifiablePetWhileOldMessageSnapshotsCanBePartial() {
+        JSONObject pet = new JSONObject().put("name", "阿荷").put("state", "idle");
+        Assert.assertNotNull(ApiV3ChatMessageDto.petStatus(pet));
+        Assert.assertNull(ChatPetStatusQuery.current(ApiV3ChatMessageDto.petStatus(pet)));
+        pet.put("petId", "80").put("speciesId", "hexiaotun").put("level", 28);
+        Assert.assertEquals(ChatPetStatusQuery.current(ApiV3ChatMessageDto.petStatus(pet)).getInt("level"), 28);
+        pet.put("petId", "0");
+        Assert.assertNull(ChatPetStatusQuery.current(ApiV3ChatMessageDto.petStatus(pet)));
     }
 
     @Test(timeOut = 5000)

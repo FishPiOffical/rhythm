@@ -167,9 +167,59 @@ public final class CultivationPathCombatTest {
             var left = swing(new JSONObject(p.toString()), plain, 4800);
             var right = swing(p, strong, 4800);
             int delta = right.getInt("damage") - left.getInt("damage");
-            check(delta == 24 * (map+1) * 5 / 100 && delta == strong.getInt("affixDamage"), "六槽共用原攻击5%预算");
-            check(strong.getInt("affixBlocked") == 4, "所有随机防御只能再挡90的5%");
+            check(delta == 24 * (map+1) * 5 / 100 && delta == right.getInt("powerDamage") && right.getInt("affixDamage") == 0,
+                    "主属性已占满六槽5%预算，连击词缀实际贡献为0");
+            check(right.getInt("powerBlocked") == 4 && right.getInt("affixBlocked") == 0, "高主属性防具最多再挡90的5%");
         }
+    }
+
+    private static void equipmentAttribution() {
+        var p = fighter(1).put("hp", 2000).put("maxHp", 2000);
+        var gear = CultivationCombat.bare().put("weaponRealm", 1).put("weaponPower", 12);
+        var middle = CultivationCombat.spar(p, gear, 1, true, false, null);
+        check(middle.getInt("hits") == 12 && middle.getInt("powerDamage") == 12 && middle.getInt("affixDamage") == 0,
+                "中品剑12%主属性比图纸高，没有词缀的战报为0");
+        gear.put("weaponAffix", "strike");
+        var upper = CultivationCombat.spar(p, gear, 1, true, false, null);
+        check(upper.getInt("powerDamage") == 12 && upper.getInt("affixDamage") == 4
+                && upper.getInt("totalDamage") - middle.getInt("totalDamage") == 4, "上品剑每第三击触发连击，分项与有效总量相符");
+        var hit = new JSONObject().put("loadout", gear);
+        swing(p, hit, 960);
+        swing(p, hit, 900);
+        var finisher = swing(p, hit, 53);
+        check(finisher.getInt("powerDamage") == 1 && finisher.getInt("affixDamage") == 0
+                && !finisher.has("counterattack"), "尾刀只够兑现主属性1点，没有多余伤害可归给连击，也没有反击");
+        var live = CultivationCombat.battleReport(hit);
+        var history = CultivationWorldService.bossReport(hit, true);
+        check(live.getInt("powerDamage") == 3 && history.getInt("powerDamage") == 3
+                && history.getInt("powerBlocked") == 0, "同代首领实时与结束战报保留相同的分项和零值");
+
+        gear.remove("weaponAffix");
+        gear.put("weaponPower", 8).put("robeRealm", 1).put("robePower", 4);
+        var weakHit = new JSONObject().put("loadout", gear);
+        var weak = swing(p, weakHit, 960);
+        check(weak.getInt("damage") == 51 && weak.getInt("powerDamage") == -1 && weak.getInt("powerBlocked") == -3
+                && weak.getInt("affixDamage") == 0 && weak.getInt("affixBlocked") == 0, "低于图纸的主属性分别记少打和多挨");
+        var lethal = swing(p.put("hp", 1), weakHit, 960);
+        check(lethal.getJSONObject("counterattack").getInt("damage") == 1 && lethal.getInt("powerBlocked") == 0,
+                "只有1气血，主属性偏低也没有造成额外有效承伤");
+        gear.put("weaponAffix", "strike").put("robeAffix", "guard");
+        var mixed = swing(p.put("hp", 2000), weakHit, 960);
+        check(mixed.getInt("powerDamage") == -1 && mixed.getInt("affixDamage") == 1
+                && mixed.getInt("powerBlocked") == -3 && mixed.getInt("affixBlocked") == 2,
+                "第三击的真实词缀可以弥补主属性劣势，两项各自保留");
+        gear.remove("weaponAffix");
+        gear.remove("robeAffix");
+
+        var legacy = new JSONObject().put("loadout", gear.put("weaponPower", 12)).put("hits", 2).put("damage", 106)
+                .put("affixDamage", 2);
+        var oldReport = CultivationCombat.battleReport(legacy);
+        check(!oldReport.has("powerDamage") && oldReport.getInt("affixDamage") == 2, "已存历史不补拆分");
+        var current = swing(p.put("hp", 2000), legacy, 960);
+        var resumed = CultivationWorldService.bossReport(new JSONObject(legacy.toString()), true);
+        check(current.getInt("powerDamage") == 1 && current.getInt("affixDamage") == 0
+                && !resumed.has("powerDamage") && !resumed.has("powerBlocked") && resumed.getInt("affixDamage") == 3,
+                "跨版本续战的新一击可分项，整场仍保留原有混合口径");
     }
 
     private static void maps() throws Exception {
@@ -201,7 +251,8 @@ public final class CultivationPathCombatTest {
                 JSONObject row = (JSONObject)item;
                 if (!"battle".equals(row.getString("kind"))) continue;
                 battles++;
-                check(row.has("pathReport") && row.has("petReport"), "离线普通战分别保留功法与灵宠贡献");
+                check(row.has("pathReport") && row.has("petReport") && row.has("powerDamage") && row.has("powerBlocked"),
+                        "离线普通战分别保留功法、灵宠和装备主属性");
             }
             check(battles > 0, "每图确实进行过后台普通战");
             int receipts = ledger.receipts.length();
@@ -213,6 +264,7 @@ public final class CultivationPathCombatTest {
     public static void main(String[] args) throws Exception {
         branches();
         randomEquipment();
+        equipmentAttribution();
         robeAffixes();
         maps();
         System.out.println("PASS 四路实战、四本命、尾刀与回合归因、个人开场快照、六槽随机上限、九图108场试打与离线重连");

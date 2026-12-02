@@ -40,6 +40,8 @@ public class ApiV3PartnerProcessor {
         Dispatcher.get("/api/v3/me/partners", processor::state, auth::partnerRead);
         Dispatcher.get("/api/v3/me/partners/card/{id}", processor::card, auth::partnerRead);
         Dispatcher.get("/api/v3/me/partners/activity", processor::activity, auth::partnerRead);
+        Dispatcher.get("/api/v3/me/partners/stall", processor::stall, auth::partnerRead);
+        Dispatcher.get("/api/v3/me/partners/stall/receipt", processor::stallReceipt, auth::partnerRead);
         Dispatcher.post("/api/v3/me/partners/{action}", processor::write, auth::partnerWrite);
     }
 
@@ -55,6 +57,15 @@ public class ApiV3PartnerProcessor {
     public void activity(final RequestContext context) {
         ApiV3Requests.read(context, () -> partners.activity((JSONObject) context.attr(ApiV3Processor.IDENTITY),
                 context.param("kind"), context.param("before")));
+    }
+
+    public void stall(final RequestContext context) {
+        ApiV3Requests.read(context, () -> partners.stall((JSONObject) context.attr(ApiV3Processor.IDENTITY)));
+    }
+
+    public void stallReceipt(final RequestContext context) {
+        ApiV3Requests.read(context, () -> partners.stallReceipt((JSONObject) context.attr(ApiV3Processor.IDENTITY),
+                ApiV3WriteInputs.idempotencyKey(context)));
     }
 
     public void write(final RequestContext context) {

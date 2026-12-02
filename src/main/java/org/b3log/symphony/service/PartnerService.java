@@ -57,6 +57,7 @@ public class PartnerService {
         return row.getString("holder").isEmpty() ? 100 : row.getInt("price") + 20;
     }
     @Inject private PartnerOperationsService operations;
+    @Inject private PartnerStallService stall;
     private static JSONArray meters(JSONObject row) { return row.getJSONArray("meters"); }
 
     /** 同一事务共享对象，互为搭子时也只结算每个账号一次。零号位置记录本人被请的分成。 */
@@ -224,13 +225,19 @@ public class PartnerService {
                 JSONObject last = rows.get(19);
                 next = (social ? last.getInt("followed") + ":" : "") + last.getString("oId");
             }
-            result.put("coins", coins == null ? 0 : coins).put("today", today).put("next", next);
+            result.put("stallAvailable", true).put("coins", coins == null ? 0 : coins).put("today", today).put("next", next);
             tx.commit();
             return result;
         } finally { if (tx.isActive()) tx.rollback(); }
     }
 
     public JSONObject command(JSONObject identity, String action, String key, JSONObject input) throws Exception {
+        if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
+        String actor = identity.getJSONObject("user").getString("oId");
+        if (PartnerStallService.ACTIONS.contains(action)) {
+            return ApiV3IdempotencyMgmtService.runAtomicWithOutcome(guarded(identity,"settings.write"), actor, "partner." + action, key,
+                    input, () -> stall.command(actor,action,input)).result();
+        }
         Set<String> fields = switch (action) {
             case "join" -> Set.of();
             case "hire" -> input.has("rateVersion") ? Set.of("peer", "revision", "rateVersion") : Set.of("peer", "revision");
@@ -243,20 +250,39 @@ public class PartnerService {
             throw ApiV3WriteInputs.invalid();
         if (fields.contains("rateVersion")) ApiV3WriteInputs.integer(input, "rateVersion", -1, 1, Integer.MAX_VALUE);
         if (fields.contains("revision")) ApiV3WriteInputs.integer(input, "revision", -1, 0, Integer.MAX_VALUE);
+        return ApiV3IdempotencyMgmtService.runAtomicWithOutcome(guarded(identity,"settings.write"), actor, "partner." + action, key, input,
+                () -> apply(actor, action, input)).result();
+    }
+
+    public JSONObject stall(JSONObject identity) throws Exception {
+        var tx = PartnerTransactions.begin(requests::beginTransaction);
+        try {
+            String actor = proofs.authorizePartnerInCurrentTransaction(identity, "profile.read").getString("oId");
+            var result = stall.view(actor);
+            tx.commit();
+            return result;
+        } finally { if (tx.isActive()) tx.rollback(); }
+    }
+
+    public JSONObject stallReceipt(JSONObject identity, String key) throws Exception {
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         String actor = identity.getJSONObject("user").getString("oId");
-        var guarded = new ApiV3MutationStore() {
+        var receipt = ApiV3IdempotencyMgmtService.readCommitted(guarded(identity,"profile.read"),actor,"partner.stall-decor-buy",key);
+        return receipt == null ? new JSONObject().put("status","not_found")
+                : new JSONObject().put("status","completed").put("receipt",receipt);
+    }
+
+    private ApiV3MutationStore guarded(JSONObject identity, String scope) {
+        return new ApiV3MutationStore() {
             public Transaction beginTransaction() { return PartnerTransactions.begin(requests::beginTransaction); }
             public boolean hasTransactionBegun() { return requests.hasTransactionBegun(); }
             public JSONObject getForUpdate(String id) throws RepositoryException {
-                proofs.authorizePartnerInCurrentTransaction(identity, "settings.write");
+                proofs.authorizePartnerInCurrentTransaction(identity, scope);
                 return requests.getForUpdate(id);
             }
             public String add(JSONObject row) throws RepositoryException { return requests.add(row); }
             public void update(String id, JSONObject row, String... fields) throws RepositoryException { requests.update(id, row, fields); }
         };
-        return ApiV3IdempotencyMgmtService.runAtomicWithOutcome(guarded, actor, "partner." + action, key, input,
-                () -> apply(actor, action, input)).result();
     }
 
     private JSONObject apply(String actor, String action, JSONObject input) throws Exception {

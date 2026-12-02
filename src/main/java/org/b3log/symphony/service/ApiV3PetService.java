@@ -144,7 +144,7 @@ public class ApiV3PetService {
                 final long autoRestAt = ApiV3PetRules.autoRestAt(pet);
                 if (autoRestAt > current) projected.put("autoRestAt", autoRestAt);
             }
-            return result.put("pet", projected)
+            return result.put("courtyard", new ApiV3PetCourtyard(account).state(pet.getString("oId"))).put("pet", projected)
                     .put("inventory", inventoryState(actor(identity)));
         });
     }
@@ -680,6 +680,34 @@ public class ApiV3PetService {
                     new JSONArray().put(itemChange(itemId, quantity)), -price, ApiV3PetJournal.zeroEffects(), null, current);
             return receipt("purchase", id, current);
         });
+    }
+
+    public JSONObject courtyard(final JSONObject identity, final JSONObject body, final String key) {
+        final String id = petId(body), action = string(body, "action"), value = string(body, "value");
+        final boolean buy = "buy".equals(action);
+        exact(body, buy ? Set.of("petId", "action", "value", "revision", "price") : Set.of("petId", "action", "value", "revision"));
+        final int rev = ApiV3WriteInputs.integer(body, "revision", -1, 0, Integer.MAX_VALUE - 1);
+        final int price = buy ? ApiV3WriteInputs.integer(body, "price", -1, 1, Integer.MAX_VALUE) : 0;
+        return mutate(identity, "courtyard", key, body, () -> {
+            final String actor = actor(identity);
+            final JSONObject account = requiredAccount(actor);
+            owned(actor, id);
+            final ApiV3PetCourtyard yard = new ApiV3PetCourtyard(account);
+            final int cost = yard.apply(id, action, value, rev, price, collectionState(actor),
+                    "pose".equals(action) && activeActivity(actor, id) != null);
+            final long current = now();
+            if (cost > 0) wallet.change(actor, -cost, "pet-courtyard", value, current);
+            accounts.update(actor, account.put("courtyardJson", yard.save()), "courtyardJson");
+            return receipt("courtyard", id, current).put("action", action).put("value", value).put("paidCoins", cost)
+                    .put("revision", rev + 1);
+        });
+    }
+
+    public JSONObject courtyardReceipt(final JSONObject identity, final String key) throws Exception {
+        final JSONObject result = ApiV3IdempotencyMgmtService.readCommitted(
+                petStore(identity, "profile.read"), actor(identity), "pet.courtyard", key);
+        return result == null ? new JSONObject().put("status", "not_found")
+                : new JSONObject().put("status", "completed").put("receipt", result);
     }
 
     public JSONObject craft(final JSONObject identity, final JSONObject body, final String key) {
@@ -1369,21 +1397,8 @@ public class ApiV3PetService {
         }
         final ApiV3Exception nameFailure = rejected;
         final String actor = actor(identity);
-        final ApiV3MutationStore guarded = new ApiV3MutationStore() {
-            public Transaction beginTransaction() { return begin(); }
-            public boolean hasTransactionBegun() { return requests.hasTransactionBegun(); }
-            public JSONObject getForUpdate(final String id) throws RepositoryException {
-                // 同账号不同命令也先取得真实用户行锁；跨节点的领养、补给与消费因此不会相互覆盖。
-                authorize(identity, "settings.write");
-                return requests.getForUpdate(id);
-            }
-            public String add(final JSONObject row) throws RepositoryException { return requests.add(row); }
-            public void update(final String id, final JSONObject row, final String... fields) throws RepositoryException {
-                requests.update(id, row, fields);
-            }
-        };
         try {
-            return ApiV3IdempotencyMgmtService.runAtomic(guarded, actor, "pet." + operation, key, input, () -> {
+            return ApiV3IdempotencyMgmtService.runAtomic(petStore(identity, "settings.write"), actor, "pet." + operation, key, input, () -> {
                 risk.authorizeMutation(actor, operation, key, input);
                 if (nameFailure != null) throw nameFailure;
                 return mutation.apply();
@@ -1394,6 +1409,22 @@ public class ApiV3PetService {
         } catch (Exception error) {
             throw unavailable();
         }
+    }
+
+    private ApiV3MutationStore petStore(final JSONObject identity, final String scope) {
+        return new ApiV3MutationStore() {
+            public Transaction beginTransaction() { return begin(); }
+            public boolean hasTransactionBegun() { return requests.hasTransactionBegun(); }
+            public JSONObject getForUpdate(final String id) throws RepositoryException {
+                // 同账号不同命令也先取得真实用户行锁；跨节点的领养、补给与消费因此不会相互覆盖。
+                authorize(identity, scope);
+                return requests.getForUpdate(id);
+            }
+            public String add(final JSONObject row) throws RepositoryException { return requests.add(row); }
+            public void update(final String id, final JSONObject row, final String... fields) throws RepositoryException {
+                requests.update(id, row, fields);
+            }
+        };
     }
 
     private Transaction begin() {

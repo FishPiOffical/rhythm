@@ -32,7 +32,6 @@ import org.b3log.symphony.repository.UserPetRepository;
 import org.b3log.symphony.repository.PetActivityRepository;
 import org.b3log.symphony.model.Reaction;
 import org.b3log.symphony.util.ApiV3ChatMessageDto;
-import org.b3log.symphony.util.ApiV3PetRules;
 import org.b3log.symphony.util.ApiV3ChatTransaction;
 import org.b3log.symphony.util.ApiV3Transactions;
 import org.json.JSONObject;
@@ -142,24 +141,7 @@ public class ChatMessageMgmtService {
     }
 
     private JSONObject readPetStatus(final String actor, final long now) throws RepositoryException {
-        final var rows = pets.select("SELECT p.oId AS petId,p.name,p.speciesId,p.experience,p.activityKind,p.activityEndsAt,a.kind,a.endsAt"
-                + " FROM `" + pets.getName() + "` p LEFT JOIN `" + petActivities.getName()
-                + "` a ON a.slotKey=CONCAT('active:',p.userId) AND a.userId=p.userId AND a.petId=p.oId"
-                + " WHERE p.userId=?", actor);
-        if (rows.size() != 1) return null;
-        final JSONObject row = rows.getFirst();
-        final String state;
-        if (!row.optString("kind", "").isEmpty()) {
-            state = row.optLong("endsAt") <= now ? "claimable" : row.optString("kind");
-        } else {
-            state = "rest".equals(row.optString("activityKind")) && row.optLong("activityEndsAt") > now ? "rest" : "idle";
-        }
-        return ApiV3ChatMessageDto.petStatus(new JSONObject()
-                .put("petId", row.optString("petId"))
-                .put("name", row.optString("name"))
-                .put("speciesId", row.optString("speciesId"))
-                .put("state", state)
-                .put("level", ApiV3PetRules.level(row.getInt("experience"))));
+        return ChatPetStatusQuery.read(pets, petActivities, java.util.List.of(actor), now).get(actor);
     }
 
     /** Legacy root boundary; never call this from an idempotency callback. */

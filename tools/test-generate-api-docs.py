@@ -178,6 +178,47 @@ class OpenApiSchemaTest(unittest.TestCase):
         self.assertEqual('#/components/schemas/ArticleSummary', notification['article']['$ref'])
         self.assertEqual('#/components/schemas/PublicAuthor', notification['actor']['$ref'])
 
+    def test_cultivation_supply_quote_and_paid_receipts(self):
+        state = self.spec['components']['schemas']['CultivationState']['properties']
+        shop = state['journey']['properties']['supplies']
+        self.assertEqual({'coins', 'realm', 'date', 'items'}, set(shop['required']))
+        item = shop['properties']['items']['items']['properties']
+        self.assertEqual(['food', 'heal', 'ward'], item['id']['enum'])
+        self.assertEqual([0, 1], item['remaining']['enum'])
+        command = self.operation('me/cultivation/{action}', 'post')['requestBody']['content']['application/json']['schema']
+        purchase = next(branch for branch in command['anyOf'] if branch.get('description', '').startswith('supply-buy'))
+        self.assertEqual({'item', 'realm', 'price', 'date'}, set(purchase['required']))
+        receipt = self.response_field('me/cultivation/{action}/receipt', 'data')['oneOf'][1]['properties']['receipt']
+        self.assertNotIn('paidPoints', receipt['required'])
+        for branch in receipt['oneOf']:
+            operation = branch['properties']['action']
+            currency = 'paidPoints' if operation.get('const') in ('gear-buy', 'artifact-draw') else 'paidCoins'
+            self.assertIn(currency, branch['required'])
+        supply = next(b for b in receipt['oneOf'] if b['properties']['action'].get('const') == 'supply-buy')
+        self.assertTrue({'item', 'amount', 'date', 'price', 'realm'}.issubset(supply['required']))
+        self.assertEqual(['heal', 'ward'], supply['if']['properties']['item']['enum'])
+        self.assertEqual(0, supply['then']['properties']['grade']['const'])
+
+    def test_park_decorations_quotes_and_read_only_receipts(self):
+        schemas = self.spec['components']['schemas']
+        for path, model, price in [('me/partners/stall', 'PartnerStall', 'lanternPrice'),
+                                   ('me/pet/courtyard', 'PetCourtyard', 'rainPrice')]:
+            self.assertIn(price, schemas[model]['required'])
+            lookup = self.operation(path + '/receipt')
+            self.assertTrue(any(p['in'] == 'header' and p['name'] == 'Idempotency-Key' and p['required']
+                                for p in lookup['parameters']))
+            self.assertNotIn('requestBody', lookup)
+            branches = self.response_field(path + '/receipt', 'data')['oneOf']
+            self.assertEqual([['not_found'], ['completed']],
+                             [b['properties']['status']['enum'] for b in branches])
+            self.assertIn('receipt', branches[1]['required'])
+        command = self.operation('me/pet/courtyard', 'post')['requestBody']['content']['application/json']['schema']
+        purchase = next(b for b in command['oneOf'] if b['properties']['action']['enum'] == ['buy'])
+        self.assertEqual({'action', 'value', 'petId', 'revision', 'price'}, set(purchase['required']))
+        order = schemas['PartnerStallOrder']
+        self.assertEqual({'plain', 'lantern'}, set(order['properties']['theme']['enum']))
+        self.assertTrue({'runner', 'cook', 'runnerName', 'cookName', 'theme'}.issubset(order['required']))
+
     def test_realtime_tickets_do_not_require_an_idempotency_header(self):
         for path in ('realtime/tickets', 'me/messages/realtime-ticket', 'chat/realtime-ticket',
                      'articles/{articleId}/realtime-ticket', 'breezemoons/realtime-ticket'):
