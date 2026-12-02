@@ -30,6 +30,7 @@ import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3ChatAppearance;
 import org.b3log.symphony.util.ApiV3MutationStore;
 import org.b3log.symphony.util.ApiV3Requests;
+import org.b3log.symphony.util.ApiV3Transactions;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONObject;
 
@@ -70,7 +71,7 @@ public class ChatGameDisplayService {
     }
 
     private JSONObject read(final String id, final OwnerCheck check) throws RepositoryException {
-        final var tx = requests.beginTransaction();
+        final var tx = ApiV3Transactions.strict(requests.beginTransaction());
         try {
             check.verify();
             final var rows = appearances.select("SELECT gameDisplay FROM `" + appearances.getName() + "` WHERE oId=?", id);
@@ -94,7 +95,7 @@ public class ChatGameDisplayService {
         if (!Set.of("gameDisplay").equals(input.keySet()) || !(input.opt("gameDisplay") instanceof String choice)
                 || !CHOICES.contains(choice)) throw ApiV3WriteInputs.invalid();
         final var guarded = new ApiV3MutationStore() {
-            public Transaction beginTransaction() { return requests.beginTransaction(); }
+            public Transaction beginTransaction() { return ApiV3Transactions.strict(requests.beginTransaction()); }
             public boolean hasTransactionBegun() { return requests.hasTransactionBegun(); }
             public JSONObject getForUpdate(String id) throws RepositoryException {
                 check.verify();

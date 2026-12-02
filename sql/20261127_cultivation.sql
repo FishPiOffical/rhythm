@@ -1,5 +1,5 @@
 -- 修仙基础迁移，适用 MySQL 8.4 / InnoDB、utf8mb4 / utf8mb4_0900_ai_ci。
--- 首次安装也须在本脚本之后执行 sql/20261201_cultivation_draw_results.sql 、sql/20261201_cultivation_ranking.sql 和 sql/20261201_cultivation_atelier.sql，再启动当前服务。
+-- 首次安装也须在本脚本之后执行 sql/20261201_cultivation_draw_results.sql 和 sql/20261201_cultivation_ranking.sql，再启动当前服务。
 -- 使用当前业务库的连接执行。以下采用默认 symphony_ 前缀；自定义前缀需整体替换并核对。
 -- 部署前备份数据库并确认可恢复，先执行迁移再启用新版服务。DDL 自动提交，不能整批回滚。
 -- 表创建会取得元数据锁，宜在低峰执行。若中途失败，核对报错和已建表结构后重跑。
