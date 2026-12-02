@@ -20,7 +20,7 @@ var FishPiChatPortrait = (function(exports) {
 	Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 	//#region ../../fishpi/website_v3/node_modules/@vue/shared/dist/shared.esm-bundler.js
 	/**
-	* @vue/shared v3.5.43
+	* @vue/shared
 	* (c) 2018-present Yuxi (Evan) You and Vue contributors
 	* @license MIT
 	**/
@@ -215,7 +215,7 @@ var FishPiChatPortrait = (function(exports) {
 	//#endregion
 	//#region ../../fishpi/website_v3/node_modules/@vue/reactivity/dist/reactivity.esm-bundler.js
 	/**
-	* @vue/reactivity v3.5.43
+	* @vue/reactivity
 	* (c) 2018-present Yuxi (Evan) You and Vue contributors
 	* @license MIT
 	**/
@@ -1508,7 +1508,7 @@ var FishPiChatPortrait = (function(exports) {
 	//#endregion
 	//#region ../../fishpi/website_v3/node_modules/@vue/runtime-core/dist/runtime-core.esm-bundler.js
 	/**
-	* @vue/runtime-core v3.5.43
+	* @vue/runtime-core
 	* (c) 2018-present Yuxi (Evan) You and Vue contributors
 	* @license MIT
 	**/
@@ -3691,11 +3691,11 @@ var FishPiChatPortrait = (function(exports) {
 	var computed = (getterOrOptions, debugOptions) => {
 		return /* @__PURE__ */ computed$1(getterOrOptions, debugOptions, isInSSRComponentSetup);
 	};
-	var version = "3.5.43";
+	var version = "";
 	//#endregion
 	//#region ../../fishpi/website_v3/node_modules/@vue/runtime-dom/dist/runtime-dom.esm-bundler.js
 	/**
-	* @vue/runtime-dom v3.5.43
+	* @vue/runtime-dom
 	* (c) 2018-present Yuxi (Evan) You and Vue contributors
 	* @license MIT
 	**/

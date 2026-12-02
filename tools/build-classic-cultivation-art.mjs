@@ -5,6 +5,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { tmpdir } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { cleanClassicPortraitBundle } from './clean-classic-portrait-bundle.mjs'
 
 if (!process.argv[2]) throw new Error('请提供 website_v3 源码目录')
 const site = resolve(process.argv[2])
@@ -48,7 +49,7 @@ try {
       },
     }],
     build: {
-      outDir: temp, copyPublicDir: false, assetsInlineLimit: 0, minify: false, reportCompressedSize: false,
+      outDir: temp, copyPublicDir: false, assetsInlineLimit: 0, minify: false, sourcemap: false, reportCompressedSize: false,
       rolldownOptions: { input: entry, preserveEntrySignatures: 'strict', output: {
         format: 'iife', name: 'FishPiChatPortrait', entryFileNames: 'js/chat-cultivation-art.js',
         assetFileNames: 'images/chat-cultivation-portrait/[name]-[hash][extname]',
@@ -56,7 +57,8 @@ try {
     },
   })
   const filename = 'js/chat-cultivation-art.js'
-  const output = await readFile(join(temp, filename), 'utf8')
+  const output = cleanClassicPortraitBundle(await readFile(join(temp, filename), 'utf8'),
+    siteRequire('vue/package.json').version)
   if (!output.includes('mountPortrait') || !output.includes('relicArt')) throw new Error('经典名片入口未导出')
   const header = (await readFile(join(resources, 'js/chat-game-status.js'), 'utf8')).match(/^\/\*[\s\S]*?\*\//)[0]
   const imageDir = 'images/chat-cultivation-portrait'
