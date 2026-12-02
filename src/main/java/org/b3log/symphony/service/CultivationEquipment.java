@@ -248,6 +248,12 @@ final class CultivationEquipment {
                 .put("face", wardrobeFace(gear));
     }
 
+    /** 款式未设置时沿用客户端默认外观，公开名片不读取本人保留的脸。 */
+    static String publicPortraitVariant(JSONObject row) {
+        String variant = row.optString("portraitVariant");
+        return "male".equals(variant) || "female".equals(variant) ? variant : null;
+    }
+
     static Object publicPaperDoll(JSONObject saved) {
         if (saved == null) return JSONObject.NULL;
         var appearance = new JSONObject();

@@ -717,6 +717,7 @@
               "relic": {"$ref": "#/components/schemas/CultivationEquippedRelic"},
               "outfit": {"type": "string"},
               "dye": {"type": "string"},
+              "portraitVariant": {"type": "string", "enum": ["male", "female"], "description": "该同图玩家的公开立绘款式，省略时显示男款。"},
               "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用当前时装立绘。"}
             }
           }
@@ -7840,6 +7841,7 @@
                     "activity": {"type": "string", "enum": ["idle", "meditate", "hunt", "boss"]},
                     "region": {"type": "integer", "minimum": 0, "maximum": 8},
                     "mapName": {"type": "string"},
+                    "portraitVariant": {"type": "string", "enum": ["male", "female"], "description": "名片作者的公开立绘款式，省略时显示男款。"},
                     "look": {"$ref": "#/components/schemas/CultivationPaperDoll"},
                     "relic": {"type": "string", "description": "当前佩戴的本命法宝 ID。"},
                     "dyeColor": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},

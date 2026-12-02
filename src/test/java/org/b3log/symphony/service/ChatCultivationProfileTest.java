@@ -76,6 +76,16 @@ public class ChatCultivationProfileTest {
     }
 
     @Test
+    public void portraitStyleOnlyAccompaniesAnExistingPublicRole() {
+        assertNull(ChatCultivationProfile.from(new JSONObject().put("portraitVariant", "female"), 0));
+        var row = role().put("portraitVariant", "female").put("face", new JSONObject().put("hair", "braid"));
+        var card = ChatCultivationProfile.from(row, 0);
+        assertEquals(card.getString("portraitVariant"), "female");
+        assertFalse(card.getJSONObject("look").has("face"));
+        assertFalse(ChatCultivationProfile.from(row.put("portraitVariant", "unknown"), 0).has("portraitVariant"));
+    }
+
+    @Test
     public void wardrobeUsesPublicLayersAndActualWearOnly() {
         JSONObject face = new JSONObject().put("shape", "round").put("skin", "rose").put("hair", "wave").put("eyes", "peach")
                 .put("irisColor", "#4500dA").put("hairColor", "broken").put("private", "ignored");
@@ -90,7 +100,7 @@ public class ChatCultivationProfileTest {
         assertEquals(status.getString("dyeColor"), "#AA5156");
         row.put("savedLook", look.put("basket", false).put("face", face.put("hair", "bad")).toString());
         JSONObject training = ChatCultivationProfile.from(row.put("dye", "mist-dye"), 0);
-        assertFalse(training.has("dyeColor"));
+        assertEquals(training.getString("dyeColor"), "#87A9A2");
         assertFalse(training.getJSONObject("look").has("face"));
         JSONObject restored = ChatCultivationProfile.from(row.put("savedLook", "broken").put("outfit", "bamboo-traveler")
                 .put("relic", "unrecognized"), 0);

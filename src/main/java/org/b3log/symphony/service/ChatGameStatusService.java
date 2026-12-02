@@ -23,6 +23,7 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.CultivationPlayerRepository;
+import org.b3log.symphony.repository.CultivationPortraitRepository;
 import org.b3log.symphony.repository.CultivationWorldMonsterRepository;
 import org.b3log.symphony.repository.UserPetRepository;
 import org.b3log.symphony.repository.ParkingGarageRepository;
@@ -46,6 +47,7 @@ public class ChatGameStatusService {
     @Inject private PartnerMemberRepository members;
     @Inject private PartnerOperationsService operations;
     @Inject private CultivationPlayerRepository cultivation;
+    @Inject private CultivationPortraitRepository portraits;
     @Inject private CultivationWorldMonsterRepository monsters;
     @Inject private UserPetRepository pets;
 
@@ -89,7 +91,7 @@ public class ChatGameStatusService {
             final var rows = users.select("""
                     SELECT u.oId, g.occupant, p.holder, p.price, s.realm, s.xp, s.ascended, s.hunting, s.meditating,
                            s.tripRegion, s.oldRegion, s.tripPath, s.tripPet, s.tripSpecies, s.fightRegion, s.fightGeneration, s.fightUntil,
-                           s.outfit, s.dye, s.relic, JSON_UNQUOTE(s.doll) AS savedLook,
+                           s.outfit, s.dye, s.relic, JSON_UNQUOTE(s.doll) AS savedLook, style.variant AS portraitVariant,
                            m.generation AS liveGeneration, m.hp AS bossHp,
                            JSON_UNQUOTE(JSON_EXTRACT(IF(JSON_VALID(m.damageJson),m.damageJson,NULL),
                                         CONCAT('$."',u.oId,'".practicePet.id'))) AS bossPet,
@@ -100,6 +102,7 @@ public class ChatGameStatusService {
                     LEFT JOIN %s g ON g.oId=%s
                     LEFT JOIN %s p ON p.oId=%s AND p.joined=1
                     LEFT JOIN %s c ON c.oId=%s
+                    LEFT JOIN %s style ON style.oId=c.oId
                     LEFT JOIN JSON_TABLE(IF(JSON_VALID(c.stateJson), c.stateJson, '{}'), '$' COLUMNS(
                         realm INT PATH '$.realm', xp BIGINT PATH '$.xp', ascended TINYINT PATH '$.ascended',
                         hunting TINYINT PATH '$.hunting', meditating TINYINT PATH '$.meditating',
@@ -116,7 +119,7 @@ public class ChatGameStatusService {
                     WHERE u.userStatus=0 AND u.oId IN (%s)
                     AND (g.oId IS NOT NULL OR p.oId IS NOT NULL OR c.oId IS NOT NULL)
                     """.formatted(users.getName(), garages.getName(), uid, members.getName(), uid, cultivation.getName(),
-                    uid, monsters.getName(), pets.getName(), placeholders), ids.toArray());
+                    uid, portraits.getName(), monsters.getName(), pets.getName(), placeholders), ids.toArray());
             final var partners = rows.stream().filter(row -> !row.isNull("holder"))
                     .map(row -> row.getString("oId")).toList();
             final var transfers = operations.effectiveTransfers(partners);

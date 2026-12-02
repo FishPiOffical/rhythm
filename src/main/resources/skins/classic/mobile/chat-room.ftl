@@ -24,7 +24,7 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <@head title="${chatRoomLabel} - ${symphonyLabel}" assetRevision="-rhypic">
+    <@head title="${chatRoomLabel} - ${symphonyLabel}" assetRevision="-portrait">
         <meta name="description" content="${chatRoomLabel}"/>
     </@head>
     <link rel="stylesheet" href="${staticServePath}/css/viewer.min.css"/>
@@ -336,7 +336,7 @@
     }
     Label.onlineAvatarData = "";
 </script>
-<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-rhypic"></script></#if>
+<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-portrait"></script></#if>
 <script type="text/javascript">
     function getActivityStatus() {
         let liveness = ${liveness};

@@ -23,6 +23,7 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
 import org.b3log.symphony.repository.CultivationPlayerRepository;
+import org.b3log.symphony.repository.CultivationPortraitRepository;
 import org.b3log.symphony.repository.CultivationWorldDailyRepository;
 import org.b3log.symphony.repository.CultivationWorldGuildRepository;
 import org.b3log.symphony.repository.CultivationWorldMonsterRepository;
@@ -53,6 +54,7 @@ public class CultivationWorldService {
     @Inject private CultivationPetPracticeService practice;
     @Inject private CultivationWorldDailyRepository daily;
     @Inject private CultivationPlayerRepository players;
+    @Inject private CultivationPortraitRepository portraits;
     @Inject private CultivationWorldMonsterRepository monsters;
     @Inject private CultivationWorldRewardRepository rewards;
     @Inject private CultivationWorldPositionRepository positions;
@@ -266,12 +268,12 @@ public class CultivationWorldService {
         int realm = region(p), x = x(p), y = y(p);
         markPresence(actor, realm, x, y, now);
         final JSONArray nearby = new JSONArray();
-        for (var row : positions.select("SELECT u.userName,u.userNickname,p.tileX,p.tileY,"
+        for (var row : positions.select("SELECT u.userName,u.userNickname,p.tileX,p.tileY,style.variant AS portraitVariant,"
                 + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.equipped.outfit')) outfit,"
                 + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.equipped.dye')) dye,"
                 + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.equipped.relic')) relic,"
                 + "JSON_UNQUOTE(JSON_EXTRACT(c.stateJson,'$.gear.paperDoll')) paperDoll FROM `" + positions.getName()
-                + "` p LEFT JOIN `" + players.getName() + "` c ON c.oId=p.oId JOIN `" + users.getName() + "` u ON u.oId COLLATE utf8mb4_0900_ai_ci=p.oId"
+                + "` p LEFT JOIN `" + players.getName() + "` c ON c.oId=p.oId LEFT JOIN `" + portraits.getName() + "` style ON style.oId=c.oId JOIN `" + users.getName() + "` u ON u.oId COLLATE utf8mb4_0900_ai_ci=p.oId"
                 + " WHERE p.region=? AND p.seenAt>? AND p.oId<>? AND u.userStatus=0 ORDER BY p.seenAt DESC,p.oId",
                 realm, now - 5 * MINUTE, actor)) {
             String nickname = row.optString("userNickname");
@@ -280,6 +282,7 @@ public class CultivationWorldService {
             String outfit = CultivationEquipment.outfitForLook(look, row.optString("outfit"));
             nearby.put(CultivationEquipment.publicAppearance(outfit, row.optString("dye"))
                     .put("relic", CultivationEquipment.publicRelic(row.optString("relic")))
+                    .put("portraitVariant", CultivationEquipment.publicPortraitVariant(row))
                     .put("paperDoll", CultivationEquipment.publicPaperDoll(look))
                     .put("name", nickname.isBlank() ? row.getString("userName") : nickname)
                     .put("x", row.getInt("tileX")).put("y", row.getInt("tileY")));

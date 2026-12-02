@@ -25,7 +25,7 @@
     <@head title="${chatRoomLabel} - ${symphonyLabel}">
         <meta name="description" content="${chatRoomLabel}"/>
     </@head>
-    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-rhypic"/>
+    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-portrait"/>
     <link rel="canonical" href="${servePath}/community">
     <link rel="stylesheet" href="${staticServePath}/css/viewer.min.css"/>
     <link rel="stylesheet" href="${staticServePath}/js/lib/barrager/barrager.css">
@@ -480,7 +480,7 @@
     }
     Label.onlineAvatarData = "";
 </script>
-<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-rhypic"></script></#if>
+<#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-portrait"></script></#if>
 <script>
     // 判断消息区是否接近底部（用于决定是否自动跟随新消息滚动）
     ChatRoom.isAtBottom = function (threshold) {
