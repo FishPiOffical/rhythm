@@ -5304,6 +5304,13 @@
     }
   },
   "operations": {
+    "PUT /api/v3/me/frontend-usage": {
+      "fields": {
+        "response": {
+          "data.date": { "type": "string", "format": "date" }
+        }
+      }
+    },
     "GET /api/v3/me/cultivation/spar": {
       "data": {
         "type": "object",
@@ -6340,6 +6347,28 @@
                 ]
               }
             }
+          },
+          "data.frontendUsage": {
+            "type": ["object", "null"],
+            "properties": {
+              "timezone": { "type": "string", "enum": ["Asia/Shanghai"] },
+              "since": { "type": "string", "format": "date" },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": { "type": "string", "format": "date" },
+                    "modern": { "type": "integer", "minimum": 0 },
+                    "classic": { "type": "integer", "minimum": 0 },
+                    "both": { "type": "integer", "minimum": 0 },
+                    "total": { "type": "integer", "minimum": 0 }
+                  },
+                  "required": ["date", "modern", "classic", "both", "total"]
+                }
+              }
+            },
+            "required": ["timezone", "since", "days"]
           },
           "data.meta": {
             "type": "object",

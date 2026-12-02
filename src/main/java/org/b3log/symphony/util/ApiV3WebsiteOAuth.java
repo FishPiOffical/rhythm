@@ -20,7 +20,7 @@ package org.b3log.symphony.util;
 
 import java.net.URI;
 
-/** 管理后台的第一方 OAuth 回调，仅允许固定路径和可信网站来源。 */
+/** 新站浏览器的可信来源，以及管理后台的固定 OAuth 回调。 */
 public final class ApiV3WebsiteOAuth {
     private static final String CALLBACK = "/manage/oauth/callback";
     private static final String PRODUCTION_ORIGIN = "https://new.fishpi.cn";
@@ -28,9 +28,13 @@ public final class ApiV3WebsiteOAuth {
     private ApiV3WebsiteOAuth() { }
 
     public static boolean allowedRedirect(final String redirect, final boolean development) {
-        if ((PRODUCTION_ORIGIN + CALLBACK).equals(redirect)) return !development;
-        if (!development || redirect == null || !redirect.endsWith(CALLBACK)) return false;
-        final String origin = redirect.substring(0, redirect.length() - CALLBACK.length());
+        return redirect != null && redirect.endsWith(CALLBACK)
+                && allowedOrigin(redirect.substring(0, redirect.length() - CALLBACK.length()), development);
+    }
+
+    public static boolean allowedOrigin(final String origin, final boolean development) {
+        if (PRODUCTION_ORIGIN.equals(origin)) return !development;
+        if (!development || origin == null) return false;
         if (!origin.matches("http://(?:127[.]0[.]0[.]1|localhost):[1-9][0-9]{0,4}")) return false;
         final int port = URI.create(origin).getPort();
         return port == 5173 || (port <= 65535 && origin.equals(System.getProperty("rhythm.dev.websiteOrigin")));

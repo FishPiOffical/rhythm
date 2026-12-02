@@ -79,9 +79,11 @@ import org.b3log.symphony.util.ReservedWords;
 import org.b3log.symphony.util.Runes;
 import org.b3log.symphony.util.Symphonys;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.net.URI;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -357,6 +359,8 @@ public class ApiV3AdminService {
     private ChatRoomService chatRoomService;
     @Inject
     private LangPropsService langPropsService;
+    @Inject
+    private FrontendUsageService frontendUsageService;
 
     record AuthorizedActor(
             JSONObject user,
@@ -450,14 +454,23 @@ public class ApiV3AdminService {
             final JSONObject meta = new JSONObject()
                     .put("fetchedAt", System.currentTimeMillis())
                     .put("source", "Rhythm 实时数据库")
-                    .put("statsNote", "缺失数据源的统计项显示为未知；历史趋势与并发去重需后续建设持久化指标后接入。");
+                    .put("statsNote", "缺失数据源的统计项显示为未知。");
 
             final JSONObject result = new JSONObject()
                     .put("capabilities", buildCapabilitiesPayload(actor))
                     .put("todos", todos)
                     .put("communityStats", communityStats)
+                    .put("frontendUsage", JSONObject.NULL)
                     .put("recentOperations", recentOps)
                     .put("meta", meta);
+            if (canAccessAdmin) {
+                try {
+                    final JSONObject usage = frontendUsageService.recentInCurrentTransaction();
+                    if (usage != null) result.put("frontendUsage", usage);
+                } catch (final RepositoryException | JSONException | DateTimeParseException e) {
+                    LOGGER.warn("工作台前端使用统计暂不可读", e);
+                }
+            }
             tx.commit();
             return result;
         } catch (final ApiV3Exception e) {

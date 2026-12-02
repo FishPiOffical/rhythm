@@ -108,6 +108,7 @@
 	<link rel="stylesheet" type="text/css" href="https://file.fishpi.cn/adarkroom/css/space.css" />
 
 	<script src="https://file.fishpi.cn/adarkroom/script/localization.js"></script>
+<#include "/classic/shared/frontend-usage.ftl">
 </head>
 <body>
 	<div id="wrapper">

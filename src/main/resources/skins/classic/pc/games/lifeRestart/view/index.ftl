@@ -29,6 +29,7 @@
     <link id="themeLink" rel="stylesheet" href="https://file.fishpi.cn/lifeRestart/view/light.css">
     <link rel="manifest" href="https://file.fishpi.cn/lifeRestart/view/manifest.json">
     <title>Life Restart</title>
+<#include "/classic/shared/frontend-usage.ftl">
 </head>
 <body>
   <div class="banners-container">
