@@ -192,6 +192,14 @@
       ]
     },
     {
+      "name": "cultivation_portrait",
+      "description": "账号修仙立绘款式",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "variant", "type": "String", "length": 6 }
+      ]
+    },
+    {
       "name": "cultivation_player",
       "description": "修仙账号状态",
       "keys": [

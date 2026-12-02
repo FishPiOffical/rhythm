@@ -12102,6 +12102,44 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | xp | 当前大境界已结算修为，整数 | 120000 |
 | ascended | 是否已经飞升 | false |
 
+##### 读取本人修仙立绘款式
+
+`GET /api/v3/me/cultivation/portrait-style`
+
+网站第一方 Bearer 需要 `profile.read`。返回当前账号在衣橱和设置中共用的立绘款式，首次选择前默认为男款。尚未创建修仙角色也能读取。
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 立绘款式，`male` 男款或 `female` 女款 | `male` |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/cultivation/portrait-style' -H 'Authorization: Bearer <access_token>'
+```
+
+##### 保存本人修仙立绘款式
+
+`PUT /api/v3/me/cultivation/portrait-style`
+
+网站第一方 Bearer 需要 `settings.write`。发送 JSON 和必填的 `Idempotency-Key` 请求头。所选款式随账号保存，可随时切换；这项选择不改变个人资料性别、已拥有的时装或修行进度。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 必填字符串，`male` 男款或 `female` 女款 | `female` |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 本次保存的立绘款式。相同请求用原键重试会返回原结果；查询最新款式使用上面的 GET | `female` |
+
+```bash
+curl -X PUT 'https://fishpi.cn/api/v3/me/cultivation/portrait-style' -H 'Authorization: Bearer <access_token>' -H 'Idempotency-Key: <request_id>' -H 'Content-Type: application/json' --data '{"variant":"female"}'
+```
+
 ##### 读取本人修仙状态
 
 `GET /api/v3/me/cultivation`

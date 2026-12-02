@@ -1,5 +1,11 @@
 {
   "schemas": {
+    "CultivationPortraitStyle": {
+      "type": "object",
+      "properties": {"variant": {"type": "string", "enum": ["male", "female"], "description": "修仙立绘款式，male 男款，female 女款。"}},
+      "required": ["variant"],
+      "additionalProperties": false
+    },
     "CultivationFace": {
       "type": "object",
       "properties": {
@@ -5263,6 +5269,12 @@
       }
     },
     "GET /api/v3/cultivation/catalog": {"data": {"$ref": "#/components/schemas/CultivationCatalog"}},
+    "GET /api/v3/me/cultivation/portrait-style": {"data": {"$ref": "#/components/schemas/CultivationPortraitStyle"}},
+    "PUT /api/v3/me/cultivation/portrait-style": {
+      "idempotencyKey": true,
+      "request": {"$ref": "#/components/schemas/CultivationPortraitStyle"},
+      "data": {"$ref": "#/components/schemas/CultivationPortraitStyle"}
+    },
     "GET /api/v3/me/cultivation": {"data": {"$ref": "#/components/schemas/CultivationState"}},
     "GET /api/v3/me/cultivation/{action}/receipt": {
       "idempotencyKey": true,
