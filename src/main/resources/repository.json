@@ -10,6 +10,16 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "frontend_usage",
+      "description": "新旧网页使用的账号日标记",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 32 },
+        { "name": "usageDay", "type": "String", "length": 10 },
+        { "name": "modern", "type": "int" },
+        { "name": "classic", "type": "int" }
+      ]
+    },
+    {
       "name": "cultivation_print",
       "description": "青竹谷装裱成品及待领同行画",
       "keys": [
@@ -204,6 +214,14 @@
           "name": "members",
           "type": "int"
         }
+      ]
+    },
+    {
+      "name": "cultivation_portrait",
+      "description": "账号修仙立绘款式",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "variant", "type": "String", "length": 6 }
       ]
     },
     {

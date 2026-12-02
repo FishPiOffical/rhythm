@@ -31,6 +31,7 @@ import org.b3log.symphony.repository.PointtransferRedcRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.CultivationPlayerRepository;
+import org.b3log.symphony.repository.CultivationPortraitRepository;
 import org.b3log.symphony.util.ArticlePublicationCaches;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3Transactions;
@@ -55,6 +56,7 @@ public class CultivationService {
     private static final int RECENT_LIMIT = 20;
     @Inject private ApiV3RequestRepository requests;
     @Inject private CultivationPlayerRepository players;
+    @Inject private CultivationPortraitRepository portraits;
     @Inject private ApiV3SecurityProofService proofs;
     @Inject private CultivationWorldService world;
     @Inject private CultivationJourneyService journey;
@@ -81,6 +83,42 @@ public class CultivationService {
         } finally {
             if (tx.isActive()) tx.rollback();
         }
+    }
+
+    /** 衣橱款式是单独的账号偏好。即使尚未进入洞府也可以设置。 */
+    public JSONObject portraitStyle(final JSONObject identity) throws Exception {
+        final Transaction tx = ApiV3Transactions.strict(requests.beginTransaction());
+        try {
+            final String actor = proofs.authorizePartnerInCurrentTransaction(identity, "profile.read").getString("oId");
+            final JSONObject row = portraits.get(actor);
+            final String variant = row == null ? "male" : row.getString("variant");
+            if (!"male".equals(variant) && !"female".equals(variant)) {
+                throw new IllegalStateException("修仙立绘款式数据异常");
+            }
+            tx.commit();
+            return new JSONObject().put("variant", variant);
+        } finally {
+            if (tx.isActive()) tx.rollback();
+        }
+    }
+
+    public JSONObject setPortraitStyle(final JSONObject identity, final String key, final JSONObject input) throws Exception {
+        CultivationEquipment.inputs(input, "variant");
+        final String variant = ApiV3WriteInputs.string(input, "variant", 6, false);
+        if (!"male".equals(variant) && !"female".equals(variant)) throw ApiV3WriteInputs.invalid();
+        if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
+        final String actor = identity.getJSONObject("user").getString("oId");
+        final JSONObject style = new JSONObject().put("variant", variant);
+        return ApiV3IdempotencyMgmtService.runAtomic(guarded(identity, "settings.write"), actor,
+                "cultivation.portrait-style", key, style, () -> {
+                    // 在已锁住本账号的事务内保存，回执只含本次确认的款式。
+                    if (portraits.get(actor) == null) {
+                        portraits.add(new JSONObject().put("oId", actor).put("variant", variant));
+                    } else {
+                        portraits.update(actor, style, "variant");
+                    }
+                    return new JSONObject().put("variant", variant);
+                });
     }
 
     public JSONObject state(final JSONObject identity) throws Exception {

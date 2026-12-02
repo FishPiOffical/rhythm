@@ -149,10 +149,8 @@
         const scene = element('div', '', 'chat-cult-scene')
         const background = Number.isInteger(card.region) ? 'map-' + card.region : 'abode-small'
         scene.append(artImage(background, '', 'chat-cult-backdrop'))
-        const canvas = element('canvas', '', 'chat-cult-portrait')
-        canvas.setAttribute('role', 'img')
-        canvas.setAttribute('aria-label', '道友当前的修仙装扮')
-        scene.append(canvas)
+        const portrait = element('div', '', 'chat-cult-portrait')
+        scene.append(portrait)
         if (card.companion) scene.append(artImage(card.companion.species, '', 'chat-cult-companion'))
         const caption = element('div', '', 'chat-cult-caption')
         caption.append(element('strong', card.stageName), element('span',
@@ -162,13 +160,11 @@
         container.append(scene)
         portraitRenderer().then(art => {
             if (!scene.isConnected) return
-            const look = art.wearOutfit(card.look, art.wornOutfit(card.look))
-            const sitting = card.activity === 'meditate'
-            art.paintAvatar(canvas, look, card.dyeColor, sitting ? 's' : 'se', 'map', false, window.devicePixelRatio || 1, sitting ? 'meditate' : 'standing')
+            art.mountPortrait(portrait, card)
             const relic = art.relicArt(card.relic)
             if (relic) scene.append(artImage('gear-' + card.relic, relic.name, 'chat-cult-relic'))
         }).catch(() => {
-            if (scene.isConnected) canvas.replaceWith(element('small', '装扮暂未加载', 'chat-cult-art-error'))
+            if (scene.isConnected) portrait.replaceWith(element('small', '装扮暂未加载', 'chat-cult-art-error'))
         })
     }
 
@@ -182,6 +178,7 @@
         const companion = value.companion
         return { realm: value.realm, ascended: value.ascended, realmName: value.realmName, stageName: value.stageName,
             activity: value.activity, look: value.look, region,
+            portraitVariant: value.portraitVariant === 'female' ? 'female' : 'male',
             mapName: region !== undefined && typeof value.mapName === 'string' ? value.mapName.slice(0, 30) : '',
             dyeColor: typeof value.dyeColor === 'string' && /^#[0-9a-f]{6}$/i.test(value.dyeColor) ? value.dyeColor : undefined,
             relic: typeof value.relic === 'string' ? value.relic : '',

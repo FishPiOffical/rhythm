@@ -35,6 +35,7 @@
   <script type="module" crossorigin src="https://file.fishpi.cn/handle/assets/index.bf23f960.js"></script>
   <link rel="modulepreload" href="https://file.fishpi.cn/handle/assets/vendor.1d256264.js">
   <link rel="stylesheet" href="https://file.fishpi.cn/handle/assets/index.84457388.css">
+<#include "/classic/shared/frontend-usage.ftl">
 </head>
 <body>
   <div id="app"></div>

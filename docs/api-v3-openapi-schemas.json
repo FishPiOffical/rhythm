@@ -63,6 +63,12 @@
         "speciesId": {"type": "string", "enum": ["momota","hexiaotun","yubingmiao","paixiaoyu"]}
       }
     },
+    "CultivationPortraitStyle": {
+      "type": "object",
+      "properties": {"variant": {"type": "string", "enum": ["male", "female"], "description": "修仙立绘款式，male 男款，female 女款。"}},
+      "required": ["variant"],
+      "additionalProperties": false
+    },
     "CultivationFace": {
       "type": "object",
       "properties": {
@@ -774,6 +780,7 @@
               "relic": {"$ref": "#/components/schemas/CultivationEquippedRelic"},
               "outfit": {"type": "string"},
               "dye": {"type": "string"},
+              "portraitVariant": {"type": "string", "enum": ["male", "female"], "description": "该同图玩家的公开立绘款式，省略时显示男款。"},
               "paperDoll": {"anyOf": [{"$ref": "#/components/schemas/CultivationPaperDoll"}, {"type": "null"}], "description": "已保存的搭配。null 表示使用当前时装立绘。"}
             }
           }
@@ -5297,6 +5304,13 @@
     }
   },
   "operations": {
+    "PUT /api/v3/me/frontend-usage": {
+      "fields": {
+        "response": {
+          "data.date": { "type": "string", "format": "date" }
+        }
+      }
+    },
     "GET /api/v3/me/cultivation/spar": {
       "data": {
         "type": "object",
@@ -5356,6 +5370,12 @@
       }
     },
     "GET /api/v3/cultivation/catalog": {"data": {"$ref": "#/components/schemas/CultivationCatalog"}},
+    "GET /api/v3/me/cultivation/portrait-style": {"data": {"$ref": "#/components/schemas/CultivationPortraitStyle"}},
+    "PUT /api/v3/me/cultivation/portrait-style": {
+      "idempotencyKey": true,
+      "request": {"$ref": "#/components/schemas/CultivationPortraitStyle"},
+      "data": {"$ref": "#/components/schemas/CultivationPortraitStyle"}
+    },
     "GET /api/v3/me/cultivation": {"data": {"$ref": "#/components/schemas/CultivationState"}},
     "GET /api/v3/me/cultivation/{action}/receipt": {
       "idempotencyKey": true,
@@ -6327,6 +6347,28 @@
                 ]
               }
             }
+          },
+          "data.frontendUsage": {
+            "type": ["object", "null"],
+            "properties": {
+              "timezone": { "type": "string", "enum": ["Asia/Shanghai"] },
+              "since": { "type": "string", "format": "date" },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "date": { "type": "string", "format": "date" },
+                    "modern": { "type": "integer", "minimum": 0 },
+                    "classic": { "type": "integer", "minimum": 0 },
+                    "both": { "type": "integer", "minimum": 0 },
+                    "total": { "type": "integer", "minimum": 0 }
+                  },
+                  "required": ["date", "modern", "classic", "both", "total"]
+                }
+              }
+            },
+            "required": ["timezone", "since", "days"]
           },
           "data.meta": {
             "type": "object",
@@ -7941,6 +7983,7 @@
                     "activity": {"type": "string", "enum": ["idle", "meditate", "hunt", "boss"]},
                     "region": {"type": "integer", "minimum": 0, "maximum": 8},
                     "mapName": {"type": "string"},
+                    "portraitVariant": {"type": "string", "enum": ["male", "female"], "description": "名片作者的公开立绘款式，省略时显示男款。"},
                     "look": {"$ref": "#/components/schemas/CultivationPaperDoll"},
                     "relic": {"type": "string", "description": "当前佩戴的本命法宝 ID。"},
                     "dyeColor": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},

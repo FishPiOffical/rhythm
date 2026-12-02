@@ -454,6 +454,35 @@ curl 'https://fishpi.cn/api/v3/me' --header 'Authorization: Bearer TOKEN'
 >
 > capabilities 仅是网站入口提示，不代替资源接口的当前鉴权；第三方访问令牌的以上能力均为 false，不扩大其 OAuth 授权。角色名称和 ID 仅用于展示，不能据此推导管理权限。历史查看与后台入口取当前角色的真实权限配置，权限回收后重新读取即更新；isAdmin 仍只代表管理员，不包含 OP 或纪律委员。
 
+##### 记录本人当天使用新版网页
+
+`PUT /api/v3/me/frontend-usage`
+
+供新版网页记录当前登录账号当天的使用。同一账号当天多次打开、刷新或换设备使用新版，在新版人数中只计一次。当天也使用过经典版的账号会同时计入两个站点，在两站合计中只计一次。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 新版网页当前账号的第一方 Bearer 访问令牌，需 `profile.read` 权限 | Bearer TOKEN |
+| Origin | 必填请求头，由浏览器提供新版网页来源 | https://new.fishpi.cn |
+
+请求示例：
+
+```bash
+curl --request PUT 'https://fishpi.cn/api/v3/me/frontend-usage' \
+  --header 'Authorization: Bearer TOKEN' \
+  --header 'Origin: https://new.fishpi.cn'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.date | 已计入统计的北京时间自然日，格式为 YYYY-MM-DD | 2026-12-01 |
+
+> 请求无正文。成功返回 HTTP 200；收到成功回执后再标记当日已记录。未登录返回 401，使用第三方令牌或不受支持的来源返回 403。
+
 #### API v3 第三方授权
 
 应用需先登记 client_id、允许的权限及完整回调地址。支持 HTTPS；开发环境支持 HTTP 回环地址；原生应用支持预登记的反向域名专用 scheme，例如 `com.example.app:/oauth2redirect`。回调地址含端口、路径和查询参数必须精确匹配，不允许片段、用户凭据及预置 OAuth 响应参数。
@@ -4351,6 +4380,7 @@ curl --request GET 'https://fishpi.cn/api/v3/chat/barrager/price' \
 - 已开放搭子名片的账号返回 `partner.displayValue`（十进制身价字符串）和 `partner.full`（已到最高成交档）。
 - 修仙角色返回 `cultivation`，包含 `realm`（0 到 8 依次为炼气至渡劫）、`ascended`、`realmName`（大境界）、`stageName`（完整小境界）和 `activity`。飞升后 `realm` 仍为 8，大境界显示「飞升」。
 - `activity` 为 `idle`（洞府休息）、`meditate`（打坐）、`hunt`（后台历练）或 `boss`（迎战首领）。历练和首领战能确认地点时附 `region`（0 至 8 的地图编号）、`mapName`。确认本次同行且仍是当前灵宠时附 `companion`，仅含 `species` 和 `name`。消息原有的家园宠物快照独立展示。
+- 可选的 `portraitVariant` 是该作者已选的立绘款式（`male` 男款、`female` 女款）。省略时按男款展示。
 - `look` 是角色实际公开的纸娃娃，四个布尔图层为 `robe`、`hat`、`basket`、`sword`。具名套装可有 `outfit`，已公开的捏脸可有 `face`。已穿戴有效染色或本命时分别附 `dyeColor`（六位十六进制色值）和 `relic`（装备 ID）。
 - 读取显示最近一次已结算的境界，保留已有角色的选择，不推进历练、战斗或营业，不为未游玩者建档。
 
@@ -12144,6 +12174,44 @@ curl 'https://fishpi.cn/api/v3/cultivation/catalog' -H 'Authorization: Bearer {a
 | xp | 当前大境界已结算修为，整数 | 120000 |
 | ascended | 是否已经飞升 | false |
 
+##### 读取本人修仙立绘款式
+
+`GET /api/v3/me/cultivation/portrait-style`
+
+网站第一方 Bearer 需要 `profile.read`。返回当前账号在衣橱和设置中共用的立绘款式，首次选择前默认为男款。尚未创建修仙角色也能读取。
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 立绘款式，`male` 男款或 `female` 女款 | `male` |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/cultivation/portrait-style' -H 'Authorization: Bearer <access_token>'
+```
+
+##### 保存本人修仙立绘款式
+
+`PUT /api/v3/me/cultivation/portrait-style`
+
+网站第一方 Bearer 需要 `settings.write`。发送 JSON 和必填的 `Idempotency-Key` 请求头。所选款式随账号保存，可随时切换；这项选择不改变个人资料性别、已拥有的时装或修行进度。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 必填字符串，`male` 男款或 `female` 女款 | `female` |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| variant | 本次保存的立绘款式。相同请求用原键重试会返回原结果；查询最新款式使用上面的 GET | `female` |
+
+```bash
+curl -X PUT 'https://fishpi.cn/api/v3/me/cultivation/portrait-style' -H 'Authorization: Bearer <access_token>' -H 'Idempotency-Key: <request_id>' -H 'Content-Type: application/json' --data '{"variant":"female"}'
+```
+
 ##### 读取本人修仙状态
 
 `GET /api/v3/me/cultivation`
@@ -12366,7 +12434,9 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 目录支持自定颜色时，face 可另带 `hairColor`（发色）、`irisColor`（瞳色）。每项独立处理。传 `"#35A8C2"` 这类六位十六进制颜色可覆盖原色，传 JSON `null` 可恢复当前造型原色，省略则保留该项上一次的选择。例如 `{"shape":"heart","skin":"rose","hair":"wave","eyes":"peach","hairColor":"#35A8C2","irisColor":null}` 会保留波浪发型、更新发色并恢复桃花眼本色。本人保存的 `gear.face` 和启用搭配的 `paperDoll.face` 以小写 `#rrggbb` 返回自定色，使用原色的项会省略。同图道友读取当前启用的搭配时使用相同结构。
 
-首次有效出手锁定本人与该世代魔兽的主修、道途、功法重数、本命和装备，此后重连沿用同一进度。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。本人 gear.equipped.relic 与同图道友 world.nearby[].relic 分别表示各自穿戴的本命法宝，值为 wood-seal（青木印）、tide-seal（归潮印）、mist-bell（听澜铃）、mountain-bell（镇岳钟）、scarlet-fist（赤煞拳印）、water-mirror（照水灵镜）、ember-banner（烬魂幡）或空串（未穿戴）。搭配纸娃娃或使用固定立绘时均独立展示；切换共鸣及旧衣橱佩剑开关只改变各自对应的设置。旧版服务的同图行可省略 relic。
+首次有效出手锁定本人与该世代魔兽的主修、道途、功法重数、本命和装备，此后重连沿用同一进度。首领视图的 queuedSeal 表示预定的下次放印方向，未预定时为 null。technique、hits、counters、charge 分别表示已锁定的战技、有效出招数、反击数、归潮印蓄力。离场后重返同一世代延续进度。同图道友的 `world.nearby[].portraitVariant` 是该玩家已选的立绘款式（`male` 或 `female`），省略时按男款展示。固定穿搭仅有本人保留的捏脸记忆时，公开角色使用当前款式的默认脸。
+
+同图道友的 `world.nearby[].paperDoll` 使用与本人相同的四个展示开关或 null，另有 outfit 与 dye 指定套装和配色。本人 gear.equipped.relic 与同图道友 world.nearby[].relic 分别表示各自穿戴的本命法宝，值为 wood-seal（青木印）、tide-seal（归潮印）、mist-bell（听澜铃）、mountain-bell（镇岳钟）、scarlet-fist（赤煞拳印）、water-mirror（照水灵镜）、ember-banner（烬魂幡）或空串（未穿戴）。搭配纸娃娃或使用固定立绘时均独立展示；切换共鸣及旧衣橱佩剑开关只改变各自对应的设置。旧版服务的同图行可省略 relic。
 
 持有山海留影镜后，已完成过的路线再次成行会在本人 journey.reflections 保存最近一张重游留影，字段同 journey.pages。原首游画页保留。
 
@@ -12564,6 +12634,15 @@ curl 'https://fishpi.cn/api/v3/admin/dashboard' \
 | - capabilities | 最新后台权限与菜单矩阵 | {} |
 | - todos | 待办计数，无权或缺失数据源时为 `null` | `{"pendingReports":3,"pendingIdentityApplications":1}` |
 | - communityStats | 社区基础统计项，缺少数据源时为 `null` | {} |
+| - frontendUsage | 网页活跃账号日报。权限不足、尚无首笔记录或数据不可用时为 `null` | {} |
+| -- timezone | 自然日使用的时区 | Asia/Shanghai |
+| -- since | 两端中最早采集到已登录账号的日期 | 2026-12-01 |
+| -- days | 最近七个自然日，从新到旧。只含采集开始日及之后的日期 | [] |
+| --- date | 统计日期，今天的数字随采集更新 | 2026-12-02 |
+| --- modern | 当天使用新版网页的去重账号数 | 5 |
+| --- classic | 当天使用经典网页的去重账号数 | 4 |
+| --- both | 当天在两端都出现的账号数，已分别包含在前两项中 | 2 |
+| --- total | 当天使用任一网页的去重账号数 | 7 |
 | - recentOperations | 最近 10 条管理操作审计记录 | `[]` |
 | - meta | 数据来源与说明摘要 | {} |
 
@@ -14243,6 +14322,18 @@ curl -X PUT 'https://fishpi.cn/api/v3/admin/parking/models/punch' \
 ## 旧版及兼容 API
 
 ### 接入与鉴权
+
+#### 经典网页使用记录
+
+`POST /api/website/frontend-usage`
+
+经典网页在已登录并实际展示时登记当天使用。使用当前网页的登录 Cookie 和 `csrfToken` 请求头，同源发送，无请求体。成功时返回 `code: 0` 和 `data.date`（北京时间的 `YYYY-MM-DD`）。同一账号在当日多次打开经典网页只计一次。
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.date | 本次成功记录的北京时间自然日（字符串） | 2026-12-02 |
 
 #### 注意事项
 

@@ -46,6 +46,7 @@
         window.fishpiEvolveAssetBase = 'https://file.fishpi.cn/evolve/'
     </script>
     <script src="https://file.fishpi.cn/evolve/evolve/main.js?${staticResourceVersion}&cdn=worker" type="module"></script>
+<#include "/classic/shared/frontend-usage.ftl">
 </head>
 <body>
 <!--          <script src="zh/core.js"></script> -->
