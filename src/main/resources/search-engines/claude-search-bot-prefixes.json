@@ -2,7 +2,7 @@
     "source":  {
                    "name":  "Claude-SearchBot",
                    "url":  "https://claude.com/crawling/bots.json",
-                   "creationTime":  "2026-10-20T00:00:00Z"
+                   "creationTime":  "2026-12-08T00:00:00Z"
                },
     "prefixes":  [
                      {
@@ -10,6 +10,9 @@
                      },
                      {
                          "ipv4Prefix":  "136.83.20.215/32"
+                     },
+                     {
+                         "ipv4Prefix":  "153.61.208.192/27"
                      },
                      {
                          "ipv4Prefix":  "216.73.216.0/22"
