@@ -52,6 +52,10 @@ public class ApiV3RealtimeSessionsTest {
         final ApiV3RealtimeSessions registry;
 
         Live() throws Exception {
+            this("");
+        }
+
+        Live(final String nodeName) throws Exception {
             registry = new ApiV3RealtimeSessions(new ApiV3RealtimeSessions.Authority() {
                 public ApiV3SocketTicketService.Grant consume(String ticket) throws Exception {
                     consumes++;
@@ -64,7 +68,7 @@ public class ApiV3RealtimeSessionsTest {
                     return core.authorized(grant);
                 }
             }, (ip, record) -> allowed, () -> clock,
-                    new UserOnlineTracker(() -> clock, () -> java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(clock)));
+                    new UserOnlineTracker(() -> clock, () -> java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(clock)), nodeName);
         }
 
         Transport open(Object key, String ip) {
@@ -256,6 +260,19 @@ public class ApiV3RealtimeSessionsTest {
         }
         verifyChatNotices();
         verifyBreezemoonInvalidation();
+        for (final String label : List.of(" 溪岸节点 ", "", "坏\u007f名称", "鱼".repeat(65))) {
+            try (var f = new Live(label)) {
+                write("UPDATE symphony_api_v3_token SET scope='content.read' WHERE oId='456'");
+                var chat = f.chat("chat");
+                var notification = f.authenticate("notifications", "321", "654");
+                Assert.assertTrue(chat.sent.getFirst().getJSONObject("data").isEmpty());
+                final JSONObject ready = chat.sent.getLast().getJSONObject("data");
+                if (label.startsWith(" ")) Assert.assertEquals(ready.getString("nodeName"), "溪岸节点");
+                else Assert.assertFalse(ready.has("nodeName"));
+                Assert.assertFalse(notification.sent.getLast().getJSONObject("data").has("nodeName"));
+            }
+        }
+        System.out.println("PASS 聊天室准备帧发布当前实例显示名，省略无效值且不回传至其他频道");
         try (var f = new Live()) {
             var a = f.authenticate("a", "123", "456");
             var b = f.authenticate("b", "321", "654");

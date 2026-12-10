@@ -4718,6 +4718,7 @@ JS
 | data | 消息数据；authentication.required、pong、chat.sync_required 为空对象 | `{...}` |
 | - channel | ready 中的订阅类型 | chat |
 | - expiresAt | ready 中的连接授权到期时间，毫秒时间戳 | 1792304100000 |
+| - nodeName | 可选字符串，当前聊天室连接的节点显示名称 | 摸鱼派主站 |
 | - messageId | chat.message.* 中的目标消息 ID | 1792304100000 |
 | - revision | chat.message.* 或 chat.topic_changed 中的变更版本，字符串 | `"123"` |
 | - message | 创建、更新事件可选的完整消息对象，含可用的 `petStatus`、`tail`、`medals` 和 `appearance` | `{...}` |
@@ -5643,12 +5644,15 @@ curl --request GET 'https://fishpi.cn/api/v3/me/notifications/20261016004' \
 | - hasRead / createdAt | 是否已读 / 创建时间（毫秒时间戳） |  |
 | - description / descriptionHtml | 通知说明文本 / HTML |  |
 | - url | 相关页面链接，无可用目标时为空 | 字符串 |
+| - chatMessageId | 可选字符串，聊天室 @ 或红包通知所指向的可读消息 ID | `"1792304100000"` |
 | - contentAvailable | 相关内容当前是否可展示 | 布尔值 |
 | - article / comment / actor | 可选的公开文章摘要 / 评论 / 操作用户资料；字段与对应 v3 资源一致 |  |
 
 > 通知不存在或不属于当前账号时返回 HTTP 404。
 
 > 历史聊天室消息缺少有效作者ID时省略 `actor`；仍可读的正文和聊天室链接保留。
+>
+> `chatMessageId` 与通知自身的 `id` 分别标识消息和通知。带 `chatMessageId` 时，`url` 指向 `/cr#chatroom{chatMessageId}`。具备 `content.read` 时，可将该 ID 用于读取聊天室消息上下文。消息撤回或不可读时省略 `chatMessageId`。
 
 > 关注、文章关注/收藏及投票通知中的操作用户资料使用当前用户名、昵称和头像；聊天室通知带有作者ID时同样使用当前资料。作者已删除时省略操作用户资料，新关注者通知则显示为不可用；仍可读的文章、评论和聊天室内容不受影响。
 
@@ -5804,7 +5808,7 @@ curl --request DELETE 'https://fishpi.cn/api/v3/me/notifications' \
 | --- | --- | --- |
 | 服务端 | `authentication.required` | `data: {}`。收到后提交票据 |
 | 客户端 | `authenticate` | `{"type":"authenticate","ticket":"TICKET"}` |
-| 服务端 | `ready` | `data.channel`、`data.expiresAt`（Unix 毫秒）。文章频道另带 `articleId`，聊天室频道另带 `presenceControl: true` |
+| 服务端 | `ready` | `data.channel`、`data.expiresAt`（Unix 毫秒）。文章频道另带 `articleId`，聊天室频道另带 `presenceControl: true` 和可选字符串 `nodeName` |
 | 客户端 | `ping` | 收到 `ready` 后建议每 25 秒发送 `{"type":"ping"}` |
 | 服务端 | `pong` | `data: {}` |
 | 客户端 | `chat.presence` | 聊天室认证后可用，帧为 `{"type":"chat.presence","active":true}`，`active` 为布尔值 |

@@ -3498,6 +3498,11 @@
         "url": {
           "type": "string"
         },
+        "chatMessageId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,32}$",
+          "description": "聊天室 @ 或红包通知所指向的可读消息 ID。"
+        },
         "contentAvailable": {
           "type": "boolean"
         },

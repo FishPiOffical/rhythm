@@ -29,6 +29,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.locks.ReentrantLock;
@@ -60,6 +61,7 @@ public final class ApiV3RealtimeSessions {
     private final Guard guard;
     private final LongSupplier clock;
     private final UserOnlineTracker online;
+    private final String nodeName;
     private final Object admission = new Object();
     private final ConcurrentHashMap<Object, Connection> connections = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Set<Connection>> byUser = new ConcurrentHashMap<>();
@@ -97,14 +99,21 @@ public final class ApiV3RealtimeSessions {
     }
 
     public ApiV3RealtimeSessions(Authority authority, Guard guard, LongSupplier clock) {
-        this(authority, guard, clock, UserOnlineStatus.tracker());
+        this(authority, guard, clock, UserOnlineStatus.tracker(),
+                Objects.requireNonNullElse(Symphonys.get("chatroom.realtime.nodeName"), "摸鱼派主站"));
     }
 
     public ApiV3RealtimeSessions(Authority authority, Guard guard, LongSupplier clock, UserOnlineTracker online) {
+        this(authority, guard, clock, online, "");
+    }
+
+    public ApiV3RealtimeSessions(Authority authority, Guard guard, LongSupplier clock, UserOnlineTracker online, String nodeName) {
         this.authority = authority;
         this.guard = guard;
         this.clock = clock;
         this.online = online;
+        final String label = Objects.toString(nodeName, "").strip();
+        this.nodeName = label.length() <= 64 && label.codePoints().noneMatch(Character::isISOControl) ? label : "";
     }
 
     public void open(Object key, Transport transport, String ip) {
@@ -181,7 +190,10 @@ public final class ApiV3RealtimeSessions {
                 }
                 c.nextCheck = clock.getAsLong() + RECHECK_INTERVAL;
                 final var ready = new JSONObject().put("channel", grant.channel()).put("expiresAt", grant.expiresAt());
-                if (ApiV3SocketTicket.CHANNEL_CHAT.equals(grant.channel())) ready.put("presenceControl", true);
+                if (ApiV3SocketTicket.CHANNEL_CHAT.equals(grant.channel())) {
+                    ready.put("presenceControl", true);
+                    if (!nodeName.isEmpty()) ready.put("nodeName", nodeName);
+                }
                 if (ApiV3SocketTicket.CHANNEL_ARTICLE.equals(grant.channel()))
                     ready.put("articleId", grant.targetId());
                 c.transport.send(new JSONObject().put("type", "ready").put("data", ready).toString());
