@@ -106,7 +106,8 @@ public final class ParkingRulesTest {
         Assert.assertEquals(CARS.size(), 11);
         Assert.assertEquals(CARS.stream().map(Car::id).distinct().count(), (long) CARS.size());
         Assert.assertEquals(CARS.stream().filter(Car::starter).count(), 3L);
-        Assert.assertEquals(car("nightray"), new Car("nightray", "夜鳐 GT", 18_888, 90, false));
+        Assert.assertEquals(car("nightray"), new Car("nightray", "夜鳐 GT", 18_888, 105, false));
+        Assert.assertEquals(payout(car("nightray").rate(), 0, MAX_DURATION), 840);
         for (Car car : CARS) {
             Assert.assertTrue(car.rate() > 0 && car.price() > 0);
             final long firstCoin = (HOUR + car.rate() - 1) / car.rate();
