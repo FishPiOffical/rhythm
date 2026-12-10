@@ -38,7 +38,9 @@ public final class ArticleSubmissionPolicy {
     public static Decision check(final Submission request, final History history, final long now,
                                  final ZoneId zone, final boolean development) {
         if (!request.phoneBound()) throw new Rejected("phone_required", "未绑定手机号码，无法使用此功能。请至设置-账户中绑定手机号码。");
-        if (null == history.latestPublicArticleId() && !request.tags().contains("新人报道") && !request.tags().contains("新人报到")) {
+        // Local/dev: skip first-post introduction gate so scheduled publish and ordinary posts can be tested.
+        if (!development && null == history.latestPublicArticleId()
+                && !request.tags().contains("新人报道") && !request.tags().contains("新人报到")) {
             throw new Rejected("introduction_required", "迈入社区第一步, 介绍下自己~ 请先发送一个新人报道(标签需要包含'新人报道')帖吧!");
         }
         final var local = Instant.ofEpochMilli(now).atZone(zone);
