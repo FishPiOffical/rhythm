@@ -2288,6 +2288,53 @@ curl --request DELETE 'https://fishpi.cn/api/v3/me/drafts/20261016003' \
 
 > 无需请求体。成功删除后用相同键重试仍成功；使用新键删除不存在或不属于当前账号的草稿返回 HTTP 404。原创建请求的重试不会重新创建后来已删除的草稿。
 
+##### 定时发布草稿
+
+`POST /api/v3/me/drafts/schedule`
+
+按发帖字段校验并审核后，保存为带定时时间的草稿。服务端到期后会自动按普通发帖流程发布；成功或失败都会发送系统通知。可传 `draftId` 覆盖已有草稿并重新定时。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | Bearer 访问令牌，需要 content.write | Bearer TOKEN |
+| Idempotency-Key | 请求头；必填，同一次定时操作的重试保持不变，1–128 个英文字母、数字或 `._:-` | 550e8400-e29b-41d4-a716-446655440010 |
+| scheduledAt | 必填；计划发布时间，Unix 毫秒时间戳，必须晚于当前时间 | 1733904000000 |
+| title | 标题，必填，最多 255 字符 | 定时帖标题 |
+| content | 正文，必填，至少 4 字符，最多 1024000 字符 | 正文内容 |
+| tags | 标签输入，最多 255 字符 | Java,生活 |
+| type | 文章类型，与发布文章一致；不支持思绪类型 | 0 |
+| draftId | 可选；已有草稿 ID，传入则覆盖该草稿并改定时 | 20261016003 |
+| rewardContent / rewardPoint / qnaOfferPoint | 与发布文章相同 | 0 |
+| anonymous / notifyFollowers / commentable | 与发布文章相同 | false |
+| showInList / statement | 与发布文章相同 | 1 |
+| columnId / columnTitle / chapterNo / columnCoverURL | 长篇相关字段，与发布文章相同 |  |
+| goodPost | 是否申请优选，默认 false | false |
+
+请求示例：
+
+```bash
+curl --request POST 'https://fishpi.cn/api/v3/me/drafts/schedule' \
+  --header 'Authorization: Bearer TOKEN' \
+  --header 'Content-Type: application/json' \
+  --header 'Idempotency-Key: 550e8400-e29b-41d4-a716-446655440010' \
+  --data '{"title":"定时帖","content":"至少四个字","tags":"待分类","type":0,"scheduledAt":1733904000000}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code / msg | 结果码 / 提示 |  |
+| data | 草稿摘要，字段与草稿详情一致 | {} |
+| - id / title / summary | 草稿 ID / 标题 / 文本摘要 |  |
+| - tags / type | 标签 / 文章类型 |  |
+| - scheduledAt | 定时发布时间，Unix 毫秒时间戳；未定时为 null | 整数 |
+| - createdAt / updatedAt | 创建 / 更新时间，毫秒时间戳 |  |
+
+> 使用 JSON 请求体，仅接受表中列出的字段。定时时间不晚于当前时间返回 HTTP 422。内容审核或发帖规则不通过时返回对应业务错误，不会写入定时。成功请求使用相同幂等键重试返回原结果；同一操作使用相同键提交不同内容返回 HTTP 409。取消定时可在发帖页删除该草稿，或再次定时覆盖。宵禁等间隔规则在真正发布时按当时条件处理。
+
 #### API v3 段落与评论详情
 
 ##### 登记长篇阅读
@@ -8129,6 +8176,7 @@ curl 'https://fishpi.cn/api/v3/me/drafts' --header 'Authorization: Bearer TOKEN'
 | -- id / title / summary | 草稿 ID / 标题 / 文本摘要 |  |
 | -- tags / type | 标签 / 文章类型 |  |
 | -- columnId / columnTitle / chapterNo | 专栏 ID / 专栏标题 / 章节号 |  |
+| -- scheduledAt | 定时发布时间，Unix 毫秒时间戳；未定时为 null | 整数或 null |
 | -- createdAt | 创建时间，Unix 毫秒时间戳 | 整数 |
 | -- updatedAt | 更新时间，Unix 毫秒时间戳 | 整数 |
 | - pagination | 分页信息 | {} |
@@ -8137,7 +8185,7 @@ curl 'https://fishpi.cn/api/v3/me/drafts' --header 'Authorization: Bearer TOKEN'
 | -- total | 总条数 | 整数 |
 | -- pageCount | 总页数 | 整数 |
 
-> 列表不包含正文、思绪记录或打赏正文。
+> 列表不包含正文、思绪记录或打赏正文。`scheduledAt` 大于 0 表示已预约定时发布。
 
 ##### 读取草稿详情
 
@@ -8164,6 +8212,7 @@ curl 'https://fishpi.cn/api/v3/me/drafts/20261016003' --header 'Authorization: B
 | --- | --- | --- |
 | code / msg | 结果码 / 提示 |  |
 | data | 草稿对象，包含列表摘要字段及以下字段 |  |
+| - scheduledAt | 定时发布时间，Unix 毫秒时间戳；未定时为 null | 整数或 null |
 | - content / thoughtContent | 编辑器正文 / 思绪记录，分别保留 |  |
 | - rewardContent / rewardPoint | 打赏正文 / 打赏积分 |  |
 | - qnaOfferPoint | 悬赏积分 | 整数 |
