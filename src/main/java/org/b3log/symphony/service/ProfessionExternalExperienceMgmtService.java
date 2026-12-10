@@ -136,10 +136,16 @@ public class ProfessionExternalExperienceMgmtService {
         event.put(ProfessionSourceEvent.CAPTURED_AT, now);
         event.put(ProfessionSourceEvent.PAYLOAD_JSON, payload(request).toString());
         event.put(ProfessionSourceEvent.VISIBILITY_CLASS, "SELF");
+        event.put(ProfessionSourceEvent.REVERSAL_OF_EVENT_KEY, "");
         event.put(ProfessionSourceEvent.SOURCE_SYSTEM, "gold-finger");
         event.put(ProfessionSourceEvent.SOURCE_APP_ID, request.sourceAppId());
         event.put(ProfessionSourceEvent.EXTERNAL_REQUEST_ID, request.requestId());
         event.put(ProfessionSourceEvent.STATUS, "SUCCEEDED");
+        event.put(ProfessionSourceEvent.PROCESSING_ATTEMPT, 0);
+        event.put(ProfessionSourceEvent.NEXT_RETRY_AT, 0L);
+        event.put(ProfessionSourceEvent.LOCKED_AT, 0L);
+        event.put(ProfessionSourceEvent.ERROR_CODE, "");
+        event.put(ProfessionSourceEvent.ERROR_MESSAGE, "");
         event.put(ProfessionSourceEvent.CREATED_AT, now);
         event.put(ProfessionSourceEvent.UPDATED_AT, now);
         return event;

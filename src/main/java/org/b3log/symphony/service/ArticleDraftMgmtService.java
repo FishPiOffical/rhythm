@@ -167,6 +167,14 @@ public class ArticleDraftMgmtService {
         draft.put(ArticleDraft.SUMMARY, buildSummary(draft.optString(ArticleDraft.CONTENT)));
         draft.put(ArticleDraft.CREATED_TIME, now);
         draft.put(ArticleDraft.UPDATED_TIME, now);
+        // Ordinary draft saves clear the schedule; schedule API sets SCHEDULED_AT explicitly.
+        // Use 0 (not JSONObject.NULL): Latke update + MySQL Connector/J cannot bind JSONObject$Null.
+        if (request.has(ArticleDraft.SCHEDULED_AT) && !request.isNull(ArticleDraft.SCHEDULED_AT)
+                && request.optLong(ArticleDraft.SCHEDULED_AT) > 0) {
+            draft.put(ArticleDraft.SCHEDULED_AT, request.optLong(ArticleDraft.SCHEDULED_AT));
+        } else {
+            draft.put(ArticleDraft.SCHEDULED_AT, 0L);
+        }
         return draft;
     }
 

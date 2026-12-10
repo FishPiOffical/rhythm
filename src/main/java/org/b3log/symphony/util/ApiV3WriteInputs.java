@@ -84,6 +84,16 @@ public final class ApiV3WriteInputs {
         } catch (final ArithmeticException | NumberFormatException e) { throw invalid(); }
     }
 
+    public static long longInteger(final JSONObject body, final String key, final long fallback, final long min, final long max) {
+        if (!body.has(key)) return fallback;
+        if (!(body.opt(key) instanceof Number number)) throw invalid();
+        try {
+            final long result = new BigDecimal(number.toString()).longValueExact();
+            if (result < min || result > max) throw invalid();
+            return result;
+        } catch (final ArithmeticException | NumberFormatException e) { throw invalid(); }
+    }
+
     public static boolean bool(final JSONObject body, final String key, final boolean fallback) {
         if (!body.has(key)) return fallback;
         if (!(body.opt(key) instanceof Boolean value)) throw invalid();

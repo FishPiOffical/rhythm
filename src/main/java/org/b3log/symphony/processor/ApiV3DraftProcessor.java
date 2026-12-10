@@ -27,8 +27,10 @@ import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.ApiV3DraftMgmtService;
+import org.b3log.symphony.service.ApiV3DraftScheduleService;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3DraftInputs;
+import org.b3log.symphony.util.ApiV3DraftScheduleInputs;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONObject;
 
@@ -38,15 +40,25 @@ import java.util.Set;
 public class ApiV3DraftProcessor {
     @Inject
     private ApiV3DraftMgmtService drafts;
+    @Inject
+    private ApiV3DraftScheduleService schedules;
 
     public static void register() {
         final BeanManager beans = BeanManager.getInstance();
         final ApiV3DraftProcessor processor = beans.getReference(ApiV3DraftProcessor.class);
         final ApiV3AuthMidware auth = beans.getReference(ApiV3AuthMidware.class);
         final ApiV3WriteMidware writes = beans.getReference(ApiV3WriteMidware.class);
+        Dispatcher.post("/api/v3/me/drafts/schedule", processor::schedule, auth::contentWrite, writes::handle);
         Dispatcher.post("/api/v3/me/drafts", processor::create, auth::contentWrite, writes::handle);
         Dispatcher.put("/api/v3/me/drafts/{draftId}", processor::update, auth::contentWrite, writes::handle);
         Dispatcher.delete("/api/v3/me/drafts/{draftId}", processor::remove, auth::contentWrite, writes::handle);
+    }
+
+    public void schedule(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> {
+            final JSONObject body = ApiV3WriteInputs.body(context, ApiV3DraftScheduleInputs.FIELDS, false);
+            return schedules.schedule(ApiV3Requests.viewer(context), body, ApiV3WriteInputs.idempotencyKey(context));
+        });
     }
 
     public void create(final RequestContext context) {

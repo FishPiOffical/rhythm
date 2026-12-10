@@ -20,6 +20,8 @@ CREATE TABLE IF NOT EXISTS `symphony_article_draft` (
   `articleDraftStatement` INT NOT NULL DEFAULT 0,
   `articleDraftCreatedTime` BIGINT NOT NULL,
   `articleDraftUpdatedTime` BIGINT NOT NULL,
+  `articleDraftScheduledAt` BIGINT NULL DEFAULT NULL,
   PRIMARY KEY (`oId`),
-  KEY `idx_article_draft_user_updated` (`articleDraftUserId`, `articleDraftUpdatedTime`)
+  KEY `idx_article_draft_user_updated` (`articleDraftUserId`, `articleDraftUpdatedTime`),
+  KEY `idx_article_draft_scheduled_at` (`articleDraftScheduledAt`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -35,6 +35,8 @@ public final class ApiV3DraftDto {
                 .put("type", raw.optInt(ArticleDraft.ARTICLE_TYPE)).put("columnId", raw.optString(ArticleDraft.COLUMN_ID))
                 .put("columnTitle", raw.optString(ArticleDraft.COLUMN_TITLE)).put("chapterNo", raw.optString(ArticleDraft.CHAPTER_NO))
                 .put("createdAt", raw.optLong(ArticleDraft.CREATED_TIME)).put("updatedAt", raw.optLong(ArticleDraft.UPDATED_TIME));
+        final long scheduledAt = raw.optLong(ArticleDraft.SCHEDULED_AT);
+        dto.put("scheduledAt", scheduledAt > 0 ? scheduledAt : JSONObject.NULL);
         if (detail)
             dto.put("content", raw.optString(ArticleDraft.CONTENT)).put("thoughtContent", raw.optString(ArticleDraft.THOUGHT_CONTENT))
                     .put("rewardContent", raw.optString(ArticleDraft.REWARD_CONTENT)).put("rewardPoint", raw.optInt(ArticleDraft.REWARD_POINT))

@@ -115,23 +115,8 @@ public class ProfessionSourceEventCaptureService {
                          final String targetId, final JSONObject payload, final String visibility, final long occurredAt)
             throws RepositoryException {
         final long now = System.currentTimeMillis();
-        final JSONObject event = new JSONObject();
-        event.put(Keys.OBJECT_ID, eventId);
-        event.put(ProfessionSourceEvent.EVENT_KEY, type + ':' + eventId);
-        event.put(ProfessionSourceEvent.EVENT_TYPE, type);
-        event.put(ProfessionSourceEvent.SCHEMA_VERSION, 1);
-        event.put(ProfessionSourceEvent.SUBJECT_USER_ID, userId);
-        event.put(ProfessionSourceEvent.ACTOR_USER_ID, userId);
-        event.put(ProfessionSourceEvent.TARGET_TYPE, targetType);
-        event.put(ProfessionSourceEvent.TARGET_ID, targetId);
-        event.put(ProfessionSourceEvent.OCCURRED_AT, occurredAt);
-        event.put(ProfessionSourceEvent.CAPTURED_AT, now);
-        event.put(ProfessionSourceEvent.PAYLOAD_JSON, payload.toString());
-        event.put(ProfessionSourceEvent.VISIBILITY_CLASS, visibility);
-        event.put(ProfessionSourceEvent.SOURCE_SYSTEM, "rhythm");
-        event.put(ProfessionSourceEvent.STATUS, "PENDING");
-        event.put(ProfessionSourceEvent.CREATED_AT, now);
-        event.put(ProfessionSourceEvent.UPDATED_AT, now);
+        final JSONObject event = newEventShell(eventId, type + ':' + eventId, type, userId, userId, targetType, targetId,
+                occurredAt, now, payload.toString(), visibility, "", "rhythm");
         sourceEventRepository.add(event);
     }
 
@@ -139,48 +124,57 @@ public class ProfessionSourceEventCaptureService {
                                  final String targetId, final JSONObject payload, final long occurredAt,
                                  final String idempotencySuffix) throws RepositoryException {
         final long now = System.currentTimeMillis();
-        final JSONObject event = new JSONObject();
-        event.put(Keys.OBJECT_ID, eventId);
-        event.put(ProfessionSourceEvent.EVENT_KEY, type + ':' + idempotencySuffix);
-        event.put(ProfessionSourceEvent.EVENT_TYPE, type);
-        event.put(ProfessionSourceEvent.SCHEMA_VERSION, 1);
-        event.put(ProfessionSourceEvent.SUBJECT_USER_ID, userId);
-        event.put(ProfessionSourceEvent.ACTOR_USER_ID, userId);
-        event.put(ProfessionSourceEvent.TARGET_TYPE, targetType);
-        event.put(ProfessionSourceEvent.TARGET_ID, targetId);
-        event.put(ProfessionSourceEvent.OCCURRED_AT, occurredAt);
-        event.put(ProfessionSourceEvent.CAPTURED_AT, now);
-        event.put(ProfessionSourceEvent.PAYLOAD_JSON, payload.toString());
-        event.put(ProfessionSourceEvent.VISIBILITY_CLASS, "SELF");
-        event.put(ProfessionSourceEvent.SOURCE_SYSTEM, "rhythm");
-        event.put(ProfessionSourceEvent.STATUS, "PENDING");
-        event.put(ProfessionSourceEvent.CREATED_AT, now);
-        event.put(ProfessionSourceEvent.UPDATED_AT, now);
+        final JSONObject event = newEventShell(eventId, type + ':' + idempotencySuffix, type, userId, userId, targetType,
+                targetId, occurredAt, now, payload.toString(), "SELF", "", "rhythm");
         sourceEventRepository.addIfAbsent(event);
     }
 
     private void persistReversal(final JSONObject original, final long occurredAt) throws RepositoryException {
         final long now = System.currentTimeMillis();
+        final JSONObject event = newEventShell(Ids.genTimeMillisId(),
+                "profession.reversal:" + original.getString(Keys.OBJECT_ID), "profession.source.reversed",
+                original.getString(ProfessionSourceEvent.SUBJECT_USER_ID),
+                original.optString(ProfessionSourceEvent.ACTOR_USER_ID),
+                original.optString(ProfessionSourceEvent.TARGET_TYPE),
+                original.optString(ProfessionSourceEvent.TARGET_ID), occurredAt, now,
+                new JSONObject().put("reversedEventKey", original.getString(ProfessionSourceEvent.EVENT_KEY)).toString(),
+                "SELF", original.getString(ProfessionSourceEvent.EVENT_KEY), "rhythm");
+        sourceEventRepository.addIfAbsent(event);
+    }
+
+    /**
+     * Internal events omit sourceAppId/externalRequestId so MySQL stores NULL (unique key allows many NULL pairs).
+     * Execution columns are always filled for local schemas that lack DEFAULT.
+     */
+    private static JSONObject newEventShell(final String id, final String eventKey, final String type,
+                                            final String subjectUserId, final String actorUserId,
+                                            final String targetType, final String targetId, final long occurredAt,
+                                            final long now, final String payloadJson, final String visibility,
+                                            final String reversalOfEventKey, final String sourceSystem) {
         final JSONObject event = new JSONObject();
-        event.put(Keys.OBJECT_ID, Ids.genTimeMillisId());
-        event.put(ProfessionSourceEvent.EVENT_KEY, "profession.reversal:" + original.getString(Keys.OBJECT_ID));
-        event.put(ProfessionSourceEvent.EVENT_TYPE, "profession.source.reversed");
+        event.put(Keys.OBJECT_ID, id);
+        event.put(ProfessionSourceEvent.EVENT_KEY, eventKey);
+        event.put(ProfessionSourceEvent.EVENT_TYPE, type);
         event.put(ProfessionSourceEvent.SCHEMA_VERSION, 1);
-        event.put(ProfessionSourceEvent.SUBJECT_USER_ID, original.getString(ProfessionSourceEvent.SUBJECT_USER_ID));
-        event.put(ProfessionSourceEvent.ACTOR_USER_ID, original.optString(ProfessionSourceEvent.ACTOR_USER_ID));
-        event.put(ProfessionSourceEvent.TARGET_TYPE, original.optString(ProfessionSourceEvent.TARGET_TYPE));
-        event.put(ProfessionSourceEvent.TARGET_ID, original.optString(ProfessionSourceEvent.TARGET_ID));
+        event.put(ProfessionSourceEvent.SUBJECT_USER_ID, subjectUserId);
+        event.put(ProfessionSourceEvent.ACTOR_USER_ID, actorUserId);
+        event.put(ProfessionSourceEvent.TARGET_TYPE, targetType);
+        event.put(ProfessionSourceEvent.TARGET_ID, targetId);
         event.put(ProfessionSourceEvent.OCCURRED_AT, occurredAt);
         event.put(ProfessionSourceEvent.CAPTURED_AT, now);
-        event.put(ProfessionSourceEvent.PAYLOAD_JSON, new JSONObject().put("reversedEventKey",
-                original.getString(ProfessionSourceEvent.EVENT_KEY)).toString());
-        event.put(ProfessionSourceEvent.VISIBILITY_CLASS, "SELF");
-        event.put(ProfessionSourceEvent.REVERSAL_OF_EVENT_KEY, original.getString(ProfessionSourceEvent.EVENT_KEY));
-        event.put(ProfessionSourceEvent.SOURCE_SYSTEM, "rhythm");
+        event.put(ProfessionSourceEvent.PAYLOAD_JSON, payloadJson);
+        event.put(ProfessionSourceEvent.VISIBILITY_CLASS, visibility);
+        event.put(ProfessionSourceEvent.REVERSAL_OF_EVENT_KEY, reversalOfEventKey);
+        event.put(ProfessionSourceEvent.SOURCE_SYSTEM, sourceSystem);
         event.put(ProfessionSourceEvent.STATUS, "PENDING");
+        event.put(ProfessionSourceEvent.PROCESSING_ATTEMPT, 0);
+        event.put(ProfessionSourceEvent.NEXT_RETRY_AT, 0L);
+        event.put(ProfessionSourceEvent.LOCKED_AT, 0L);
+        event.put(ProfessionSourceEvent.ERROR_CODE, "");
+        event.put(ProfessionSourceEvent.ERROR_MESSAGE, "");
         event.put(ProfessionSourceEvent.CREATED_AT, now);
         event.put(ProfessionSourceEvent.UPDATED_AT, now);
-        sourceEventRepository.addIfAbsent(event);
+        return event;
     }
 
     private String articleVisibility(final JSONObject article) {

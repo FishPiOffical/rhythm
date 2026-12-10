@@ -302,8 +302,14 @@ public class LongArticleReadSettlementService {
         event.put(ProfessionSourceEvent.CAPTURED_AT, context.now());
         event.put(ProfessionSourceEvent.PAYLOAD_JSON, eventPayload(context));
         event.put(ProfessionSourceEvent.VISIBILITY_CLASS, "PUBLIC");
+        event.put(ProfessionSourceEvent.REVERSAL_OF_EVENT_KEY, "");
         event.put(ProfessionSourceEvent.SOURCE_SYSTEM, "long-article-read");
         event.put(ProfessionSourceEvent.STATUS, "PENDING");
+        event.put(ProfessionSourceEvent.PROCESSING_ATTEMPT, 0);
+        event.put(ProfessionSourceEvent.NEXT_RETRY_AT, 0L);
+        event.put(ProfessionSourceEvent.LOCKED_AT, 0L);
+        event.put(ProfessionSourceEvent.ERROR_CODE, "");
+        event.put(ProfessionSourceEvent.ERROR_MESSAGE, "");
         event.put(ProfessionSourceEvent.CREATED_AT, context.now());
         event.put(ProfessionSourceEvent.UPDATED_AT, context.now());
         sourceEventRepository.add(event);
