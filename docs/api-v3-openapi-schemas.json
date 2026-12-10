@@ -386,6 +386,7 @@
       "properties": {
         "recycle": {"type": "object", "required": ["maxGroups", "maxQuantity", "realms"], "properties": {
           "maxGroups": {"type": "integer", "const": 24}, "maxQuantity": {"type": "integer", "const": 1000000},
+          "equipment": {"type": "boolean", "description": "支持按装备实例回收。"},
           "realms": {"type": "array", "items": {"type": "object", "required": ["realm", "prices"], "properties": {
             "realm": {"type": "integer", "minimum": 0, "maximum": 8},
             "prices": {"type": "object", "description": "按物品代号和品级下标查找单件回收所得灵石。", "additionalProperties": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "integer", "minimum": 1}}}
@@ -887,7 +888,15 @@
     "CultivationReceipt": {
       "type": "object",
       "properties": {
-        "items": {"type": "array", "minItems": 1, "maxItems": 24, "items": {"$ref": "#/components/schemas/CultivationRecycleItem", "required": ["stones"]}, "description": "旧物回收批次明细。"},
+        "items": {"type": "array", "minItems": 1, "maxItems": 24, "description": "旧物回收批次明细。", "items": {"oneOf": [
+          {"$ref": "#/components/schemas/CultivationRecycleItem", "required": ["stones"]},
+          {"type": "object", "required": ["instanceId", "item", "realm", "quantity", "stones"], "properties": {
+            "instanceId": {"type": "string"}, "item": {"type": "string", "description": "装备图纸代号。"},
+            "realm": {"type": "integer", "minimum": 0, "maximum": 8}, "quantity": {"type": "integer", "const": 1},
+            "grade": {"type": "integer", "minimum": 0, "maximum": 3}, "affix": {"type": "string"},
+            "stones": {"type": "integer", "minimum": 1}
+          }}
+        ]}},
         "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"},
         "discipline": {"type": "string", "enum": ["", "body", "qi"]},
         "oath": {"type": "string", "enum": ["", "immortal", "demon"]},
@@ -1200,7 +1209,7 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "properties": {"instanceId": {"type": "string"}, "grade": {"type": "integer", "minimum": 0, "maximum": 3}, "power": {"type": "integer"}, "affix": {"type": "string"}, "id": {"type": "string"}, "mark": {"type": "string", "enum": ["", "edge", "guard"]}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}},
+                "properties": {"instanceId": {"type": "string"}, "grade": {"type": "integer", "minimum": 0, "maximum": 3}, "power": {"type": "integer"}, "affix": {"type": "string"}, "id": {"type": "string"}, "mark": {"type": "string", "enum": ["", "edge", "guard"]}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}, "recycleStones": {"type": "integer", "minimum": 1, "description": "仅可回收的装备实例提供。"}},
                 "required": ["id", "realm"]
               }
             },
@@ -5456,7 +5465,11 @@
         "anyOf": [
           {"type": "object", "description": "recycle：按已确认的总额批量回收已经跨过的境阶物品。", "additionalProperties": false,
             "required": ["items", "stones"], "properties": {
-              "items": {"type": "array", "minItems": 1, "maxItems": 24, "items": {"$ref": "#/components/schemas/CultivationRecycleItem", "not": {"required": ["stones"]}}},
+              "items": {"type": "array", "minItems": 1, "maxItems": 24, "items": {"oneOf": [
+                {"$ref": "#/components/schemas/CultivationRecycleItem", "not": {"required": ["stones"]}},
+                {"type": "object", "required": ["instanceId"], "additionalProperties": false,
+                  "properties": {"instanceId": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}}
+              ]}},
               "stones": {"type": "integer", "format": "int64", "minimum": 1}
             }
           },

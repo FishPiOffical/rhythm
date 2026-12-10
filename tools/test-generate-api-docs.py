@@ -210,7 +210,10 @@ class OpenApiSchemaTest(unittest.TestCase):
         batch = next(branch for branch in command['anyOf'] if branch.get('description', '').startswith('recycle'))
         self.assertEqual({'items', 'stones'}, set(batch['required']))
         self.assertEqual(24, batch['properties']['items']['maxItems'])
-        self.assertEqual({'required': ['stones']}, batch['properties']['items']['items']['not'])
+        stock, gear = batch['properties']['items']['items']['oneOf']
+        self.assertEqual({'required': ['stones']}, stock['not'])
+        self.assertEqual(['instanceId'], gear['required'])
+        self.assertFalse(gear['additionalProperties'])
         items = schemas['CultivationRecycleItem']['properties']
         self.assertNotIn('grit', items['item']['enum'])
         self.assertNotIn('marrow', items['item']['enum'])

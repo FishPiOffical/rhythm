@@ -170,8 +170,14 @@ final class CultivationEquipment {
     private CultivationEquipment() {}
 
     static Item item(String id) {
+        final Item found = findItem(id);
+        if (found == null) throw ApiV3WriteInputs.invalid();
+        return found;
+    }
+
+    private static Item findItem(String id) {
         for (Item item : Item.values()) if (item.id.equals(id)) return item;
-        throw ApiV3WriteInputs.invalid();
+        return null;
     }
 
     static JSONObject catalog(Map<String, JSONObject> prices) {
@@ -230,6 +236,8 @@ final class CultivationEquipment {
             String blueprint = roll == null ? id : roll.getString("id");
             var row = new JSONObject().put("id", blueprint).put("instanceId", id).put("realm", owned.getInt(id)).put("mark", itemMark(gear, id));
             if (roll != null) row.put("grade", roll.getInt("grade")).put("power", roll.getInt("power")).put("affix", roll.getString("affix"));
+            final int recycleStones = recycleStones(gear, id, findItem(blueprint), row.getInt("realm"), roll);
+            if (recycleStones > 0) row.put("recycleStones", recycleStones);
             inventory.put(row);
         }
         var savedLook = gear.optJSONObject("paperDoll");
@@ -431,6 +439,36 @@ final class CultivationEquipment {
         return gear.getJSONObject(key);
     }
 
+    private static int recycleStones(JSONObject gear, String id, Item item, int realm, JSONObject roll) {
+        if (item == null || !item.source.equals("craft") || !item.combat() || !itemMark(gear, id).isEmpty()
+                || COMBAT_SLOTS.stream().anyMatch(slot -> wornInstance(gear, slot).equals(id))) return 0;
+        final int grade = roll == null ? 0 : roll.getInt("grade");
+        return CultivationRules.recycleFee(FEE_UNITS * CultivationRules.stoneRate(realm), grade);
+    }
+
+    static JSONObject quoteRecycling(JSONObject player, String id) {
+        final JSONObject gear = gear(player), owned = gear.getJSONObject("owned");
+        check(owned.has(id), "这件装备已不在行囊中");
+        final JSONObject roll = rolled(gear, id);
+        final String blueprint = roll == null ? id : roll.getString("id");
+        final int realm = owned.getInt(id);
+        final int stones = recycleStones(gear, id, findItem(blueprint), realm, roll);
+        check(stones > 0, "这件装备当前不可回收");
+        final JSONObject line = new JSONObject().put("instanceId", id).put("item", blueprint).put("realm", realm)
+                .put("stones", stones).put("quantity", 1);
+        if (roll != null) line.put("grade", roll.getInt("grade")).put("affix", roll.getString("affix"));
+        return line;
+    }
+
+    static void removeRecycled(JSONObject player, String id, String blueprint) {
+        final JSONObject gear = gear(player);
+        gear.getJSONObject("owned").remove(id);
+        final JSONObject rolls = gear.optJSONObject("rolls");
+        if (rolls != null) rolls.remove(id);
+        // 首件装备可能用了图纸 ID，回收后保留该编号，旧清单不能指向后来打造的新装备。
+        if (id.equals(blueprint)) map(gear, "retiredForgeIds").put(id, true);
+    }
+
     private static void checkRoute(JSONObject player, Item item) {
         if (item.discipline.isEmpty()) return;
         JSONObject path = CultivationPath.view(player);
@@ -595,8 +633,9 @@ final class CultivationEquipment {
                 JSONObject cost = CultivationRules.spend(player, realm, HERB, BEAST, (long) FEE_UNITS * CultivationRules.stoneRate(realm));
                 String instance = id;
                 if (forge) {
-                    if (owned.has(id)) {
-                        int serial = gear.optInt("forgeSerial") + 1;
+                    final JSONObject retired = gear.optJSONObject("retiredForgeIds");
+                    if (owned.has(id) || (retired != null && retired.has(id))) {
+                        int serial = Math.incrementExact(gear.optInt("forgeSerial"));
                         instance = "f-" + serial;
                         gear.put("forgeSerial", serial);
                     }
