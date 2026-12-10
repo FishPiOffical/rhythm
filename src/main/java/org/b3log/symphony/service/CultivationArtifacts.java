@@ -24,14 +24,14 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.security.SecureRandom;
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.temporal.TemporalAdjusters;
 import java.util.function.IntSupplier;
 
 final class CultivationArtifacts {
-    static final int PRICE = 256, ODDS = 400, WEEKLY_LIMIT = 5;
+    static final int PRICE = 256, ODDS = 400, DAILY_LIMIT = 5;
+    static final String DRAW_SCENE = "cultivation.artifact-draw";
+    private static final String DRAW_PERIOD = "day";
     private static final ZoneId ZONE = ZoneId.of("Asia/Shanghai");
     private static final SecureRandom RNG = new SecureRandom();
 
@@ -70,7 +70,7 @@ final class CultivationArtifacts {
             else gearTargets.put(row.put("kind", target.gear.slot).put("minRealm", target.gear.minRealm));
         }
         return new JSONObject().put("items", items).put("gearTargets", gearTargets).put("drawPrice", PRICE).put("oddsDenominator", ODDS)
-                .put("weeklyLimit", WEEKLY_LIMIT).put("bottleMaxCharges", CultivationBottle.MAX_CHARGES)
+                .put("drawPeriod", DRAW_PERIOD).put("weeklyLimit", DAILY_LIMIT).put("bottleMaxCharges", CultivationBottle.MAX_CHARGES)
                 .put("bottleChargeHours", CultivationBottle.CHARGE_HOURS).put("bottleFeeUnits", CultivationBottle.FEE_UNITS);
     }
 
@@ -86,25 +86,35 @@ final class CultivationArtifacts {
 
     static boolean owns(JSONObject player, String artifact) { return acquiredAt(player, artifact) > 0; }
 
-    private static long weekStart(long now) {
-        return Instant.ofEpochMilli(now).atZone(ZONE).toLocalDate()
-                .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).atStartOfDay(ZONE).toInstant().toEpochMilli();
+    static long dayStart(long now) {
+        return Instant.ofEpochMilli(now).atZone(ZONE).toLocalDate().atStartOfDay(ZONE).toInstant().toEpochMilli();
     }
 
-    // 周起点在存档里单调递增，本周所有定向目标共用一个计数。
-    private static void settleWeek(JSONObject box, long now) {
-        long start = weekStart(now);
-        if (!box.has("weekStart") || box.getLong("weekStart") < start) box.put("weekStart", start).put("weeklyUsed", 0);
+    static boolean needsDrawMigration(JSONObject player) {
+        JSONObject box = player.optJSONObject("artifacts");
+        return box != null && !box.has("drawDayStart") && box.optInt("weeklyUsed") > 0;
+    }
+
+    static void restoreDrawsToday(JSONObject player, long start, long used) {
+        box(player).put("drawDayStart", start).put("dailyUsed", Math.min(used, DAILY_LIMIT));
+    }
+
+    // 日期只向前推进，所有定向目标共用同一份额度。
+    private static void settleDay(JSONObject box, long now) {
+        long start = dayStart(now);
+        if (!box.has("drawDayStart") || box.getLong("drawDayStart") < start) box.put("drawDayStart", start).put("dailyUsed", 0);
     }
 
     static JSONObject view(JSONObject player, long now) {
         JSONObject box = box(player);
-        settleWeek(box, now);
+        settleDay(box, now);
         var owned = new JSONArray();
         for (Artifact artifact : Artifact.values()) if (artifact.gear == null && owns(player, artifact.id)) owned.put(artifact.id);
         JSONObject bottle = CultivationBottle.view(player, now), mirror = CultivationMirror.view(player, now);
-        return new JSONObject().put("owned", owned).put("weeklyUsed", box.getInt("weeklyUsed"))
-                .put("weekResetsAt", box.getLong("weekStart") + 7 * CultivationRules.DAY)
+        long reset = Instant.ofEpochMilli(box.getLong("drawDayStart")).atZone(ZONE).toLocalDate().plusDays(1)
+                .atStartOfDay(ZONE).toInstant().toEpochMilli();
+        return new JSONObject().put("owned", owned).put("drawPeriod", DRAW_PERIOD).put("weeklyUsed", box.getInt("dailyUsed"))
+                .put("weekResetsAt", reset)
                 .put("bottleCharges", bottle.getInt("charges")).put("nextBottleChargeAt", bottle.getLong("nextChargeAt"))
                 .put("mirrorAvailable", mirror.getBoolean("available")).put("mirrorPending", mirror.get("pending"));
     }
@@ -128,8 +138,8 @@ final class CultivationArtifacts {
         boolean owned = target.gear == null ? owns(player, target.id) : CultivationEquipment.owns(player, target.id);
         if (owned) throw new IllegalArgumentException("已永久持有" + target.title);
         JSONObject box = box(player);
-        settleWeek(box, now);
-        if (box.getInt("weeklyUsed") >= WEEKLY_LIMIT) throw new IllegalArgumentException("本周共用的五次抽取机会已用完");
+        settleDay(box, now);
+        if (box.getInt("dailyUsed") >= DAILY_LIMIT) throw new IllegalArgumentException("今日共用的五次抽取机会已用完");
     }
 
     static JSONObject draw(JSONObject player, Artifact target, long now) {
@@ -140,8 +150,8 @@ final class CultivationArtifacts {
         requireDrawable(player, target, now);
         boolean won = roll.getAsInt() == 0;
         JSONObject box = box(player);
-        int used = box.getInt("weeklyUsed") + 1;
-        box.put("weeklyUsed", used);
+        int used = box.getInt("dailyUsed") + 1;
+        box.put("dailyUsed", used);
         if (won) {
             if (target.gear != null) {
                 CultivationEquipment.grantDraw(player, target.gear);
@@ -151,7 +161,7 @@ final class CultivationArtifacts {
             }
         }
         String outcome = won ? "，获得" + target.title : "，本次未抽中" + target.title;
-        return new JSONObject().put("artifact", target.id).put("won", won).put("weeklyUsed", used)
+        return new JSONObject().put("artifact", target.id).put("won", won).put("drawPeriod", DRAW_PERIOD).put("weeklyUsed", used)
                 .put("paidPoints", PRICE).put("message", "花费 " + PRICE + " 社区积分" + outcome);
     }
 }

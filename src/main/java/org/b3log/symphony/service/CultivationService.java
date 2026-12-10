@@ -28,6 +28,7 @@ import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.repository.CultivationDrawResultRepository;
 import org.b3log.symphony.repository.CultivationPriceRepository;
 import org.b3log.symphony.repository.PointtransferRedcRepository;
+import org.b3log.symphony.repository.PointtransferRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.CultivationPlayerRepository;
@@ -65,6 +66,7 @@ public class CultivationService {
     @Inject private CultivationDrawResultRepository drawResults;
     @Inject private PointtransferMgmtService points;
     @Inject private PointtransferRedcRepository transferIndex;
+    @Inject private PointtransferRepository transfers;
     @Inject private UserRepository users;
 
     public JSONObject catalog(final JSONObject identity) throws Exception {
@@ -166,6 +168,7 @@ public class CultivationService {
             player = new JSONObject(rows.getFirst().getString("stateJson"));
             CultivationRules.migrateEconomy(player);
             CultivationRules.restoreRealmDates(player);
+            if (CultivationArtifacts.needsDrawMigration(player)) restoreDailyDraws(actor, player, now);
         }
         final long last = player.getLong("lastAt");
         final long end = Math.min(now, last + CultivationRules.DAY);
@@ -181,6 +184,16 @@ public class CultivationService {
         if (CultivationExpedition.companion(player) != null) player.getJSONObject("expedition").put("companion", homePet);
         journey.settle(actor, player);
         return new Arrival(player, homePet);
+    }
+
+    private void restoreDailyDraws(String actor, JSONObject player, long now) throws RepositoryException {
+        final long start = CultivationArtifacts.dayStart(now);
+        // 旧计数只有全周合计。用同一账号今天已提交的原始扣分记录继承今日用量。
+        final var rows = transfers.select("SELECT COUNT(*) AS draws FROM `" + transfers.getName() + "`"
+                + " WHERE sourceScene=? AND type=? AND toId=? AND fromId=? AND sum>0 AND time>=? AND time<=?",
+                CultivationArtifacts.DRAW_SCENE, Pointtransfer.TRANSFER_TYPE_C_CULTIVATION_PURCHASE,
+                Pointtransfer.ID_C_SYS, actor, start, now);
+        CultivationArtifacts.restoreDrawsToday(player, start, rows.getFirst().getLong("draws"));
     }
 
     private void settleHunt(String actor, JSONObject player, long now) throws RepositoryException {
@@ -297,7 +310,7 @@ public class CultivationService {
         var target = CultivationArtifacts.target(input);
         var result = CultivationArtifacts.draw(player, target, now);
         String transferId = spendPoints(actor, CultivationArtifacts.PRICE, "修仙神器抽取·" + target.title,
-                "cultivation.artifact-draw", Ids.genTimeMillisId(), now);
+                CultivationArtifacts.DRAW_SCENE, Ids.genTimeMillisId(), now);
         drawResults.add(new JSONObject().put("oId", transferId).put("artifact", target.id)
                 .put("won", result.getBoolean("won") ? 1 : 0));
         return result.put("transferId", transferId);

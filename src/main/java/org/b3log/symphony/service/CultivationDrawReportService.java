@@ -42,7 +42,7 @@ public class CultivationDrawReportService {
     @Inject private CultivationDrawResultRepository results;
     @Inject private UserRepository users;
 
-    private static final String SCENE = "cultivation.artifact-draw";
+    private static final String SCENE = CultivationArtifacts.DRAW_SCENE;
     private static final String LABEL_PREFIX = "修仙神器抽取·";
     private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
 

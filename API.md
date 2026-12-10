@@ -12120,7 +12120,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | catalysts | 四档同阶药引名 | `["普通药引","精制药引","珍稀药引","极品药引"]` |
 | recycle | 回收目录。maxGroups、maxQuantity 为每批组数和每组数量上限。realms 按境阶给出 realm 和 prices，后者以物品代号为键，数组下标是品级，值为单件回收所得灵石。无品级材料取下标 0 | `{"maxGroups":24,"maxQuantity":1000000,"realms":[{"realm":0,"prices":{"herb":[2],"qi":[20,30,40,50]}}]}` |
 | pills | 丹药目录，含丹名、所需同阶灵植 herb、兽材 beast、炉费倍数 feeUnits、所需副材 reagents、可选地方方 variants、效果单位、五档数值和说明 | `[{"id":"qi","name":"聚气丹","reagents":{},"variants":[],"herb":6,"beast":2,"feeUnits":2,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1,1.25],"effectLabels":["增加本境门槛的 0.25% 修为","增加本境门槛的 0.5% 修为","增加本境门槛的 0.75% 修为","增加本境门槛的 1% 修为","增加本境门槛的 1.25% 修为"],"description":"立即增加修为"}]` |
-| artifacts | 定向抽取的积分价、命中率分母、共用周限、两件神器目录 items、装备抽选目录 gearTargets（id、name、description、minRealm、kind，kind 为 relic 或 outfit）、丹瓶容量、单息恢复小时及点化灵石倍数 | `{"drawPrice":256,"oddsDenominator":400,"weeklyLimit":5,"items":[{"id":"bottle","name":"凝霞丹瓶","description":"同阶点化神品丹"}],"bottleMaxCharges":3,"bottleChargeHours":24,"bottleFeeUnits":2}` |
+| artifacts | 定向抽取的积分价、命中率分母、共用次数、两件神器目录 items、装备抽选目录 gearTargets（id、name、description、minRealm、kind，kind 为 relic 或 outfit）、丹瓶容量、单息恢复小时及点化灵石倍数。`drawPeriod` 为 `day` 时按日计数，缺省时为历史周额度。`weeklyLimit` 保留原字段名，按 `drawPeriod` 解释 | `{"drawPrice":256,"oddsDenominator":400,"drawPeriod":"day","weeklyLimit":5,"items":[{"id":"bottle","name":"凝霞丹瓶","description":"同阶点化神品丹"}],"bottleMaxCharges":3,"bottleChargeHours":24,"bottleFeeUnits":2}` |
 | odds | 行按所用药引，列按普通炼制的四档成丹品质排列，每行总和为 100 | `[[80,18,2,0],[0,82,16,2],[0,0,85,15],[0,0,0,100]]` |
 | synthesisRatio | 低一品药引合成上一品所需份数 | 4 |
 | offlineHours | 一次离线巡猎最长累计小时数 | 24 |
@@ -12234,7 +12234,7 @@ curl -X PUT 'https://fishpi.cn/api/v3/me/cultivation/portrait-style' -H 'Authori
 | Key | 说明 | 示例 |
 | --- | --- | --- |
 | serverNow | 当前服务器时间戳 | 1800000000000 |
-| artifacts | owned 为永久神器 ID（bottle、mirror）。抽中的装备和时装记录在 gear.owned。weeklyUsed 为所有目标本周合计已抽次数，weekResetsAt 为下周一北京时间零点的毫秒时间戳。bottleCharges 为当前瓶息，nextBottleChargeAt 为下一息恢复时间，未持有或已满为 0。mirrorAvailable 表示可预定，mirrorPending 为待兑现的地图与事件或 null | `{"owned":["mirror"],"weeklyUsed":1,"weekResetsAt":1800000000000,"bottleCharges":0,"nextBottleChargeAt":0,"mirrorAvailable":false,"mirrorPending":{"region":0,"event":"herbs"}}` |
+| artifacts | owned 为永久神器 ID（bottle、mirror）。抽中的装备和时装记录在 gear.owned。`drawPeriod=day` 时，兼容字段 weeklyUsed 表示所有目标今日合计已用次数，weekResetsAt 为下一个北京时间零点的毫秒时间戳。缺少 drawPeriod 时为历史周额度。bottleCharges 为当前瓶息，nextBottleChargeAt 为下一息恢复时间，未持有或已满为 0。mirrorAvailable 表示可预定，mirrorPending 为待兑现的地图与事件或 null | `{"owned":["mirror"],"drawPeriod":"day","weeklyUsed":1,"weekResetsAt":1796918400000,"bottleCharges":0,"nextBottleChargeAt":0,"mirrorAvailable":false,"mirrorPending":{"region":0,"event":"herbs"}}` |
 | path | discipline 为 body（炼体）、qi（炼气）或空串，oath 为 immortal（仙）、demon（魔）或空串，level 是功法重数。未定主修为零，两次选择均永久，可暂缓后继续突破 | `{"discipline":"","oath":"","level":0}` |
 | realm | 当前大境界编号 | 1 |
 | realmName | 大境界展示名 | 筑基 |
@@ -12374,7 +12374,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | status | 字符串，已成交为 `completed`，截至查询时尚无成交记录为 `not_found` | completed |
 | receipt | 仅已成交时返回。包含原操作的 action、at（毫秒）、message，以及 paidPoints（已付积分）或 paidCoins（已付游园币） | `{"action":"artifact-draw","at":1700000000000,"message":"花费 256 社区积分，本次未抽中山海留影镜","artifact":"mirror","won":false,"paidPoints":256,"weeklyUsed":5}` |
 
-兑换回执另含商品 `item`、当时报价版本 `revision`、兑换单号 `id` 和积分流水编号 `transferId`。抽奖回执另含原目标 `artifact`、是否命中 `won` 和结算当周截至该次的累计次数 `weeklyUsed`；未命中同样有回执。新抽奖回执同时返回积分流水编号 `transferId`，历史回执可缺省该字段。
+兑换回执另含商品 `item`、当时报价版本 `revision`、兑换单号 `id` 和积分流水编号 `transferId`。抽奖回执另含原目标 `artifact`、是否命中 `won` 和结算时本期累计次数 `weeklyUsed`。新回执的 `drawPeriod=day` 表示按天累计，旧周回执保持原样。未命中同样有回执。抽奖回执包含积分流水编号 `transferId`，早期回执可缺省该字段。
 
 装裱回执另含原片 source、版本 edition、框样 frame、题签 inscription、落款开关 signature 和购买人得到的作品编号 work。购框回执含 paidCoins。补给回执含原商品 item、原订单的境阶 realm 和北京时间日期 date、实际发放数量 amount、每份报价 price 与实扣 paidCoins；丹药另含 grade（0，下品）。
 
@@ -12400,7 +12400,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚。成功率提高时消耗，裸渡已达 95% 或必过时保留 |
 | hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed、preferHerbs、suppliesOnlyWhenRewarded | 摸摸獭的 preferHerbs 默认为 false，开启后以本人的 1 份兽材换回 2 份同图灵植。开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。普通战补给保护 suppliesOnlyWhenRewarded 可随独行或携宠路线设置，省略时保留上次选择，首次默认 true。只传 active 时沿用已保存的设置 |
 | meditate | active | true 开始打坐并结束巡猎，false 停止打坐。主动开始巡猎会离开打坐，两种活动共用每日阵时 |
-| artifact-draw | artifact、price | artifact 为 bottle 凝霞丹瓶、mirror 山海留影镜、mist-bell 听澜铃（结丹）或 bamboo-traveler 青篁行者（炼气）。price 为确认时的社区积分价格。每抽 256 积分，独立命中所选目标的概率为 1/400，无保底。四件按账号共用北京时间周一零点起算的每周 5 抽；已拥有的目标不能再抽。命中与未命中均返回 won、paidPoints 和本周累计次数 weeklyUsed |
+| artifact-draw | artifact、price | artifact 为 bottle 凝霞丹瓶、mirror 山海留影镜、mist-bell 听澜铃（结丹）或 bamboo-traveler 青篁行者（炼气）。price 为确认时的社区积分价格。每抽 256 积分，独立命中所选目标的概率为 1/400，无保底。四件按账号共用每天 5 抽，北京时间零点刷新且次数不累积。已拥有的目标不能再抽。命中与未命中均返回 won、paidPoints、drawPeriod 及兼容字段 weeklyUsed（本日累计） |
 | artifact-convert | realm、pill、grade | 持有凝霞丹瓶后可选已解锁境阶的一枚上品（2）或极品（3）丹，分别消耗 2、1 次瓶息，另付目标境阶两倍基准灵石，必得同丹同阶的神品（4）。首次获得满 3 息，此后每满 24 小时恢复 1 息，上限 3。回执 spentGrade 为原品级，chargesUsed 为花费瓶息，cost 为本次实付成本 |
 | artifact-designate | region、event | 持镜者指定已解锁地图及 herbs（灵草药脉）、ore（灵石矿脉）、healer（山间药师）之一。该图下一次有奖奇遇兑现，沿用探索领奖额度。其他地图或无奖探索保留预约。每天至多兑现一次，按北京时间、实际事件时间结算；未兑现可跨天保留 |
 | formation-upgrade | level、cost，可选 realm、ascended | 传回目标重数与本次灵石报价。建议同时传本人 realm 和 next.ascended，升阵前会重新核对境界和飞升状态。报价期间飞升会返回 409，须查看新的修为收益再确认 |
