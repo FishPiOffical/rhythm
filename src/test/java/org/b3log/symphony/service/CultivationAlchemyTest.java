@@ -20,6 +20,7 @@ package org.b3log.symphony.service;
 
 import java.util.HashSet;
 import java.util.List;
+import org.b3log.symphony.util.ApiV3Exception;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -277,10 +278,46 @@ public final class CultivationAlchemyTest {
         equal(buffs(p).getInt("wardPercent"), 0, "突破清理金甲");
     }
 
+    private static void recycling() {
+        final var p = CultivationRules.initial(START).put("realm", 1);
+        mat(p, 0).put("herb", 50).getJSONObject("reagents").put("grit", 5);
+        p.getJSONObject("stacks").put("0/qi/0", 3).put("0/qi/4", 1).put("1/qi/0", 3);
+        final var order = new JSONObject("""
+                {"stones":90,"items":[{"realm":0,"item":"qi","grade":0,"quantity":2},
+                {"realm":0,"item":"herb","grade":0,"quantity":25}]}
+                """);
+        rejected(p, "recycle", new JSONObject(order.toString()).put("stones", 91));
+        final var items = order.getJSONArray("items");
+        final var overdraw = new JSONObject(order.toString());
+        overdraw.getJSONArray("items").getJSONObject(1).put("quantity", 51);
+        rejected(p, "recycle", overdraw);
+        rejected(p, "recycle", new JSONObject(order.toString()).put("items", new JSONArray()
+                .put(new JSONObject(items.getJSONObject(0).toString()).put("realm", 1))));
+        rejected(p, "recycle", new JSONObject(order.toString()).put("items", new JSONArray()
+                .put(new JSONObject(items.getJSONObject(1).toString()).put("item", "grit"))));
+        final var divine = new JSONObject(order.toString());
+        divine.getJSONArray("items").getJSONObject(0).put("grade", 4);
+        final String before = p.toString();
+        try {
+            CultivationRules.command(p, "recycle", divine, START);
+            throw new AssertionError("神品丹不能回收");
+        } catch (ApiV3Exception rejected) {
+            check(rejected.status == 422 && before.equals(p.toString()), "神品丹回收应在扣料前拒绝");
+        }
+        final var priced = CultivationRules.catalog().getJSONObject("recycle").getJSONArray("realms").getJSONObject(0).getJSONObject("prices");
+        equal(priced.getJSONArray("spirit").getInt(3), 100, "聚灵丹按地方方与原方的最低炉费回收");
+        final var receipt = CultivationRules.command(p, "recycle", order, START);
+        equal(receipt.getLong("stones"), 90, "两组总实收");
+        equal(p.getLong("stones"), 690, "灵石入账");
+        equal(mat(p, 0).getLong("herb"), 25, "仅扣所选青节竹髓");
+        equal(p.getJSONObject("stacks").getLong("0/qi/0"), 1, "仅扣所选炼气下品聚气丹");
+    }
+
     public static void main(String[] args) throws Exception {
         formulas();
         migrationAndGathering();
         retainedAndCleared();
+        recycling();
         for (int region = 0; region < 9; region++) {
             for (int grade = 0; grade < 5; grade++) {
                 doses(region, grade);

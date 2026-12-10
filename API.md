@@ -12118,6 +12118,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | realms | 按顺序排列的九境，含编号、境界名称、地图、日修为、整境门槛、小层数、大突破基础成功率、引境丹名称、本图灵植、兽材、三味副材名称 reagents（dew 灵露、grit 灵砂、marrow 兽髓）及灵石基准 stoneRate | `[{"id":0,"name":"炼气","map":"青竹谷","daily":50000,"threshold":100000,"stages":9,"base":100,"entryName":"筑基丹","source":"青竹谷可得青节竹髓和青狼牙，区域精英有机会掉落高品药引。","herbName":"青节竹髓","beastName":"青狼牙","stoneRate":100,"reagents":{"dew":"竹叶清露","grit":"青溪细砂","marrow":"竹狼灵髓"}}]` |
 | grades | 五档丹药品质名。神品仅通过凝霞丹瓶点化 | `["下品","中品","上品","极品","神品"]` |
 | catalysts | 四档同阶药引名 | `["普通药引","精制药引","珍稀药引","极品药引"]` |
+| recycle | 回收目录。maxGroups、maxQuantity 为每批组数和每组数量上限。realms 按境阶给出 realm 和 prices，后者以物品代号为键，数组下标是品级，值为单件回收所得灵石。无品级材料取下标 0 | `{"maxGroups":24,"maxQuantity":1000000,"realms":[{"realm":0,"prices":{"herb":[2],"qi":[20,30,40,50]}}]}` |
 | pills | 丹药目录，含丹名、所需同阶灵植 herb、兽材 beast、炉费倍数 feeUnits、所需副材 reagents、可选地方方 variants、效果单位、五档数值和说明 | `[{"id":"qi","name":"聚气丹","reagents":{},"variants":[],"herb":6,"beast":2,"feeUnits":2,"unit":"本境门槛的百分比","effects":[0.25,0.5,0.75,1,1.25],"effectLabels":["增加本境门槛的 0.25% 修为","增加本境门槛的 0.5% 修为","增加本境门槛的 0.75% 修为","增加本境门槛的 1% 修为","增加本境门槛的 1.25% 修为"],"description":"立即增加修为"}]` |
 | artifacts | 定向抽取的积分价、命中率分母、共用周限、两件神器目录 items、装备抽选目录 gearTargets（id、name、description、minRealm、kind，kind 为 relic 或 outfit）、丹瓶容量、单息恢复小时及点化灵石倍数 | `{"drawPrice":256,"oddsDenominator":400,"weeklyLimit":5,"items":[{"id":"bottle","name":"凝霞丹瓶","description":"同阶点化神品丹"}],"bottleMaxCharges":3,"bottleChargeHours":24,"bottleFeeUnits":2}` |
 | odds | 行按所用药引，列按普通炼制的四档成丹品质排列，每行总和为 100 | `[[80,18,2,0],[0,82,16,2],[0,0,85,15],[0,0,0,100]]` |
@@ -12353,7 +12354,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | current | 当前装配的结果。hits、counters 为出招数、反击数，remainingHp、monsterRemainingHp 为人物与魔兽剩余气血，won 表示击败魔兽，totalDamage / damageTaken 为累计有效伤害 / 承伤。器纹比较时 current 为未刻纹；markDamage、markBlocked、markTriggers 为器纹实际追加伤害、挡伤和总触发次数，edgeTriggers 和 guardTriggers 分别计数，techniqueDamage、techniqueBlocked 为专属战技的实际追加伤害和挡伤。wardBlocked 为当前金甲丹在本场实际挡下的反击伤害，未触发时为 0。accessoryDamage、accessoryBlocked 是头冠、护腕和战靴直接贡献的有效增伤和实际挡伤 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":192,"won":false,"totalDamage":288,"damageTaken":1000}` |
 | candidate | 候选装配的同场比较，与 current 各字段单位相同 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":156,"won":false,"totalDamage":324,"damageTaken":1000}` |
 
-##### 查询上次坊市兑换或神器抽奖结果
+##### 查询上次修仙交易结果
 
 `GET /api/v3/me/cultivation/{action}/receipt`
 
@@ -12363,8 +12364,8 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| action | 路径参数，支持 `gear-buy`（坊市兑换）、`artifact-draw`（神器抽奖）、`trip-print`（装裱）、`trip-frame-buy`（购框）和 `supply-buy`（驿站补给） | gear-buy |
-| Idempotency-Key | 必填请求头，字符串，使用原付费请求的键 | payment-example-001 |
+| action | 路径参数，支持 `gear-buy`（坊市兑换）、`artifact-draw`（神器抽奖）、`trip-print`（装裱）、`trip-frame-buy`（购框）、`supply-buy`（驿站补给）和 `recycle`（回收旧物） | gear-buy |
+| Idempotency-Key | 必填请求头，字符串，使用原写入请求的键 | payment-example-001 |
 
 返回：
 
@@ -12379,11 +12380,13 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 
 查无记录时，需要玩家按当前价格和次数重新确认付费；同一请求再次确认沿用原键。查询出错时可用原键再次查询。当前积分、持有物和周次数请另行读取本人状态。
 
+回收查询返回原批次的 `items` 和实收 `stones`。查无记录时按最新库存和报价重新确认，相同批次沿用原键。
+
 ##### 执行修仙操作
 
 `POST /api/v3/me/cultivation/{action}`
 
-使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时，坊市兑换、神器抽奖、游园币装裱与购框均使用上方的只读查询；其他操作使用原路径、键和请求体恢复。收到成功回执后，重新读取本人当前状态。
+使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时，坊市兑换、神器抽奖、游园币装裱、购框、驿站补给与旧物回收均使用上方的只读查询；其他操作使用原路径、键和请求体恢复。收到成功回执后，重新读取本人当前状态。
 
 | action | JSON 字段 | 用途 |
 | --- | --- | --- |
@@ -12392,6 +12395,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | path-refine | level | 指定下一重 2、3 或 4。分别在结丹、化神、合体解锁，按该境扣 12 灵植、8 兽材和四倍基准灵石，回执 cost 为实际扣费。成功后重读 path |
 | refine | pill、grade，可选 recipe | 默认使用丹药目录的基础方；聚灵丹、回春丹和寻珍丹可传 `"recipe":"regional"` 选地方方。按选方一次扣除主材、副材、指定药引和炉费，回执 grade 为实际成丹品质 |
 | synthesize | grade | 四份当前品质同阶药引换一份高一品药引；grade 为 0–2 |
+| recycle | items、stones | 批量回收境阶严格低于当前境界的物品，整批结算为灵石。items 每组提供 realm、item、grade、quantity，组别不可重复。item 取丹药代号或 `herb`、`beast`、`legacy`、`dew`、`catalyst`。丹药和药引 grade 为 0–3，无品级材料为 0。stones 为确认时的灵石总额。库存或报价变化返回 409。回执在 items 各组附上实收 stones，顶层 stones 为到账合计。断线可用原键查询结果 |
 | use | pill、grade | 服用当前境界指定丹药。消耗一枚引境丹开启突破，品质药力保留到过关。丹方目录列出品质的最大加成，服用回执 `actual` 给出本次不使用护劫丹时实际增加的百分点。首次筑基固定 100%，下品即可。护劫丹在渡劫时选择 |
 | breakthrough | 空对象，或 guard、grade | 发起突破。guard 为 guard 或 violet，一次最多选一枚。成功率提高时消耗，裸渡已达 95% 或必过时保留 |
 | hunt | active；配置路线时传 region、path，携宠时传 petId，可选 feed、preferHerbs、suppliesOnlyWhenRewarded | 摸摸獭的 preferHerbs 默认为 false，开启后以本人的 1 份兽材换回 2 份同图灵植。开启、变更或暂停同一趟后台历练。region 取已解锁的地图 0–8，footprints 为独行，scent 为携当前灵宠，feed 允许普通战使用一份兽粮。普通战补给保护 suppliesOnlyWhenRewarded 可随独行或携宠路线设置，省略时保留上次选择，首次默认 true。只传 active 时沿用已保存的设置 |

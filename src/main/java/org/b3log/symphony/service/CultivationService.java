@@ -49,7 +49,7 @@ import java.util.Set;
 public class CultivationService {
     private static final Set<String> PERSONAL_ACTIONS = Set.of(
             "refine", "synthesize", "use", "breakthrough", "autoheal", "hunt", "rubbing", "meditate", "formation-upgrade", "artifact-convert",
-            "path-discipline", "path-oath", "path-refine");
+            "path-discipline", "path-oath", "path-refine", "recycle");
     private static final Set<String> EQUIPMENT_ACTIONS = Set.of("gear-buy", "gear-forge", "gear-reforge", "gear-equip", "gear-look", "gear-attune", "gear-engrave");
     private static final Set<String> PAID_ACTIONS = Set.of("gear-buy", "artifact-draw");
     private static final Set<String> ARTIFACT_ACTIONS = Set.of("artifact-draw", "artifact-designate");
@@ -210,7 +210,7 @@ public class CultivationService {
         if (!PERSONAL_ACTIONS.contains(action) && !world.supports(action) && !EQUIPMENT_ACTIONS.contains(action)
                 && !ARTIFACT_ACTIONS.contains(action) && !journey.supports(action))
             throw ApiV3Requests.notFound();
-        if (PERSONAL_ACTIONS.contains(action)) validatePersonalInput(action, input);
+        if (PERSONAL_ACTIONS.contains(action) && !action.equals("recycle")) validatePersonalInput(action, input);
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         final String actor = identity.getJSONObject("user").getString("oId");
         if (PAID_ACTIONS.contains(action)) {
@@ -225,10 +225,11 @@ public class CultivationService {
 
     public JSONObject paidReceipt(final JSONObject identity, final String action, final String key) throws Exception {
         boolean coinPurchase = CultivationSupplies.PURCHASE.equals(action) || CultivationAtelierService.PURCHASES.contains(action);
-        if (!PAID_ACTIONS.contains(action) && !coinPurchase) throw ApiV3Requests.notFound();
+        final boolean hasNoPointTransfer = coinPurchase || action.equals("recycle");
+        if (!PAID_ACTIONS.contains(action) && !hasNoPointTransfer) throw ApiV3Requests.notFound();
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         final String actor = identity.getJSONObject("user").getString("oId");
-        if (coinPurchase) return readReceipt(identity, actor, action, key);
+        if (hasNoPointTransfer) return readReceipt(identity, actor, action, key);
         return points.executeWithTransferLocks(actor, List.of(Pointtransfer.ID_C_SYS), () -> readReceipt(identity, actor, action, key));
     }
 
@@ -314,8 +315,11 @@ public class CultivationService {
     }
 
     private static void record(final JSONObject player, final JSONObject receipt) {
+        // 批次明细留在原回执，手记只保留摘要。
+        final JSONObject summary = "recycle".equals(receipt.getString("action"))
+                ? new JSONObject(receipt, new String[]{"action", "at", "realm", "stones", "message"}) : receipt;
         final JSONArray recent = new JSONArray().put(new JSONObject()
-                .put("at", receipt.getLong("at")).put("action", receipt.getString("action")).put("result", receipt));
+                .put("at", receipt.getLong("at")).put("action", receipt.getString("action")).put("result", summary));
         final JSONArray previous = player.getJSONArray("recent");
         for (int i = 0; i < Math.min(previous.length(), RECENT_LIMIT - 1); i++) recent.put(previous.get(i));
         player.put("recent", recent);
