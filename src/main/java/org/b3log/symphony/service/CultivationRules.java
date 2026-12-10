@@ -20,9 +20,13 @@ package org.b3log.symphony.service;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.SplittableRandom;
 import java.util.random.RandomGenerator;
+import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -55,6 +59,8 @@ public final class CultivationRules {
     private static final int[] BASE = {100, 85, 80, 75, 70, 65, 55, 45, 35};
     private static final List<String> GRADES = List.of("下品", "中品", "上品", "极品", "神品");
     private static final int[][] ODDS = {{80,18,2,0}, {0,82,16,2}, {0,0,85,15}, {0,0,0,100}};
+    private static final int RECYCLE_GROUPS = 24, RECYCLE_QUANTITY = 1_000_000;
+    private static final int[] RECYCLE_FEE_PERCENT = {10, 15, 20, 25};
     private static final String[] PHASES = {"初期","中期","后期","圆满"};
     private static final String[] NUMERALS = {"一","二","三","四","五","六","七","八","九"};
 
@@ -150,6 +156,7 @@ public final class CultivationRules {
                     .put("unit", pill.unit).put("effects", effects).put("effectLabels", labels).put("description", pill.description));
         }
         return new JSONObject().put("realms", realms).put("grades", GRADES).put("pills", pills)
+                .put("recycle", recyclingCatalog())
                 .put("formation", CultivationFormation.catalog()).put("path", CultivationPath.catalog())
                 .put("catalysts", List.of("普通药引", "精制药引", "珍稀药引", "极品药引"))
                 .put("rubbing", new JSONObject().put("herb", RUB_HERB).put("beast", RUB_BEAST).put("catalysts", RUB_CATALYSTS)
@@ -725,6 +732,7 @@ public final class CultivationRules {
             case "rubbing" -> rubbing(p, integer(input, "realm", 0, r), input.optString("ink"));
             case "artifact-convert" -> convert(p, integer(input, "realm", 0, r), pill(input, "pill"), integer(input, "grade", 2, 3), now);
             case "synthesize" -> synthesize(p, integer(input, "grade", 0, 2));
+            case "recycle" -> recycle(p, input);
             case "use" -> use(p, pill(input, "pill"), integer(input, "grade", 0, GRADES.size() - 1), now);
             case "breakthrough" -> breakthrough(p, input, now, rng);
             case "autoheal" -> {
@@ -818,6 +826,128 @@ public final class CultivationRules {
         c.put(grade, c.getLong(grade) - 4).put(grade + 1, c.getLong(grade + 1) + 1);
         return new JSONObject().put("grade", grade + 1).put("quantity", 1).put("spentGrade", grade)
                 .put("spentQuantity", 4).put("message", "四份药引已合成为一份更高品质的药引");
+    }
+
+    static int recycleFee(int fee, int grade) {
+        return grade >= 0 && grade < RECYCLE_FEE_PERCENT.length ? fee * RECYCLE_FEE_PERCENT[grade] / 100 : 0;
+    }
+
+    private static int recyclePrice(int realm, String item, Pill pill, int grade) {
+        final int rate = stoneRate(realm);
+        if (pill != null) {
+            final Formula variant = regional(pill);
+            final int fee = variant == null ? pill.original.feeUnits : Math.min(pill.original.feeUnits, variant.feeUnits);
+            return recycleFee(rate * fee, grade);
+        }
+        return switch (item) {
+            case "herb", "legacy" -> rate * 2 / 100;
+            case "beast", "dew" -> rate * 4 / 100;
+            case "catalyst" -> rate * (4 << grade) / 100;
+            default -> throw ApiV3WriteInputs.invalid();
+        };
+    }
+
+    private static JSONObject recyclingCatalog() {
+        final JSONArray realms = new JSONArray();
+        for (int realm = 0; realm < REALMS.length; realm++) {
+            final var prices = new JSONObject();
+            for (String item : List.of("herb", "legacy", "beast", "dew", "catalyst")) {
+                final var grades = new JSONArray();
+                for (int grade = 0; grade < (item.equals("catalyst") ? ODDS.length : 1); grade++) {
+                    grades.put(recyclePrice(realm, item, null, grade));
+                }
+                prices.put(item, grades);
+            }
+            for (Pill pill : Pill.values()) {
+                final var grades = new JSONArray();
+                for (int grade = 0; grade < RECYCLE_FEE_PERCENT.length; grade++) {
+                    grades.put(recyclePrice(realm, pill.name(), pill, grade));
+                }
+                prices.put(pill.name(), grades);
+            }
+            realms.put(new JSONObject().put("realm", realm).put("prices", prices));
+        }
+        return new JSONObject().put("maxGroups", RECYCLE_GROUPS).put("maxQuantity", RECYCLE_QUANTITY)
+                .put("realms", realms).put("equipment", true);
+    }
+
+    private record RecycleItem(int realm, String item, int grade, Pill pill, int count) {
+        String stockField() { return item.equals("legacy") ? "legacyMain" : item; }
+
+        long quantityIn(JSONObject player) {
+            if (pill != null) return quantity(player, realm, pill, grade);
+            final var stock = material(player, realm);
+            return switch (item) {
+                case "catalyst" -> stock.getJSONArray("catalysts").getLong(grade);
+                case "dew" -> stock.getJSONObject("reagents").getLong(item);
+                default -> stock.getLong(stockField());
+            };
+        }
+
+        void deduct(JSONObject player) {
+            if (pill != null) {
+                changeStack(player, realm, pill, grade, -count);
+                return;
+            }
+            final long remaining = quantityIn(player) - count;
+            final var stock = material(player, realm);
+            switch (item) {
+                case "catalyst" -> stock.getJSONArray("catalysts").put(grade, remaining);
+                case "dew" -> stock.getJSONObject("reagents").put(item, remaining);
+                default -> stock.put(stockField(), remaining);
+            }
+        }
+    }
+
+    private static JSONObject recycle(JSONObject player, JSONObject input) {
+        final var selected = input.optJSONArray("items");
+        if (!input.keySet().equals(Set.of("items", "stones")) || selected == null || selected.length() == 0
+                || selected.length() > RECYCLE_GROUPS || !(input.opt("stones") instanceof Number confirmed)) {
+            throw ApiV3WriteInputs.invalid();
+        }
+        final var stocks = new ArrayList<RecycleItem>();
+        final var seen = new HashSet<String>();
+        final var equipment = new ArrayList<JSONObject>();
+        final var receipt = new JSONArray();
+        long total = 0;
+        for (Object value : selected) {
+            if (!(value instanceof JSONObject row)) throw ApiV3WriteInputs.invalid();
+            if (row.keySet().equals(Set.of("instanceId"))) {
+                final String id = ApiV3WriteInputs.string(row, "instanceId", 32, false);
+                if (!id.matches("[a-z][a-z0-9-]{0,31}") || !seen.add("gear/" + id)) throw ApiV3WriteInputs.invalid();
+                final JSONObject line = CultivationEquipment.quoteRecycling(player, id);
+                equipment.add(line);
+                total += line.getLong("stones");
+                receipt.put(line);
+                continue;
+            }
+            if (!row.keySet().equals(Set.of("realm", "item", "grade", "quantity"))) {
+                throw ApiV3WriteInputs.invalid();
+            }
+            final String item = ApiV3WriteInputs.string(row, "item", 16, false);
+            final Pill pill = switch (item) {
+                case "herb", "legacy", "beast", "dew", "catalyst" -> null;
+                default -> pill(row, "item");
+            };
+            final int realm = ApiV3WriteInputs.integer(row, "realm", -1, 0, REALMS.length - 1);
+            final int grade = ApiV3WriteInputs.integer(row, "grade", -1, 0, pill != null || item.equals("catalyst") ? 3 : 0);
+            final int count = ApiV3WriteInputs.integer(row, "quantity", -1, 1, RECYCLE_QUANTITY);
+            if (!seen.add(realm + "/" + item + "/" + grade)) throw ApiV3WriteInputs.invalid();
+            require(realm < player.getInt("realm"), "只可回收已经跨过的境阶物品");
+            final var stock = new RecycleItem(realm, item, grade, pill, count);
+            require(stock.quantityIn(player) >= count, "回收库存已变化，请重新选择数量");
+            final long stones = (long) count * recyclePrice(realm, item, pill, grade);
+            total += stones;
+            stocks.add(stock);
+            receipt.put(new JSONObject(row.toString()).put("stones", stones));
+        }
+        require(new BigDecimal(confirmed.toString()).compareTo(BigDecimal.valueOf(total)) == 0, "回收报价已变化，请重新确认");
+        final long balance = Math.addExact(player.getLong("stones"), total);
+        for (RecycleItem stock : stocks) stock.deduct(player);
+        for (JSONObject line : equipment) CultivationEquipment.removeRecycled(player, line.getString("instanceId"), line.getString("item"));
+        player.put("stones", balance);
+        return new JSONObject().put("items", receipt).put("stones", total)
+                .put("message", "已回收 " + selected.length() + " 组物品，获得 " + total + " 灵石");
     }
 
     private static JSONObject use(JSONObject p, Pill pill, int grade, long now) {

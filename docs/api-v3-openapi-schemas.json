@@ -384,6 +384,14 @@
     "CultivationCatalog": {
       "type": "object",
       "properties": {
+        "recycle": {"type": "object", "required": ["maxGroups", "maxQuantity", "realms"], "properties": {
+          "maxGroups": {"type": "integer", "const": 24}, "maxQuantity": {"type": "integer", "const": 1000000},
+          "equipment": {"type": "boolean", "description": "支持按装备实例回收。"},
+          "realms": {"type": "array", "items": {"type": "object", "required": ["realm", "prices"], "properties": {
+            "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+            "prices": {"type": "object", "description": "按物品代号和品级下标查找单件回收所得灵石。", "additionalProperties": {"type": "array", "minItems": 1, "maxItems": 4, "items": {"type": "integer", "minimum": 1}}}
+          }}}
+        }},
         "path": {"type": "object", "properties": {"disciplineRealm": {"type": "integer", "minimum": 0}, "oathRealm": {"type": "integer", "minimum": 0}, "levels": {"type": "array", "items": {"type": "object", "properties": {"level": {"type": "integer", "minimum": 0}, "realm": {"type": "integer", "minimum": 0}, "percent": {"type": "integer", "minimum": 0}, "herb": {"type": "integer", "minimum": 0}, "beast": {"type": "integer", "minimum": 0}, "stones": {"type": "integer", "minimum": 0}}, "required": ["level", "realm", "percent", "herb", "beast", "stones"]}}}, "required": ["disciplineRealm", "oathRealm", "levels"]},
         "artifacts": {
           "type": "object", "required": ["items", "drawPrice", "oddsDenominator", "weeklyLimit", "bottleMaxCharges", "bottleChargeHours", "bottleFeeUnits"],
@@ -397,7 +405,8 @@
             }}},
             "drawPrice": {"type": "integer", "description": "每次定向抽取消耗的社区积分。"},
             "oddsDenominator": {"type": "integer", "description": "单抽独立命中概率的分母，分子为 1。"},
-            "weeklyLimit": {"type": "integer", "description": "神器、本命法宝及时装共用的账号每周抽数。"},
+            "drawPeriod": {"type": "string", "enum": ["day", "week"], "description": "额度周期。新版按日，缺省表示历史周额度。"},
+            "weeklyLimit": {"type": "integer", "description": "账号在 drawPeriod 周期共用的抽数。保留字段名兼容旧客户端。"},
             "bottleMaxCharges": {"type": "integer"}, "bottleChargeHours": {"type": "integer"}, "bottleFeeUnits": {"type": "integer"}
           }
         },
@@ -866,9 +875,28 @@
         "ascended": {"type": "boolean", "description": "是否已飞升。"}
       }
     },
+    "CultivationRecycleItem": {
+      "type": "object", "required": ["realm", "item", "grade", "quantity"], "additionalProperties": false,
+      "properties": {
+        "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+        "item": {"type": "string", "enum": ["herb", "beast", "dew", "legacy", "catalyst", "qi", "spirit", "barrier", "entry", "guard", "violet", "recovery", "heal", "treasure", "mend", "ward", "forage"]},
+        "grade": {"type": "integer", "minimum": 0, "maximum": 3},
+        "quantity": {"type": "integer", "minimum": 1, "maximum": 1000000},
+        "stones": {"type": "integer", "format": "int64", "minimum": 1, "description": "仅回执返回该组实际获得的灵石。"}
+      }
+    },
     "CultivationReceipt": {
       "type": "object",
       "properties": {
+        "items": {"type": "array", "minItems": 1, "maxItems": 24, "description": "旧物回收批次明细。", "items": {"oneOf": [
+          {"$ref": "#/components/schemas/CultivationRecycleItem", "required": ["stones"]},
+          {"type": "object", "required": ["instanceId", "item", "realm", "quantity", "stones"], "properties": {
+            "instanceId": {"type": "string"}, "item": {"type": "string", "description": "装备图纸代号。"},
+            "realm": {"type": "integer", "minimum": 0, "maximum": 8}, "quantity": {"type": "integer", "const": 1},
+            "grade": {"type": "integer", "minimum": 0, "maximum": 3}, "affix": {"type": "string"},
+            "stones": {"type": "integer", "minimum": 1}
+          }}
+        ]}},
         "pathReport": {"$ref": "#/components/schemas/CultivationPathReport"}, "powerDamage": {"type": "integer", "description": "装备主属性相对标准图纸的实际伤害差，可为负或零。旧记录缺省。"}, "powerBlocked": {"type": "integer", "description": "主属性相对标准图纸的实际减伤差，负值表示多承伤。旧记录缺省。"}, "affixDamage": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际追加的伤害。缺少 powerDamage 的旧记录为装备随机加成合计。"}, "affixBlocked": {"type": "integer", "minimum": 0, "description": "分项记录中词缀实际减少的伤害。缺少 powerBlocked 的旧记录为装备随机加成合计。"},
         "discipline": {"type": "string", "enum": ["", "body", "qi"]},
         "oath": {"type": "string", "enum": ["", "immortal", "demon"]},
@@ -877,7 +905,8 @@
         "affix": {"type": "string"},
         "won": {"type": "boolean", "description": "本次抽取是否获得所选神器、法宝或时装。"},
         "artifact": {"type": "string", "enum": ["bottle", "mirror", "mist-bell", "bamboo-traveler"]},
-        "weeklyUsed": {"type": "integer", "minimum": 1, "maximum": 5},
+        "drawPeriod": {"type": "string", "enum": ["day", "week"], "description": "结算时的额度周期。缺省表示历史周额度。"},
+        "weeklyUsed": {"type": "integer", "minimum": 1, "maximum": 5, "description": "结算时在 drawPeriod 周期累计已用次数。"},
         "mark": {"type": "string", "enum": ["edge", "guard"], "description": "刚刻下的器纹。"},
         "chargesUsed": {"type": "integer", "minimum": 1, "maximum": 2},
         "homeGrowth": {"$ref": "#/components/schemas/CultivationHomeGrowthReceipt", "description": "旧行程手动携宠探索当次实际到账的经验"},
@@ -908,7 +937,7 @@
         "damage": {"type": "integer", "format": "int64"},
         "remaining": {"type": "integer", "format": "int64"},
         "generation": {"type": "integer", "format": "int64"},
-        "stones": {"type": "integer", "format": "int64"},
+        "stones": {"type": "integer", "format": "int64", "description": "本次结算获得的灵石。回收时为整批实际入账金额。"},
         "main": {"type": "integer", "format": "int64"},
         "elapsedMs": {"type": "integer", "format": "int64"},
         "naturalXp": {"type": "integer", "format": "int64"},
@@ -990,8 +1019,9 @@
           "type": "object", "required": ["owned", "weeklyUsed", "weekResetsAt", "bottleCharges", "nextBottleChargeAt", "mirrorAvailable", "mirrorPending"],
           "properties": {
             "owned": {"type": "array", "uniqueItems": true, "items": {"type": "string", "enum": ["bottle", "mirror"]}},
-            "weeklyUsed": {"type": "integer", "minimum": 0, "maximum": 5},
-            "weekResetsAt": {"type": "integer", "format": "int64", "description": "下周一北京时间零点（毫秒时间戳）。"},
+            "drawPeriod": {"type": "string", "enum": ["day", "week"], "description": "额度周期。新版按日，缺省表示历史周额度。"},
+            "weeklyUsed": {"type": "integer", "minimum": 0, "maximum": 5, "description": "账号在 drawPeriod 周期已用次数。保留字段名兼容旧客户端。"},
+            "weekResetsAt": {"type": "integer", "format": "int64", "description": "下一个额度周期的北京时间零点（毫秒时间戳）。"},
             "bottleCharges": {"type": "integer", "minimum": 0, "maximum": 3},
             "nextBottleChargeAt": {"type": "integer", "format": "int64", "description": "满息或未持有为 0。"},
             "mirrorAvailable": {"type": "boolean", "description": "当前可预定一次有奖奇遇。"},
@@ -1179,7 +1209,7 @@
               "type": "array",
               "items": {
                 "type": "object",
-                "properties": {"instanceId": {"type": "string"}, "grade": {"type": "integer", "minimum": 0, "maximum": 3}, "power": {"type": "integer"}, "affix": {"type": "string"}, "id": {"type": "string"}, "mark": {"type": "string", "enum": ["", "edge", "guard"]}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}},
+                "properties": {"instanceId": {"type": "string"}, "grade": {"type": "integer", "minimum": 0, "maximum": 3}, "power": {"type": "integer"}, "affix": {"type": "string"}, "id": {"type": "string"}, "mark": {"type": "string", "enum": ["", "edge", "guard"]}, "realm": {"type": "integer", "minimum": 0, "maximum": 8}, "recycleStones": {"type": "integer", "minimum": 1, "description": "仅可回收的装备实例提供。"}},
                 "required": ["id", "realm"]
               }
             },
@@ -3498,6 +3528,11 @@
         "url": {
           "type": "string"
         },
+        "chatMessageId": {
+          "type": "string",
+          "pattern": "^[0-9]{1,32}$",
+          "description": "聊天室 @ 或红包通知所指向的可读消息 ID。"
+        },
         "contentAvailable": {
           "type": "boolean"
         },
@@ -5411,6 +5446,10 @@
                     "required": ["item", "amount", "realm", "date", "paidCoins", "price"],
                     "if": {"properties": {"item": {"enum": ["heal", "ward"]}}},
                     "then": {"required": ["grade"], "properties": {"grade": {"const": 0}}}
+                  },
+                  {
+                    "properties": {"action": {"const": "recycle"}},
+                    "required": ["items", "stones"]
                   }
                 ]
               }
@@ -5424,6 +5463,16 @@
       "idempotencyKey": true,
       "request": {
         "anyOf": [
+          {"type": "object", "description": "recycle：按已确认的总额批量回收已经跨过的境阶物品。", "additionalProperties": false,
+            "required": ["items", "stones"], "properties": {
+              "items": {"type": "array", "minItems": 1, "maxItems": 24, "items": {"oneOf": [
+                {"$ref": "#/components/schemas/CultivationRecycleItem", "not": {"required": ["stones"]}},
+                {"type": "object", "required": ["instanceId"], "additionalProperties": false,
+                  "properties": {"instanceId": {"type": "string", "pattern": "^[a-z][a-z0-9-]{0,31}$"}}}
+              ]}},
+              "stones": {"type": "integer", "format": "int64", "minimum": 1}
+            }
+          },
           {
             "type": "object", "description": "supply-buy 按本人的当日境阶报价购买游园币补给。", "additionalProperties": false,
             "required": ["item", "realm", "price", "date"], "properties": {

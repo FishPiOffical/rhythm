@@ -192,12 +192,32 @@ class OpenApiSchemaTest(unittest.TestCase):
         self.assertNotIn('paidPoints', receipt['required'])
         for branch in receipt['oneOf']:
             operation = branch['properties']['action']
+            if operation.get('const') == 'recycle':
+                self.assertEqual({'items', 'stones'}, set(branch['required']))
+                continue
             currency = 'paidPoints' if operation.get('const') in ('gear-buy', 'artifact-draw') else 'paidCoins'
             self.assertIn(currency, branch['required'])
         supply = next(b for b in receipt['oneOf'] if b['properties']['action'].get('const') == 'supply-buy')
         self.assertTrue({'item', 'amount', 'date', 'price', 'realm'}.issubset(supply['required']))
         self.assertEqual(['heal', 'ward'], supply['if']['properties']['item']['enum'])
         self.assertEqual(0, supply['then']['properties']['grade']['const'])
+
+    def test_cultivation_recycling_quote_and_batch(self):
+        schemas = self.spec['components']['schemas']
+        directory = schemas['CultivationCatalog']['properties']['recycle']
+        self.assertEqual(24, directory['properties']['maxGroups']['const'])
+        command = self.operation('me/cultivation/{action}', 'post')['requestBody']['content']['application/json']['schema']
+        batch = next(branch for branch in command['anyOf'] if branch.get('description', '').startswith('recycle'))
+        self.assertEqual({'items', 'stones'}, set(batch['required']))
+        self.assertEqual(24, batch['properties']['items']['maxItems'])
+        stock, gear = batch['properties']['items']['items']['oneOf']
+        self.assertEqual({'required': ['stones']}, stock['not'])
+        self.assertEqual(['instanceId'], gear['required'])
+        self.assertFalse(gear['additionalProperties'])
+        items = schemas['CultivationRecycleItem']['properties']
+        self.assertNotIn('grit', items['item']['enum'])
+        self.assertNotIn('marrow', items['item']['enum'])
+        self.assertEqual(3, items['grade']['maximum'])
 
     def test_park_decorations_quotes_and_read_only_receipts(self):
         schemas = self.spec['components']['schemas']

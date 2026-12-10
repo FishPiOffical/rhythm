@@ -28,33 +28,37 @@ public class CultivationArtifactsTest {
     private static final CultivationArtifacts.Artifact MIRROR = CultivationArtifacts.Artifact.mirror;
 
     public static void main(String[] args) {
-        long monday = Instant.parse("2026-11-29T16:00:00Z").toEpochMilli();
+        // 北京时间周四零点，确保实际跨日而非跨周。
+        long midnight = Instant.parse("2026-12-09T16:00:00Z").toEpochMilli();
         JSONObject player = new JSONObject();
-        JSONObject old = CultivationArtifacts.view(player, monday - 1);
-        assert old.getJSONArray("owned").length() == 0 && old.getInt("weeklyUsed") == 0 && old.getLong("weekResetsAt") == monday;
+        JSONObject old = CultivationArtifacts.view(player, midnight - 1);
+        assert old.getString("drawPeriod").equals("day");
+        assert old.getJSONArray("owned").length() == 0 && old.getInt("weeklyUsed") == 0 && old.getLong("weekResetsAt") == midnight;
         for (int i = 0; i < 5; i++) {
-            var loss = CultivationArtifacts.draw(player, i % 2 == 0 ? BOTTLE : MIRROR, monday - 1, () -> 399);
-            assert !loss.getBoolean("won") && loss.getInt("weeklyUsed") == i + 1 && loss.getInt("paidPoints") == 256;
+            var loss = CultivationArtifacts.draw(player, i % 2 == 0 ? BOTTLE : MIRROR, midnight - 1, () -> 399);
+            assert !loss.getBoolean("won") && loss.getInt("weeklyUsed") == i + 1 && loss.getInt("paidPoints") == 256
+                    && loss.getString("drawPeriod").equals("day");
         }
         try {
-            CultivationArtifacts.draw(player, MIRROR, monday - 1, () -> { throw new AssertionError("限额用完仍开奖"); });
-            throw new AssertionError("超出周限额");
-        } catch (IllegalArgumentException expected) { assert expected.getMessage().contains("五次"); }
-        assert CultivationArtifacts.draw(player, MIRROR, monday, () -> 0).getBoolean("won");
-        assert CultivationArtifacts.acquiredAt(player, "mirror") == monday;
-        assert CultivationArtifacts.view(player, monday).getInt("weeklyUsed") == 1;
-        assert CultivationArtifacts.view(player, monday - 1).getInt("weeklyUsed") == 1;
+            CultivationArtifacts.draw(player, MIRROR, midnight - 1, () -> { throw new AssertionError("限额用完仍开奖"); });
+            throw new AssertionError("超出日限额");
+        } catch (IllegalArgumentException expected) { assert expected.getMessage().contains("今日"); }
+        assert CultivationArtifacts.draw(player, MIRROR, midnight, () -> 0).getBoolean("won");
+        assert CultivationArtifacts.acquiredAt(player, "mirror") == midnight;
+        assert CultivationArtifacts.view(player, midnight).getInt("weeklyUsed") == 1;
+        assert CultivationArtifacts.view(player, midnight).getLong("weekResetsAt") == midnight + CultivationRules.DAY;
+        assert CultivationArtifacts.view(player, midnight - 1).getInt("weeklyUsed") == 1;
         try {
-            CultivationArtifacts.draw(player, MIRROR, monday, () -> { throw new AssertionError("重复发放"); });
+            CultivationArtifacts.draw(player, MIRROR, midnight, () -> { throw new AssertionError("重复发放"); });
             throw new AssertionError("允许重复抽取已持有神器");
         } catch (IllegalArgumentException expected) { assert expected.getMessage().contains("已永久"); }
-        assert CultivationArtifacts.draw(player, BOTTLE, monday, () -> 0).getBoolean("won");
-        assert CultivationArtifacts.view(player, monday).getInt("bottleCharges") == 3;
-        assert CultivationArtifacts.view(player, monday).getInt("weeklyUsed") == 2;
-        assert CultivationArtifacts.view(player, monday + 7 * CultivationRules.DAY).getJSONArray("owned").length() == 2;
+        assert CultivationArtifacts.draw(player, BOTTLE, midnight, () -> 0).getBoolean("won");
+        assert CultivationArtifacts.view(player, midnight).getInt("bottleCharges") == 3;
+        assert CultivationArtifacts.view(player, midnight).getInt("weeklyUsed") == 2;
+        assert CultivationArtifacts.view(player, midnight + CultivationRules.DAY).getJSONArray("owned").length() == 2;
         for (int slot = 0; slot < CultivationArtifacts.ODDS; slot++) {
             final int roll = slot;
-            assert CultivationArtifacts.draw(new JSONObject(), BOTTLE, monday, () -> roll).getBoolean("won") == (slot == 0);
+            assert CultivationArtifacts.draw(new JSONObject(), BOTTLE, midnight, () -> roll).getBoolean("won") == (slot == 0);
         }
         var input = new JSONObject().put("artifact", "bottle").put("price", 256);
         assert CultivationArtifacts.target(input) == BOTTLE;
@@ -66,14 +70,32 @@ public class CultivationArtifactsTest {
             CultivationArtifacts.target(input.put("price", 256).put("won", true));
             throw new AssertionError("客户端指定中奖");
         } catch (ApiV3Exception e) { assert e.status == 422; }
-        mixedPool(monday);
-        System.out.println("PASS 四目标定向抽取、共用周额、境界与持有校验、跨周和旧神器目录");
+        mixedPool(midnight);
+        migrateDraws(midnight);
+        System.out.println("PASS 四目标定向抽取、共用日额、境界和持有校验、北京零点及旧存档迁移");
+    }
+
+    private static void migrateDraws(long midnight) {
+        JSONObject player = new JSONObject().put("artifacts", new JSONObject()
+                .put("wins", new JSONObject().put("mirror", midnight - 1))
+                .put("weekStart", midnight - 3 * CultivationRules.DAY).put("weeklyUsed", 5));
+        assert CultivationArtifacts.needsDrawMigration(player);
+        // 旧周总计五抽，其中今天两抽。今天只能再抽三次。
+        CultivationArtifacts.restoreDrawsToday(player, midnight, 2);
+        assert !CultivationArtifacts.needsDrawMigration(player);
+        assert CultivationArtifacts.view(player, midnight).getInt("weeklyUsed") == 2;
+        for (int i = 3; i <= 5; i++) {
+            assert CultivationArtifacts.draw(player, BOTTLE, midnight, () -> 1).getInt("weeklyUsed") == i;
+        }
+        assert CultivationArtifacts.view(player, midnight + CultivationRules.DAY).getInt("weeklyUsed") == 0;
+        assert CultivationArtifacts.owns(player, "mirror");
     }
 
     private static void mixedPool(long now) {
         JSONObject player = new JSONObject().put("realm", 0);
         var catalog = CultivationArtifacts.catalog();
         assert catalog.getJSONArray("items").length() == 2 && catalog.getJSONArray("gearTargets").length() == 2;
+        assert catalog.getString("drawPeriod").equals("day") && catalog.getInt("weeklyLimit") == 5;
         var bell = CultivationArtifacts.target(new JSONObject().put("artifact", "mist-bell").put("price", 256));
         var outfit = CultivationArtifacts.target(new JSONObject().put("artifact", "bamboo-traveler").put("price", 256));
         try {
@@ -96,9 +118,9 @@ public class CultivationArtifactsTest {
         assert CultivationArtifacts.view(player, now).getJSONArray("owned").isEmpty();
         try {
             CultivationArtifacts.draw(player, BOTTLE, now, () -> { throw new AssertionError("跨目标超过五抽"); });
-            throw new AssertionError("装备和神器没有共享周限");
+            throw new AssertionError("装备和神器没有共享日限");
         } catch (IllegalArgumentException expected) { assert expected.getMessage().contains("五次"); }
-        assert CultivationArtifacts.view(player, now + 7 * CultivationRules.DAY).getInt("weeklyUsed") == 0;
+        assert CultivationArtifacts.view(player, now + CultivationRules.DAY).getInt("weeklyUsed") == 0;
         assert CultivationEquipment.owns(player, bell.id);
     }
 }

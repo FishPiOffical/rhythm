@@ -151,9 +151,18 @@ public class ApiV3NotificationSqlTest {
                 .put("content", "private-content").put("apiKey", "private-key").put("dataType", 41);
         final JSONObject dto = ApiV3NotificationDto.base(raw);
         Assert.assertFalse(dto.toString().contains("private-"));
-        dto.put("article", new JSONObject().put("title", "secret")).put("comment", "secret").put("actor", "secret").put("url", "secret");
+        ApiV3NotificationDto.chatTarget(dto, "private-reference");
+        Assert.assertFalse(dto.has("chatMessageId"));
+        Assert.assertEquals(dto.getString("url"), "/cr");
+        final String messageId = "9007199254740993001";
+        ApiV3NotificationDto.chatTarget(dto, messageId);
+        Assert.assertEquals(dto.getString("chatMessageId"), messageId);
+        Assert.assertEquals(dto.getString("url"), "/cr#chatroom" + messageId);
+        dto.put("article", new JSONObject().put("title", "secret")).put("comment", "secret").put("actor", "secret")
+                .put("url", "secret");
         ApiV3NotificationDto.unavailable(dto);
         Assert.assertFalse(dto.toString().contains("secret"));
+        Assert.assertFalse(dto.has("chatMessageId"));
         Assert.assertFalse(dto.getBoolean("contentAvailable"));
     }
 

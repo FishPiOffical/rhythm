@@ -42,7 +42,7 @@ public final class ParkingRules {
             new Car("moon", "清风明月·望月跑车", 4200, 75, false),
             new Car("fin", "橙鳍", 6000, 90, false),
             new Car("scarlet", "绯红八六", 6000, 90, false),
-            new Car("nightray", "夜鳐 GT", 18_888, 90, false));
+            new Car("nightray", "夜鳐 GT", 18_888, 105, false));
 
     private ParkingRules() { }
 

@@ -109,8 +109,10 @@ public class ApiV3CultivationProcessor {
     }
 
     public void command(final RequestContext context) {
-        ApiV3Requests.respond(context, () -> cultivation.command(identity(context), context.pathVar("action"),
-                ApiV3WriteInputs.idempotencyKey(context), ApiV3WriteInputs.objectBody(context, false, 1024)));
+        final String action = context.pathVar("action");
+        ApiV3Requests.respond(context, () -> cultivation.command(identity(context), action,
+                ApiV3WriteInputs.idempotencyKey(context),
+                ApiV3WriteInputs.objectBody(context, false, "recycle".equals(action) ? 4096 : 1024)));
     }
 
     private static JSONObject identity(final RequestContext context) {

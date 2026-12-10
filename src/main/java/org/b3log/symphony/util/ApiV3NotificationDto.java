@@ -37,10 +37,18 @@ public final class ApiV3NotificationDto {
                 .put("descriptionHtml", "").put("description", "").put("url", "").put("contentAvailable", true);
     }
 
+    public static void chatTarget(final JSONObject dto, final String id) {
+        dto.put("url", "/cr");
+        if (id.matches("[0-9]{1,32}")) {
+            dto.put("chatMessageId", id).put("url", "/cr#chatroom" + id);
+        }
+    }
+
     public static JSONObject unavailable(final JSONObject dto) {
         dto.remove("article");
         dto.remove("comment");
         dto.remove("actor");
+        dto.remove("chatMessageId");
         return dto.put("contentAvailable", false).put("url", "").put("descriptionHtml", "相关内容不存在或不可访问")
                 .put("description", "相关内容不存在或不可访问");
     }

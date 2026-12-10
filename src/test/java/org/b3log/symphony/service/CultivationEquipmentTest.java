@@ -397,8 +397,54 @@ public final class CultivationEquipmentTest {
         rejects(() -> CultivationEquipment.trialLoadout(novice, "bamboo-gauntlet", -1));
     }
 
+    private static JSONObject recycleOrder(long stones, String... ids) {
+        final var lines = new JSONArray();
+        for (String id : ids) lines.put(new JSONObject().put("instanceId", id));
+        return new JSONObject().put("items", lines).put("stones", stones);
+    }
+
+    private static void recycleForgedInstances() {
+        final var p = CultivationRules.initial(1).put("stones", 6_000);
+        final var stock = p.getJSONArray("materials").getJSONObject(0).put("herb", 80).put("beast", 64);
+        stock.getJSONObject("reagents").put("grit", 2).put("marrow", 1);
+        final var forge = item("bamboo-sword").put("realm", 0);
+        final String first = CultivationEquipment.command(p, "gear-forge", forge).getString("instanceId");
+        final String second = CultivationEquipment.command(p, "gear-forge", forge).getString("instanceId");
+        final var rolls = p.getJSONObject("gear").getJSONObject("rolls");
+        rolls.getJSONObject(first).put("grade", 0).put("affix", "").put("power", 10);
+        rolls.getJSONObject(second).put("grade", 2).put("affix", "strike").put("power", 13);
+        equip(p, "weapon", first);
+        final var loadout = CultivationEquipment.loadout(p).toString();
+        final long before = p.getLong("stones");
+        rejects(() -> CultivationRules.command(p, "recycle", recycleOrder(40, first), 1));
+        rejects(() -> CultivationRules.command(p, "recycle", recycleOrder(120, second, first), 1));
+        rejects(() -> CultivationRules.command(p, "recycle", recycleOrder(160, second, second), 1));
+        rejects(() -> CultivationRules.command(p, "recycle", recycleOrder(81, second), 1));
+        check(p.getLong("stones") == before && CultivationEquipment.owns(p, second));
+        final var result = CultivationRules.command(p, "recycle", recycleOrder(80, second), 1);
+        final var line = result.getJSONArray("items").getJSONObject(0);
+        check(line.getString("instanceId").equals(second) && line.getInt("grade") == 2 && line.getString("affix").equals("strike"));
+        check(p.getLong("stones") == before + 80 && CultivationEquipment.owns(p, first) && !CultivationEquipment.owns(p, second));
+        check(!rolls.has(second) && CultivationEquipment.loadout(p).toString().equals(loadout));
+        rejects(() -> CultivationRules.command(p, "recycle", recycleOrder(80, second), 1));
+
+        equip(p, "weapon", "");
+        CultivationRules.command(p, "recycle", recycleOrder(40, first), 1);
+        final String replacement = CultivationEquipment.command(p, "gear-forge", forge).getString("instanceId");
+        check(!replacement.equals(first) && !replacement.equals(second));
+        rejects(() -> CultivationRules.command(p, "recycle", recycleOrder(40, first), 1));
+        CultivationEquipment.command(p, "gear-engrave", item(replacement).put("mark", "edge"));
+        CultivationEquipment.grantPurchase(p, CultivationEquipment.Item.TIDE_SWORD);
+        CultivationEquipment.grantDraw(p, CultivationEquipment.Item.TRAVELER);
+        for (String id : new String[]{replacement, "tide-sword", "bamboo-traveler"}) {
+            rejects(() -> CultivationRules.command(p, "recycle", recycleOrder(40, id), 1));
+            check(CultivationEquipment.owns(p, id));
+        }
+    }
+
     public static void main(String[] args) {
         forgedInstances();
+        recycleForgedInstances();
         accessorySlots();
         engravingAndDrawGear();
         paperDoll();

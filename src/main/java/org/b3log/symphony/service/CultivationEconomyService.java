@@ -87,6 +87,7 @@ public class CultivationEconomyService {
                 add(actor, realm, action, "expense", empty, 0, catalyst(result.getInt("spentGrade"), result.getInt("spentQuantity")), now);
                 add(actor, realm, action, "income", empty, 0, catalyst(result.getInt("grade"), result.getInt("quantity")), now);
             }
+            case "recycle" -> recordRecycling(actor, result.getJSONArray("items"), now);
             case "refine", "artifact-convert", "rubbing", "guild-craft", "gear-forge", "gear-reforge", "gear-engrave", "formation-upgrade", "path-refine" -> {
                 JSONObject cost = result.getJSONObject("cost");
                 String source = "refine".equals(action) ? "refine:" + result.getString("pill") : action;
@@ -95,6 +96,24 @@ public class CultivationEconomyService {
                 add(actor, cost.getInt("realm"), source, "expense", cost, cost.getLong("stones"), grades, now);
             }
             default -> { /* 穿戴、积分购买与其他无材料变化的操作不入修仙物资账。 */ }
+        }
+    }
+
+    private void recordRecycling(String actor, JSONArray items, long now) throws RepositoryException {
+        for (Object value : items) {
+            final JSONObject line = (JSONObject) value;
+            final int realm = line.getInt("realm"), count = line.getInt("quantity");
+            final String item = line.getString("item");
+            final var stock = new JSONObject();
+            final var grades = item.equals("catalyst") ? catalyst(line.getInt("grade"), count) : new JSONArray(new int[4]);
+            switch (item) {
+                case "herb", "beast" -> stock.put(item, count);
+                case "legacy" -> stock.put("legacyMain", count);
+                case "dew" -> stock.put("reagents", new JSONObject().put(item, count));
+                default -> { /* 药引已按品级记账，丹药库存不在物资统计列中。 */ }
+            }
+            add(actor, realm, "recycle", "expense", stock, 0, grades, now);
+            add(actor, realm, "recycle", "income", new JSONObject(), line.getLong("stones"), new JSONArray(new int[4]), now);
         }
     }
 

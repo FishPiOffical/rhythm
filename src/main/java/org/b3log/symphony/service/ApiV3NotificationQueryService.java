@@ -266,7 +266,7 @@ public class ApiV3NotificationQueryService {
         // 旧消息中的用户名可能已被重新分配，仅用稳定用户 ID 关联操作者。
         final JSONObject actor = actorId.matches("[1-9][0-9]{0,18}") ? contentQueryService.currentAuthor(actorId) : null;
         if (null != actor) dto.put("actor", contentDtoService.author(actor, false));
-        dto.put("url", "/cr");
+        ApiV3NotificationDto.chatTarget(dto, id);
     }
 
     private static void description(final JSONObject dto, final String html) {

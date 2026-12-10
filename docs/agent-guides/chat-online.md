@@ -14,6 +14,7 @@
 
 ## 在线状态与隐私
 
+- V3 聊天室 `ready` 帧从当前 Rhythm 实例的 `chatroom.realtime.nodeName` 读取公开显示名。默认「摸鱼派主站」，多实例可分别配置。空值、控制字符或超出 64 个 UTF-16 单元的名称会省略。节点名随连接重新认证更新。
 - Rhythm 的子节点登记配置为 `chatroom.node.url`，不存数据库；新格式为 `公网WSS地址,内网地址(可空),名称,权重`，旧三列配置继续兼容。服务端主动连接子节点时使用内网 `ws` 地址（省略端口默认 10831），失败后走公网 `wss`，失败节点内网路径冷却 5 分钟；该路由仅用于 Rhythm 到子节点的出站 WebSocket，客户端节点分配和 HTTP 请求保持各自原路径。公网 WebSocket 使用 JDK 默认 TLS 信任与主机名校验。
 
 - 单实例在线状态/时长由 `UserOnlineTracker` + `UserOnlineService` 统一：旧 `/user-channel` 不加心跳，V3 JSON ping 60秒租约且授权到期优先；按用户连接并集计时，最终离线/停机结算，余数仅存内存。`userOnlineStatus` 仍是隐私，`userOnlineFlag` 异步兼容写库；累计分钟与职业事件在锁定用户行的同一事务提交，失败固定目标重试，不能用会话分钟替代连续累计 before/after。耗时采用单调 long，禁止强转 int 毫秒差。
