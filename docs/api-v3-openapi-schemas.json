@@ -5409,6 +5409,24 @@
     }
   },
   "operations": {
+    "GET /api/v3/me/yearbook/2026": {
+      "fields": {
+        "response": {
+          "data.year": { "type": "integer", "const": 2026 },
+          "data.state": { "type": "string", "enum": ["upcoming", "available", "reserved", "queued", "ready"] },
+          "data.report.chatHour": { "type": "integer", "minimum": 0, "maximum": 23 }
+        }
+      }
+    },
+    "PUT /api/v3/me/yearbook/2026/reservation": {
+      "request": null,
+      "idempotencyKey": true,
+      "fields": {
+        "response": {
+          "data.year": { "type": "integer", "const": 2026 }
+        }
+      }
+    },
     "PUT /api/v3/me/frontend-usage": {
       "fields": {
         "response": {

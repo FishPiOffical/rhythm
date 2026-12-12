@@ -10,6 +10,23 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "yearbook_queue",
+      "description": "按账号和年度去重的年报预约、生成租约与个人快照",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 32 },
+        { "name": "reportYear", "type": "int" },
+        { "name": "userId", "type": "String", "length": 19 },
+        { "name": "requestedAt", "type": "long" },
+        { "name": "stage", "type": "int" },
+        { "name": "dueAt", "type": "long" },
+        { "name": "attempts", "type": "int" },
+        { "name": "leaseUntil", "type": "long" },
+        { "name": "leaseId", "type": "String", "length": 36 },
+        { "name": "asOf", "type": "long" },
+        { "name": "reportJson", "type": "String", "length": 16777215 }
+      ]
+    },
+    {
       "name": "frontend_usage",
       "description": "新旧网页使用的账号日标记",
       "keys": [

@@ -483,6 +483,83 @@ curl --request PUT 'https://fishpi.cn/api/v3/me/frontend-usage' \
 
 > 请求无正文。成功返回 HTTP 200；收到成功回执后再标记当日已记录。未登录返回 401，使用第三方令牌或不受支持的来源返回 403。
 
+##### 查看本人的 2026 年报或预约状态
+
+`GET /api/v3/me/yearbook/2026`
+
+仅供第一方网页查询本人进度。打开页面不会自动预约。按北京时间，2026 年 12 月 13 日零点起可预约，12 月 31 日 10 点起可查看已完成的年报。错过预约也可在开放后申请生成。
+
+请求头：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 第一方 Bearer 访问令牌，需 `profile.read` 权限 | Bearer TOKEN |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/yearbook/2026' \
+  --header 'Authorization: Bearer TOKEN'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.year | 年报年份 | 2026 |
+| data.serverTime | 服务器当前时间，Unix 毫秒 | 1798686000000 |
+| data.bookingAt | 开始预约时间，Unix 毫秒 | 1797091200000 |
+| data.opensAt | 开放查看时间，Unix 毫秒 | 1798682400000 |
+| data.endAt | 全年统计的结束边界，不含此时刻，Unix 毫秒 | 1798732800000 |
+| data.state | upcoming 尚未开放预约，available 可申请，reserved 已预约待开放，queued 排队中，ready 可查看 | ready |
+| data.asOf | 仅 ready 返回。本次统计的结束边界，不含此时刻，Unix 毫秒 | 1798682400000 |
+| data.report | 仅 ready 返回的本人年度统计 | 对象 |
+| data.report.joinedAt | 可确认时返回的注册时间，Unix 毫秒 | 1735651200000 |
+| data.report.activeDays | 有活跃记录的天数 | 180 |
+| data.report.longestStreak | 最长连续活跃天数 | 19 |
+| data.report.checkins | 按北京时间去重的签到天数 | 112 |
+| data.report.articles | 有效公开署名文章数 | 8 |
+| data.report.comments | 有效公开署名评论数 | 43 |
+| data.report.breezemoons | 本人发布的有效清风明月条数 | 3 |
+| data.report.reads | 记录过阅读的不同长文篇数 | 11 |
+| data.report.reactions | 发出且仍然保留的表态数 | 23 |
+| data.report.repliesReceived | 他人在本人公开文章下发表且保留的公开评论数 | 16 |
+| data.report.packetsSent | 新版红包记录中的发放次数 | 5 |
+| data.report.petTrips | 已结算的宠物外出次数 | 12 |
+| data.report.parkingTrips | 发起的停车次数 | 28 |
+| data.report.partnerTrades | 本人作为搭子被雇佣的次数 | 6 |
+| data.report.cultivationDays | 修仙中领取普通怪、首领或奇遇奖励的天数 | 7 |
+| data.report.messages | 可统计时返回的公共聊天室留存发言数 | 108 |
+| data.report.chatDays | 可统计时返回的聊天室发言天数 | 50 |
+| data.report.chatHour | 有发言且可统计时返回的最常发言小时，北京时间 0 至 23 | 14 |
+
+> 所有统计按北京时间自然年计算。若 `asOf` 早于 `endAt`，这是截至当前统计进度的版本。元旦后再次读取可查看补齐后的全年版本。缺省项表示无法统计，不能视作零。未登录返回 401，第三方令牌或缺少权限返回 403。
+
+##### 预约或申请生成本人的 2026 年报
+
+`PUT /api/v3/me/yearbook/2026/reservation`
+
+仅在本人点击预约或生成时调用。无请求体，重复申请只保留一份年报。断线后可先查询进度，仍需重试时沿用同一 Idempotency-Key。
+
+请求头：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 第一方 Bearer 访问令牌，需 `settings.write` 权限 | Bearer TOKEN |
+| Idempotency-Key | 必填请求头，本次申请的幂等键 | yearbook-2026-example |
+
+```bash
+curl --request PUT 'https://fishpi.cn/api/v3/me/yearbook/2026/reservation' \
+  --header 'Authorization: Bearer TOKEN' \
+  --header 'Idempotency-Key: yearbook-2026-example'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.year | 已受理的年报年份，最新状态请重新读取本人年报 | 2026 |
+
+> 未到预约时间返回 409 `yearbook_not_open`，未登录返回 401，第三方令牌或缺少权限返回 403，幂等键缺失或格式错误返回 422。
+
 #### API v3 第三方授权
 
 应用需先登记 client_id、允许的权限及完整回调地址。支持 HTTPS；开发环境支持 HTTP 回环地址；原生应用支持预登记的反向域名专用 scheme，例如 `com.example.app:/oauth2redirect`。回调地址含端口、路径和查询参数必须精确匹配，不允许片段、用户凭据及预置 OAuth 响应参数。
