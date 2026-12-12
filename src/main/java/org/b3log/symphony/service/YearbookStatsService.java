@@ -34,7 +34,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 
-/** 只供已领取预约的后台任务调用，不依赖页面登录态，不读取正文或对方身份。 */
+/** 只供已领取预约的后台任务调用，不依赖页面登录态。仅聊天回顾读取本人留存发言。 */
 @Service
 public class YearbookStatsService {
     private static final ZoneId BEIJING = ZoneId.of("Asia/Shanghai");
