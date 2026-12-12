@@ -22,6 +22,7 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.CultivationPlayerRepository;
 import org.b3log.symphony.repository.CultivationPortraitRepository;
 import org.b3log.symphony.repository.CultivationWorldDailyRepository;
@@ -42,6 +43,7 @@ import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.HashMap;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
@@ -203,7 +205,8 @@ public class CultivationWorldService {
 
     public boolean supports(String action) {
         return switch (action) {
-            case "travel","attack","boss-join","boss-leave","explore","guild-create","guild-join","guild-leave","guild-craft" -> true;
+            case "travel","attack","boss-join","boss-leave","explore","guild-create","guild-join","guild-leave",
+                    "guild-craft","guild-contribute","guild-publish" -> true;
             default -> false;
         };
     }
@@ -296,7 +299,7 @@ public class CultivationWorldService {
         return new JSONObject().put("region", realm).put("x", x).put("y", y).put("nearby", nearby)
                 .put("companion", companion == null ? JSONObject.NULL : companion).put("groveJournal", CultivationEncounters.groveJournal(p))
                 .put("encounterJournal", CultivationEncounters.journal(p))
-                .put("monsters", inhabitants).put("bossReports", list(p, "bossReports")).put("guild", guild.isEmpty() ? JSONObject.NULL : guildView(requireGuild(guild, false)))
+                .put("monsters", inhabitants).put("bossReports", list(p, "bossReports")).put("guild", guild.isEmpty() ? JSONObject.NULL : memberGuild(actor, p, guild, now))
                 .put("guilds", available).put("collection", list(p, "worldCollection"))
                 .put("recent", recentView(p)).put("fusion", new JSONObject().put("pet", companion != null)
                         .put("garage", hasGarage(actor)).put("partners", hasPartners(actor))).put("daily", dailyView(actor, now))
@@ -310,7 +313,8 @@ public class CultivationWorldService {
             case "boss-join" -> Set.of("region", "generation");
             case "boss-leave" -> Set.of();
             case "guild-create" -> Set.of("name", "theme");
-            case "guild-join" -> Set.of("guildId");
+            case "guild-join", "guild-publish" -> Set.of("guildId");
+            case "guild-contribute" -> Set.of("guildId", "theme", "realm", "date");
             case "explore", "guild-leave", "guild-craft" -> Set.of();
             default -> throw ApiV3WriteInputs.invalid();
         };
@@ -319,7 +323,7 @@ public class CultivationWorldService {
             case "boss-join" -> Set.of("mode", "feed");
             case "explore" -> Set.of("region", "path", "petId");
             case "guild-leave" -> Set.of("guildId", "confirmDissolve");
-            case "guild-craft" -> Set.of("realm");
+            case "guild-craft" -> Set.of("realm", "guildId", "theme");
             default -> Set.<String>of();
         };
         if (!input.keySet().containsAll(fields) || input.keySet().stream().anyMatch(k -> !fields.contains(k) && !optional.contains(k)))
@@ -341,7 +345,7 @@ public class CultivationWorldService {
             }
             case "explore" -> explore(actor, p, input, homePet);
             case "guild-create", "guild-join", "guild-leave" -> membership(p, action, input);
-            case "guild-craft" -> craft(p, input);
+            case "guild-craft", "guild-contribute", "guild-publish" -> study(actor, p, action, input, now);
             default -> throw ApiV3WriteInputs.invalid();
         };
     }
@@ -639,6 +643,8 @@ public class CultivationWorldService {
             if (dissolve) guilds.remove(current);
             else guilds.update(current, guild.put("members", members - 1), "members");
             p.remove("guildId");
+            // 此次入宗的贡献随退宗清零，账号当天的共建记录跨宗保留。
+            p.remove("guildContributions");
             return new JSONObject().put("message", dissolve ? "已解散宗门，个人收藏保留" : "已离开宗门，个人收藏保留");
         }
         if (!current.isEmpty()) throw denied("已是宗门成员");
@@ -661,26 +667,45 @@ public class CultivationWorldService {
         return new JSONObject().put("message", "已加入" + guild.getString("name")).put("guildId", id);
     }
 
-    private JSONObject craft(JSONObject p, JSONObject input) throws RepositoryException {
-        String id = p.optString("guildId");
-        if (id.isEmpty()) throw denied("须先加入宗门才能使用宗门丹坊");
-        int theme = requireGuild(id, false).getInt("theme");
-        int unlocked = Math.min(8, p.getInt("realm"));
-        int realm = input.has("realm") ? number(input, "realm", 8) : unlocked;
-        if (realm > unlocked) throw denied("当前境界尚未解锁这张地图");
-        var collection = list(p, "worldCollection");
-        for (int i = 0; i < collection.length(); i++) {
-            var obtained = collection.getJSONObject(i);
-            if (realm == obtained.getInt("realm") && theme == obtained.getInt("theme")) throw denied("这一境阶的宗门丹方已收藏");
+    private JSONObject study(String actor, JSONObject player, String action, JSONObject input, long now) throws RepositoryException {
+        String current = player.optString("guildId");
+        if (current.isEmpty()) throw new ApiV3Exception(409, "guild_membership_changed", "请先加入宗门");
+        // 先锁本人的存档，再锁宗门。两人同时投最后一份或首录同一页时，后到者看到最新进度。
+        var study = new CultivationGuild(requireGuild(current, true));
+        var result = study.act(actor, player, action, input, now);
+        guilds.update(current, new JSONObject().put("progressJson", study.serialize()), "progressJson");
+        return result;
+    }
+
+    private JSONObject memberGuild(String actor, JSONObject player, String id, long now) throws RepositoryException {
+        var row = requireGuild(id, false);
+        var roster = new JSONArray();
+        var names = new HashMap<String, String>();
+        // 只通过宗门索引读取当前同门的公开信息，不锁其他账号，也不向宗门目录投影名册。
+        String sql = """
+                SELECT p.oId, u.userName, u.userNickname,
+                       JSON_VALUE(p.stateJson,'$.realm' RETURNING UNSIGNED) AS tier,
+                       JSON_UNQUOTE(JSON_EXTRACT(p.stateJson,'$.ascended')) AS ascended,
+                       COALESCE(JSON_VALUE(p.stateJson,'$.guildContributions' RETURNING UNSIGNED),0) AS contributions
+                FROM `%s` p JOIN `%s` u ON u.oId COLLATE utf8mb4_0900_ai_ci=p.oId
+                WHERE p.guildNo=? AND u.userStatus=?
+                ORDER BY contributions DESC, p.oId LIMIT %d
+                """.formatted(players.getName(), users.getName(), GUILD_LIMIT);
+        for (var member : players.select(sql, id, UserExt.USER_STATUS_C_VALID)) {
+            String key = member.getString("oId");
+            String nickname = member.optString("userNickname");
+            String display = nickname.isBlank() ? member.getString("userName") : nickname;
+            names.put(key, display);
+            roster.put(new JSONObject().put("name", display).put("me", key.equals(actor))
+                    .put("realm", member.getInt("tier")).put("ascended", member.getBoolean("ascended"))
+                    .put("contributions", member.getInt("contributions")));
         }
-        var cost = CultivationRules.spend(p, realm, THEME_HERB, THEME_BEAST, (long) THEME_FEE * CultivationRules.stoneRate(realm));
-        final var item = new JSONObject().put("name", RECIPES[theme]).put("theme", theme).put("realm", realm);
-        p.put("worldCollection", collection.put(item));
-        return new JSONObject().put("item", item).put("cost", cost).put("message", "宗门丹坊已炼成" + RECIPES[theme]);
+        var study = new CultivationGuild(row).view(player, now, names).put("roster", roster);
+        return guildView(row).put("study", study);
     }
 
     private JSONObject requireGuild(String id, boolean lock) throws RepositoryException {
-        var rows = guilds.select("SELECT oId,name,theme,members FROM `" + guilds.getName() + "` WHERE oId=?" + (lock ? " FOR UPDATE" : ""), id);
+        var rows = guilds.select("SELECT oId,name,theme,members,progressJson FROM `" + guilds.getName() + "` WHERE oId=?" + (lock ? " FOR UPDATE" : ""), id);
         if (rows.isEmpty()) throw denied("宗门已解散");
         return rows.getFirst();
     }

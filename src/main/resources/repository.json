@@ -213,7 +213,8 @@
         {
           "name": "members",
           "type": "int"
-        }
+        },
+        { "name": "progressJson", "type": "String", "length": 65535 }
       ]
     },
     {
