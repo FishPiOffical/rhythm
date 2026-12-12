@@ -138,6 +138,9 @@ public class CronMgmtService {
     @Inject
     private CultivationBossTicker cultivationBossTicker;
 
+    @Inject
+    private YearbookQueueService yearbookQueue;
+
 
     /**
      * Start all cron tasks.
@@ -146,6 +149,14 @@ public class CronMgmtService {
         long delay = 10000;
 
         livenessMgmtService.initCheckLiveness();
+
+        Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
+            try {
+                yearbookQueue.tick();
+            } finally {
+                try { ApiV3Transactions.releaseThreadResources(); } finally { Stopwatchs.release(); }
+            }
+        }, delay, 10_000, TimeUnit.MILLISECONDS);
 
         Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
             try {

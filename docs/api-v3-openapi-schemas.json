@@ -213,11 +213,56 @@
     },
     "CultivationGuild": {
       "type": "object",
+      "required": ["id", "name", "theme", "members"],
       "properties": {
-        "id": {"type": "string"},
-        "name": {"type": "string"},
-        "theme": {"type": "integer", "format": "int64"},
-        "members": {"type": "integer", "format": "int64"}
+        "id": {"type": "string", "description": "宗门号，作为 guildId 提交。"},
+        "name": {"type": "string", "description": "宗门名。"},
+        "theme": {"type": "integer", "minimum": 0, "maximum": 2, "description": "本门主题。"},
+        "members": {"type": "integer", "minimum": 1, "maximum": 20, "description": "成员总人数，判断是否最后一人时使用。"}
+      }
+    },
+    "CultivationGuildStudy": {
+      "type": "object",
+      "description": "仅本人所属宗门可见的共建进度、九境宗谱和名册。",
+      "required": ["contributedToday", "projects", "pages", "roster"],
+      "properties": {
+        "contributedToday": {"type": "boolean", "description": "本人在 world.daily.date 是否已共建，每个北京时间自然日一份，换宗共用。"},
+        "projects": {
+          "type": "array", "minItems": 3, "maxItems": 3,
+          "items": {
+            "type": "object", "required": ["theme", "count", "unlocked"],
+            "properties": {
+              "theme": {"type": "integer", "minimum": 0, "maximum": 2, "description": "对应目录 world.themes[].id。"},
+              "count": {"type": "integer", "minimum": 0, "description": "本宗累计共建份数。本门自带的丹方为 0。"},
+              "unlocked": {"type": "boolean", "description": "本宗是否已开放该方。本门自带的丹方始终开放。"}
+            }
+          }
+        },
+        "pages": {
+          "type": "array", "maxItems": 27, "description": "每个主题每个境阶保留首次入谱记录。",
+          "items": {
+            "type": "object", "required": ["theme", "realm", "at", "author"], "additionalProperties": false,
+            "properties": {
+              "theme": {"type": "integer", "minimum": 0, "maximum": 2},
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "at": {"type": "integer", "format": "int64", "description": "首次入谱的 Unix 毫秒时间。"},
+              "author": {"type": "string", "description": "首录者在当前名册中的展示名，不可见时为空字符串。"}
+            }
+          }
+        },
+        "roster": {
+          "type": "array", "maxItems": 20, "description": "按本次入宗的共建份数降序排列，仅含当前可见成员。",
+          "items": {
+            "type": "object", "required": ["name", "me", "realm", "ascended", "contributions"], "additionalProperties": false,
+            "properties": {
+              "name": {"type": "string", "description": "成员展示名。"},
+              "me": {"type": "boolean", "description": "是否本人。"},
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8},
+              "ascended": {"type": "boolean", "description": "是否已飞升。"},
+              "contributions": {"type": "integer", "minimum": 0, "description": "此次入宗以来的共建份数，退宗后清零。"}
+            }
+          }
+        }
       }
     },
     "CultivationCollectible": {
@@ -583,6 +628,16 @@
               }
             },
             "guildCreateRealm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "创立宗门所需的最低人物境界，2 为结丹。"},
+            "guildStudy": {
+              "type": "object", "description": "共建一份所需的同阶材料与灵石，旧版目录可省略。",
+              "required": ["goal", "herb", "beast", "feeUnits"],
+              "properties": {
+                "goal": {"type": "integer", "minimum": 1, "description": "每道外宗丹方开放所需的份数，分别累计。"},
+                "herb": {"type": "integer", "minimum": 0, "description": "每份所需灵植。"},
+                "beast": {"type": "integer", "minimum": 0, "description": "每份所需兽材。"},
+                "feeUnits": {"type": "integer", "minimum": 0, "description": "乘所选境阶的 stoneRate 得到每份实际灵石费用。"}
+              }
+            },
             "normalFoodChance": {"type": "integer", "minimum": 0, "maximum": 100},
             "eliteCatalystOdds": {
               "type": "array",
@@ -837,8 +892,20 @@
             }
           }
         },
-        "guild": {"anyOf": [{"$ref": "#/components/schemas/CultivationGuild"}, {"type": "null"}]},
-        "guilds": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationGuild"}},
+        "guild": {
+          "description": "本人所属宗门。未入宗时为 null，旧版服务可省略 study。",
+          "anyOf": [
+            {"allOf": [
+              {"$ref": "#/components/schemas/CultivationGuild"},
+              {"type": "object", "properties": {"study": {"$ref": "#/components/schemas/CultivationGuildStudy"}}}
+            ]},
+            {"type": "null"}
+          ]
+        },
+        "guilds": {
+          "type": "array", "maxItems": 30, "description": "有空位的宗门摘要，不含成员视图。",
+          "items": {"$ref": "#/components/schemas/CultivationGuild", "not": {"required": ["study"]}}
+        },
         "collection": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationCollectible"}},
         "recent": {"type": "array", "items": {"$ref": "#/components/schemas/CultivationReward"}},
         "fusion": {
@@ -949,11 +1016,14 @@
         "unit": {"type": "string"},
         "paidCoins": {"type": "integer", "minimum": 0, "description": "本次实际支出的游园币。"},
         "price": {"type": "integer", "minimum": 1, "description": "驿站补给的每份确认价格。"},
-        "date": {"type": "string", "format": "date", "description": "购买补给时的北京时间日期。"},
+        "date": {"type": "string", "format": "date", "description": "购买补给或宗门共建时的北京时间日期。"},
         "amount": {"type": "integer", "minimum": 1, "description": "本次实际发放的补给数量。"},
         "action": {"type": "string"},
         "message": {"type": "string"},
-        "guildId": {"type": "string"},
+        "guildId": {"type": "string", "description": "操作当时的宗门号，旧版宗门炼制回执可省略。"},
+        "theme": {"type": "integer", "minimum": 0, "maximum": 2, "description": "共建目标主题。宗门炼制的主题见 item.theme。"},
+        "count": {"type": "integer", "minimum": 1, "description": "本次提交后该主题累计的共建份数。"},
+        "added": {"type": "integer", "minimum": 1, "maximum": 27, "description": "本次补入宗谱的页数。"},
         "event": {"type": "string"},
         "success": {"type": "boolean"},
         "consumedGuard": {"type": "boolean", "description": "本次渡劫实际是否扣除了护劫丹。历史回执保留当次结果。"},
@@ -5339,6 +5409,24 @@
     }
   },
   "operations": {
+    "GET /api/v3/me/yearbook/2026": {
+      "fields": {
+        "response": {
+          "data.year": { "type": "integer", "const": 2026 },
+          "data.state": { "type": "string", "enum": ["upcoming", "available", "reserved", "queued", "ready"] },
+          "data.report.chatHour": { "type": "integer", "minimum": 0, "maximum": 23 }
+        }
+      }
+    },
+    "PUT /api/v3/me/yearbook/2026/reservation": {
+      "request": null,
+      "idempotencyKey": true,
+      "fields": {
+        "response": {
+          "data.year": { "type": "integer", "const": 2026 }
+        }
+      }
+    },
     "PUT /api/v3/me/frontend-usage": {
       "fields": {
         "response": {
@@ -5450,6 +5538,18 @@
                   {
                     "properties": {"action": {"const": "recycle"}},
                     "required": ["items", "stones"]
+                  },
+                  {
+                    "properties": {"action": {"const": "guild-contribute"}},
+                    "required": ["guildId", "theme", "realm", "date", "count", "cost"]
+                  },
+                  {
+                    "properties": {"action": {"const": "guild-craft"}, "item": {"$ref": "#/components/schemas/CultivationCollectible"}},
+                    "required": ["item", "cost"]
+                  },
+                  {
+                    "properties": {"action": {"const": "guild-publish"}},
+                    "required": ["guildId", "added"]
                   }
                 ]
               }
@@ -5555,7 +5655,7 @@
             "required": ["grade"]
           },
           {
-            "description": "breakthrough 不用护劫丹，或 guild-craft 选择已解锁境界。boss-leave、garden-harvest 及旧行程的普通 explore 使用空对象。旧客户端 guild-leave 的空对象只允许从多人宗门普通退出。",
+            "description": "breakthrough 不用护劫丹，或旧版 guild-craft 只炼当前宗门的本门方。boss-leave、garden-harvest 及旧行程的普通 explore 使用空对象。旧客户端 guild-leave 的空对象只允许从多人宗门普通退出。",
             "type": "object",
             "properties": {"realm": {"type": "integer", "minimum": 0, "maximum": 8}},
             "additionalProperties": false
@@ -5680,11 +5780,32 @@
             "required": ["name", "theme"]
           },
           {
-            "description": "guild-join：加入宗门。",
+            "description": "guild-join 加入宗门。guild-publish 免费将已有且已开放的个人藏品补入当前宗门的九境宗谱，只补缺页。",
             "type": "object",
-            "properties": {"guildId": {"type": "string"}},
+            "properties": {"guildId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$"}},
             "additionalProperties": false,
             "required": ["guildId"]
+          },
+          {
+            "description": "guild-contribute 为当前宗门共建一份，按账号跨宗每天一份。日期、归属或可用份数变化时重读本人状态。",
+            "type": "object", "additionalProperties": false,
+            "required": ["guildId", "theme", "realm", "date"],
+            "properties": {
+              "guildId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "本人当前宗门号。"},
+              "theme": {"type": "integer", "minimum": 0, "maximum": 2, "description": "尚未开放的外宗丹方主题。"},
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "所选材料境阶，不超过本人已达到的境界。"},
+              "date": {"type": "string", "format": "date", "description": "确认时本人状态中的 world.daily.date。"}
+            }
+          },
+          {
+            "description": "guild-craft 炼制本宗已开放的丹方。guildId 和 theme 需一起提交，旧版同时省略这两项时只炼本门方。",
+            "type": "object", "additionalProperties": false,
+            "required": ["guildId", "theme"],
+            "properties": {
+              "guildId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "本人当前宗门号。"},
+              "theme": {"type": "integer", "minimum": 0, "maximum": 2, "description": "已开放的丹方主题。"},
+              "realm": {"type": "integer", "minimum": 0, "maximum": 8, "description": "已达到的炼制境阶，省略取当前境界。"}
+            }
           },
           {
             "description": "guild-leave：确认退出指定宗门。所属宗门或是否最后一人发生变化时返回 409 guild_membership_changed。",

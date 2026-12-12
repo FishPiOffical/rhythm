@@ -12,6 +12,7 @@
 - v3头像GET/PUT在`ApiV3SettingsProcessor`：GET由`ApiV3AvatarQueryService`只读本人当前有效账号URL，PUT用settings.avatar幂等事务和`UserSettingsMutation`锁用户后仅写URL/type/更新时间；允许任意合法HTTPS、255 UTF-16、保留签名query、不抓取远程内容。旧头像设置及页面展示规则保持，不能用`AvatarQueryService`处理后的缩放URL代替本人保存的地址。
 - v3 设置走 `ApiV3SettingsProcessor`，资料/隐私/显示采用部分更新；旧隐私/皮肤与 v3 共用 `UserSettingsMgmtService`。事务中只按列更新，不提前写用户/会话缓存；结束后锁行读取已提交数据刷新缓存，失败则清缓存；v3 榜单快照用设置修订号失效，防止旧加载覆盖清理。资料修改与旧入口共用 `ProfileWriteQuota`，仍走原内容审核。功能/位置/语言也走同一事务体；旧功能页的功能字段与显示模式须同事务更新。首页跳转新旧入口共用 `SettingsRedirects` 校验精确 origin 与部署路径，不能用 URL 字符串前缀判断站内。
 - v3 个人读取在 `ApiV3PersonalProcessor` / `ApiV3PersonalQueryService`；scope 分 profile.read、content.read、activity.read，目标用户只能来自 Bearer。草稿详情必须用 owner+ID 联合过滤，积分 DTO 不得带双边余额或内部应用请求编号。
+- 本人年报在 `ApiV3PersonalProcessor` / `ApiV3YearbookService`，仅允许第一方 Bearer。GET 只读本人状态，开放前不返回报告。PUT 在本人授权和幂等事务内登记，回执只含年份，客户端重读 GET。跨年补齐与迁移验收见[年报预约与生成](../yearbook-queue.md)。
 - v3 主页评论与关注动态的查询片段在 `ApiV3ProfileQueries`：评论列表不聚合讨论帖，私密正文复用 `commentDto`；`watching` 是关注用户/标签动态，`watching/articles` 是 `ARTICLE_WATCH` 订阅，不能与 `following/articles` 收藏混淆。
 - v3 搜索/标签/领域/用户文章共用 `ApiV3DiscoveryQueryService` 的可见性、计数和分页条件；`ApiV3ContentDtoService` 只做公开 DTO 映射。用户主页子列表需用 Bearer 阅读者检查对应隐私开关；禁止从 Sessions 或旧 apiKey 补身份。
 - `/me.capabilities` 仅为第一方网页提示：管理撤回复用旧 level3，历史和后台入口读取当前 role_permission；第三方全部 false，isAdmin 仍仅管理员。公开资料新增 userRoleId 仅作身份标签，不能按标签决定操作授权。

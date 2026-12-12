@@ -483,6 +483,83 @@ curl --request PUT 'https://fishpi.cn/api/v3/me/frontend-usage' \
 
 > 请求无正文。成功返回 HTTP 200；收到成功回执后再标记当日已记录。未登录返回 401，使用第三方令牌或不受支持的来源返回 403。
 
+##### 查看本人的 2026 年报或预约状态
+
+`GET /api/v3/me/yearbook/2026`
+
+仅供第一方网页查询本人进度。打开页面不会自动预约。按北京时间，2026 年 12 月 13 日零点起可预约，12 月 31 日 10 点起可查看已完成的年报。错过预约也可在开放后申请生成。
+
+请求头：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 第一方 Bearer 访问令牌，需 `profile.read` 权限 | Bearer TOKEN |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/yearbook/2026' \
+  --header 'Authorization: Bearer TOKEN'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.year | 年报年份 | 2026 |
+| data.serverTime | 服务器当前时间，Unix 毫秒 | 1798686000000 |
+| data.bookingAt | 开始预约时间，Unix 毫秒 | 1797091200000 |
+| data.opensAt | 开放查看时间，Unix 毫秒 | 1798682400000 |
+| data.endAt | 全年统计的结束边界，不含此时刻，Unix 毫秒 | 1798732800000 |
+| data.state | upcoming 尚未开放预约，available 可申请，reserved 已预约待开放，queued 排队中，ready 可查看 | ready |
+| data.asOf | 仅 ready 返回。本次统计的结束边界，不含此时刻，Unix 毫秒 | 1798682400000 |
+| data.report | 仅 ready 返回的本人年度统计 | 对象 |
+| data.report.joinedAt | 可确认时返回的注册时间，Unix 毫秒 | 1735651200000 |
+| data.report.activeDays | 有活跃记录的天数 | 180 |
+| data.report.longestStreak | 最长连续活跃天数 | 19 |
+| data.report.checkins | 按北京时间去重的签到天数 | 112 |
+| data.report.articles | 有效公开署名文章数 | 8 |
+| data.report.comments | 有效公开署名评论数 | 43 |
+| data.report.breezemoons | 本人发布的有效清风明月条数 | 3 |
+| data.report.reads | 记录过阅读的不同长文篇数 | 11 |
+| data.report.reactions | 发出且仍然保留的表态数 | 23 |
+| data.report.repliesReceived | 他人在本人公开文章下发表且保留的公开评论数 | 16 |
+| data.report.packetsSent | 新版红包记录中的发放次数 | 5 |
+| data.report.petTrips | 已结算的宠物外出次数 | 12 |
+| data.report.parkingTrips | 发起的停车次数 | 28 |
+| data.report.partnerTrades | 本人作为搭子被雇佣的次数 | 6 |
+| data.report.cultivationDays | 修仙中领取普通怪、首领或奇遇奖励的天数 | 7 |
+| data.report.messages | 可统计时返回的公共聊天室留存发言数 | 108 |
+| data.report.chatDays | 可统计时返回的聊天室发言天数 | 50 |
+| data.report.chatHour | 有发言且可统计时返回的最常发言小时，北京时间 0 至 23 | 14 |
+
+> 所有统计按北京时间自然年计算。若 `asOf` 早于 `endAt`，这是截至当前统计进度的版本。元旦后再次读取可查看补齐后的全年版本。缺省项表示无法统计，不能视作零。未登录返回 401，第三方令牌或缺少权限返回 403。
+
+##### 预约或申请生成本人的 2026 年报
+
+`PUT /api/v3/me/yearbook/2026/reservation`
+
+仅在本人点击预约或生成时调用。无请求体，重复申请只保留一份年报。断线后可先查询进度，仍需重试时沿用同一 Idempotency-Key。
+
+请求头：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 第一方 Bearer 访问令牌，需 `settings.write` 权限 | Bearer TOKEN |
+| Idempotency-Key | 必填请求头，本次申请的幂等键 | yearbook-2026-example |
+
+```bash
+curl --request PUT 'https://fishpi.cn/api/v3/me/yearbook/2026/reservation' \
+  --header 'Authorization: Bearer TOKEN' \
+  --header 'Idempotency-Key: yearbook-2026-example'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.year | 已受理的年报年份，最新状态请重新读取本人年报 | 2026 |
+
+> 未到预约时间返回 409 `yearbook_not_open`，未登录返回 401，第三方令牌或缺少权限返回 403，幂等键缺失或格式错误返回 422。
+
 #### API v3 第三方授权
 
 应用需先登记 client_id、允许的权限及完整回调地址。支持 HTTPS；开发环境支持 HTTP 回环地址；原生应用支持预登记的反向域名专用 scheme，例如 `com.example.app:/oauth2redirect`。回调地址含端口、路径和查询参数必须精确匹配，不允许片段、用户凭据及预置 OAuth 响应参数。
@@ -12130,6 +12207,7 @@ curl 'https://fishpi.cn/api/v3/me/pet/brawl/invitations/1794700000002/decision' 
 | journey | 驿站路线与说明、地图染种 seeds、培育小时数 growHours。每张地图一种染种，region 对应 world.regions 的 id，dye 对应 gear.items 的配色 ID，swatch 为含井号的六位 RGB 色值 | `{"routes":[{"id":"foot","name":"步行","description":"徒步访山"}],"seeds":[{"region":0,"name":"青竹谷霜竹","dye":"mist-dye","swatch":"#87A9A2"}],"growHours":8}` |
 | petSpecialties | 四种灵宠的 species、speciesName（物种中文名）、name（特长名）、normal、encounter、boss（三种场景说明）和 encounterOdds（herbs / ore / healer 的百分数）。旧服务可省略 | `[{"species":"momota","speciesName":"摸摸獭","name":"备料","normal":"可优先收集灵植","encounter":"擅找矿脉","boss":"第四击敲甲","encounterOdds":{"herbs":40,"ore":40,"healer":20}}]` |
 | world.guildCreateRealm | 创立宗门所需的最低人物境界，2 为结丹。加入已有宗门不受此门槛限制 | 2 |
+| world.guildStudy | 除本门方外，两张客方各需同门共建 `goal` 份才能开放。每份使用所选境阶的灵植 `herb`、兽材 `beast` 和 `feeUnits × stoneRate` 枚灵石。旧版服务可省略 | `{"goal":6,"herb":8,"beast":4,"feeUnits":2}` |
 | world.regions[].encounter | 当地两条奇遇路线的名称。键 footprints 表示独行，scent 表示携宠；按钮显示名称，请求传键 | `{"footprints":"雾梯上的鹿蹄","scent":"松烟里的干草香"}` |
 | world | regions 包含普通遇怪基础掉落与公共首领奖池 ordinaryLoot / eliteLoot，themes 列出宗门收藏费用；limits 是每日跨图额度，exploration 是三种探索的概率与奖励 | `{"limits":{"normal":6,"elite":2,"explore":3},"normalFoodChance":20,"eliteCatalystOdds":[55,33,10,2],"treasureBeast":3}` |
 
@@ -12282,6 +12360,13 @@ curl -X PUT 'https://fishpi.cn/api/v3/me/cultivation/portrait-style' -H 'Authori
 | expedition.preferHerbs | 摸摸獭是否优先收集灵植。勾选后仅从本人当场实际所得的兽材中取 1 份换 2 份同图灵植 | false |
 | expedition.suppliesOnlyWhenRewarded | 默认 true。普通怪开战时若当天 6 次普通奖励已领满，保留自动回春丹、兽粮与派小鱼已蓄的水势。false 时按现有战斗设置使用补给。首领战使用自己的喂食选择和自动回春设置 | true |
 | expedition.tideReady | 派小鱼是否存有一次有奖奇遇带来的水势，供同一只派小鱼下次允许使用补给的普通战或首领战使用，暂时独行可保留 | false |
+| world.guilds | 可加入的宗门摘要，每项含宗门号 `id`、名称 `name`、本门主题 `theme` 及人数 `members`，不包含 `study` | `[{"id":"302","name":"望月","theme":2,"members":2}]` |
+| world.guild | 本人所属宗门，未加入时为 null。成员可在摘要之外读取 `study`，旧版服务可省略该字段 | `{"id":"301","name":"云水","theme":0,"members":1,"study":{"contributedToday":false,"projects":[{"theme":0,"count":0,"unlocked":true},{"theme":1,"count":3,"unlocked":false},{"theme":2,"count":0,"unlocked":false}],"pages":[],"roster":[{"name":"青竹客","me":true,"realm":2,"ascended":false,"contributions":3}]}}` |
+| world.guild.study.contributedToday | 本人今天是否已共建。每账号按北京时间每天一份，换宗不重置，日期取 `world.daily.date` | false |
+| world.guild.study.projects[] | `theme` 对应目录的 `world.themes[].id`，`count` 为同门已交份数，`unlocked` 表示能否在宗门丹坊炼制。本门方始终开放，份数为 0 | `{"theme":1,"count":3,"unlocked":false}` |
+| world.guild.study.pages[] | 全宗共享的九境宗谱，每个主题在每个境阶各收一页。`at` 是首次入谱时间，`author` 是首录者在当前名册中的展示名，不可见时为空字符串 | `{"theme":0,"realm":1,"at":1800000000000,"author":"青竹客"}` |
+| world.guild.study.roster[] | 当前可见成员的展示名、是否本人、境阶、是否飞升、此次入宗以来的共建份数，按份数从高到低排列。退宗后该成员的份数清零，已完成的共建和首录留在未解散的宗门。判断是否最后一人应读取 `world.guild.members` | `{"name":"青竹客","me":true,"realm":2,"ascended":false,"contributions":3}` |
+| world.collection[] | 个人收藏，退宗后保留。已收录的主题和境阶不能重复炼制，可将已开放主题的缺页免费补入宗谱 | `{"theme":0,"realm":1,"name":"青叶留香丹"}` |
 | world.bossReports | 本人最近八场首领战报，独行和仅帮打均可留存。outcome 为 victory（首领被击败）或 exhausted（本人力竭）。remainingHp、maxHp 为本人最后一回合的气血与上限，monsterRemainingHp、monsterMaxHp 为终场首领气血与上限。力竭后队友完成击杀，补发奖励时仍保留本人退场血量。旧记录可缺省气血字段。petReport 为实际灵宠贡献，wardBlocked 为金甲丹累计实际减伤 | `[]` |
 | world | 当前位置、同图玩家、共享首领的当前世代、随机坐标、本人的自动迎战标记 autoBattle 与本场模式 mode（尚未出手为 null）、按北京时间统计的当日已用次数 daily、攻击与探索冷却、已有游戏联动、宗门、收藏与所得战利品 | `{"region":0,"x":2,"y":2,"daily":{"date":"2026-11-27","normal":1,"elite":0,"explore":0},"nearby":[],"monsters":[],"guild":null,"guilds":[],"collection":[],"recent":[],"fusion":{"pet":false,"garage":false,"partners":false},"nextAttackAt":0,"nextExploreAt":0}` |
 | recent | 最近 20 条个人操作与整小时巡猎记录，最新在前，result 为当次结果。新版巡猎结算的 formationXp 为阵法实际增加的修为，naturalXp 为基础修为，bonusXp 为丹药修为 | `[{"at":1800000000000,"action":"refine","result":{"action":"refine","at":1800000000000,"pill":"qi","realm":0,"grade":0,"quantity":1,"message":"炼成炼气阶·下品聚气丹"}}]` |
@@ -12354,39 +12439,46 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | current | 当前装配的结果。hits、counters 为出招数、反击数，remainingHp、monsterRemainingHp 为人物与魔兽剩余气血，won 表示击败魔兽，totalDamage / damageTaken 为累计有效伤害 / 承伤。器纹比较时 current 为未刻纹；markDamage、markBlocked、markTriggers 为器纹实际追加伤害、挡伤和总触发次数，edgeTriggers 和 guardTriggers 分别计数，techniqueDamage、techniqueBlocked 为专属战技的实际追加伤害和挡伤。wardBlocked 为当前金甲丹在本场实际挡下的反击伤害，未触发时为 0。accessoryDamage、accessoryBlocked 是头冠、护腕和战靴直接贡献的有效增伤和实际挡伤 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":192,"won":false,"totalDamage":288,"damageTaken":1000}` |
 | candidate | 候选装配的同场比较，与 current 各字段单位相同 | `{"hits":12,"counters":12,"remainingHp":0,"monsterRemainingHp":156,"won":false,"totalDamage":324,"damageTaken":1000}` |
 
-##### 查询上次修仙交易结果
+##### 查询上次修仙操作结果
 
 `GET /api/v3/me/cultivation/{action}/receipt`
 
-使用第一方 Bearer 和 `profile.read`。用本人的原幂等键查询当时的结果。此查询只返回原成交记录。
+使用第一方 Bearer 和 `profile.read`。用本人的原幂等键查询当时的结果。查询只读取已完成的操作，不会重新提交、扣费或消耗材料。
 
 请求：
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| action | 路径参数，支持 `gear-buy`（坊市兑换）、`artifact-draw`（神器抽奖）、`trip-print`（装裱）、`trip-frame-buy`（购框）、`supply-buy`（驿站补给）和 `recycle`（回收旧物） | gear-buy |
+| action | 路径参数，支持 `gear-buy`（坊市兑换）、`artifact-draw`（神器抽奖）、`trip-print`（装裱）、`trip-frame-buy`（购框）、`supply-buy`（驿站补给）、`recycle`（回收旧物）、`guild-contribute`（宗门共建）、`guild-craft`（宗门丹坊）和 `guild-publish`（宗谱补录） | guild-contribute |
 | Idempotency-Key | 必填请求头，字符串，使用原写入请求的键 | payment-example-001 |
 
 返回：
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| status | 字符串，已成交为 `completed`，截至查询时尚无成交记录为 `not_found` | completed |
-| receipt | 仅已成交时返回。包含原操作的 action、at（毫秒）、message，以及 paidPoints（已付积分）或 paidCoins（已付游园币） | `{"action":"artifact-draw","at":1700000000000,"message":"花费 256 社区积分，本次未抽中山海留影镜","artifact":"mirror","won":false,"paidPoints":256,"weeklyUsed":5}` |
+| status | 字符串，已完成为 `completed`，截至查询时尚无完成记录为 `not_found` | completed |
+| receipt | 仅已完成时返回。包含原操作的 action、at（毫秒）、message 及该操作的实际结果。使用积分或游园币时另含 paidPoints 或 paidCoins | `{"action":"guild-contribute","at":1797048000000,"message":"已为沧浪凝珠丹共建一份，当前 3/6","guildId":"301","theme":1,"realm":0,"date":"2026-12-12","count":3,"cost":{"realm":0,"herb":8,"beast":4,"legacyMain":0,"stones":200}}` |
 
 兑换回执另含商品 `item`、当时报价版本 `revision`、兑换单号 `id` 和积分流水编号 `transferId`。抽奖回执另含原目标 `artifact`、是否命中 `won` 和结算时本期累计次数 `weeklyUsed`。新回执的 `drawPeriod=day` 表示按天累计，旧周回执保持原样。未命中同样有回执。抽奖回执包含积分流水编号 `transferId`，早期回执可缺省该字段。
 
 装裱回执另含原片 source、版本 edition、框样 frame、题签 inscription、落款开关 signature 和购买人得到的作品编号 work。购框回执含 paidCoins。补给回执含原商品 item、原订单的境阶 realm 和北京时间日期 date、实际发放数量 amount、每份报价 price 与实扣 paidCoins；丹药另含 grade（0，下品）。
 
-查无记录时，需要玩家按当前价格和次数重新确认付费；同一请求再次确认沿用原键。查询出错时可用原键再次查询。当前积分、持有物和周次数请另行读取本人状态。
+宗门共建回执含当时的宗门号、目标主题、材料境阶、北京时间日期、该主题提交后的累计份数及实扣 `cost`。炼制回执含藏品 `item` 和实扣 `cost`，旧回执可能没有 `guildId`。补录回执含 `guildId` 和新增页数 `added`。
+
+查无记录时，先重读本人状态，再由玩家按当前价格、次数或宗门进度重新确认。同一请求再次确认沿用原键。日期、宗门、目标主题或材料境阶改变时使用新键。查询出错时可用原键再次查询。
 
 回收查询返回原批次的 `items` 和实收 `stones`。查无记录时按最新库存和报价重新确认，相同批次沿用原键。
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute/receipt' \
+  -H 'Authorization: Bearer {accessToken}' -H 'Idempotency-Key: {requestKey}'
+```
 
 ##### 执行修仙操作
 
 `POST /api/v3/me/cultivation/{action}`
 
-使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时，坊市兑换、神器抽奖、游园币装裱、购框、驿站补给与旧物回收均使用上方的只读查询；其他操作使用原路径、键和请求体恢复。收到成功回执后，重新读取本人当前状态。
+使用 `settings.write`，传入 `Idempotency-Key` 与 JSON 对象。炼丹、合成、服丹、渡劫、巡猎、自动服药、打坐和升阵可加 `realm` 指定确认时所在的境界，境界变化后需重新查看。网络中断时，坊市兑换、神器抽奖、游园币装裱、购框、驿站补给、旧物回收、宗门共建、宗门炼制与宗谱补录均使用上方的只读查询。其他操作使用原路径、键和请求体恢复。收到成功回执后，重新读取本人当前状态。
 
 | action | JSON 字段 | 用途 |
 | --- | --- | --- |
@@ -12434,7 +12526,11 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | guild-create | name、theme | 人物达到结丹后可创建宗门并成为成员，theme 取目录的主题编号。境界不足返回 409 cultivation_world_conflict |
 | guild-join | guildId | 加入有空位的宗门 |
 | guild-leave | guildId、confirmDissolve | 传当前宗门 ID 和布尔值。普通退出传 false。仅在明确确认解散时传 true，且须为最后一人。成员情况或所属宗门变化时返回 409 guild_membership_changed，重读本人状态后重新确认。旧客户端的空对象仅可用于多人宗门的普通退出。 |
-| guild-craft | 可选 realm | 消耗指定已解锁境界的灵植 48、兽材 24 和基准灵石 24 倍。默认当前境界，各主题每境限一次 |
+| guild-contribute | guildId、theme、realm、date | 为指定客方共建一份。date 取本人状态的 world.daily.date，realm 取已达到的材料境阶。按目录 world.guildStudy 扣料，六份后全宗开放该方。每账号按北京时间每天一份，两张客方共用，换宗也不重置 |
+| guild-craft | 同时提供 guildId 和 theme，可选 realm | 在当前宗门炼制已开放的主题收藏。旧客户端同时省略宗门号和主题时只炼本门方。只传其中一项会返回 422 invalid_request。realm 默认当前境阶，可选已达到的旧境阶。每次消耗同阶灵植 48、兽材 24 和基准灵石 24 倍。每人每个主题在每个境阶限炼一次，炼成时自动补上宗谱缺页 |
+| guild-publish | guildId | 免费将本人收藏中已开放主题的缺页一次性补入宗谱，保留个人藏品。没有可补录的页面时返回 409 cultivation_world_conflict |
+
+宗门号使用字符串。共建、炼制和补录都核对当前宗门，退宗或与所传 `guildId` 不符时返回 409 `guild_membership_changed`。本门方无需共建。日期变化、今日已共建、目标已完成或目标丹方尚未开放就尝试炼制时，返回 409 `cultivation_world_conflict`，请重读本人状态。多人同时提交最后一份时，仅成功者扣料。其他成员仍能为个人收藏炼同主题同境的丹，但不会覆盖宗谱上的首录者。
 
 旧版分件搭配中，`hat` 或 `basket` 任一为 true 即视为穿着整套烟波钓客。本人 `gear.equipped.outfit` 和同图道友的 `outfit` 均返回当前套装 ID。烟波钓客为 `fisher`，两套免费衣服均为空串，由 `paperDoll.robe` 区分。竹青与霞红只可搭配烟波钓客。
 
@@ -12469,7 +12565,13 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 | level | 升阵成功后的阵法重数，cost.stones 为此次扣费 | 3 |
 | recipe | 选地方方炼丹时回传，基础方省略 | regional |
 | forageHerb | 旧行程手动探索的当次采芝加成，已计入 herb | 4 |
-| cost | 炼丹或收藏时实扣的灵植、兽材、旧主材与灵石；reagents 按种类列出实际扣除的当地副材；消耗药引时还返回档次和份数 | `{"realm":0,"herb":6,"beast":2,"legacyMain":0,"stones":200,"catalystGrade":0,"catalystsUsed":1}` |
+| guildId | 建宗、入宗、共建、宗门炼制或补录时的宗门号，旧炼制回执可省略 | `"301"` |
+| theme | 共建的目标主题编号。宗门炼制的主题在 item.theme | 1 |
+| realm | 共建所用材料境阶。宗门炼制的境阶在 item.realm | 0 |
+| date | 共建或购买补给时的北京时间日期 | 2026-12-12 |
+| count | 本次共建后该主题累计的份数 | 3 |
+| added | 本次免费补入宗谱的页数 | 2 |
+| cost | 炼丹、共建或收藏时实扣的灵植、兽材、旧主材与灵石。reagents 按种类列出实际扣除的当地副材，消耗药引时还返回档次和份数 | `{"realm":0,"herb":6,"beast":2,"legacyMain":0,"stones":200,"catalystGrade":0,"catalystsUsed":1}` |
 | item | 装备兑换、打造、重铸时为物品 ID；宗门制作时为藏品对象 | tide-sword |
 | id | 积分兑换单号 | 1800000000000 |
 | transferId | 对应的社区积分流水 ID | 1800000000001 |
@@ -12487,6 +12589,14 @@ curl 'https://fishpi.cn/api/v3/me/cultivation?facePalette=2' -H 'Authorization: 
 curl 'https://fishpi.cn/api/v3/me/cultivation/refine' -H 'Authorization: Bearer {accessToken}' \
   -H 'Idempotency-Key: {requestKey}' -H 'Content-Type: application/json' \
   -d '{"realm":1,"pill":"qi","grade":2}'
+```
+
+例如，百草堂成员选择炼气阶材料，为听涛阁的沧浪凝珠丹共建一份。请将示例中的宗门号和日期换成本人状态中的实际值。
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorization: Bearer {accessToken}' \
+  -H 'Idempotency-Key: {requestKey}' -H 'Content-Type: application/json' \
+  -d '{"guildId":"301","theme":1,"realm":0,"date":"2026-12-12"}'
 ```
 
 #### 抢车位（第一方本人游戏）

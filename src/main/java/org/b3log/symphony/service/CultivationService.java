@@ -238,7 +238,8 @@ public class CultivationService {
 
     public JSONObject paidReceipt(final JSONObject identity, final String action, final String key) throws Exception {
         boolean coinPurchase = CultivationSupplies.PURCHASE.equals(action) || CultivationAtelierService.PURCHASES.contains(action);
-        final boolean hasNoPointTransfer = coinPurchase || action.equals("recycle");
+        final boolean hasNoPointTransfer = coinPurchase || action.equals("recycle")
+                || action.equals("guild-craft") || action.equals("guild-contribute") || action.equals("guild-publish");
         if (!PAID_ACTIONS.contains(action) && !hasNoPointTransfer) throw ApiV3Requests.notFound();
         if (identity == null || identity.optJSONObject("user") == null) throw ApiV3Requests.forbidden();
         final String actor = identity.getJSONObject("user").getString("oId");

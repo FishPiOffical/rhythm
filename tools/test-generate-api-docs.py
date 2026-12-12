@@ -190,17 +190,60 @@ class OpenApiSchemaTest(unittest.TestCase):
         self.assertEqual({'item', 'realm', 'price', 'date'}, set(purchase['required']))
         receipt = self.response_field('me/cultivation/{action}/receipt', 'data')['oneOf'][1]['properties']['receipt']
         self.assertNotIn('paidPoints', receipt['required'])
+        non_payment = {
+            'recycle': {'items', 'stones'},
+            'guild-contribute': {'guildId', 'theme', 'realm', 'date', 'count', 'cost'},
+            'guild-craft': {'item', 'cost'},  # 旧炼制回执没有宗门号。
+            'guild-publish': {'guildId', 'added'},
+        }
         for branch in receipt['oneOf']:
             operation = branch['properties']['action']
-            if operation.get('const') == 'recycle':
-                self.assertEqual({'items', 'stones'}, set(branch['required']))
+            action = operation.get('const')
+            if action in non_payment:
+                self.assertEqual(non_payment.pop(action), set(branch['required']))
                 continue
-            currency = 'paidPoints' if operation.get('const') in ('gear-buy', 'artifact-draw') else 'paidCoins'
+            currency = 'paidPoints' if action in ('gear-buy', 'artifact-draw') else 'paidCoins'
             self.assertIn(currency, branch['required'])
+        self.assertFalse(non_payment, '缺少非付费操作的只读回执')
         supply = next(b for b in receipt['oneOf'] if b['properties']['action'].get('const') == 'supply-buy')
         self.assertTrue({'item', 'amount', 'date', 'price', 'realm'}.issubset(supply['required']))
         self.assertEqual(['heal', 'ward'], supply['if']['properties']['item']['enum'])
         self.assertEqual(0, supply['then']['properties']['grade']['const'])
+
+    def test_cultivation_guild_progress_and_commands(self):
+        schemas = self.spec['components']['schemas']
+        catalog = schemas['CultivationCatalog']['properties']['world']['properties']['guildStudy']
+        self.assertEqual({'goal', 'herb', 'beast', 'feeUnits'}, set(catalog['required']))
+        world = schemas['CultivationWorld']['properties']
+        self.assertEqual('#/components/schemas/CultivationGuild', world['guilds']['items']['$ref'])
+        self.assertNotIn('study', schemas['CultivationGuild']['properties'])
+        member = world['guild']['anyOf'][0]['allOf'][1]['properties']
+        self.assertEqual('#/components/schemas/CultivationGuildStudy', member['study']['$ref'])
+        study = schemas['CultivationGuildStudy']['properties']
+        self.assertEqual('boolean', study['contributedToday']['type'])
+        for field, expected in (
+            ('projects', {'theme', 'count', 'unlocked'}),
+            ('pages', {'theme', 'realm', 'at', 'author'}),
+            ('roster', {'name', 'me', 'realm', 'ascended', 'contributions'}),
+        ):
+            self.assertEqual(expected, set(study[field]['items']['properties']))
+            self.assertEqual(expected, set(study[field]['items']['required']))
+        command = self.operation('me/cultivation/{action}', 'post')['requestBody']['content']['application/json']['schema']
+        for action, required in (
+            ('guild-contribute', {'guildId', 'theme', 'realm', 'date'}),
+            ('guild-craft', {'guildId', 'theme'}),
+            ('guild-publish', {'guildId'}),
+        ):
+            form = next(b for b in command['anyOf'] if action in b.get('description', '') and 'guildId' in b['properties'])
+            self.assertEqual(required, set(form['required']))
+            self.assertFalse(form['additionalProperties'])
+        old = next(b for b in command['anyOf'] if 'guild-craft' in b.get('description', '') and 'guildId' not in b['properties'])
+        self.assertEqual({'realm'}, set(old['properties']))
+        self.assertFalse(old.get('required'))
+        lookup = self.operation('me/cultivation/{action}/receipt')
+        self.assertNotIn('requestBody', lookup)
+        self.assertTrue(any(p['name'] == 'Idempotency-Key' and p['in'] == 'header' and p['required']
+                            for p in lookup['parameters']))
 
     def test_cultivation_recycling_quote_and_batch(self):
         schemas = self.spec['components']['schemas']

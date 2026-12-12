@@ -29,10 +29,12 @@ import org.b3log.symphony.processor.middleware.AnonymousViewCheckMidware;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.ApiV3PersonalQueryService;
+import org.b3log.symphony.service.ApiV3YearbookService;
 import org.b3log.symphony.service.FrontendUsageService;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3UserCapabilities;
 import org.b3log.symphony.util.ApiV3WebsiteOAuth;
+import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.json.JSONObject;
 
 /**
@@ -44,6 +46,8 @@ public class ApiV3PersonalProcessor {
     private ApiV3PersonalQueryService personal;
     @Inject
     private FrontendUsageService frontendUsage;
+    @Inject
+    private ApiV3YearbookService yearbook;
 
     public static void register() {
         final BeanManager beans = BeanManager.getInstance();
@@ -52,6 +56,7 @@ public class ApiV3PersonalProcessor {
         final AnonymousViewCheckMidware anonymous = beans.getReference(AnonymousViewCheckMidware.class);
         registerMemberPoints(processor, auth, anonymous);
         final ApiV3WriteMidware writes = beans.getReference(ApiV3WriteMidware.class);
+        registerYearbook(processor, auth, writes);
         Dispatcher.put("/api/v3/me/frontend-usage", processor::recordFrontendUsage, auth::profileRead, writes::handle);
         Dispatcher.get("/api/v3/me/settings", processor::settings, auth::profileRead);
         Dispatcher.get("/api/v3/me/checkin", processor::checkin, auth::activityRead);
@@ -61,6 +66,24 @@ public class ApiV3PersonalProcessor {
         Dispatcher.get("/api/v3/me/drafts/{draftId}", processor::draft, auth::contentRead);
         Dispatcher.get("/api/v3/me/columns", processor::columns, auth::contentRead);
         Dispatcher.get("/api/v3/me/articles/{articleId}/source", processor::articleSource, auth::contentRead);
+    }
+
+    public static void registerYearbook(final ApiV3PersonalProcessor processor, final ApiV3AuthMidware auth,
+                                        final ApiV3WriteMidware writes) {
+        Dispatcher.get("/api/v3/me/yearbook/2026", processor::yearbookStatus, auth::profileRead);
+        Dispatcher.put("/api/v3/me/yearbook/2026/reservation", processor::reserveYearbook, auth::settingsWrite, writes::handle);
+    }
+
+    public void yearbookStatus(final RequestContext context) {
+        ApiV3Requests.read(context, () -> yearbook.status((JSONObject) context.attr(ApiV3Processor.IDENTITY)));
+    }
+
+    public void reserveYearbook(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> {
+            ApiV3WriteInputs.objectBody(context, true, 0);
+            return yearbook.reserve((JSONObject) context.attr(ApiV3Processor.IDENTITY),
+                    ApiV3WriteInputs.idempotencyKey(context));
+        });
     }
 
     public static void registerMemberPoints(final ApiV3PersonalProcessor processor, final ApiV3AuthMidware auth,

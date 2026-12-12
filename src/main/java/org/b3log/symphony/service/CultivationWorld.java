@@ -114,7 +114,8 @@ final class CultivationWorld {
         for (var event : Exploration.values()) exploration.put(event.catalog());
         final var limits = new JSONObject();
         for (var quota : Quota.values()) limits.put(quota.name(), quota.limit);
-        return new JSONObject().put("regions", regions).put("themes", themes).put("guildCreateRealm", GUILD_CREATE_REALM).put("limits", limits)
+        return new JSONObject().put("regions", regions).put("themes", themes).put("guildCreateRealm", GUILD_CREATE_REALM)
+                .put("guildStudy", CultivationGuild.catalog()).put("limits", limits)
                 .put("normalFoodChance", NORMAL_FOOD_CHANCE).put("eliteCatalystOdds", new JSONArray(ELITE_ODDS))
                 .put("treasureBeast", TREASURE_BEAST).put("exploration", exploration);
     }
