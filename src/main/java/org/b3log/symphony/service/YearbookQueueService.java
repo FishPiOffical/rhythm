@@ -155,7 +155,7 @@ public class YearbookQueueService {
         // 统计过程不持锁。先保留已发布的旧快照，全年统计成功后再原子替换。
         String report;
         try {
-            final var result = stats.generate(job.userId(), job.asOf());
+            final var result = stats.generate(job.userId(), job.asOf(), job.leaseUntil());
             if (result == null || result.isEmpty()) throw new IllegalStateException("年报内容为空");
             report = result.toString();
         } catch (final Exception e) {

@@ -28,6 +28,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** 在本机一次性 MySQL 8 的 yr_stats_fixture 库运行，参数只接受回环端口。 */
 public final class YearbookStatsMysqlTest {
@@ -56,7 +57,7 @@ public final class YearbookStatsMysqlTest {
                 chatHighlights(db, prefix);
                 sql.execute("DROP TEMPORARY TABLE " + prefix + "_parking_session");
                 try {
-                    YearbookStatsService.snapshot(db, prefix, USER, END);
+                    YearbookStatsService.snapshot(db, prefix, USER, END, Long.MAX_VALUE);
                     throw new AssertionError("缺少必要表时不允许保存半份年报");
                 } catch (final SQLException e) {
                     if (e.getErrorCode() != 1146) throw e;
@@ -115,7 +116,7 @@ public final class YearbookStatsMysqlTest {
             insert.executeBatch();
         }
         final JSONObject report = new JSONObject();
-        YearbookChatStats.append(db, prefix, actor, END, report);
+        YearbookChatStats.append(db, prefix, actor, END, report, () -> false);
         expect(report, "messages", 330);
         expect(report, "chatHour", 12);
         expect(report, "chatDays", 3);
@@ -126,17 +127,31 @@ public final class YearbookStatsMysqlTest {
         hit(top.getJSONObject(1), "早上好", 2);
         hit(top.getJSONObject(2), "摸鱼", 2);
         hit(report.getJSONObject("chatEmoji"), "😂", 3);
+        final var budgetChecks = new AtomicInteger();
+        final var timedOut = new JSONObject();
+        YearbookChatStats.append(db, prefix, actor, END, timedOut, () -> budgetChecks.incrementAndGet() > 300);
+        expect(timedOut, "messages", 330);
+        expect(timedOut, "chatHour", 12);
+        expect(timedOut, "chatDays", 3);
+        if (timedOut.length() != 3) throw new AssertionError("超时不能返回部分聊天亮点");
+        final var expiring = YearbookStatsService.snapshot(db, prefix, actor, END, System.currentTimeMillis());
+        expect(expiring, "messages", 330);
+        expect(expiring, "chatDays", 3);
+        expect(expiring, "chatHour", 12);
+        if (expiring.has("chatPhrases") || expiring.has("chatEmoji") || expiring.has("chatLateAt")) {
+            throw new AssertionError("租约剩余不足时不能扫描聊天亮点");
+        }
         final JSONObject early = new JSONObject();
-        YearbookChatStats.append(db, prefix, actor, late, early);
+        YearbookChatStats.append(db, prefix, actor, late, early, () -> false);
         hit(early.getJSONArray("chatPhrases").getJSONObject(0), "早上好", 2);
         expect(early, "chatLateAt", FIRST + 3);
         final JSONObject single = new JSONObject();
-        YearbookChatStats.append(db, prefix, "569", END, single);
+        YearbookChatStats.append(db, prefix, "569", END, single, () -> false);
         if (single.has("chatPhrases")) throw new AssertionError("只说过一次的不是口头禅");
         hit(single.getJSONObject("chatEmoji"), ":huaji:", 1);
         expect(single, "chatLateAt", midnight + 22 * hour + 1);
         final JSONObject day = new JSONObject();
-        YearbookChatStats.append(db, prefix, "570", END, day);
+        YearbookChatStats.append(db, prefix, "570", END, day, () -> false);
         if (day.has("chatLateAt")) throw new AssertionError("早上六点不算夜间");
         hit(day.getJSONObject("chatEmoji"), "👨‍👩‍👧‍👦", 2);
     }
@@ -154,7 +169,7 @@ public final class YearbookStatsMysqlTest {
     }
 
     private static void check(final Connection db, final String prefix, final boolean chat) throws SQLException {
-        final JSONObject year = YearbookStatsService.snapshot(db, prefix, USER, END);
+        final JSONObject year = YearbookStatsService.snapshot(db, prefix, USER, END, Long.MAX_VALUE);
         expect(year, "joinedAt", Long.parseLong(USER));
         expect(year, "activeDays", 3);
         expect(year, "longestStreak", 2);
@@ -163,11 +178,11 @@ public final class YearbookStatsMysqlTest {
                 "packetsSent", "petTrips", "parkingTrips", "partnerTrades", "cultivationDays"}) {
             expect(year, key, 1);
         }
-        final JSONObject early = YearbookStatsService.snapshot(db, prefix, USER, FIRST + 86400000);
+        final JSONObject early = YearbookStatsService.snapshot(db, prefix, USER, FIRST + 86400000, Long.MAX_VALUE);
         expect(early, "activeDays", 1);
         expect(early, "checkins", 1);
         expect(early, "cultivationDays", 0);
-        final JSONObject empty = YearbookStatsService.snapshot(db, prefix, "3", END);
+        final JSONObject empty = YearbookStatsService.snapshot(db, prefix, "3", END, Long.MAX_VALUE);
         if (empty.has("joinedAt") || empty.has("chatHour")) throw new AssertionError("无法判断的日期或时段");
         for (final String name : empty.keySet()) expect(empty, name, 0);
         if (chat) {

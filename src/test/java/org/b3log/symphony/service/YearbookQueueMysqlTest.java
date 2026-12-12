@@ -153,7 +153,7 @@ public final class YearbookQueueMysqlTest {
             inject(store, "users", new UserRepository());
             inject(this, "queue", store);
             inject(this, "stats", new YearbookStatsService() {
-                @Override public JSONObject generate(final String userId, final long asOf) throws SQLException {
+                @Override public JSONObject generate(final String userId, final long asOf, final long leaseUntil) throws SQLException {
                     check(!store.hasTransactionBegun());
                     if (fail) throw new SQLException("模拟统计失败");
                     generated++;

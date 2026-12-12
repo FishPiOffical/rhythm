@@ -33,6 +33,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /** 只供已领取预约的后台任务调用，不依赖页面登录态。仅聊天回顾读取本人留存发言。 */
 @Service
@@ -42,11 +43,13 @@ public class YearbookStatsService {
     private static final long START = FIRST_DAY.atStartOfDay(BEIJING).toInstant().toEpochMilli();
     private static final long END = FIRST_DAY.plusYears(1).atStartOfDay(BEIJING).toInstant().toEpochMilli();
     private static final String SELECT = "SELECT /*+ MAX_EXECUTION_TIME(1500) */ ";
+    private static final long HIGHLIGHTS_BUDGET_MS = 5_000;
+    private static final long SAVE_RESERVE_MS = 5_000;
     private static final String PUBLIC_ARTICLE = "a.articleStatus=0 AND a.articleAnonymous=0 AND a.articleShowInList=1"
             + " AND a.articleType<>1 AND a.articleTags<>'Sandbox' AND a.articleTags NOT LIKE 'B3log%'";
     private static final String PUBLIC_COMMENT = "c.commentStatus=0 AND c.commentAnonymous=0 AND c.commentVisible=0";
 
-    public JSONObject generate(final String userId, final long asOf) throws SQLException {
+    public JSONObject generate(final String userId, final long asOf, final long leaseUntil) throws SQLException {
         final String prefix = Latkes.getLocalProperty("jdbc.tablePrefix");
         // 专用池连接，同一个只读快照内完成各项汇总。任一查询失败，由队列整份重试。
         try (final Connection connection = Connections.getConnection()) {
@@ -54,7 +57,7 @@ public class YearbookStatsService {
             connection.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
             connection.setAutoCommit(false);
             try {
-                return snapshot(connection, prefix, userId, asOf);
+                return snapshot(connection, prefix, userId, asOf, leaseUntil);
             } finally {
                 connection.rollback();
             }
@@ -62,7 +65,7 @@ public class YearbookStatsService {
     }
 
     static JSONObject snapshot(final Connection connection, final String prefix, final String userId,
-                               final long asOf) throws SQLException {
+                               final long asOf, final long leaseUntil) throws SQLException {
         if (prefix == null || !prefix.matches("[A-Za-z0-9_]+") || userId == null || !userId.matches("[1-9][0-9]{0,18}")
                 || asOf <= START || asOf > END) {
             throw new IllegalArgumentException("年报统计参数无效");
@@ -117,7 +120,11 @@ public class YearbookStatsService {
         report.put("cultivationDays", count(connection, "*", table + "cultivation_daily` FORCE INDEX (PRIMARY)"
                 + " WHERE oId IN (" + placeholders + ") AND (`normal`>0 OR elite>0 OR explore>0)", keys.toArray()));
 
-        YearbookChatStats.append(connection, prefix, userId, asOf, report);
+        final long remaining = Math.max(0, leaseUntil - System.currentTimeMillis() - SAVE_RESERVE_MS);
+        final long budget = TimeUnit.MILLISECONDS.toNanos(Math.min(HIGHLIGHTS_BUDGET_MS, remaining));
+        final long started = System.nanoTime();
+        YearbookChatStats.append(connection, prefix, userId, asOf, report,
+                () -> System.nanoTime() - started >= budget || System.currentTimeMillis() >= leaseUntil - SAVE_RESERVE_MS);
         return report;
     }
 
