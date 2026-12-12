@@ -24,6 +24,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.UUID;
@@ -51,6 +52,8 @@ public final class YearbookStatsMysqlTest {
                 execute(sql, prefix, migration);
                 execute(sql, prefix, migration);
                 check(db, prefix, true);
+                sql.execute("DELETE FROM " + prefix + "_chat_room");
+                chatHighlights(db, prefix);
                 sql.execute("DROP TEMPORARY TABLE " + prefix + "_parking_session");
                 try {
                     YearbookStatsService.snapshot(db, prefix, USER, END);
@@ -63,6 +66,91 @@ public final class YearbookStatsMysqlTest {
             }
         }
         System.out.println("YearbookStatsMysqlTest passed");
+    }
+
+    private static void chatHighlights(final Connection db, final String prefix) throws SQLException {
+        final long hour = 3_600_000L;
+        final String actor = "567";
+        final long midnight = FIRST + 24 * hour;
+        final long late = midnight + 2 * hour + 12345;
+        try (final var insert = db.prepareStatement("INSERT INTO " + prefix + "_chat_room(oId,content) VALUES(?,?)")) {
+            // 按时间打破平局，不能由 SQL 返回顺序或散列表决定。跨页重复同一句。
+            message(insert, FIRST - 1, actor, "去年");
+            message(insert, FIRST, actor, "早上好");
+            message(insert, FIRST + 1, actor, "下班了吗？ :joy:");
+            message(insert, FIRST + 2, actor, "摸鱼");
+            message(insert, FIRST + 3, actor, "第四名");
+            for (int i = 0; i < 260; i++) message(insert, FIRST + 12 * hour + i, actor, "不同消息" + i);
+            message(insert, midnight - 1, actor, "第四名");
+            message(insert, midnight, actor, "摸鱼");
+            message(insert, midnight + 1, actor, " 早上好 ");
+            message(insert, late, actor, "下班了吗？😂😂");
+            message(insert, late + 1, "568", "别人的话");
+            message(insert, late + 24 * hour, actor, "下班了吗？");
+            message(insert, midnight + 6 * hour, actor, "白天了 :huaji:");
+            message(insert, END, actor, "下班了吗？");
+            // 长句和数字串仍是正常发言，只排除在口头禅外。
+            for (int i = 0; i < 4; i++) {
+                message(insert, FIRST + 8 * hour + i, actor, "一".repeat(41));
+                message(insert, FIRST + 9 * hour + i, actor, "123456");
+            }
+            // 在更晚的时刻反复发送特殊内容，不能成为任一亮点。
+            long time = late + 50;
+            for (final Object excluded : new Object[]{"![图](https://example.org/a.png)", "example.org/a :joy:",
+                    "https://example.org", "回话\n\n##### 引用 @人\n> 早上好", "> 引用", "系统消息：通知",
+                    "<img src='x'>", "[music]歌[/music]", "执法 帮助", "@别人 早上好",
+                    new JSONObject().put("msgType", "redPacket"),
+                    new JSONObject().put("msgType", "weather").toString()}) {
+                for (int i = 0; i < 4; i++) message(insert, ++time, actor, excluded);
+            }
+            for (int i = 0; i < 4; i++) {
+                insert.setString(1, Long.toString(++time));
+                insert.setString(2, new JSONObject().put("userOId", actor).put("type", "system")
+                        .put("content", "系统通知 :joy:").toString());
+                insert.addBatch();
+            }
+            message(insert, midnight + 22 * hour, "569", ":huaji:");
+            message(insert, midnight + 22 * hour + 1, "569", "只有一次");
+            message(insert, midnight + 6 * hour + 1, "570", "今天很好 👨‍👩‍👧‍👦 👨‍👩‍👧‍👦");
+            insert.executeBatch();
+        }
+        final JSONObject report = new JSONObject();
+        YearbookChatStats.append(db, prefix, actor, END, report);
+        expect(report, "messages", 330);
+        expect(report, "chatHour", 12);
+        expect(report, "chatDays", 3);
+        expect(report, "chatLateAt", late);
+        final var top = report.getJSONArray("chatPhrases");
+        if (top.length() != 3) throw new AssertionError("只展示前三句");
+        hit(top.getJSONObject(0), "下班了吗？", 3);
+        hit(top.getJSONObject(1), "早上好", 2);
+        hit(top.getJSONObject(2), "摸鱼", 2);
+        hit(report.getJSONObject("chatEmoji"), "😂", 3);
+        final JSONObject early = new JSONObject();
+        YearbookChatStats.append(db, prefix, actor, late, early);
+        hit(early.getJSONArray("chatPhrases").getJSONObject(0), "早上好", 2);
+        expect(early, "chatLateAt", FIRST + 3);
+        final JSONObject single = new JSONObject();
+        YearbookChatStats.append(db, prefix, "569", END, single);
+        if (single.has("chatPhrases")) throw new AssertionError("只说过一次的不是口头禅");
+        hit(single.getJSONObject("chatEmoji"), ":huaji:", 1);
+        expect(single, "chatLateAt", midnight + 22 * hour + 1);
+        final JSONObject day = new JSONObject();
+        YearbookChatStats.append(db, prefix, "570", END, day);
+        if (day.has("chatLateAt")) throw new AssertionError("早上六点不算夜间");
+        hit(day.getJSONObject("chatEmoji"), "👨‍👩‍👧‍👦", 2);
+    }
+
+    private static void message(final PreparedStatement insert, final long id, final String user,
+                                final Object body) throws SQLException {
+        insert.setString(1, Long.toString(id));
+        insert.setString(2, new JSONObject().put("userOId", Long.parseLong(user)).put("content", body).toString());
+        insert.addBatch();
+    }
+
+    private static void hit(final JSONObject hit, final String text, final int count) {
+        if (!text.equals(hit.getString("text")) || hit.length() != 2) throw new AssertionError("发言或表情排序异常");
+        expect(hit, "count", count);
     }
 
     private static void check(final Connection db, final String prefix, final boolean chat) throws SQLException {

@@ -178,6 +178,25 @@ class OpenApiSchemaTest(unittest.TestCase):
         self.assertEqual('#/components/schemas/ArticleSummary', notification['article']['$ref'])
         self.assertEqual('#/components/schemas/PublicAuthor', notification['actor']['$ref'])
 
+    def test_yearbook_optional_chat_highlights(self):
+        report = self.response_field('me/yearbook/2026', 'data.report')
+        fields = report['properties']
+        for key in ('chatPhrases', 'chatEmoji', 'chatLateAt'):
+            self.assertNotIn(key, report.get('required', []))
+            self.assertTrue(fields[key]['description'])
+        phrases = fields['chatPhrases']
+        self.assertEqual(('array', 1, 3), (phrases['type'], phrases['minItems'], phrases['maxItems']))
+        for item, limit, minimum in ((phrases['items'], 40, 2), (fields['chatEmoji'], 64, 1)):
+            self.assertEqual('object', item['type'])
+            self.assertEqual({'text', 'count'}, set(item['required']))
+            text = item['properties']['text']
+            count = item['properties']['count']
+            self.assertEqual(('string', 1, limit), (text['type'], text['minLength'], text['maxLength']))
+            self.assertEqual(('integer', minimum), (count['type'], count['minimum']))
+        late = fields['chatLateAt']
+        self.assertEqual(('integer', 'int64'), (late['type'], late['format']))
+        self.assertEqual((1767196800000, 1798732800000), (late['minimum'], late['exclusiveMaximum']))
+
     def test_cultivation_supply_quote_and_paid_receipts(self):
         state = self.spec['components']['schemas']['CultivationState']['properties']
         shop = state['journey']['properties']['supplies']

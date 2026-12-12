@@ -5414,7 +5414,34 @@
         "response": {
           "data.year": { "type": "integer", "const": 2026 },
           "data.state": { "type": "string", "enum": ["upcoming", "available", "reserved", "queued", "ready"] },
-          "data.report.chatHour": { "type": "integer", "minimum": 0, "maximum": 23 }
+          "data.report.chatHour": { "type": "integer", "minimum": 0, "maximum": 23 },
+          "data.report.chatPhrases": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 3,
+            "items": {
+              "type": "object",
+              "required": ["text", "count"],
+              "properties": {
+                "text": { "type": "string", "minLength": 1, "maxLength": 40, "description": "本人重复说过的短语，按纯文本展示。" },
+                "count": { "type": "integer", "minimum": 2, "description": "本人说过这句话的次数。" }
+              }
+            }
+          },
+          "data.report.chatEmoji": {
+            "type": "object",
+            "required": ["text", "count"],
+            "properties": {
+              "text": { "type": "string", "minLength": 1, "maxLength": 64, "description": "一个 Unicode 表情或站内表情别名，最多 64 个 UTF-16 代码单元。" },
+              "count": { "type": "integer", "minimum": 1, "description": "该表情在本人发言中出现的总次数。" }
+            }
+          },
+          "data.report.chatLateAt": {
+            "type": "integer",
+            "format": "int64",
+            "minimum": 1767196800000,
+            "exclusiveMaximum": 1798732800000
+          }
         }
       }
     },

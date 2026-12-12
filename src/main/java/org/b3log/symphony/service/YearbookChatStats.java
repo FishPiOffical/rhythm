@@ -27,8 +27,9 @@ import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 
-/** 仅按发送者索引和入库毫秒 ID 汇总。无索引的旧库不能回退到逐人扫描聊天室。 */
+/** 按发送者索引分批读取本人发言。无索引的旧库不能回退到逐人扫描聊天室。 */
 final class YearbookChatStats {
+    private static final int PAGE_SIZE = 256;
     private static final long START = LocalDate.of(2026, 1, 1).atStartOfDay().toInstant(ZoneOffset.ofHours(8)).toEpochMilli();
 
     private YearbookChatStats() {
@@ -52,36 +53,47 @@ final class YearbookChatStats {
                 }
             }
         }
-        // 北京时间元旦为分桶原点，不依赖 JDBC 或数据库服务器的默认时区。
+        // 从同一个快照按主键游标逐批读取，避免把全年聊天记录一次性装进 JDBC 结果集。
         final String sql = """
-                SELECT /*+ MAX_EXECUTION_TIME(1000) */ (CAST(oId AS UNSIGNED) - ?) DIV 3600000 AS bucket,
-                       COUNT(*) AS total
+                SELECT /*+ MAX_EXECUTION_TIME(1000) */ oId,
+                       CASE WHEN OCTET_LENGTH(content) <= 102400 THEN content END AS envelope
                 FROM `%s` FORCE INDEX (idx_yearbook_sender_id)
                 WHERE yearbookSender = ? AND oId >= ? AND oId < ? AND oId REGEXP '^[0-9]{13}$'
-                GROUP BY bucket ORDER BY bucket
+                ORDER BY oId LIMIT ?
                 """.formatted(table);
+        final YearbookChatHighlights highlights = new YearbookChatHighlights();
         final long[] hours = new long[24];
         long total = 0;
         int days = 0;
         int lastDay = -1;
+        long cursor = START;
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setLong(1, START);
-            statement.setString(2, userId);
-            statement.setString(3, Long.toString(START));
-            statement.setString(4, Long.toString(asOf));
-            try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    final int bucket = rows.getInt(1);
-                    final long count = rows.getLong(2);
-                    if (bucket / 24 != lastDay) {
-                        lastDay = bucket / 24;
-                        days++;
+            statement.setString(1, userId);
+            statement.setString(3, Long.toString(asOf));
+            statement.setInt(4, PAGE_SIZE);
+            while (cursor < asOf) {
+                statement.setString(2, Long.toString(cursor));
+                int size = 0;
+                try (final ResultSet rows = statement.executeQuery()) {
+                    while (rows.next()) {
+                        final long time = rows.getLong("oId");
+                        // 总数与活跃时段仍按所有留存发言计算。只有新亮点需要过滤正文。
+                        final int bucket = (int) ((time - START) / 3_600_000L);
+                        if (bucket / 24 != lastDay) {
+                            lastDay = bucket / 24;
+                            days++;
+                        }
+                        hours[bucket % 24]++;
+                        total++;
+                        highlights.accept(time, userId, rows.getBytes("envelope"));
+                        cursor = time + 1;
+                        size++;
                     }
-                    hours[bucket % 24] += count;
-                    total += count;
                 }
+                if (size < PAGE_SIZE) break;
             }
         }
+        highlights.appendTo(report);
         report.put("chatDays", days).put("messages", total);
         if (total > 0) {
             int peak = 0;
