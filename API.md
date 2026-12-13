@@ -10847,6 +10847,38 @@ curl 'https://fishpi.cn/api/v3/me/membership' \
 
 > 未开通或已过期返回 active=false、空 levelCode、expiresAt=0 和空 config。未识别或格式不合法的可选权益字段不返回。
 
+##### 公开昵称样式
+
+`GET /api/v3/membership/nickname-styles`
+
+游客可直接读取。传入 Bearer 时需要 `profile.read`。只返回当前有可见样式的昵称，列表中缺少某个用户不能说明其会员状态。
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| version | 可选，首次省略，后续传本接口上次返回的 64 位小写十六进制版本 | `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef` |
+
+```bash
+curl 'https://fishpi.cn/api/v3/membership/nickname-styles'
+curl --get 'https://fishpi.cn/api/v3/membership/nickname-styles' --data-urlencode 'version=PREVIOUS_64_CHARACTER_VERSION'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功时为 0 | 0 |
+| data | 昵称样式快照 | `{...}` |
+| - version | 本次公开展示内容的版本 | `0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef` |
+| - unchanged | 版本相同为 true，此时省略 list | false |
+| - maxAgeMs | 这份样式还可复用的毫秒数，范围为 0 到 300000 | 300000 |
+| - list | 版本变化或首次读取时返回的全部有效样式 | `[...]` |
+| -- userId | 用户 ID 字符串 | `"12345"` |
+| -- configJson | JSON 字符串，可包含加粗 bold、下划线 underline 和颜色或特效 color | `"{\"bold\":true,\"color\":\"rainbow\"}"` |
+
+> 版本确认后也要更新有效期。到期后重新校验，样式未变时继续使用原列表。无效版本或重复参数返回 422，服务暂不可用时返回 503。
+
 ##### 全量会员昵称样式快照
 
 `GET /api/v3/membership/styles`
