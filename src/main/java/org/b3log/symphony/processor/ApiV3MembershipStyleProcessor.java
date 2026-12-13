@@ -20,6 +20,7 @@ package org.b3log.symphony.processor;
 
 import org.b3log.latke.http.*;
 import org.b3log.latke.ioc.*;
+import org.b3log.symphony.processor.middleware.AnonymousViewCheckMidware;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.service.ApiV3MembershipStyleQueryService;
 import org.b3log.symphony.util.*;
@@ -33,24 +34,32 @@ public class ApiV3MembershipStyleProcessor {
 
     public static void register() {
         final var b = BeanManager.getInstance();
-        registerRoutes(b.getReference(ApiV3MembershipStyleProcessor.class), b.getReference(ApiV3AuthMidware.class));
+        registerRoutes(b.getReference(ApiV3MembershipStyleProcessor.class), b.getReference(ApiV3AuthMidware.class),
+                b.getReference(AnonymousViewCheckMidware.class));
     }
 
-    public static void registerRoutes(ApiV3MembershipStyleProcessor p, ApiV3AuthMidware auth) {
+    public static void registerRoutes(ApiV3MembershipStyleProcessor p, ApiV3AuthMidware auth,
+                                      AnonymousViewCheckMidware anonymous) {
+        Dispatcher.get("/api/v3/membership/nickname-styles", p::nicknameStyles, auth::optionalProfile, anonymous::handle);
         Dispatcher.get("/api/v3/membership/styles", p::styles, auth::profileRead);
     }
 
     public void styles(RequestContext context) {
-        ApiV3Requests.read(context, () -> {
-            final String raw = context.getRequest().getQueryString();
-            if (raw != null && raw.length() > 128) throw ApiV3Requests.invalid();
-            final String version;
-            try {
-                version = raw == null || raw.isEmpty() ? null : ApiV3OAuthForms.parse(raw, Set.of("version")).get("version");
-            } catch (ApiV3Exception error) {
-                throw ApiV3Requests.invalid();
-            }
-            return query.styles(ApiV3Requests.viewer(context).getString("oId"), ApiV3MembershipStyleQueryService.version(version));
-        });
+        ApiV3Requests.read(context, () -> query.styles(ApiV3Requests.viewer(context).getString("oId"), version(context)));
+    }
+
+    public void nicknameStyles(RequestContext context) {
+        ApiV3Requests.read(context, () -> query.nicknameStyles(version(context)));
+    }
+
+    private static String version(RequestContext context) {
+        final String raw = context.getRequest().getQueryString();
+        if (raw == null || raw.isEmpty()) return null;
+        if (raw.length() > 128) throw ApiV3Requests.invalid();
+        try {
+            return ApiV3OAuthForms.parse(raw, Set.of("version")).get("version");
+        } catch (ApiV3Exception error) {
+            throw ApiV3Requests.invalid();
+        }
     }
 }

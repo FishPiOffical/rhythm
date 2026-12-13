@@ -75,6 +75,7 @@ import org.b3log.symphony.util.ApiV3Transactions;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.b3log.symphony.util.Emotions;
 import org.b3log.symphony.util.Headers;
+import org.b3log.symphony.util.MembershipStyleCache;
 import org.b3log.symphony.util.ReservedWords;
 import org.b3log.symphony.util.Runes;
 import org.b3log.symphony.util.Symphonys;
@@ -727,6 +728,7 @@ public class ApiV3AdminService {
         final JSONObject normalized = normalizeUserUpdateInput(body);
         final AtomicReference<AuthorizedActor> actorRef = new AtomicReference<>();
         final AtomicBoolean roleChangedRef = new AtomicBoolean(false);
+        final AtomicBoolean statusChanged = new AtomicBoolean(false);
         final AtomicReference<String> roleDiffRef = new AtomicReference<>("");
         final String actorId = actorId(identity);
 
@@ -764,6 +766,7 @@ public class ApiV3AdminService {
                             // 若封禁或置为登录失效，同步吊销该用户的 V3 令牌确保即时失效
                             if (changes.has(UserExt.USER_STATUS)) {
                                 final int nextStatus = changes.getInt(UserExt.USER_STATUS);
+                                statusChanged.set(nextStatus != target.optInt(UserExt.USER_STATUS, -1));
                                 if (nextStatus == UserExt.USER_STATUS_C_INVALID
                                         || nextStatus == UserExt.USER_STATUS_C_INVALID_LOGIN) {
                                     revokeUserTokensInCurrentTransaction(userId);
@@ -796,6 +799,7 @@ public class ApiV3AdminService {
         }
 
         if (execution.applied()) {
+            if (statusChanged.get()) MembershipStyleCache.invalidate();
             try {
                 users.evictSettingsCaches(userId);
                 users.refreshSettingsCache(userId);
@@ -877,6 +881,7 @@ public class ApiV3AdminService {
         }
 
         if (execution.applied()) {
+            MembershipStyleCache.invalidate();
             try {
                 if (!oldUserNameRef.get().isEmpty()) {
                     users.evictUserNameCaches(userId, oldUserNameRef.get());

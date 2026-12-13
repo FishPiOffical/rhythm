@@ -31,11 +31,14 @@ import java.security.MessageDigest;
 import java.util.*;
 
 /**
- * 共享完整展示快照，版本未变化时也会重新校验权限。
+ * 一次查询产生两份独立的展示快照。公开接口仅返回实际生效的样式，原会员接口保留鉴权及完整名单。
  */
 @Service
 public class ApiV3MembershipStyleQueryService {
-    private static final long CACHE_MS = 30_000;
+    private static final long MEMBER_MAX_AGE_MS = 30_000;
+    private static final long PUBLIC_MAX_AGE_MS = 300_000;
+    // 变更通知只在本进程内生效，其他节点和直接改库由按需重建兜底。
+    private static final long REBUILD_AFTER_MS = 3_600_000;
     private static final int MAX_ROWS = 10_000, MAX_BYTES = 2_000_000;
     @Inject
     private UserRepository users;
@@ -44,7 +47,17 @@ public class ApiV3MembershipStyleQueryService {
     @Inject
     private MembershipLevelRepository levels;
 
-    private record Snapshot(String version, String list, long until, long generation) {
+    private record Directory(String version, String list) {
+        JSONObject response(String previous, long maxAgeMs) {
+            final boolean unchanged = version.equals(previous);
+            final JSONObject result = new JSONObject().put("version", version).put("unchanged", unchanged)
+                    .put("maxAgeMs", Math.max(0, maxAgeMs));
+            if (!unchanged) result.put("list", new JSONArray(list));
+            return result;
+        }
+    }
+
+    private record Snapshot(Directory members, Directory visible, long until, long generation) {
     }
 
     private volatile Snapshot cached;
@@ -65,19 +78,37 @@ public class ApiV3MembershipStyleQueryService {
             final var current = users.select("SELECT oId FROM `" + users.getName() + "` WHERE oId=? AND userStatus=0 LIMIT 1", actor);
             if (current.size() != 1) throw ApiV3Requests.notFound();
             final Snapshot snapshot = snapshot();
-            final boolean unchanged = snapshot.version.equals(version);
-            final JSONObject result = new JSONObject().put("version", snapshot.version).put("unchanged", unchanged)
-                    .put("maxAgeMs", Math.max(0, Math.min(CACHE_MS, snapshot.until - now())));
-            if (!unchanged) result.put("list", new JSONArray(snapshot.list));
-            return result;
+            return snapshot.members.response(version, Math.min(MEMBER_MAX_AGE_MS, snapshot.until - now()));
+        } catch (RepositoryException error) {
+            throw unavailable();
+        }
+    }
+
+    public JSONObject nicknameStyles(String version) {
+        version(version);
+        try {
+            final Snapshot snapshot = snapshot();
+            return snapshot.visible.response(version, Math.min(PUBLIC_MAX_AGE_MS, snapshot.until - now()));
         } catch (RepositoryException error) {
             throw unavailable();
         }
     }
 
     private synchronized Snapshot snapshot() throws RepositoryException {
-        final long time = now(), generation = MembershipStyleCache.generation();
-        if (cached != null && cached.generation == generation && time < cached.until) return cached;
+        // 重建期间如有变更或自然到期，重试一次，禁止给过期快照续期。
+        for (int attempt = 0; attempt < 2; attempt++) {
+            final long time = now(), generation = MembershipStyleCache.generation();
+            if (cached != null && cached.generation == generation && time < cached.until) return cached;
+            final Snapshot next = rebuild(time, generation);
+            if (generation == MembershipStyleCache.generation() && now() < next.until) {
+                cached = next;
+                return next;
+            }
+        }
+        throw unavailable();
+    }
+
+    private Snapshot rebuild(long time, long generation) throws RepositoryException {
         final String joins = " FROM `" + users.getName() + "` u JOIN `" + memberships.getName()
                 + "` m ON m.userId=u.oId AND m.state=1 LEFT JOIN `" + levels.getName() + "` l ON l.lvCode=m.lvCode";
         final String visible = " WHERE u.userStatus=0 AND (m.expiresAt=0 OR m.expiresAt>? OR m.expiresAt<0 OR m.expiresAt IS NULL)";
@@ -92,30 +123,37 @@ public class ApiV3MembershipStyleQueryService {
                 + visible + " ORDER BY u.oId LIMIT " + (MAX_ROWS + 1), time, time);
         if (rows.size() > MAX_ROWS) throw unavailable(); // 超限时返回错误，避免把截断名单当成完整结果。
         if (!rows.isEmpty() && expiry(rows.getFirst().opt("sourceBytes")) > MAX_BYTES) throw unavailable();
-        final Map<String, Object> configs = new TreeMap<>();
-        final Set<String> seen = new HashSet<>();
-        long until = time + CACHE_MS;
+        final Map<String, JSONObject> configs = new TreeMap<>();
+        long until = time + REBUILD_AFTER_MS;
         for (final JSONObject row : rows) {
             final String id = row.optString("userId");
             if (!id.matches("[1-9][0-9]{0,18}")) throw unavailable();
             try {
                 final long expiry = expiry(row.opt("expiresAt"));
                 if (expiry != 0 && expiry <= time) continue;
-                if (!seen.add(id)) {
-                    configs.put(id, JSONObject.NULL);
-                    continue;
-                }
                 if (expiry != 0) until = Math.min(until, expiry);
-                configs.put(id, ApiV3Json.canonical(style(row)));
+                // 同一 ID 有多条生效记录时保留未知状态，不任意选取一种样式。
+                configs.put(id, configs.containsKey(id) ? null : style(row));
             } catch (ApiV3Exception | IllegalArgumentException invalidRow) {
                 // 单个会员数据异常时保留其余昵称，null 表示配置未知。
-                seen.add(id);
-                configs.put(id, JSONObject.NULL);
+                configs.put(id, null);
             }
         }
-        final JSONArray list = new JSONArray();
-        for (final var entry : configs.entrySet())
-            list.put(new JSONObject().put("userId", entry.getKey()).put("configJson", entry.getValue()));
+        final JSONArray members = new JSONArray(), publicEntries = new JSONArray();
+        for (final var entry : configs.entrySet()) {
+            final JSONObject style = entry.getValue();
+            final JSONObject item = new JSONObject().put("userId", entry.getKey())
+                    .put("configJson", style == null ? JSONObject.NULL : ApiV3Json.canonical(style));
+            members.put(item);
+            // 公开快照不暴露仅有关闭项、无配置或配置无法确定的会员身份。
+            if (style != null && (style.has("color") || style.optBoolean("bold") || style.optBoolean("underline"))) {
+                publicEntries.put(item);
+            }
+        }
+        return new Snapshot(directory(members), directory(publicEntries), until, generation);
+    }
+
+    private static Directory directory(JSONArray list) {
         final String encoded = ApiV3Json.canonical(list);
         if (encoded.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) throw unavailable();
         final String revision;
@@ -124,9 +162,7 @@ public class ApiV3MembershipStyleQueryService {
         } catch (java.security.NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }
-        // 读取期间若有写入使快照失效，下次请求须重建快照。
-        cached = new Snapshot(revision, encoded, until, generation);
-        return cached;
+        return new Directory(revision, encoded);
     }
 
     private static JSONObject style(JSONObject row) {

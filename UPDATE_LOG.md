@@ -2,6 +2,10 @@
 
 本文主要适用于第三方开发者，更新日志会着重偏向API的更新，以便第三方开发者能够方便、快速的更新客户端。
 
+# 261213
+
+- 新增 `GET /api/v3/membership/nickname-styles`。游客可读取实际生效的公开昵称样式，按 `maxAgeMs` 复用并通过 `version` 检查变化。原 `/api/v3/membership/styles` 继续要求登录。
+
 # 261212
 
 - 本人 2026 年报新增三个可选字段。`chatPhrases` 按出现次数列出最多三句，首句是年度口头禅。`chatEmoji` 和 `chatLateAt` 分别记录最常用表情和夜里最晚发言时间。旧版年报可能没有这些字段，分享时默认不公开原话。

@@ -21,7 +21,9 @@ package org.b3log.symphony.processor;
 import org.b3log.latke.Latkes;
 import org.b3log.latke.http.*;
 import org.b3log.latke.http.handler.RouteHandler;
+import org.b3log.latke.http.handler.RouteResolution;
 import org.b3log.latke.repository.RepositoryException;
+import org.b3log.symphony.processor.middleware.AnonymousViewCheckMidware;
 import org.b3log.symphony.repository.*;
 import org.b3log.symphony.service.ApiV3MembershipStyleQueryService;
 import org.b3log.symphony.util.ApiV3MembershipConfiguration;
@@ -36,10 +38,13 @@ import static org.b3log.symphony.processor.ApiV3MembershipTest.*;
  * 执行生产 SQL、路由、鉴权与样式投影，仅适配 JDBC 方言、令牌及响应封装。
  */
 public final class ApiV3MembershipStyleTest {
+    static final String PUBLIC_PATH = "/api/v3/membership/nickname-styles";
     static final String PATH = "/api/v3/membership/styles";
 
     static final class F implements AutoCloseable {
         long time = 1000;
+        int anonymousChecks;
+        boolean challenge;
         final Fixture db = new Fixture();
         final ApiV3MembershipStyleQueryService query = new ApiV3MembershipStyleQueryService() {
             protected long now() {
@@ -73,7 +78,18 @@ public final class ApiV3MembershipStyleTest {
                 }
             });
             inject(processor, "query", query);
-            ApiV3MembershipStyleProcessor.registerRoutes(processor, db.auth);
+            ApiV3MembershipStyleProcessor.registerRoutes(processor, db.auth, new AnonymousViewCheckMidware() {
+                @Override
+                public void handle(RequestContext context) {
+                    anonymousChecks++;
+                    if (challenge) {
+                        context.attr("test.status", 403);
+                        context.abort();
+                        return;
+                    }
+                    context.handle();
+                }
+            });
             Dispatcher.mapping();
         }
 
@@ -87,7 +103,15 @@ public final class ApiV3MembershipStyleTest {
         }
 
         JSONObject http(String token, String params) throws Exception {
-            final var raw = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, io.netty.handler.codec.http.HttpMethod.GET, PATH + (params == null ? "" : "?" + params));
+            return request(PATH, token, params);
+        }
+
+        JSONObject visible(String params) throws Exception {
+            return request(PUBLIC_PATH, null, params);
+        }
+
+        JSONObject request(String path, String token, String params) throws Exception {
+            final var raw = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, io.netty.handler.codec.http.HttpMethod.GET, path + (params == null ? "" : "?" + params));
             try {
                 raw.headers().set("Cookie", "legacy");
                 if (token != null) raw.headers().set("Authorization", "Bearer " + token);
@@ -96,7 +120,14 @@ public final class ApiV3MembershipStyleTest {
                 final var context = new RequestContext(request, new Response(null, new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)));
                 context.attr("user", new JSONObject().put("oId", "2"));
                 context.addHandler(new RouteHandler());
-                context.addHandler(processor::styles);
+                context.addHandler(c -> {
+                    final var resolution = (RouteResolution) c.attr("MATCH_RESULT");
+                    try {
+                        resolution.getContextHandlerMeta().getInvokeHolder().invoke(processor, c);
+                    } catch (ReflectiveOperationException e) {
+                        throw new AssertionError(e);
+                    }
+                });
                 context.handle();
                 final var result = new JSONObject().put("status", context.attr("test.status"));
                 if (context.attr("test.data") != null) result.put("data", context.attr("test.data"));
@@ -221,7 +252,13 @@ public final class ApiV3MembershipStyleTest {
             final var empty = config(f.http("profile", null), "1");
             check(empty.isEmpty(), "no unsupported fields or VIP4 effects granted");
             f.db.exec("UPDATE membership SET configJson='{\"color\":\"#112233\"}'");
-            f.time += 30000;
+            final int initialReads = f.db.sql.size();
+            f.time += 30_000;
+            final var cached = f.http("profile", null);
+            check(config(cached, "1").isEmpty(), "shared snapshot is independent of the private reader lease");
+            equal(data(cached).getLong("maxAgeMs"), 30_000L);
+            equal(f.db.sql.size(), initialReads + 1);
+            f.time += 3_570_000;
             final var reread = f.http("profile", null);
             equal(config(reread, "1").getString("color"), "#112233");
             final int reads = f.db.sql.size();
@@ -229,7 +266,7 @@ public final class ApiV3MembershipStyleTest {
             equal(f.db.sql.size(), reads + 1);
             check(f.db.sql.stream().allMatch(q -> q.startsWith("SELECT ")), "all reads, no state creation");
         }
-        System.out.println("PASS snapshot 4 entitlement projection, 30-second refresh for other nodes/out-of-band writes, per-reader auth with shared snapshot and no writes");
+        System.out.println("PASS snapshot 4 entitlement projection, 30-second private lease and independent one-hour safety refresh, per-reader auth with shared snapshot and no writes");
         try (var f = new F()) {
             injectSuper(f.query, "memberships", new MembershipRepository() {
                 public String getName() {
@@ -250,11 +287,14 @@ public final class ApiV3MembershipStyleTest {
             final var row = new JSONObject().put("userId", "1").put("lvCode", "VIP4_MONTH").put("state", 1).put("expiresAt", 0).put("configJson", "{\"color\":\"#112233\"}");
             cache.put(row);
             final long generation = org.b3log.symphony.util.MembershipStyleCache.generation();
-            cache.put(new JSONObject(row.toString()));
+            cache.warm(new JSONObject(row.toString()));
             equal(org.b3log.symphony.util.MembershipStyleCache.generation(), generation);
             final var before = f.http("profile", null);
             f.db.exec("UPDATE membership SET configJson='{\"color\":\"#445566\"}'");
             row.put("configJson", "{\"color\":\"#445566\"}");
+            // 写入提交后，另一请求可能已经提前预热相同新值。
+            cache.warm(new JSONObject(row.toString()));
+            equal(org.b3log.symphony.util.MembershipStyleCache.generation(), generation);
             cache.put(row);
             final var after = f.http("profile", "version=" + revision(before));
             check(!data(after).getBoolean("unchanged"), "actual cache.put invalidates snapshot");
@@ -274,5 +314,99 @@ public final class ApiV3MembershipStyleTest {
             equal(f.http("profile", null).getInt("status"), 503);
         }
         System.out.println("PASS snapshot 7 source byte budget is enforced by SQL before materializing raw configurations, rather than returning a partial directory");
+
+        try (var f = new F()) {
+            equal(f.request(PUBLIC_PATH, "bad", null).getInt("status"), 401);
+            equal(f.request(PUBLIC_PATH, "content", null).getInt("status"), 403);
+            equal(f.anonymousChecks, 0);
+            f.challenge = true;
+            equal(f.visible(null).getInt("status"), 403);
+            equal(f.anonymousChecks, 1);
+            f.challenge = false;
+            for (String params : List.of("userIds=1", "apiKey=legacy", "version=", "version=bad",
+                    "version=" + "f".repeat(64) + "&version=" + "f".repeat(64))) {
+                equal(f.visible(params).getInt("status"), 422);
+            }
+            check(f.db.sql.isEmpty(), "denied before any reads");
+            f.level("VIP4_MONTH", "{\"bold\":false,\"underline\":true,\"color\":\"red\"}");
+            f.membership("1", "VIP4_MONTH", 0, "{\"color\":\"rainbow\",\"extra\":\"PRIVATE\"}");
+            f.membership("2", "VIP4_MONTH", 0, "{\"bold\":false,\"underline\":false}");
+            final var response = f.visible(null);
+            equal(data(response).getLong("maxAgeMs"), 300_000L);
+            equal(data(response).getJSONArray("list").length(), 1);
+            equal(item(response, "1").keySet(), Set.of("userId", "configJson"));
+            equal(config(response, "1").keySet(), Set.of("color"));
+            equal(config(response, "1").getString("color"), "rainbow");
+            final int reads = f.db.sql.size();
+            f.time += 300_000;
+            final var unchanged = f.request(PUBLIC_PATH, "profile", "version=" + revision(response));
+            check(data(unchanged).getBoolean("unchanged") && !data(unchanged).has("list"), "public lease renewed");
+            equal(f.db.sql.size(), reads);
+            final var full = f.http("profile", "version=" + revision(response));
+            equal(data(full).getJSONArray("list").length(), 2);
+            check(!revision(full).equals(revision(response)), "independent public projection");
+            equal(f.db.sql.size(), reads + 1);
+            f.db.exec("UPDATE membership SET configJson='{' WHERE userId='2'");
+            invalidate();
+            check(data(f.visible("version=" + revision(response))).getBoolean("unchanged"), "unknown stays private");
+            f.db.exec("INSERT INTO membership SELECT * FROM membership WHERE userId='1'");
+            invalidate();
+            equal(data(f.visible(null)).getJSONArray("list").length(), 0);
+        }
+        System.out.println("PASS snapshot 8 optional profile scope, anonymous gate, safe projection, one directory read across endpoints and five-minute revalidation");
+        try (var f = new F()) {
+            f.level("VIP4_MONTH", "{\"bold\":true,\"underline\":true}");
+            f.membership("1", "VIP4_MONTH", 1_600, "{\"bold\":true}");
+            final var initial = f.visible(null);
+            equal(data(initial).getLong("maxAgeMs"), 600L);
+            final int reads = f.db.sql.size();
+            final var cache = new org.b3log.symphony.cache.MembershipCache();
+            cache.warm(new JSONObject().put("userId", "1").put("state", 1));
+            cache.evictExpired("2");
+            check(data(f.visible("version=" + revision(initial))).getBoolean("unchanged"), "read warming does not invalidate");
+            equal(f.db.sql.size(), reads);
+            f.db.exec("UPDATE membership SET configJson='{\"underline\":true}' WHERE userId='1'");
+            cache.remove("1");
+            final var changed = f.visible("version=" + revision(initial));
+            check(config(changed, "1").getBoolean("underline"), "same count changed configuration");
+            f.time = 1_600;
+            final var expired = f.visible("version=" + revision(changed));
+            equal(data(expired).getJSONArray("list").length(), 0);
+            f.membership("2", "VIP4_MONTH", 0, "{\"bold\":true}");
+            cache.remove("2");
+            final var opened = f.visible("version=" + revision(expired));
+            equal(config(opened, "2").getBoolean("bold"), true);
+            f.db.exec("UPDATE user SET userStatus=4 WHERE oId='2'");
+            invalidate();
+            equal(data(f.visible("version=" + revision(opened))).getJSONArray("list").length(), 0);
+            f.db.failTable = "membership";
+            invalidate();
+            equal(f.visible(null).getInt("status"), 503);
+        }
+        System.out.println("PASS snapshot 9 read-side warming, public style change, expiration, activation, account deactivation and repository failure");
+        try (var f = new F()) {
+            f.level("VIP4_MONTH", "{\"bold\":true}");
+            f.membership("1", "VIP4_MONTH", 0, "{\"bold\":true}");
+            injectSuper(f.query, "memberships", new MembershipRepository() {
+                public String getName() {
+                    return "membership";
+                }
+
+                public List<JSONObject> select(String q, Object... a) throws RepositoryException {
+                    final var rows = f.db.read(q, a);
+                    // 模拟查询已经取到旧行，另一写入恰好在发布快照前提交。
+                    if (f.db.sql.size() == 1) {
+                        rows.getFirst().put("configJson", "{}");
+                        invalidate();
+                    }
+                    return rows;
+                }
+            });
+            check(config(f.visible(null), "1").getBoolean("bold"), "stale generation must not be published");
+            equal(f.db.sql.size(), 2);
+            f.visible(null);
+            equal(f.db.sql.size(), 2);
+        }
+        System.out.println("PASS snapshot 10 concurrent invalidation discards old rows and publishes the retried generation");
     }
 }
