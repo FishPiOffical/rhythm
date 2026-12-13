@@ -25,9 +25,12 @@ import org.b3log.latke.Latkes;
 import org.b3log.latke.http.Request;
 import org.b3log.latke.http.RequestContext;
 import org.b3log.latke.http.Response;
-import org.b3log.symphony.processor.BeforeRequestHandler;
-import org.b3log.symphony.processor.AdminProcessor;
+import org.b3log.latke.http.renderer.JsonRenderer;
 import org.b3log.latke.model.User;
+import org.b3log.symphony.model.Role;
+import org.b3log.symphony.model.UserExt;
+import org.b3log.symphony.processor.AdminProcessor;
+import org.b3log.symphony.processor.BeforeRequestHandler;
 import org.json.JSONObject;
 import org.testng.Assert;
 import org.testng.annotations.AfterMethod;
@@ -214,20 +217,32 @@ public class CrawlerMonitorTest {
         Assert.assertEquals(SecurityMonitor.recentEvents().getFirst().get("reason"), "缺少UA");
     }
 
-    public void crawlerDataRequiresExistingSecurityOperator() {
+    public void crawlerDataRequiresValidAdminSession() {
         CrawlerMonitor.record(new SearchEngines.Verification(SearchEngines.Engine.GOOGLE, false, "测试校验", "", "", 123L, false), "192.0.2.241", "/private-admin-observation");
         final var processor = new AdminProcessor();
-        for (final String name : List.of("", "other-admin")) {
-            Sessions.setUser(name.isEmpty() ? null : new JSONObject().put(User.USER_NAME, name));
+        final String name = "monitor-test";
+        for (final JSONObject session : new JSONObject[]{
+                null,
+                new JSONObject().put(User.USER_NAME, name),
+                new JSONObject().put(User.USER_NAME, name).put(User.USER_ROLE, Role.ROLE_ID_C_ADMIN),
+                new JSONObject().put(User.USER_NAME, name).put(User.USER_ROLE, Role.ROLE_ID_C_OP)
+                        .put(UserExt.USER_STATUS, UserExt.USER_STATUS_C_VALID),
+                new JSONObject().put(User.USER_NAME, name).put(User.USER_ROLE, Role.ROLE_ID_C_ADMIN)
+                        .put(UserExt.USER_STATUS, UserExt.USER_STATUS_C_INVALID)
+        }) {
+            Sessions.setUser(session);
             final var denied = context("Mozilla/5.0");
             processor.securityMonitor(denied);
             Assert.assertEquals(denied.attr("testStatus"), 403);
             Assert.assertNull(denied.getRenderer());
         }
-        Sessions.setUser(new JSONObject().put(User.USER_NAME, "adlered"));
+        Sessions.setUser(new JSONObject().put(User.USER_NAME, name).put(User.USER_ROLE, Role.ROLE_ID_C_ADMIN)
+                .put(UserExt.USER_STATUS, UserExt.USER_STATUS_C_VALID));
         final var allowed = context("Mozilla/5.0");
         processor.securityMonitor(allowed);
-        final var data = ((org.b3log.latke.http.renderer.JsonRenderer) allowed.getRenderer()).getJSONObject();
+        Assert.assertTrue(allowed.getRenderer() instanceof JsonRenderer);
+        Assert.assertEquals(allowed.getResponse().getHeader("Cache-Control"), "private, no-store");
+        final var data = ((JsonRenderer) allowed.getRenderer()).getJSONObject();
         Assert.assertTrue(data.getJSONObject("data").getJSONObject("crawlers").has("groups"));
     }
 

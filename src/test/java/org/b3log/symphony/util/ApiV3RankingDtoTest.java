@@ -140,11 +140,20 @@ public class ApiV3RankingDtoTest {
 
     @Test
     public void petRankingProjectsOnlyPublicFields() {
+        assertPetRanking(3500, 36);
+        final int capExperience = (ApiV3PetRules.MAX_LEVEL - 1) * ApiV3PetRules.EXPERIENCE_PER_LEVEL;
+        assertPetRanking(capExperience - 1, ApiV3PetRules.MAX_LEVEL - 1);
+        assertPetRanking(capExperience, ApiV3PetRules.MAX_LEVEL);
+        assertPetRanking(capExperience + ApiV3PetRules.EXPERIENCE_PER_LEVEL, ApiV3PetRules.MAX_LEVEL);
+    }
+
+    private static void assertPetRanking(final int experience, final int expectedLevel) {
         final JSONObject pet = new JSONObject().put("petId", "123").put("petName", "摸摸獭")
-                .put("speciesId", "momota").put("experience", 3500).put("hunger", 99);
+                .put("speciesId", "momota").put("experience", experience).put("hunger", 99);
         final JSONObject entry = ApiV3RankingDto.entry("pets", "", 1, pet, new JSONObject());
-        Assert.assertEquals(entry.getInt("score"), ApiV3PetRules.MAX_LEVEL);
-        Assert.assertEquals(entry.getJSONObject("metrics").getInt("experience"), 3500);
+        Assert.assertEquals(entry.getInt("score"), expectedLevel);
+        Assert.assertEquals(entry.getJSONObject("pet").getInt("level"), expectedLevel);
+        Assert.assertEquals(entry.getJSONObject("metrics").getInt("experience"), experience);
         Assert.assertEquals(entry.getJSONObject("pet").keySet(), Set.of("id", "name", "speciesId", "level", "experience"));
     }
 
