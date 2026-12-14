@@ -221,6 +221,9 @@
                     </#if>
                     <#if isLoggedIn && "adminRole" == currentUser.userRole>
                     <li><a href="${servePath}/admin/medal" target="_blank">勋章管理</a></li>
+                    <#if permissions["menuAdmin"].permissionGrant>
+                        <li><a href="${servePath}/admin/vote" target="_blank" rel="noopener">评选管理</a></li>
+                    </#if>
                     <li<#if type == "petLogs"> class="fn-none"</#if>><a href="${servePath}/admin/pet-logs">宠物日志</a></li>
                     <li><a href="${servePath}/admin/profession" target="_blank">职业管理</a></li>
                     </#if>

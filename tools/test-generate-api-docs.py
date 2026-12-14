@@ -22,6 +22,37 @@ class OpenApiSchemaTest(unittest.TestCase):
         schema = self.operation(path)['responses']['2XX']['content']['application/json']['schema']
         return generator.schema_field(schema, field)
 
+    def test_contest_contracts_share_payloads_but_keep_authentication_separate(self):
+        legacy, _, _, _ = generator.compile_spec(ROOT, 'v2')
+        classic = {path: item for path, item in legacy['paths'].items() if 'contests' in path.split('/')}
+        self.assertEqual(11, sum(len(item) for item in classic.values()))
+        self.assertEqual({path.replace('/api/', '/api/v3/', 1) for path in classic},
+                         {path for path in self.spec['paths'] if 'contests' in path.split('/')})
+        for path, operations in classic.items():
+            for method, old in operations.items():
+                with self.subTest(path=path, method=method):
+                    current = self.spec['paths'][path.replace('/api/', '/api/v3/', 1)][method]
+                    self.assertEqual(old['responses']['2XX'], current['responses']['2XX'])
+                    self.assertNotIn('security', old)
+                    self.assertEqual([{'Bearer': []}], current['security'])
+                    self.assertEqual(old.get('requestBody'), current.get('requestBody'))
+                    if method == 'post':
+                        self.assertTrue(old['requestBody']['required'])
+                        for operation in (old, current):
+                            self.assertFalse(any(p['in'] == 'query' for p in operation['parameters']))
+                            headers = {p['name'] for p in operation['parameters'] if p['in'] == 'header' and p['required']}
+                            self.assertIn('Idempotency-Key', headers)
+                            self.assertEqual(operation is old, 'csrfToken' in headers)
+        shared = legacy['components']['schemas']
+        self.assertNotIn('ArticleSummary', shared)
+        self.assertEqual({'title', 'content', 'imageUrl'},
+                         set(shared['ContestBallot']['properties']['items']['items']['properties']))
+        self.assertNotIn('choices', shared['ContestAdminBallot']['properties'])
+        ballot = self.operation('contests/{contestId}/ballot', 'post')['requestBody']
+        choices = ballot['content']['application/json']['schema']['properties']['choices']
+        self.assertTrue(choices['uniqueItems'])
+        self.assertEqual('integer', choices['items']['type'])
+
     def test_nullable_and_shared_fields(self):
         self.assertEqual(['boolean', 'null'], self.response_field('articles/{articleId}', 'data.commentable')['type'])
         self.assertEqual(['string', 'null'], self.response_field('me/pet/brawl/orders', 'data.next')['type'])

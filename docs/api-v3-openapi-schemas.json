@@ -1,5 +1,170 @@
 {
   "schemas": {
+    "Contest": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "活动编号"},
+        "title": {"type": "string", "description": "活动标题", "minLength": 1, "maxLength": 80},
+        "description": {"type": "string", "description": "活动说明", "minLength": 1, "maxLength": 2000},
+        "format": {"type": "string", "description": "作品形式，普通选项使用 OPTION", "enum": ["TEXT", "IMAGE", "MIXED", "OPTION"]},
+        "groupSize": {"type": "integer", "description": "每组作品数，普通投票等于选项数", "minimum": 2, "maximum": 12},
+        "maxChoices": {"type": "integer", "description": "最多选择数量，须小于每组作品数", "minimum": 1, "maximum": 11},
+        "minReviews": {"type": "integer", "description": "每件作品最低参评次数", "minimum": 1, "maximum": 10000},
+        "accountDays": {"type": "integer", "description": "最低注册天数", "minimum": 0, "maximum": 3650},
+        "activeDays": {"type": "integer", "description": "前 30 个完整自然日内最低活跃天数", "minimum": 0, "maximum": 30},
+        "submitUntil": {"type": "integer", "description": "投稿截止，普通选项填 0，Unix 毫秒时间戳", "format": "int64", "minimum": 0},
+        "voteFrom": {"type": "integer", "description": "开票时间，Unix 毫秒时间戳", "format": "int64", "minimum": 0},
+        "voteUntil": {"type": "integer", "description": "投票截止时间，Unix 毫秒时间戳", "format": "int64", "minimum": 0},
+        "extensionDays": {"type": "integer", "description": "可延期天数，0 为不延期", "minimum": 0, "maximum": 14},
+        "award": {"type": "string", "description": "奖项说明", "maxLength": 200},
+        "winners": {"type": "integer", "description": "设奖名额，普通投票不得超过选项数", "minimum": 1, "maximum": 20},
+        "phase": {"type": "string", "description": "活动阶段", "enum": ["SUBMIT", "REVIEW", "VOTING", "VERIFY", "PUBLISHED"]},
+        "extended": {"type": "boolean", "description": "是否已延期"},
+        "createdAt": {"type": "integer", "description": "公告时间，Unix 毫秒时间戳", "format": "int64", "minimum": 0}
+      },
+      "required": ["id", "title", "description", "format", "groupSize", "maxChoices", "minReviews", "accountDays", "activeDays", "submitUntil", "voteFrom", "voteUntil", "extensionDays", "award", "winners", "phase", "extended", "createdAt"]
+    },
+    "ContestEntry": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "稿件编号"},
+        "title": {"type": "string", "description": "作品或选项名称", "minLength": 1, "maxLength": 80},
+        "content": {"type": "string", "description": "纯文本内容，图片作品可选", "maxLength": 12000},
+        "imageUrl": {"type": "string", "description": "站内图床图片地址，无图时为空字符串", "maxLength": 512},
+        "status": {"type": "string", "description": "稿件状态", "enum": ["PENDING", "APPROVED", "REJECTED"]},
+        "reason": {"type": "string", "description": "处理说明", "maxLength": 300},
+        "version": {"type": "integer", "description": "当前版本号，改动前重新读取", "minimum": 0}
+      },
+      "required": ["id", "title", "content", "imageUrl", "status", "reason", "version"]
+    },
+    "ContestBallot": {
+      "type": "object",
+      "properties": {
+        "status": {"type": "string", "description": "本人选票状态", "enum": ["DRAWN", "VOTED", "ABSTAIN", "VOID"]},
+        "version": {"type": "integer", "description": "当前版本号，改动前重新读取", "minimum": 0},
+        "reason": {"type": "string", "description": "处理说明", "maxLength": 300},
+        "appeal": {"type": "string", "description": "申诉理由", "maxLength": 300},
+        "appealResolved": {"type": "boolean", "description": "是否已处理申诉"},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {"type": "string", "description": "作品或选项名称", "minLength": 1, "maxLength": 80},
+              "content": {"type": "string", "description": "纯文本内容，图片作品可选", "maxLength": 12000},
+              "imageUrl": {"type": "string", "description": "站内图床图片地址，无图时为空字符串", "maxLength": 512}
+            },
+            "required": ["title", "content", "imageUrl"]
+          },
+          "description": "仅在投票期返回固定顺序的候选作品"
+        },
+        "choices": {
+          "type": "array",
+          "items": {"type": "integer", "description": "从零开始的候选作品位置", "minimum": 0, "maximum": 11},
+          "uniqueItems": true,
+          "maxItems": 11,
+          "description": "本人选择的位置，提交空数组表示弃权"
+        }
+      },
+      "required": ["status", "version", "reason", "appeal", "appealResolved"]
+    },
+    "ContestResults": {
+      "type": "object",
+      "properties": {
+        "ranked": {"type": "boolean", "description": "是否公布排名"},
+        "validBallots": {"type": "integer", "description": "有效投票人数"},
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "title": {"type": "string", "description": "作品或选项名称", "minLength": 1, "maxLength": 80},
+              "content": {"type": "string", "description": "纯文本内容，图片作品可选", "maxLength": 12000},
+              "imageUrl": {"type": "string", "description": "站内图床图片地址，无图时为空字符串", "maxLength": 512},
+              "authorName": {"type": "string", "description": "参赛作者名称"},
+              "supports": {"type": "integer", "description": "有效支持票数"},
+              "reviews": {"type": "integer", "description": "有效参评次数"},
+              "rank": {"type": "integer", "description": "支持率排名，未排名为 0"},
+              "winner": {"type": "boolean", "description": "是否获奖"}
+            },
+            "required": ["title", "content", "imageUrl", "authorName", "supports", "reviews", "rank", "winner"]
+          }
+        }
+      },
+      "required": ["ranked", "validBallots", "items"]
+    },
+    "ContestReceipt": {"type": "object", "properties": {"id": {"type": "string", "description": "活动编号"}}, "required": ["id"]},
+    "ContestAdminEntry": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "稿件编号"},
+        "title": {"type": "string", "description": "作品或选项名称", "minLength": 1, "maxLength": 80},
+        "content": {"type": "string", "description": "纯文本内容，图片作品可选", "maxLength": 12000},
+        "imageUrl": {"type": "string", "description": "站内图床图片地址，无图时为空字符串", "maxLength": 512},
+        "status": {"type": "string", "description": "稿件状态", "enum": ["PENDING", "APPROVED", "REJECTED"]},
+        "reason": {"type": "string", "description": "处理说明", "maxLength": 300},
+        "version": {"type": "integer", "description": "当前版本号，改动前重新读取", "minimum": 0},
+        "authorName": {"type": "string", "description": "投稿人名称"}
+      },
+      "required": ["id", "title", "content", "imageUrl", "status", "reason", "version", "authorName"]
+    },
+    "ContestAdminBallot": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "description": "选票编号，原样传回"},
+        "voterName": {"type": "string", "description": "投票人名称"},
+        "status": {"type": "string", "description": "本人选票状态", "enum": ["DRAWN", "VOTED", "ABSTAIN", "VOID"]},
+        "version": {"type": "integer", "description": "当前版本号，改动前重新读取", "minimum": 0},
+        "reason": {"type": "string", "description": "处理说明", "maxLength": 300},
+        "appeal": {"type": "string", "description": "申诉理由", "maxLength": 300},
+        "appealResolved": {"type": "boolean", "description": "是否已处理申诉"},
+        "flags": {"type": "array", "items": {"type": "string", "description": "人工复核提示"}}
+      },
+      "required": ["id", "voterName", "status", "version", "reason", "appeal", "appealResolved", "flags"]
+    },
+    "ContestAudit": {
+      "type": "object",
+      "properties": {
+        "at": {"type": "integer", "description": "操作时间，Unix 毫秒时间戳", "format": "int64", "minimum": 0},
+        "operatorName": {"type": "string", "description": "操作人名称"},
+        "action": {"type": "string", "description": "操作类型"},
+        "targetId": {"type": "string", "description": "操作对象编号"},
+        "reason": {"type": "string", "description": "处理说明", "maxLength": 300}
+      },
+      "required": ["at", "operatorName", "action", "targetId", "reason"]
+    },
+    "ContestConfiguration": {
+      "type": "object",
+      "properties": {
+        "title": {"type": "string", "description": "活动标题", "minLength": 1, "maxLength": 80},
+        "description": {"type": "string", "description": "活动说明", "minLength": 1, "maxLength": 2000},
+        "format": {"type": "string", "description": "作品形式，普通选项使用 OPTION", "enum": ["TEXT", "IMAGE", "MIXED", "OPTION"]},
+        "groupSize": {"type": "integer", "description": "每组作品数，普通投票等于选项数", "minimum": 2, "maximum": 12},
+        "maxChoices": {"type": "integer", "description": "最多选择数量，须小于每组作品数", "minimum": 1, "maximum": 11},
+        "minReviews": {"type": "integer", "description": "每件作品最低参评次数", "minimum": 1, "maximum": 10000, "default": 30},
+        "accountDays": {"type": "integer", "description": "最低注册天数", "minimum": 0, "maximum": 3650, "default": 30},
+        "activeDays": {"type": "integer", "description": "前 30 个完整自然日内最低活跃天数", "minimum": 0, "maximum": 30, "default": 5},
+        "submitUntil": {"type": "integer", "description": "投稿截止，普通选项填 0，Unix 毫秒时间戳", "format": "int64", "minimum": 0},
+        "voteFrom": {"type": "integer", "description": "开票时间，Unix 毫秒时间戳", "format": "int64", "minimum": 0},
+        "voteUntil": {"type": "integer", "description": "投票截止时间，Unix 毫秒时间戳", "format": "int64", "minimum": 0},
+        "extensionDays": {"type": "integer", "description": "可延期天数，0 为不延期", "minimum": 0, "maximum": 14, "default": 3},
+        "award": {"type": "string", "description": "奖项说明", "maxLength": 200, "default": ""},
+        "winners": {"type": "integer", "description": "设奖名额，普通投票不得超过选项数", "minimum": 1, "maximum": 20, "default": 1},
+        "options": {
+          "type": "array",
+          "items": {"type": "string", "description": "选项名称", "minLength": 1, "maxLength": 80},
+          "uniqueItems": true,
+          "minItems": 2,
+          "maxItems": 12,
+          "description": "仅普通选项活动使用"
+        }
+      },
+      "required": ["title", "description", "format", "groupSize", "maxChoices", "submitUntil", "voteFrom", "voteUntil"],
+      "additionalProperties": false,
+      "if": {"properties": {"format": {"const": "OPTION"}}},
+      "then": {"required": ["options"], "properties": {"submitUntil": {"const": 0}}},
+      "else": {"not": {"required": ["options"]}}
+    },
     "PartnerStallOrder": {
       "type": "object",
       "required": ["id", "runner", "cook", "runnerName", "cookName", "customer", "cards", "status", "theme", "dish", "stars", "review", "at", "expiresAt"],
@@ -5408,7 +5573,157 @@
       "additionalProperties": false
     }
   },
+  "legacyOperations": {
+    "GET /api/contests": "GET /api/v3/contests",
+    "GET /api/contests/{contestId}": "GET /api/v3/contests/{contestId}",
+    "POST /api/contests/{contestId}/entry": "POST /api/v3/contests/{contestId}/entry",
+    "POST /api/contests/{contestId}/draw": "POST /api/v3/contests/{contestId}/draw",
+    "POST /api/contests/{contestId}/ballot": "POST /api/v3/contests/{contestId}/ballot",
+    "POST /api/contests/{contestId}/appeal": "POST /api/v3/contests/{contestId}/appeal",
+    "POST /api/admin/contests": "POST /api/v3/admin/contests",
+    "GET /api/admin/contests/{contestId}": "GET /api/v3/admin/contests/{contestId}",
+    "POST /api/admin/contests/{contestId}/review": "POST /api/v3/admin/contests/{contestId}/review",
+    "POST /api/admin/contests/{contestId}/moderate": "POST /api/v3/admin/contests/{contestId}/moderate",
+    "POST /api/admin/contests/{contestId}/settle": "POST /api/v3/admin/contests/{contestId}/settle"
+  },
   "operations": {
+    "GET /api/v3/contests": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "list": {"type": "array", "items": {"$ref": "#/components/schemas/Contest"}},
+          "pagination": {"$ref": "#/components/schemas/Pagination"}
+        },
+        "required": ["list", "pagination"]
+      }
+    },
+    "GET /api/v3/contests/{contestId}": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "contest": {"$ref": "#/components/schemas/Contest"},
+          "eligible": {"type": "boolean", "description": "本人是否具备投票资格"},
+          "myEntry": {"oneOf": [{"$ref": "#/components/schemas/ContestEntry"}, {"type": "null"}]},
+          "ballot": {"oneOf": [{"$ref": "#/components/schemas/ContestBallot"}, {"type": "null"}]},
+          "results": {"oneOf": [{"$ref": "#/components/schemas/ContestResults"}, {"type": "null"}]}
+        },
+        "required": ["contest", "eligible", "myEntry", "ballot", "results"]
+      }
+    },
+    "POST /api/v3/contests/{contestId}/entry": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "title": {"type": "string", "description": "作品或选项名称", "minLength": 1, "maxLength": 80},
+          "content": {"type": "string", "description": "纯文本内容，图片作品可选", "maxLength": 12000},
+          "imageUrl": {"type": "string", "description": "站内图床上传返回的 HTTPS 文件地址，保存为无个性名的标准路径。图片和图文必填，纯文字不填", "maxLength": 512},
+          "version": {"type": "integer", "description": "当前版本号，改动前重新读取", "minimum": 0}
+        },
+        "required": ["title", "version"],
+        "additionalProperties": false
+      },
+      "data": {"$ref": "#/components/schemas/ContestReceipt"}
+    },
+    "POST /api/v3/contests/{contestId}/draw": {
+      "idempotencyKey": true,
+      "request": {"$ref": "#/components/schemas/EmptyJsonObject"},
+      "data": {"$ref": "#/components/schemas/ContestReceipt"}
+    },
+    "POST /api/v3/contests/{contestId}/ballot": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "choices": {
+            "type": "array",
+            "items": {"type": "integer", "description": "从零开始的候选作品位置", "minimum": 0, "maximum": 11},
+            "uniqueItems": true,
+            "maxItems": 11,
+            "description": "本人选择的位置，提交空数组表示弃权"
+          },
+          "version": {"type": "integer", "description": "当前版本号，改动前重新读取", "minimum": 0}
+        },
+        "required": ["choices", "version"],
+        "additionalProperties": false
+      },
+      "data": {"$ref": "#/components/schemas/ContestReceipt"}
+    },
+    "POST /api/v3/contests/{contestId}/appeal": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {"reason": {"type": "string", "description": "申诉理由", "minLength": 1, "maxLength": 300}},
+        "required": ["reason"],
+        "additionalProperties": false
+      },
+      "data": {"$ref": "#/components/schemas/ContestReceipt"}
+    },
+    "POST /api/v3/admin/contests": {
+      "idempotencyKey": true,
+      "request": {"$ref": "#/components/schemas/ContestConfiguration"},
+      "data": {"$ref": "#/components/schemas/ContestReceipt"}
+    },
+    "GET /api/v3/admin/contests/{contestId}": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "contest": {"$ref": "#/components/schemas/Contest"},
+          "eligibleCount": {"type": "integer", "description": "具备投票资格的账号数"},
+          "approvedCount": {"type": "integer", "description": "审核通过的作品数"},
+          "requiredBallots": {"type": "integer", "description": "理论最少有效票数"},
+          "list": {
+            "type": "array",
+            "items": {
+              "oneOf": [{"$ref": "#/components/schemas/ContestAdminEntry"}, {"$ref": "#/components/schemas/ContestAdminBallot"}, {"$ref": "#/components/schemas/ContestAudit"}]
+            }
+          },
+          "pagination": {"$ref": "#/components/schemas/Pagination"}
+        },
+        "required": ["contest", "eligibleCount", "approvedCount", "requiredBallots", "list", "pagination"]
+      }
+    },
+    "POST /api/v3/admin/contests/{contestId}/review": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "entryId": {"type": "string", "description": "稿件编号"},
+          "version": {"type": "integer", "description": "当前版本号，改动前重新读取", "minimum": 0},
+          "approve": {"type": "boolean", "description": "是否通过审核"},
+          "reason": {"type": "string", "description": "处理说明", "maxLength": 300}
+        },
+        "required": ["entryId", "version", "approve"],
+        "additionalProperties": false,
+        "if": {"properties": {"approve": {"const": false}}},
+        "then": {"required": ["reason"], "properties": {"reason": {"minLength": 1}}}
+      },
+      "data": {"$ref": "#/components/schemas/ContestReceipt"}
+    },
+    "POST /api/v3/admin/contests/{contestId}/moderate": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "ballotId": {"type": "string", "description": "选票编号，原样传回"},
+          "version": {"type": "integer", "description": "当前版本号，改动前重新读取", "minimum": 0},
+          "voided": {"type": "boolean", "description": "是否作废或维持作废"},
+          "reason": {"type": "string", "description": "复核原因", "minLength": 1, "maxLength": 300}
+        },
+        "required": ["ballotId", "version", "voided", "reason"],
+        "additionalProperties": false
+      },
+      "data": {"$ref": "#/components/schemas/ContestReceipt"}
+    },
+    "POST /api/v3/admin/contests/{contestId}/settle": {
+      "idempotencyKey": true,
+      "request": {"$ref": "#/components/schemas/EmptyJsonObject"},
+      "data": {
+        "type": "object",
+        "properties": {"id": {"type": "string", "description": "活动编号"}, "extended": {"type": "boolean", "description": "本次是否延期"}},
+        "required": ["id", "extended"]
+      }
+    },
     "GET /api/v3/me/yearbook/2026": {
       "fields": {
         "response": {
