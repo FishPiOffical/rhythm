@@ -316,7 +316,7 @@ def apply_contract(operation, contract, operation_key):
         raise ValueError(f'{operation_key} 的 OpenAPI 补充与生成结构不匹配：{error}') from error
 
 
-def check_schema_refs(spec):
+def check_schema_refs(spec, shared=None):
     components = spec['components'].get('schemas', {})
 
     def visit(node):
@@ -327,7 +327,12 @@ def check_schema_refs(spec):
             ref = node.get('$ref')
             if ref is not None:
                 prefix = '#/components/schemas/'
-                if not ref.startswith(prefix) or ref[len(prefix):] not in components:
+                name = ref[len(prefix):]
+                # 旧版只引入明确复用的结构及其依赖，先登记再遍历以支持循环引用。
+                if shared and ref.startswith(prefix) and name in shared and name not in components:
+                    components[name] = shared[name]
+                    visit(components[name])
+                if not ref.startswith(prefix) or name not in components:
                     raise ValueError(f'未知 OpenAPI 结构引用：{ref}')
             for value in node.values():
                 visit(value)
@@ -386,11 +391,18 @@ def compile_spec(rhythm, version):
 
     if not inventory:
         raise ValueError(f'{version} 没有可生成的接口，请检查 API.md 与路由来源')
-    contract_data = {}
-    if version == 'v3':
-        contract_path = rhythm / 'docs/api-v3-openapi-schemas.json'
-        contract_data = json.loads(contract_path.read_text(encoding='utf-8'))
+    contract_path = rhythm / 'docs/api-v3-openapi-schemas.json'
+    contract_data = json.loads(contract_path.read_text(encoding='utf-8'))
     contracts = contract_data.get('operations', {}).copy()
+    if version == 'v2':
+        # 仅共享请求、回执结构和幂等要求。认证、页面请求头及说明使用各自的注册和文档。
+        shared = contracts
+        contracts = {}
+        for target, source_key in contract_data.get('legacyOperations', {}).items():
+            if source_key not in shared or target.partition(' ')[0] != source_key.partition(' ')[0]:
+                raise ValueError(f'旧版接口结构映射无效：{target} -> {source_key}')
+            contracts[target] = {key: value for key, value in shared[source_key].items()
+                                 if key in ('request', 'requestBody', 'data', 'idempotencyKey')}
     paths, stats = {}, Counter()
     for (method, canonical), (url, registration, ws) in sorted(inventory.items()):
         pd = re.findall(r'\{([^{}]+)\}', url)
@@ -530,7 +542,10 @@ def compile_spec(rhythm, version):
         'components': {'securitySchemes': {'Bearer': {'type': 'http', 'scheme': 'bearer', 'description': '在 Authorization 请求头使用 Bearer 访问令牌。'}}},
     }
     if version == 'v2':
-        del spec['components']
+        spec['components'] = {'schemas': {}}
+        check_schema_refs(spec, contract_data.get('schemas', {}))
+        if not spec['components']['schemas']:
+            del spec['components']
     else:
         spec['components']['schemas'] = contract_data.get('schemas', {})
         check_schema_refs(spec)

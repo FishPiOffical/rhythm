@@ -6363,6 +6363,268 @@
       ]
     },
     {
+      "name": "contest",
+      "description": "官方评选活动和冻结规则",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "length": 80
+        },
+        {
+          "name": "description",
+          "type": "String",
+          "length": 2000
+        },
+        {
+          "name": "format",
+          "type": "String",
+          "length": 12
+        },
+        {
+          "name": "groupSize",
+          "type": "int"
+        },
+        {
+          "name": "maxChoices",
+          "type": "int"
+        },
+        {
+          "name": "minReviews",
+          "type": "int"
+        },
+        {
+          "name": "accountDays",
+          "type": "int"
+        },
+        {
+          "name": "activeDays",
+          "type": "int"
+        },
+        {
+          "name": "extensionDays",
+          "type": "int"
+        },
+        {
+          "name": "extended",
+          "type": "int"
+        },
+        {
+          "name": "award",
+          "type": "String",
+          "length": 200
+        },
+        {
+          "name": "winners",
+          "type": "int"
+        },
+        {
+          "name": "creatorId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "createdAt",
+          "type": "long"
+        },
+        {
+          "name": "submitUntil",
+          "type": "long"
+        },
+        {
+          "name": "voteFrom",
+          "type": "long"
+        },
+        {
+          "name": "voteUntil",
+          "type": "long"
+        },
+        {
+          "name": "publishedAt",
+          "type": "long"
+        },
+        {
+          "name": "resultJson",
+          "type": "String",
+          "length": 65535
+        },
+        {
+          "name": "eligibleCount",
+          "type": "int"
+        }
+      ]
+    },
+    {
+      "name": "contest_entry",
+      "description": "征集投稿和预设选项",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "contestId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "authorId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "title",
+          "type": "String",
+          "length": 80
+        },
+        {
+          "name": "content",
+          "type": "String",
+          "length": 65535
+        },
+        {
+          "name": "imageUrl",
+          "type": "String",
+          "length": 512
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "length": 12
+        },
+        {
+          "name": "reason",
+          "type": "String",
+          "length": 300
+        },
+        {
+          "name": "version",
+          "type": "int"
+        },
+        {
+          "name": "updatedAt",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "contest_ballot",
+      "description": "活动资格快照、唯一票组与最后有效选择",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 40
+        },
+        {
+          "name": "contestId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "voterId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "length": 12
+        },
+        {
+          "name": "version",
+          "type": "int"
+        },
+        {
+          "name": "entryIds",
+          "type": "String",
+          "length": 512
+        },
+        {
+          "name": "choices",
+          "type": "String",
+          "length": 64
+        },
+        {
+          "name": "drawnAt",
+          "type": "long"
+        },
+        {
+          "name": "votedAt",
+          "type": "long"
+        },
+        {
+          "name": "reason",
+          "type": "String",
+          "length": 300
+        },
+        {
+          "name": "appeal",
+          "type": "String",
+          "length": 300
+        },
+        {
+          "name": "appealResolved",
+          "type": "int"
+        },
+        {
+          "name": "voidedAt",
+          "type": "long"
+        },
+        {
+          "name": "flags",
+          "type": "String",
+          "length": 160
+        }
+      ]
+    },
+    {
+      "name": "contest_audit",
+      "description": "评选管理决策和申诉记录",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "contestId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "operatorId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "action",
+          "type": "String",
+          "length": 32
+        },
+        {
+          "name": "targetId",
+          "type": "String",
+          "length": 40
+        },
+        {
+          "name": "reason",
+          "type": "String",
+          "length": 300
+        },
+        {
+          "name": "at",
+          "type": "long"
+        }
+      ]
+    },
+    {
       "name": "fish_game_vote",
       "description": "鱼游投票",
       "keys": [

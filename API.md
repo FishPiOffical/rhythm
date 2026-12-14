@@ -6004,6 +6004,245 @@ JS
 
 ### 社区与个人资料
 
+#### 官方评选
+
+仅供第一方网站使用。响应表列出成功响应 `data` 内的字段。时间均为 Unix 毫秒时间戳。写入需发送不超过 64 KiB 的 JSON 对象及 `Idempotency-Key`，网络重试应保留原键和原请求体。更换操作或修改内容时使用新键。遇到版本冲突请先重新读取数据，再让用户确认。
+
+##### 评选列表
+
+`GET /api/v3/contests`
+
+按阶段浏览评选，管理员查看活动清单也使用此接口。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `profile.read` | Bearer ACCESS_TOKEN |
+| p | 查询参数，页码从 1 开始，默认 1，每页 20 条 | 1 |
+| phase | 查询参数，默认 ALL，可选 SUBMIT、REVIEW、VOTING、VERIFY、PUBLISHED | VOTING |
+
+请求示例：
+
+```bash
+curl -X GET 'https://fishpi.cn/api/v3/contests?p=1&phase=VOTING' \
+  -H 'Authorization: Bearer ACCESS_TOKEN'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| list | 本页活动列表 | [] |
+| - id | 活动编号，字符串 | 1734567890123 |
+| - title | 活动标题 | 社区图标设计 |
+| - description | 评选说明和规则 | 为新活动选择图标 |
+| - format | TEXT 文字、IMAGE 图片、MIXED 图文、OPTION 普通选项 | IMAGE |
+| - phase | SUBMIT 征集、REVIEW 待开票、VOTING 投票、VERIFY 待复核、PUBLISHED 已揭榜 | VOTING |
+| - groupSize | 每张选票固定展示的作品或选项数量 | 6 |
+| - maxChoices | 每张选票至多可选的数量 | 2 |
+| - minReviews | 排名所需的每件作品最低有效参评次数 | 30 |
+| - accountDays | 要求的最低注册天数 | 30 |
+| - activeDays | 公告前 30 个完整自然日内所需活跃天数 | 5 |
+| - submitUntil | 投稿截止时间，普通选项为 0 | 1800000000000 |
+| - voteFrom | 开票时间 | 1800086400000 |
+| - voteUntil | 当前投票截止时间，延期后以新值为准 | 1800691200000 |
+| - extensionDays | 样本不足时的延期天数，0 表示不延期 | 3 |
+| - extended | 活动是否已延期 | false |
+| - award | 奖项说明，无则空字符串 | 社区创意奖 |
+| - winners | 设奖名额 | 1 |
+| - createdAt | 活动公告时间 | 1799800000000 |
+| pagination | 分页信息 | {} |
+| - p | 当前页码 | 1 |
+| - size | 每页条数 | 20 |
+| - total | 总条数 | 42 |
+| - pageCount | 总页数 | 3 |
+
+##### 评选详情与本人选票
+
+`GET /api/v3/contests/{contestId}`
+
+查看本人投稿、参评资格、选票及揭榜结果。支持率为有效支持票数除以有效参评次数，参评次数为 0 时不计算百分比。支持率相同的作品并列，零支持不授奖。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `profile.read` | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+
+请求示例：
+
+```bash
+curl -X GET 'https://fishpi.cn/api/v3/contests/1734567890123' \
+  -H 'Authorization: Bearer ACCESS_TOKEN'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contest | 活动信息，字段见评选列表 | {} |
+| eligible | 本人是否具备本次投票资格 | true |
+| myEntry | 本人稿件，未投稿时为 null | {} |
+| - id | 本人稿件的编号，字符串 | 1734567890987 |
+| - title | 作品标题 | 浪花 |
+| - content | 纯文本正文或说明 | 以海浪为灵感 |
+| - imageUrl | 作品图片地址，无则为空字符串 | https://file.fishpi.cn/f/2026/12/01/123.png |
+| - status | PENDING 待审、APPROVED 通过、REJECTED 驳回 | PENDING |
+| - reason | 审核说明 | 空字符串 |
+| - version | 稿件版本号 | 1 |
+| ballot | 本人选票，未领取时为 null | {} |
+| - status | DRAWN 已领取、VOTED 已投、ABSTAIN 已弃权、VOID 已作废 | VOTED |
+| - version | 当前选票版本号 | 2 |
+| - reason | 复核原因 | 空字符串 |
+| - appeal | 本人提交的申诉理由 | 空字符串 |
+| - appealResolved | 是否已经处理申诉 | false |
+| - choices | 已选位置，从 0 开始，仅投票期内未作废的选票提供 | [0,2] |
+| - items | 固定顺序的候选作品，仅投票期内未作废的选票提供 | [] |
+| -- title | 作品标题 | 浪花 |
+| -- content | 纯文本正文或说明 | 以海浪为灵感 |
+| -- imageUrl | 作品图片地址，无则为空字符串 | https://file.fishpi.cn/f/2026/12/01/123.png |
+| results | 揭榜结果，公布前为 null | {} |
+| - ranked | 是否公布排名 | true |
+| - validBallots | 有效投票人数，不含弃权和已作废选票 | 180 |
+| - items | 参评作品汇总 | [] |
+| -- title | 作品标题 | 浪花 |
+| -- content | 纯文本正文或说明 | 以海浪为灵感 |
+| -- imageUrl | 作品图片地址，无则为空字符串 | https://file.fishpi.cn/f/2026/12/01/123.png |
+| -- authorName | 作者名，普通选项没有参赛作者 | 示例作者 |
+| -- supports | 获得的有效支持票数 | 42 |
+| -- reviews | 有效参评次数 | 60 |
+| -- rank | 按支持率排名，未排名为 0 | 1 |
+| -- winner | 是否获奖 | true |
+
+##### 提交或修改作品
+
+`POST /api/v3/contests/{contestId}/entry`
+
+在征集期提交，每人每场一件。改稿需重新审核，每场最多审核通过 200 件。普通选项活动不开放投稿。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `settings.write` | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| title | 必填，作品标题，1 至 80 字符 | 浪花 |
+| content | 纯文本，最多 12000 字符，TEXT、MIXED 必填 | 以海浪为灵感 |
+| imageUrl | 站内图床上传返回的 HTTPS 文件地址，支持标准路径和个性名路径，保存为标准路径。最长 512 字符，限 png、gif、jpeg、jpg、webp，不带查询串或片段。IMAGE、MIXED 必填，TEXT 不填 | https://file.fishpi.cn/f/2026/12/01/123.png |
+| version | 必填，首次投稿为 0，修改时传当前稿件版本号 | 0 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/contests/1734567890123/entry' \
+  -H 'Authorization: Bearer ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"title":"浪花","content":"以海浪为灵感","imageUrl":"https://file.fishpi.cn/f/2026/12/01/123.png","version":0}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 领取选票
+
+`POST /api/v3/contests/{contestId}/draw`
+
+具备投票资格时，在投票期内发送空 JSON 对象领取固定选票。排除本人作品后数量不足一组时无法领票。领取后读取详情查看作品和选票版本。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `settings.write` | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/contests/1734567890123/draw' \
+  -H 'Authorization: Bearer ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 提交选票或改票
+
+`POST /api/v3/contests/{contestId}/ballot`
+
+截止前可改票。选择的是本人选票中作品的位置，数组为空表示主动弃权。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `settings.write` | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| choices | 必填，不重复的整数位置，数量不超过 maxChoices | [0,2] |
+| version | 必填，最近读取的版本号，版本冲突时应刷新后重新确认 | 1 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/contests/1734567890123/ballot' \
+  -H 'Authorization: Bearer ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"choices":[0,2],"version":1}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 申诉已作废选票
+
+`POST /api/v3/contests/{contestId}/appeal`
+
+选票作废后可在揭榜前申诉一次。未申诉时至少保留 24 小时，申诉处理完成后可提前揭榜。通过详情中的 appealResolved 查询处理进度。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `settings.write` | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| reason | 必填，申诉说明，1 至 300 字符 | 请重新核对我的选票 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/contests/1734567890123/appeal' \
+  -H 'Authorization: Bearer ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"reason":"请重新核对我的选票"}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
 #### API v3 内容发现与公开主页
 
 ##### 搜索文章
@@ -12696,6 +12935,192 @@ curl 'https://fishpi.cn/api/v3/me/parking/weekly' -H 'Authorization: Bearer <tok
 
 ### 管理接口
 
+#### 官方评选管理
+
+仅限拥有后台访问权限的第一方网站管理员（`adminRole` 且具有 `menuAdmin`）。响应表列出成功响应 `data` 内的字段。时间均为 Unix 毫秒时间戳。写入需发送不超过 64 KiB 的 JSON 对象及 `Idempotency-Key`，网络重试应保留原键和原请求体。更换操作或修改内容时使用新键。遇到版本冲突请先重新读取数据，再让用户确认。
+
+##### 创建官方评选
+
+`POST /api/v3/admin/contests`
+
+创建即公告。普通选项投票由管理员提供选项，其余活动接受用户投稿。示例日期请替换为将来时间。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `settings.write` 和管理员权限 | Bearer ACCESS_TOKEN |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| title | 必填，活动标题，1 至 80 字符 | 社区意见征集 |
+| description | 必填，规则说明，1 至 2000 字符 | 选出下期主题 |
+| format | 必填，TEXT、IMAGE、MIXED 或 OPTION | OPTION |
+| groupSize | 必填，每组选 2 至 12 件供评选，OPTION 时等于选项数量 | 3 |
+| maxChoices | 必填，最多可选数量，至少 1 且小于 groupSize | 1 |
+| minReviews | 每件最低有效参评次数，1 至 10000，默认 30 | 30 |
+| accountDays | 最低注册天数，0 至 3650，默认 30 | 30 |
+| activeDays | 公告前 30 个完整自然日内的最低活跃天数，0 至 30，默认 5 | 5 |
+| submitUntil | 必填，征集活动的投稿截止时间，应晚于当前时间并早于开票时间，OPTION 固定为 0 | 0 |
+| voteFrom | 必填，开票时间，应晚于当前时间 | 1800086400000 |
+| voteUntil | 必填，投票截止时间，应晚于开票时间 | 1800691200000 |
+| extensionDays | 样本不足时可延期 0 至 14 天，默认 3 天，0 禁用延期 | 3 |
+| award | 奖项说明，最多 200 字符，默认空字符串 | 社区创意奖 |
+| winners | 设奖名额，1 至 20，默认 1，普通投票不得超过选项数 | 1 |
+| options | 仅 OPTION 必填，2 至 12 个不同的选项，每项 1 至 80 字符 | ["音乐","摄影","阅读"] |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/admin/contests' \
+  -H 'Authorization: Bearer ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"title":"社区意见征集","description":"选出下期主题","format":"OPTION","groupSize":3,"maxChoices":1,"submitUntil":0,"voteFrom":1800086400000,"voteUntil":1800691200000,"options":["音乐","摄影","阅读"]}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 读取评选管理记录
+
+`GET /api/v3/admin/contests/{contestId}`
+
+按栏目分别查看稿件、选票复核信息和操作历史。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `profile.read` 和管理员权限 | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| section | 查询参数，entries 稿件、ballots 选票或 audit 历史，默认 entries | ballots |
+| p | 查询参数，页码从 1 开始，默认 1，每页 20 条 | 1 |
+
+请求示例：
+
+```bash
+curl -X GET 'https://fishpi.cn/api/v3/admin/contests/1734567890123?section=ballots&p=1' \
+  -H 'Authorization: Bearer ACCESS_TOKEN'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contest | 活动信息，字段见评选列表 | {} |
+| eligibleCount | 本次具备投票资格的账号数 | 200 |
+| approvedCount | 已通过的作品数 | 36 |
+| requiredBallots | 达到最低参评次数所需的理论最少有效票数 | 180 |
+| list | 所选栏目记录，三种结构见下文 | [] |
+| pagination | 分页信息 | {} |
+| - p | 当前页码 | 1 |
+| - size | 每页条数 | 20 |
+| - total | 总条数 | 42 |
+| - pageCount | 总页数 | 3 |
+
+> `entries` 的每项为稿件字段及作者名 `authorName`。`ballots` 每项包含选票编号 `id`、投票人 `voterName`、状态 `status`、提示列表 `flags`、处理理由 `reason`、申诉说明 `appeal`、处理状态 `appealResolved` 和版本号 `version`，不含所选作品。`audit` 每项包含时间 `at`、操作员 `operatorName`、操作 `action`、目标编号 `targetId` 和理由 `reason`。
+
+##### 审核评选作品
+
+`POST /api/v3/admin/contests/{contestId}/review`
+
+开票前审核作品，不能审核自己的稿件。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `settings.write` 和管理员权限 | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| entryId | 必填，稿件编号，字符串 | 1734567890987 |
+| version | 必填，最近读取的版本号，版本冲突时应刷新后重新确认 | 1 |
+| approve | 必填，是否通过 | false |
+| reason | 驳回时必填，审核说明最多 300 字符 | 请移除署名后重新提交 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/admin/contests/1734567890123/review' \
+  -H 'Authorization: Bearer ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"entryId":"1734567890987","version":1,"approve":false,"reason":"请移除署名后重新提交"}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 复核选票及处理申诉
+
+`POST /api/v3/admin/contests/{contestId}/moderate`
+
+投票期或复核期可作废、恢复选票，不能裁决本人选票。处理申诉时，true 表示维持作废，false 表示恢复。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `settings.write` 和管理员权限 | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| ballotId | 必填，选票编号，原样传回 | 1734567890123:1734567890456 |
+| version | 必填，最近读取的版本号，版本冲突时应刷新后重新确认 | 1 |
+| voided | 必填，true 作废或维持作废，false 恢复 | false |
+| reason | 必填，处理原因，1 至 300 字符 | 已核实申诉材料 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/admin/contests/1734567890123/moderate' \
+  -H 'Authorization: Bearer ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"ballotId":"1734567890123:1734567890456","version":1,"voided":false,"reason":"已核实申诉材料"}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 结算评选并揭榜
+
+`POST /api/v3/admin/contests/{contestId}/settle`
+
+截止后发送空 JSON 对象。待处理申诉会阻止揭榜，未申诉的作废选票需留出至少 24 小时。参评次数不足且作品可组成选票时按预设延期一次，仍不足则仅展示结果。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 必填，第一方网站 Bearer，需 `settings.write` 和管理员权限 | Bearer ACCESS_TOKEN |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/admin/contests/1734567890123/settle' \
+  -H 'Authorization: Bearer ACCESS_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+| extended | 本次是否延期。为 true 时先继续投票，新截止时间后再用新幂等键结算 | false |
+
 #### API v3 管理后台（能力、工作台、举报与用户）
 
 ##### 读取当前登录用户的后台能力矩阵
@@ -18195,6 +18620,440 @@ curl -X POST -H "Content-Type: application/json" \
 ```
 
 ### 用户与社区
+
+#### 经典站官方评选
+
+仅供经典站登录页面使用。读取需要本人网页会话，写入还需同源并携带页面提供的 `csrfToken`。管理操作要求 `adminRole` 且具有 `menuAdmin`。时间均为 Unix 毫秒时间戳。写入需发送不超过 64 KiB 的 JSON 对象及 `Idempotency-Key`，网络重试应保留原键和原请求体。更换操作或修改内容时使用新键。遇到版本冲突请先重新读取数据，再让用户确认。
+
+##### 经典站评选列表
+
+`GET /api/contests`
+
+按阶段浏览评选，管理员查看活动清单也使用此接口。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 查询参数，页码从 1 开始，默认 1，每页 20 条 | 1 |
+| phase | 查询参数，默认 ALL，可选 SUBMIT、REVIEW、VOTING、VERIFY、PUBLISHED | VOTING |
+
+请求示例：
+
+```bash
+curl -X GET 'https://fishpi.cn/api/contests?p=1&phase=VOTING' \
+  --cookie 'SESSION_COOKIE'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.list | 本页活动列表 | [] |
+| - id | 活动编号，字符串 | 1734567890123 |
+| - title | 活动标题 | 社区图标设计 |
+| - description | 评选说明和规则 | 为新活动选择图标 |
+| - format | TEXT 文字、IMAGE 图片、MIXED 图文、OPTION 普通选项 | IMAGE |
+| - phase | SUBMIT 征集、REVIEW 待开票、VOTING 投票、VERIFY 待复核、PUBLISHED 已揭榜 | VOTING |
+| - groupSize | 每张选票固定展示的作品或选项数量 | 6 |
+| - maxChoices | 每张选票至多可选的数量 | 2 |
+| - minReviews | 排名所需的每件作品最低有效参评次数 | 30 |
+| - accountDays | 要求的最低注册天数 | 30 |
+| - activeDays | 公告前 30 个完整自然日内所需活跃天数 | 5 |
+| - submitUntil | 投稿截止时间，普通选项为 0 | 1800000000000 |
+| - voteFrom | 开票时间 | 1800086400000 |
+| - voteUntil | 当前投票截止时间，延期后以新值为准 | 1800691200000 |
+| - extensionDays | 样本不足时的延期天数，0 表示不延期 | 3 |
+| - extended | 活动是否已延期 | false |
+| - award | 奖项说明，无则空字符串 | 社区创意奖 |
+| - winners | 设奖名额 | 1 |
+| - createdAt | 活动公告时间 | 1799800000000 |
+| data.pagination | 分页信息 | {} |
+| - p | 当前页码 | 1 |
+| - size | 每页条数 | 20 |
+| - total | 总条数 | 42 |
+| - pageCount | 总页数 | 3 |
+
+##### 经典站评选详情与本人选票
+
+`GET /api/contests/{contestId}`
+
+查看本人投稿、参评资格、选票及揭榜结果。支持率为有效支持票数除以有效参评次数，参评次数为 0 时不计算百分比。支持率相同的作品并列，零支持不授奖。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+
+请求示例：
+
+```bash
+curl -X GET 'https://fishpi.cn/api/contests/1734567890123' \
+  --cookie 'SESSION_COOKIE'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.contest | 活动信息，字段见评选列表 | {} |
+| data.eligible | 本人是否具备本次投票资格 | true |
+| data.myEntry | 本人稿件，未投稿时为 null | {} |
+| - id | 本人稿件的编号，字符串 | 1734567890987 |
+| - title | 作品标题 | 浪花 |
+| - content | 纯文本正文或说明 | 以海浪为灵感 |
+| - imageUrl | 作品图片地址，无则为空字符串 | https://file.fishpi.cn/f/2026/12/01/123.png |
+| - status | PENDING 待审、APPROVED 通过、REJECTED 驳回 | PENDING |
+| - reason | 审核说明 | 空字符串 |
+| - version | 稿件版本号 | 1 |
+| data.ballot | 本人选票，未领取时为 null | {} |
+| - status | DRAWN 已领取、VOTED 已投、ABSTAIN 已弃权、VOID 已作废 | VOTED |
+| - version | 当前选票版本号 | 2 |
+| - reason | 复核原因 | 空字符串 |
+| - appeal | 本人提交的申诉理由 | 空字符串 |
+| - appealResolved | 是否已经处理申诉 | false |
+| - choices | 已选位置，从 0 开始，仅投票期内未作废的选票提供 | [0,2] |
+| - items | 固定顺序的候选作品，仅投票期内未作废的选票提供 | [] |
+| -- title | 作品标题 | 浪花 |
+| -- content | 纯文本正文或说明 | 以海浪为灵感 |
+| -- imageUrl | 作品图片地址，无则为空字符串 | https://file.fishpi.cn/f/2026/12/01/123.png |
+| data.results | 揭榜结果，公布前为 null | {} |
+| - ranked | 是否公布排名 | true |
+| - validBallots | 有效投票人数，不含弃权和已作废选票 | 180 |
+| - items | 参评作品汇总 | [] |
+| -- title | 作品标题 | 浪花 |
+| -- content | 纯文本正文或说明 | 以海浪为灵感 |
+| -- imageUrl | 作品图片地址，无则为空字符串 | https://file.fishpi.cn/f/2026/12/01/123.png |
+| -- authorName | 作者名，普通选项没有参赛作者 | 示例作者 |
+| -- supports | 获得的有效支持票数 | 42 |
+| -- reviews | 有效参评次数 | 60 |
+| -- rank | 按支持率排名，未排名为 0 | 1 |
+| -- winner | 是否获奖 | true |
+
+##### 经典站提交或修改作品
+
+`POST /api/contests/{contestId}/entry`
+
+在征集期提交，每人每场一件。改稿需重新审核，每场最多审核通过 200 件。普通选项活动不开放投稿。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| csrfToken | 必填，经典站页面提供的请求头 | FORM_TOKEN |
+| title | 必填，作品标题，1 至 80 字符 | 浪花 |
+| content | 纯文本，最多 12000 字符，TEXT、MIXED 必填 | 以海浪为灵感 |
+| imageUrl | 站内图床上传返回的 HTTPS 文件地址，支持标准路径和个性名路径，保存为标准路径。最长 512 字符，限 png、gif、jpeg、jpg、webp，不带查询串或片段。IMAGE、MIXED 必填，TEXT 不填 | https://file.fishpi.cn/f/2026/12/01/123.png |
+| version | 必填，首次投稿为 0，修改时传当前稿件版本号 | 0 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/contests/1734567890123/entry' \
+  --cookie 'SESSION_COOKIE' \
+  -H 'Origin: https://fishpi.cn' \
+  -H 'csrfToken: FORM_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"title":"浪花","content":"以海浪为灵感","imageUrl":"https://file.fishpi.cn/f/2026/12/01/123.png","version":0}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 经典站领取选票
+
+`POST /api/contests/{contestId}/draw`
+
+具备投票资格时，在投票期内发送空 JSON 对象领取固定选票。排除本人作品后数量不足一组时无法领票。领取后读取详情查看作品和选票版本。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| csrfToken | 必填，经典站页面提供的请求头 | FORM_TOKEN |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/contests/1734567890123/draw' \
+  --cookie 'SESSION_COOKIE' \
+  -H 'Origin: https://fishpi.cn' \
+  -H 'csrfToken: FORM_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 经典站提交选票或改票
+
+`POST /api/contests/{contestId}/ballot`
+
+截止前可改票。选择的是本人选票中作品的位置，数组为空表示主动弃权。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| csrfToken | 必填，经典站页面提供的请求头 | FORM_TOKEN |
+| choices | 必填，不重复的整数位置，数量不超过 maxChoices | [0,2] |
+| version | 必填，最近读取的版本号，版本冲突时应刷新后重新确认 | 1 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/contests/1734567890123/ballot' \
+  --cookie 'SESSION_COOKIE' \
+  -H 'Origin: https://fishpi.cn' \
+  -H 'csrfToken: FORM_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"choices":[0,2],"version":1}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 经典站申诉已作废选票
+
+`POST /api/contests/{contestId}/appeal`
+
+选票作废后可在揭榜前申诉一次。未申诉时至少保留 24 小时，申诉处理完成后可提前揭榜。通过详情中的 appealResolved 查询处理进度。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| csrfToken | 必填，经典站页面提供的请求头 | FORM_TOKEN |
+| reason | 必填，申诉说明，1 至 300 字符 | 请重新核对我的选票 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/contests/1734567890123/appeal' \
+  --cookie 'SESSION_COOKIE' \
+  -H 'Origin: https://fishpi.cn' \
+  -H 'csrfToken: FORM_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"reason":"请重新核对我的选票"}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 经典站创建官方评选
+
+`POST /api/admin/contests`
+
+创建即公告。普通选项投票由管理员提供选项，其余活动接受用户投稿。示例日期请替换为将来时间。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| csrfToken | 必填，经典站页面提供的请求头 | FORM_TOKEN |
+| title | 必填，活动标题，1 至 80 字符 | 社区意见征集 |
+| description | 必填，规则说明，1 至 2000 字符 | 选出下期主题 |
+| format | 必填，TEXT、IMAGE、MIXED 或 OPTION | OPTION |
+| groupSize | 必填，每组选 2 至 12 件供评选，OPTION 时等于选项数量 | 3 |
+| maxChoices | 必填，最多可选数量，至少 1 且小于 groupSize | 1 |
+| minReviews | 每件最低有效参评次数，1 至 10000，默认 30 | 30 |
+| accountDays | 最低注册天数，0 至 3650，默认 30 | 30 |
+| activeDays | 公告前 30 个完整自然日内的最低活跃天数，0 至 30，默认 5 | 5 |
+| submitUntil | 必填，征集活动的投稿截止时间，应晚于当前时间并早于开票时间，OPTION 固定为 0 | 0 |
+| voteFrom | 必填，开票时间，应晚于当前时间 | 1800086400000 |
+| voteUntil | 必填，投票截止时间，应晚于开票时间 | 1800691200000 |
+| extensionDays | 样本不足时可延期 0 至 14 天，默认 3 天，0 禁用延期 | 3 |
+| award | 奖项说明，最多 200 字符，默认空字符串 | 社区创意奖 |
+| winners | 设奖名额，1 至 20，默认 1，普通投票不得超过选项数 | 1 |
+| options | 仅 OPTION 必填，2 至 12 个不同的选项，每项 1 至 80 字符 | ["音乐","摄影","阅读"] |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/admin/contests' \
+  --cookie 'SESSION_COOKIE' \
+  -H 'Origin: https://fishpi.cn' \
+  -H 'csrfToken: FORM_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"title":"社区意见征集","description":"选出下期主题","format":"OPTION","groupSize":3,"maxChoices":1,"submitUntil":0,"voteFrom":1800086400000,"voteUntil":1800691200000,"options":["音乐","摄影","阅读"]}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 经典站读取评选管理记录
+
+`GET /api/admin/contests/{contestId}`
+
+按栏目分别查看稿件、选票复核信息和操作历史。 需要管理员权限。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| section | 查询参数，entries 稿件、ballots 选票或 audit 历史，默认 entries | ballots |
+| p | 查询参数，页码从 1 开始，默认 1，每页 20 条 | 1 |
+
+请求示例：
+
+```bash
+curl -X GET 'https://fishpi.cn/api/admin/contests/1734567890123?section=ballots&p=1' \
+  --cookie 'SESSION_COOKIE'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.contest | 活动信息，字段见评选列表 | {} |
+| data.eligibleCount | 本次具备投票资格的账号数 | 200 |
+| data.approvedCount | 已通过的作品数 | 36 |
+| data.requiredBallots | 达到最低参评次数所需的理论最少有效票数 | 180 |
+| data.list | 所选栏目记录，三种结构见下文 | [] |
+| data.pagination | 分页信息 | {} |
+| - p | 当前页码 | 1 |
+| - size | 每页条数 | 20 |
+| - total | 总条数 | 42 |
+| - pageCount | 总页数 | 3 |
+
+> `entries` 的每项为稿件字段及作者名 `authorName`。`ballots` 每项包含选票编号 `id`、投票人 `voterName`、状态 `status`、提示列表 `flags`、处理理由 `reason`、申诉说明 `appeal`、处理状态 `appealResolved` 和版本号 `version`，不含所选作品。`audit` 每项包含时间 `at`、操作员 `operatorName`、操作 `action`、目标编号 `targetId` 和理由 `reason`。
+
+##### 经典站审核评选作品
+
+`POST /api/admin/contests/{contestId}/review`
+
+开票前审核作品，不能审核自己的稿件。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| csrfToken | 必填，经典站页面提供的请求头 | FORM_TOKEN |
+| entryId | 必填，稿件编号，字符串 | 1734567890987 |
+| version | 必填，最近读取的版本号，版本冲突时应刷新后重新确认 | 1 |
+| approve | 必填，是否通过 | false |
+| reason | 驳回时必填，审核说明最多 300 字符 | 请移除署名后重新提交 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/admin/contests/1734567890123/review' \
+  --cookie 'SESSION_COOKIE' \
+  -H 'Origin: https://fishpi.cn' \
+  -H 'csrfToken: FORM_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"entryId":"1734567890987","version":1,"approve":false,"reason":"请移除署名后重新提交"}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 经典站复核选票及处理申诉
+
+`POST /api/admin/contests/{contestId}/moderate`
+
+投票期或复核期可作废、恢复选票，不能裁决本人选票。处理申诉时，true 表示维持作废，false 表示恢复。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| csrfToken | 必填，经典站页面提供的请求头 | FORM_TOKEN |
+| ballotId | 必填，选票编号，原样传回 | 1734567890123:1734567890456 |
+| version | 必填，最近读取的版本号，版本冲突时应刷新后重新确认 | 1 |
+| voided | 必填，true 作废或维持作废，false 恢复 | false |
+| reason | 必填，处理原因，1 至 300 字符 | 已核实申诉材料 |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/admin/contests/1734567890123/moderate' \
+  --cookie 'SESSION_COOKIE' \
+  -H 'Origin: https://fishpi.cn' \
+  -H 'csrfToken: FORM_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{"ballotId":"1734567890123:1734567890456","version":1,"voided":false,"reason":"已核实申诉材料"}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+
+##### 经典站结算评选并揭榜
+
+`POST /api/admin/contests/{contestId}/settle`
+
+截止后发送空 JSON 对象。待处理申诉会阻止揭榜，未申诉的作废选票需留出至少 24 小时。参评次数不足且作品可组成选票时按预设延期一次，仍不足则仅展示结果。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| contestId | 必填，路径参数，活动编号，字符串 | 1734567890123 |
+| Idempotency-Key | 必填，请求头，同一操作重试沿用原值 | contest-command-01 |
+| csrfToken | 必填，经典站页面提供的请求头 | FORM_TOKEN |
+
+请求示例：
+
+```bash
+curl -X POST 'https://fishpi.cn/api/admin/contests/1734567890123/settle' \
+  --cookie 'SESSION_COOKIE' \
+  -H 'Origin: https://fishpi.cn' \
+  -H 'csrfToken: FORM_TOKEN' \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: contest-command-01' \
+  --data '{}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 活动编号，成功后按此编号重新读取最新状态 | 1734567890123 |
+| data.extended | 本次是否延期。为 true 时先继续投票，新截止时间后再用新幂等键结算 | false |
 
 #### 用户主页子列表
 

@@ -20,6 +20,8 @@
 
 ## 关注与社区内容
 
+- 官方评选从 `/vote` 与 `/admin/vote` 进入。经典站与 V3 都走 `ContestService`，与文章赞踩、鱼游点赞分账。公告时冻结投票资格，开票后锁定参评内容；票组按活动和账号固定，投票只接受组内位置，揭榜前禁止返回统计。复核不展示投票选择。规则、迁移和验收见[官方评选](../official-contests.md)。
+
 - 鱼游投稿链路由 `FishGameProcessor` + `FishGameMgmtService` + `FishGameQueryService` 负责，数据表为 `fish_game`、`fish_game_vote`、`fish_game_comment`；投稿必须通过 OAuth 说明网址校验后进入待审，管理员导入旧清单按已审核处理并按目标网址去重。`/activities` 只展示已审核记录并按点赞数排序，PC/移动模板和资源需同步维护。
 - v3鱼游投稿/编辑在`ApiV3FishGameSubmissionService`：只校验旧OpenID授权URL参数及游戏同站回调，不抓取/证明归属；当前与待审OAuth分列，旧审核批准时随pending内容合并，手改URL清旧OAuth。先迁移20261023鱼游SQL；新旧写入口未整体共锁。
 - 单项本人关注状态在`ApiV3FollowQueryService#userState`，当前actor/target有效及关系EXISTS同一只读SQL，仅targetId/following；不调用吞错的旧isFollowing。客户端关注命令只保存未确认的明确PUT/DELETE，回放结果后必须GET当前状态，不能把历史receipt当最新状态。

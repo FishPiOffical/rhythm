@@ -44,6 +44,7 @@ public class ApiV3ActivityProcessor {
         final ApiV3WriteMidware writes = beans.getReference(ApiV3WriteMidware.class);
         Dispatcher.get("/api/v3/me/activity/yesterday-reward", p::status, auth::activityRead);
         Dispatcher.post("/api/v3/me/activity/yesterday-reward", p::claim, auth::activityWrite, writes::handle);
+        ApiV3ContestProcessor.register();
     }
 
     public void status(final RequestContext c) {
