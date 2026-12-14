@@ -20,25 +20,32 @@
 -->
 <main id="contest" class="main contest" data-admin="${voteAdmin?c}">
     <header class="ct-head">
-        <div>
-            <a href="${servePath}/<#if voteAdmin>admin<#else>activities</#if>" class="ct-back">← <#if voteAdmin>返回后台<#else>活动中心</#if></a>
-            <h1>${voteAdmin?string("评选管理", "鱼派评选")}</h1>
-        </div>
+        <a href="${servePath}/<#if voteAdmin>admin<#else>activities</#if>" class="ct-back">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7 7-7-7 7-7"/></svg>
+            <#if voteAdmin>返回后台<#else>活动中心</#if>
+        </a>
         <div class="ct-actions">
             <#if voteAdmin>
-                <a class="ct-button" href="${servePath}/vote">评选大厅</a>
-                <a class="ct-button ct-primary" href="?new=1">发起评选</a>
+                <a href="${servePath}/vote">评选大厅</a>
+                <a class="ct-button ct-primary ct-create" href="?new=1">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>发起评选
+                </a>
             <#elseif isLoggedIn && "adminRole" == currentUser.userRole && permissions["menuAdmin"].permissionGrant>
-                <a class="ct-button" href="${servePath}/admin/vote">评选管理</a>
+                <a href="${servePath}/admin/vote">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.5"/><circle cx="8.5" cy="17" r="2.5"/></svg>
+                    评选管理
+                </a>
             </#if>
         </div>
     </header>
     <div id="contest-notice" role="status" aria-live="polite" hidden></div>
-    <div id="contest-view" aria-busy="true">正在读取活动…</div>
+    <div id="contest-view" aria-busy="true"><p class="ct-loading">正在读取活动…</p></div>
     <dialog id="contest-dialog" aria-labelledby="contest-dialog-title">
         <div class="ct-row">
             <h2 id="contest-dialog-title"></h2>
-            <button type="button" class="ct-button" data-action="close">关闭</button>
+            <button type="button" class="ct-button ct-close" aria-label="关闭" data-action="close">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg>
+            </button>
         </div>
         <div id="contest-dialog-body"></div>
     </dialog>

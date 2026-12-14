@@ -31,11 +31,14 @@
   const params = new URLSearchParams(location.search)
   const id = params.get('id')
   const page = Math.max(1, Number.parseInt(params.get('p'), 10) || 1)
-  const phases = {ALL: '全部活动', SUBMIT: '征集中', REVIEW: '开票前', VOTING: '投票中', VERIFY: '复核中', PUBLISHED: '已揭榜'}
+  const phases = {ALL: '全部活动', SUBMIT: '征集中', REVIEW: '待开票', VOTING: '投票中', VERIFY: '复核中', PUBLISHED: '已揭榜'}
   const formats = {TEXT: '文字', IMAGE: '图片', MIXED: '图文', OPTION: '选项'}
   const sections = {entries: '作品审核', ballots: '选票复核', audit: '操作记录'}
   const phase = Object.hasOwn(phases, params.get('phase')) ? params.get('phase') : 'ALL'
   const section = Object.hasOwn(sections, params.get('section')) ? params.get('section') : 'entries'
+  // 活动详情与发布表单有自己的返回入口，避免双层导航占据手机首屏。
+  const creating = !id && admin && params.get('new') === '1'
+  if (id || creating) root.querySelector('.ct-head').hidden = true
   let data
   let writing = false
   let uploading = false
@@ -138,50 +141,113 @@
     }
   }
 
-  function status (contest) {
-    return `<span class="ct-phase ct-${safe(contest.phase)}">${phases[contest.phase]}${contest.extended ? ' · 已延期' : ''}</span>`
+  // 仅使用预定义的图形，正文和标题仍按纯文本输出。
+  const icons = {
+    clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    arrow: '<path d="M4 12h16m-6-6 6 6-6 6"/>',
+    back: '<path d="M20 12H4m7 7-7-7 7-7"/>',
+    guide: '<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>',
+    share: '<path d="m10 13 4-4m-6 1 4-4a5 5 0 0 1 7 7l-3 3M8 8l-3 3a5 5 0 0 0 7 7l4-4"/>',
+    gift: '<path d="M4 11v10h16V11M2 7h20v4H2zM12 7v14M12 7C2 7 6-3 12 7c10 0 6-10 0 0Z"/>',
+    check: '<path d="m4 12 5 5L20 6"/>',
+    people: '<circle cx="10" cy="8" r="4"/><path d="M2 21a8 8 0 0 1 16 0M17 5q6 4 0 7m1 3q4 1 4 6"/>',
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+    list: '<path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/>',
+    upload: '<path d="M12 16V3m-6 6 6-6 6 6M4 15v5h16v-5"/>'
   }
 
-  function deadline (contest) {
-    if (contest.phase === 'SUBMIT') return `投稿截止 ${date(contest.submitUntil)}`
-    if (contest.phase === 'REVIEW') return `开始投票 ${date(contest.voteFrom)}`
-    return `${contest.phase === 'VOTING' ? '投票截止' : '投票结束于'} ${date(contest.voteUntil)}`
+  function icon (name) {
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">${icons[name]}</svg>`
+  }
+
+  function status (c) {
+    return `<span class="ct-phase ct-${safe(c.phase)}">${phases[c.phase]}${c.extended ? ' · 已延期' : ''}</span>
+      <span class="ct-kind">${c.format === 'OPTION' ? '选项投票' : formats[c.format] + '征集'}</span>`
+  }
+
+  function deadline (c) {
+    const time = {SUBMIT: c.submitUntil, REVIEW: c.voteFrom}[c.phase] || c.voteUntil
+    const label = {SUBMIT: '投稿截止', REVIEW: '开始投票', VOTING: '投票截止'}[c.phase] || '投票结束'
+    const d = new Date(time)
+    const pad = n => String(n).padStart(2, '0')
+    const year = d.getFullYear() === new Date().getFullYear() ? '' : d.getFullYear() + '/'
+    return `<time datetime="${d.toISOString()}" title="${date(time)}">${icon('clock')}${year}${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())} ${label}</time>`
+  }
+
+  function cover (format) {
+    return `<span class="ct-cover ct-art-${safe(format)}" aria-hidden="true"></span>`
+  }
+
+  function activity (c) {
+    const action = admin ? '管理活动' : {SUBMIT: '去投稿', VOTING: '去投票', PUBLISHED: '看结果'}[c.phase] || '看详情'
+    return `<a class="ct-event" href="${url({id: c.id})}">
+      ${cover(c.format)}
+      <div class="ct-meta">${status(c)}</div>
+      <h2>${safe(c.title)}</h2>
+      <p class="ct-summary">${safe(c.description)}</p>
+      <div class="ct-event-foot">${deadline(c)}<strong>${action}${icon('arrow')}</strong></div>
+    </a>`
   }
 
   function renderList ({list, pagination}) {
-    const entries = list.map(c => `<a class="ct-event" href="${url({id: c.id})}">
-      <div>${status(c)}<span class="ct-kind">${formats[c.format]}${c.format === 'OPTION' ? '投票' : '征集'}</span></div>
-      <h2>${safe(c.title)}</h2>
-      <p class="ct-summary">${safe(c.description)}</p>
-      <div class="ct-row"><span>${deadline(c)}</span><strong aria-hidden="true">→</strong></div>
-    </a>`).join('')
-    return tabs(phases, phase, selected => ({phase: selected})) +
-      (entries ? `<div class="ct-events">${entries}</div>` :
-        `<div class="ct-empty"><h2>${phase === 'ALL' ? '还没有评选活动' : '暂无符合条件的活动'}</h2>
-          ${phase !== 'ALL' ? '<a href="?phase=ALL">查看全部活动</a>' : admin ? '<a href="?new=1">发起第一场评选</a>' : '有新征集时，在这里查看规则、投稿和投票。'}</div>`) +
+    const headline = admin
+      ? '<h1>评选管理</h1>'
+      : `<div class="ct-hero">
+          <h1>鱼派<span>评选</span></h1>
+          <p>参加社区征集，<span>为喜欢的作品投票。</span></p>
+          ${button('guide', icon('guide') + '参与指南')}
+        </div>`
+    const layouts = `<div class="ct-layout" role="group" aria-label="活动排列方式">
+      <button type="button" data-action="grid" aria-label="双列展示" aria-pressed="true">${icon('grid')}</button>
+      <button type="button" data-action="list" aria-label="列表展示" aria-pressed="false">${icon('list')}</button>
+    </div>`
+    return headline + `<div class="ct-filter">
+        ${tabs(phases, phase, selected => ({phase: selected}))}
+        <span class="ct-total">共 ${safe(pagination.total)} 场</span>
+        ${list.length > 1 ? layouts : ''}
+      </div>` +
+      (list.length ? `<div class="ct-events">${list.map(activity).join('')}</div>` :
+        `<div class="ct-empty">${cover('OPTION')}
+          <h2>${phase === 'ALL' ? '还没有评选活动' : '暂时没有' + phases[phase] + '的活动'}</h2>
+          ${phase !== 'ALL' ? '<a href="?phase=ALL">查看全部活动</a>' : admin ? '<a href="?new=1">发起第一场评选</a>' : '<p>有新活动时，来这里投稿或投票吧。</p>'}</div>`) +
       pager(pagination, {phase})
   }
 
+  function guide () {
+    modal('参与指南', `<ol class="ct-guide">
+      <li><h3>挑一场活动</h3><p>“征集中”可以投稿，“投票中”可以领票。每场活动的资格和截止时间都写在详情里。</p></li>
+      <li><h3>匿名投稿</h3><p>每场可以提交一件作品。请去掉署名、水印和联系方式。截稿前可以修改，修改后需要重新审核。</p></li>
+      <li><h3>投出你的一票</h3><p>作品评选会避开你的投稿，领到的作品和顺序固定。普通投票会展示全部选项。截止前可以改票或弃权。</p></li>
+      <li><h3>回来看看结果</h3><p>复核结束后，在“已揭榜”查看结果。选票若被作废，可以在揭榜前回到活动页申诉一次。</p></li>
+    </ol>`)
+  }
+
   function overview (c) {
-    const gates = [`注册满 ${c.accountDays} 天`, `公告前 30 天活跃满 ${c.activeDays} 天`]
     const milestones = [
       c.submitUntil ? ['投稿截止', c.submitUntil] : null,
       ['开始投票', c.voteFrom], ['投票截止', c.voteUntil]
     ].filter(Boolean)
-    return `<div class="ct-row ct-backline"><a href="?phase=ALL">← 全部活动</a>
-      ${admin ? `<a href="${safe(base)}/vote?id=${id}">查看活动页 ↗</a>` : button('share', '复制活动链接')}</div>
+    return `<div class="ct-row ct-backline"><a href="?phase=ALL">${icon('back')}${admin ? '评选管理' : '鱼派评选'}</a>
+      ${admin ? `<a href="${safe(base)}/vote?id=${id}">查看活动页 ${icon('arrow')}</a>` : button('share', icon('share') + '复制活动链接')}</div>
       <section class="ct-details">
-        <div>${status(c)}<span class="ct-kind">${formats[c.format]}</span></div>
-        <h2>${safe(c.title)}</h2><p class="ct-content">${safe(c.description)}</p>
-        ${c.award ? `<p class="ct-award"><b>奖励</b> ${safe(c.award)} · 取前 ${c.winners} 名，同分并列</p>` : ''}
-        <dl class="ct-timeline">${milestones.map(([name, time]) => `<div><dt>${name}</dt><dd>${date(time)}</dd></div>`).join('')}</dl>
-        <details><summary>评选规则与资格</summary>
-          <p>${c.format === 'OPTION' ? '每人看到全部选项，顺序随机。' : `每张选票分配 ${c.groupSize} 件匿名作品，自动回避本人作品，刷新不换组。`}
-          最多选 ${c.maxChoices} 项，也可整票弃权。截止前可以更改，以最后一次提交为准。</p>
-          <p>公告时确定投票资格，${gates.join('，')}。只分享活动，请勿指定作品拉票、互投或有偿投票。</p>
-          <p>按支持票数除以有效参评次数排名，弃权不计入。每项至少需要 ${c.minReviews} 次有效参评。
-          ${c.extensionDays ? `能组成选票但样本不足时，首次结算延期 ${c.extensionDays} 天。` : ''}最终样本不足则仅展示，不排名、不授奖。</p>
-        </details>
+        <div class="ct-intro">
+          ${cover(c.format)}
+          <div class="ct-meta">${status(c)}</div>
+          <h1>${safe(c.title)}</h1>
+          <p class="ct-content">${safe(c.description)}</p>
+          ${c.award ? `<p class="ct-award">${icon('gift')}${safe(c.award)}</p>` : ''}
+        </div>
+        <div class="ct-facts">${deadline(c)}
+          <details><summary>日程与评选规则</summary>
+            <dl class="ct-timeline">${milestones.map(([name, time]) => `<div><dt>${name}</dt><dd>${date(time)}</dd></div>`).join('')}</dl>
+            ${c.award ? `<p>奖励前 ${c.winners} 名，同分并列，零支持不授奖。</p>` : ''}
+            <p>${c.format === 'OPTION' ? '每人看到全部选项，顺序随机。' : `每张选票分配 ${c.groupSize} 件匿名作品，自动回避本人作品，刷新不换组。`}
+            最多选 ${c.maxChoices} 项，也可整票弃权。截止前可以更改，以最后一次提交为准。</p>
+            <p>公告时确定投票资格，注册满 ${c.accountDays} 天，公告前 30 天活跃满 ${c.activeDays} 天。请勿指定作品拉票、互投或有偿投票。</p>
+            <p>支持率为支持票数除以有效参评次数，弃权不计入。每项至少需要 ${c.minReviews} 次有效参评。
+            ${c.extensionDays ? `能组成选票但样本不足时，首次结算延期 ${c.extensionDays} 天。` : ''}最终样本不足则仅展示，不排名、不授奖。</p>
+          </details>
+        </div>
       </section>`
   }
 
@@ -207,11 +273,11 @@
   function entryForm (c, entry) {
     const prompt = {TEXT: '正文', IMAGE: '作品介绍（可选）', MIXED: '正文与创作说明'}
     return `<form id="ct-entry" class="ct-form">
-      <h3>${entry ? '修改投稿' : '提交作品'}</h3>
+      <h2>${entry ? '修改投稿' : '提交作品'}</h2>
       <p>每人一件。请勿留下署名或联系方式。修改后需重新审核，揭榜后展示作者。</p>
       <label>作品名称<input name="title" maxlength="80" value="${safe(entry?.title)}" required></label>
       ${c.format === 'TEXT' ? '' : `<div class="ct-file">
-        <label>作品图片<input type="file" accept="image/jpeg,image/png,image/gif" name="file"></label>
+        <label class="ct-file-label">${icon('upload')}上传作品图片<input type="file" accept="image/jpeg,image/png,image/gif" name="file"></label>
         <span role="status" id="ct-upload-state">支持 JPG、PNG、GIF</span>
         <input type="hidden" name="imageUrl" value="${safe(canonicalImage(entry?.imageUrl))}">
         <div id="ct-preview">${entry ? gallery(entry) : ''}</div>
@@ -255,10 +321,13 @@
     }
   }
 
-  function snippet (entry, index) {
-    return `${picture(entry)}<h3>${safe(entry.title)}</h3>
+  function snippet (entry, index, selection = '') {
+    const image = picture(entry)
+    const read = entry.content || image ? button('read', (entry.content ? '阅读全文' : '查看大图') + icon('arrow'), false, index) : ''
+    return `${image ? `<button type="button" class="ct-preview" data-action="read" data-index="${index}" aria-label="查看作品 ${safe(entry.title)}">${image}</button>` : ''}
+      <h3>${safe(entry.title)}</h3>
       ${entry.content ? `<p class="ct-summary">${safe(entry.content)}</p>` : ''}
-      ${entry.content || entry.imageUrl ? button('read', entry.content ? '阅读全文' : '查看大图', false, index) : ''}`
+      ${selection ? `<div class="ct-select-row">${read}${selection}</div>` : read}`
   }
 
   function showEntry (index) {
@@ -287,16 +356,26 @@
     if (c.phase === 'VERIFY') return '<p class="ct-message">投票已截止，正在复核选票。揭榜后可在这里查看结果。</p>'
     if (c.phase !== 'VOTING') return ''
     if (!data.eligible) return '<p class="ct-message">公告时未满足本次投票资格，揭榜后可查看结果。</p>'
-    if (!ballot) return `<div class="ct-message"><h3>准备好了吗？</h3><p>领取后可多次回来查看，投票截止前可以更改。无法指定或重抽作品。</p>${button('draw', '领取选票', true)}</div>`
+    if (!ballot) return `<section class="ct-draw">
+      ${cover(c.format)}
+      <div><h2>${c.format === 'OPTION' ? '选出你的答案' : '领取你的匿名选票'}</h2>
+      <p>共 ${c.groupSize} 项，最多选 ${c.maxChoices} 项。领取后分组固定，截止前可改票或弃权。</p></div>
+      ${button('draw', '领取选票' + icon('arrow'), true)}</section>`
     const note = {DRAWN: '已领取选票', VOTED: '选票已提交', ABSTAIN: '已弃权'}[ballot.status]
-    const cards = ballot.items.map((entry, index) => `<article class="ct-choice">
-      ${snippet(entry, index)}
-      <label><input type="${c.maxChoices === 1 ? 'radio' : 'checkbox'}" name="choice" value="${index}" ${ballot.choices.includes(index) ? 'checked' : ''}>
-      <span>选择此项</span></label>
-    </article>`).join('')
+    const cards = ballot.items.map((entry, index) => {
+      const option = c.format === 'OPTION'
+      const title = safe(entry.title)
+      // 序号只表示本人选票中的位置，不作为可分享的作品编号。
+      const selection = `<label>
+          <input type="${c.maxChoices === 1 ? 'radio' : 'checkbox'}" name="choice" value="${index}"
+            aria-label="选择第 ${index + 1} 项 ${title}" ${ballot.choices.includes(index) ? 'checked' : ''}>
+          ${option ? `<b>${title}</b>` : ''}<span>选择此项</span>
+        </label>`
+      return `<article class="ct-choice">${option ? selection : snippet(entry, index, selection)}</article>`
+    }).join('')
     return `<form id="ct-ballot">
-      <div class="ct-row"><h3>${note}</h3><span>截止前可修改 · 最多选择 ${c.maxChoices} 项</span></div>
-      <div class="ct-grid ct-grid-${safe(c.format)}">${cards}</div>
+      <div class="ct-row ct-section"><h2>${note}</h2><span>最多选 ${c.maxChoices} 项 · 截止前可修改</span></div>
+      <div class="ct-grid ct-grid-${safe(c.format)}" role="group" aria-label="选票">${cards}</div>
       <div class="ct-row ct-dock">
         <strong id="ct-counter" role="status"></strong><div class="ct-actions">
           ${button('abstain', '弃权')}<button class="ct-button ct-primary" id="ct-submit">${ballot.status === 'DRAWN' ? '提交选票' : '更新选票'}</button>
@@ -314,18 +393,20 @@
     form.querySelector('#ct-submit').disabled = !count || count > max
     form.querySelectorAll('input').forEach(input => {
       input.disabled = max > 1 && !input.checked && count >= max
+      input.closest('.ct-choice').classList.toggle('ct-selected', input.checked)
       input.closest('label').querySelector('span').textContent = input.checked ? '已选择' : '选择此项'
     })
   }
 
   function standings ({ranked, validBallots, items}) {
-    return `<h3>本期结果</h3>
-      <p>${validBallots} 张有效选票 · ${ranked ? '按支持率排序，同分并列' : '样本不足，只展示结果，不排名、不授奖'}</p>
-      <div class="ct-grid">${items.map((entry, index) => `<article class="ct-entry">
-        <div class="ct-row">${ranked ? `<strong>第 ${entry.rank} 名</strong>` : ''}${entry.winner ? '<b class="ct-award">获奖</b>' : ''}</div>
+    return `<div class="ct-row ct-section"><h2>本期结果</h2>
+      <span>${validBallots} 张有效选票 · ${ranked ? '按支持率排序，同分并列' : '样本不足，只展示结果，不排名、不授奖'}</span></div>
+      <div class="ct-grid ct-results">${items.map((entry, index) => `<article class="ct-entry">
+        ${ranked ? `<div class="ct-row"><strong>第 ${entry.rank} 名</strong>${entry.winner ? `<b class="ct-award">${icon('gift')}获奖</b>` : ''}</div>` : ''}
         ${snippet(entry, index)}${entry.authorName ? `<p>作者 · ${safe(entry.authorName)}</p>` : ''}
         <div class="ct-score"><b>${entry.reviews ? (entry.supports * 100 / entry.reviews).toFixed(1) + '%' : '—'}</b>
           <span>${entry.supports} 票 / ${entry.reviews} 次有效参评</span></div>
+        ${entry.reviews ? `<progress aria-label="支持率" value="${entry.supports}" max="${entry.reviews}"></progress>` : ''}
       </article>`).join('')}</div>`
   }
 
@@ -348,24 +429,26 @@
   }
 
   function newContest () {
-    return `<a href="?phase=ALL">← 全部活动</a>
+    return `<div class="ct-backline"><a href="?phase=ALL">${icon('back')}评选管理</a></div>
+    <h1>发起评选</h1>
     <form id="ct-new" class="ct-form">
-      <h2>发起评选</h2>
-      <label>活动名称<input name="title" maxlength="80" required></label>
-      <label>活动说明<textarea rows="5" name="description" maxlength="2000" required placeholder="写清主题、投稿要求和评审标准"></textarea></label>
+      <section><h2>活动信息</h2>
+      <div class="ct-fields">
+      <label class="ct-wide">活动名称<input name="title" maxlength="80" required placeholder="为这次评选起个名字"></label>
       <label>征集形式<select name="format">
         <option value="TEXT">文字 · 文章、命名或故事</option><option value="IMAGE">图片 · 设计、摄影或插画</option>
         <option value="MIXED">图文 · 图片与说明均必填</option><option value="OPTION">普通选项 · 由主办方提供，不征集作品</option>
-      </select></label>
+      </select></label></div>
+      <label>活动说明<textarea rows="3" name="description" maxlength="2000" required placeholder="写清主题、投稿要求和评审标准"></textarea></label>
       <label hidden>选项（每行一项，2–12 项）<textarea rows="5" maxlength="1000" name="options" required disabled></textarea></label>
-      <h3>活动日程</h3>
+      </section><section><h2>活动日程</h2>
       <p>使用设备的本地时间。发起后立即公告，开始投票前可审核、锁定稿件。</p>
       <div class="ct-fields">
         <label>投稿截止<input name="submitUntil" type="datetime-local" required></label>
         <label>开票时间<input name="voteFrom" type="datetime-local" required></label>
         <label>投票截止<input name="voteUntil" type="datetime-local" required></label>
       </div>
-      <h3>选票规则</h3>
+      </section><section><h2>选票规则</h2>
       <div class="ct-fields">
         ${numberField('每张选票的项目数', 'groupSize', 3, 2, 12)}
         ${numberField('每人最多选择', 'maxChoices', 1, 1, 11)}
@@ -375,13 +458,15 @@
         ${numberField('样本不足延期天数（0 为不延期）', 'extensionDays', 3, 0, 14)}
       </div>
       <p id="ct-estimate" aria-live="polite"></p>
-      <h3>奖项</h3>
+      </section><section><h2>奖项</h2>
       <div class="ct-fields">
-        ${numberField('获奖名次数（同分并列）', 'winners', 1, 1, 20)}
+        ${numberField('获奖名额（同分并列）', 'winners', 1, 1, 20)}
         <label class="ct-wide">奖励说明（选填，线下发放）<input name="award" maxlength="200"></label>
       </div>
-      <p>公告后将锁定规则和投票资格，请先核对时间与选票设置。</p>
-      <button class="ct-button ct-primary">发布活动</button>
+      </section><div class="ct-row ct-publish">
+        <p>发布后将锁定规则和投票资格，请先核对时间与选票设置。</p>
+        <button class="ct-button ct-primary">发布活动</button>
+      </div>
     </form>`
   }
 
@@ -472,7 +557,11 @@
   function renderAdmin ({contest: c, approvedCount, eligibleCount, requiredBallots, list, pagination}) {
     return overview(c) +
       `<section class="ct-check">
-        <h3>${eligibleCount} 人有资格投票 · 已通过 ${approvedCount} 项 · 至少需要 ${requiredBallots} 张有效选票</h3>
+        <dl class="ct-stats">
+          <div><dt>${icon('people')}有资格投票</dt><dd>${eligibleCount} 人</dd></div>
+          <div><dt>${icon('check')}审核通过</dt><dd>${approvedCount} 项</dd></div>
+          <div><dt>${icon('guide')}至少需要有效票</dt><dd>${requiredBallots} 张</dd></div>
+        </dl>
         ${approvedCount < c.groupSize ? '<p>已通过作品不足，暂时无法发票。</p>' : ''}
         ${approvedCount === c.groupSize && c.format !== 'OPTION' ? '<p>通过数量刚好够一组，入选作者回避本人后将无法领票。</p>' : ''}
         ${requiredBallots > eligibleCount ? '<p>可投票人数不足以达到最低参评次数。</p>' : ''}
@@ -514,7 +603,7 @@
   async function load () {
     view.setAttribute('aria-busy', 'true')
     try {
-      if (!id && admin && params.get('new') === '1') {
+      if (creating) {
         view.innerHTML = newContest()
         refreshEstimate(view.querySelector('#ct-new'), true)
       } else if (!id) {
@@ -532,6 +621,16 @@
 
   async function click (action, index) {
     switch (action) {
+      case 'guide':
+        guide()
+        break
+      case 'grid':
+      case 'list':
+        view.querySelector('.ct-events').classList.toggle('ct-compact', action === 'list')
+        view.querySelectorAll('.ct-layout button').forEach(control => {
+          control.setAttribute('aria-pressed', String(control.dataset.action === action))
+        })
+        break
       case 'share': {
         const link = `${location.origin}${location.pathname}?id=${id}`
         try {
