@@ -16,6 +16,7 @@
 - 资源：`src/main/resources`（配置、静态资源、`skins` 模板）。
 - 前端编译输出：`src/main/resources/css`、`src/main/resources/js`。
 - 构建：后端 Maven（`pom.xml`），前端 Gulp（`gulpfile.js`、`package.json`）。
+- PR 和 master 的 `rhythm-builder` 用 Java 25 执行 `mvn -B -ntp -Dlicense.skip=true -DfailIfNoTests=true -Pci clean verify`，一次完成测试和打包。SQLite JDBC 仅供内存数据库测试使用，保持 Maven `test` 作用域，不进入 `target/symphony.zip`。失败用例可在 Actions 任务摘要中查看。
 - 本地 Latke 框架源码：`C:\Users\陈辉\IdeaProjects\rhy-latke`（非官方版本，分析框架行为优先对照这里，不要假设与官方仓库一致）。
 
 ## 事务与 IoC 陷阱

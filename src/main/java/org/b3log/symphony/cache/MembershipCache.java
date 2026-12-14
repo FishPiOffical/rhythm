@@ -24,7 +24,6 @@ import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.model.Membership;
 import org.b3log.symphony.util.JSONs;
 import org.b3log.symphony.util.MembershipStyleCache;
-import java.util.Objects;
 import org.json.JSONObject;
 
 /**
@@ -57,24 +56,22 @@ public class MembershipCache {
         return JSONs.clone(membership);
     }
 
-    /**
-     * Puts an active membership into cache keyed by userId.
-     *
-     * @param membership membership JSON
-     */
+    /** 仅供写入成功后调用。并发读取可能已经预热新值，不能靠单人缓存的内容判断是否失效。 */
     public void put(final JSONObject membership) {
-        if (null == membership) {
-            return;
-        }
+        MembershipStyleCache.invalidate();
+        warm(membership);
+    }
+
+    /** 从当前查询结果预热单人缓存，避免普通读取使全站昵称快照失效。 */
+    public void warm(final JSONObject membership) {
+        if (membership == null) return;
         final String userId = membership.optString(Membership.USER_ID);
-        if (null == userId || userId.isEmpty()) {
-            return;
-        }
-        final JSONObject previous = CACHE.get(userId);
-        final boolean changed = previous == null || java.util.stream.Stream.of("lvCode", "state", "expiresAt", "configJson")
-                .anyMatch(field -> !Objects.equals(previous.opt(field), membership.opt(field)));
-        CACHE.put(userId, JSONs.clone(membership));
-        if (changed) MembershipStyleCache.invalidate();
+        if (!userId.isEmpty()) CACHE.put(userId, JSONs.clone(membership));
+    }
+
+    /** 自然到期由快照自身的最近到期时间处理，读取旧记录时只清除单人缓存。 */
+    public void evictExpired(final String userId) {
+        CACHE.remove(userId);
     }
 
     /**
@@ -83,7 +80,7 @@ public class MembershipCache {
      * @param userId user id
      */
     public void remove(final String userId) {
-        CACHE.remove(userId);
         MembershipStyleCache.invalidate();
+        CACHE.remove(userId);
     }
 }

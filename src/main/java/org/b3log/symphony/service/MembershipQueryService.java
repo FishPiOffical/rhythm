@@ -59,7 +59,7 @@ public class MembershipQueryService {
             if (null != cached) {
                 final long expiresAt = cached.optLong(Membership.EXPIRES_AT, 0L);
                 if (expiresAt != 0L && expiresAt <= now) {
-                    membershipCache.remove(userId);
+                    membershipCache.evictExpired(userId);
                     return new JSONObject().put(Membership.STATE, 0);
                 }
                 if (lvCode.equals(cached.optString(Membership.LV_CODE))) {
@@ -78,7 +78,7 @@ public class MembershipQueryService {
             if (state != 1 || (expiresAt != 0L && expiresAt <= now)) {
                 return new JSONObject().put(Membership.STATE, 0);
             }
-            membershipCache.put(membership);
+            membershipCache.warm(membership);
             return membership;
         } catch (RepositoryException e) {
             LOGGER.error("Get membership status failed", e);
@@ -93,7 +93,7 @@ public class MembershipQueryService {
             if (null != cached) {
                 final long expiresAt = cached.optLong(Membership.EXPIRES_AT, 0L);
                 if (expiresAt != 0L && expiresAt <= now) {
-                    membershipCache.remove(userId);
+                    membershipCache.evictExpired(userId);
                     return new JSONObject().put(Membership.STATE, 0);
                 }
                 return cached;
@@ -107,7 +107,7 @@ public class MembershipQueryService {
             if (expiresAt != 0L && expiresAt <= now) {
                 return new JSONObject().put(Membership.STATE, 0);
             }
-            membershipCache.put(membership);
+            membershipCache.warm(membership);
             return membership;
         } catch (RepositoryException e) {
             LOGGER.error("Get membership status by userId failed", e);
@@ -171,12 +171,12 @@ public class MembershipQueryService {
                     // 过期：同步移除缓存并跳过
                     final String uid = membership.optString(Membership.USER_ID);
                     if (uid != null && !uid.isEmpty()) {
-                        membershipCache.remove(uid);
+                        membershipCache.evictExpired(uid);
                     }
                     continue;
                 }
                 // 有效：写入/刷新缓存
-                membershipCache.put(membership);
+                membershipCache.warm(membership);
                 ret.add(membership);
             }
             return ret;

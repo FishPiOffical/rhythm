@@ -22,7 +22,7 @@
 
 - 捐助链接 GET 由 `ApiV3DonationPage` 固定配置站点/charge/point，不发 Cookie 或订单，浏览器仍需页面登录。会员昵称样式以本节的全量快照规则为准；指定1..100个ID的旧协议已于2026-11-06被替代，当前不得恢复 `userIds` 或裸返全库 `configJson`。历史变化及依据见 `history.md` 和 `../api-v3-membership-snapshot-work.md`。
 - 会员写入在`ApiV3MembershipSettingsService`/`ApiV3MembershipOpeningService`：仅支持的bold/underline/color可改，VIP4效果仅精确YEAR/MONTH两码，空旧配置只合并显式字段；完整defaults仅供开通。无效/用尽券422不扣费，有效/永久禁止重复开通，自然日期限与积分/券/记录/礼包同严格事务。内部回执转账ID必须投影后才HTTP返回；提交后按主账PK核验并幂等修复积分索引，先迁移20261022_api_v3_membership.sql。新旧开通均事务前取账户对锁，但旧赠包/缓存/提交策略未整体改造，不宣称新旧全部原子或缓存强一致。
-- 会员昵称styles已按用户最新要求改全量ID/configJson快照（只三展示字段，异常null），version为内容SHA-256，未变化不传list；仍profile.read。MembershipStyleCache代际由MembershipCache变更与档位提交后失效，最长30秒/自然到期兜底跨节点；HTTP no-store，客户端内存条件校验，不恢复userIds或裸返全部权益。
+- 公开 `GET /api/v3/membership/nickname-styles` 通过 optionalProfile 和匿名阅读中间件，只发带可见样式的用户 ID、仅含展示字段的 configJson，有效期最长 5 分钟。原 `/api/v3/membership/styles` 保留 profile.read、完整三字段名单、异常 null 和最长 30 秒的客户端有效期。两份内容独立计算 SHA-256，版本不变均省略 list。会员写入、档位和账号状态变更使进程内快照失效，读取预热不触发失效，按最近自然到期与一小时兜底时间按需重建。详见[昵称快照](../api-v3-membership-snapshot-work.md)。
 
 ## 勋章与 VIP 页面
 

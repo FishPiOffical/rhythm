@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** 在 Java 25 与 SQLite 上执行实际路由、控制器、鉴权、SQL 和 DTO，令牌存储及响应封装由夹具适配。 */
+/** 在 Java 25 与 SQLite 上执行实际路由、控制器、鉴权、SQL 和 DTO，令牌存储、匿名校验结果及响应封装由夹具适配。 */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -35,6 +35,10 @@ try {
   shim('org/b3log/symphony/util/Symphonys', 'package org.b3log.symphony.util;public class Symphonys {public static final String[] RESERVED_USER_NAMES={};}');
   shim('org/b3log/symphony/util/SecurityMonitor', 'package org.b3log.symphony.util;public class SecurityMonitor {public static void markAuthenticated(org.json.JSONObject user){}}');
   shim('org/b3log/symphony/repository/UserRepository', 'package org.b3log.symphony.repository;public class UserRepository extends org.b3log.latke.repository.AbstractRepository {public UserRepository(){super("user");}}');
+  shim('org/b3log/symphony/processor/middleware/AnonymousViewCheckMidware', `package org.b3log.symphony.processor.middleware;
+    public abstract class AnonymousViewCheckMidware {
+      public abstract void handle(org.b3log.latke.http.RequestContext context);
+    }`);
   const tokens = fs.readFileSync('src/main/java/org/b3log/symphony/service/ApiV3TokenMgmtService.java', 'utf8');
   shim('org/b3log/symphony/service/ApiV3TokenMgmtService', `package org.b3log.symphony.service;import java.util.*;import org.apache.commons.lang.StringUtils;public class ApiV3TokenMgmtService {public org.json.JSONObject authenticate(String value){throw new UnsupportedOperationException("token persistence is adapted");}public org.json.JSONObject authenticatePartner(String value){throw new UnsupportedOperationException("partner authentication is outside this fixture");}${method(tokens, 'public static boolean hasScope(')}}`);
   shim('org/b3log/symphony/processor/ApiV3Processor', 'package org.b3log.symphony.processor;public class ApiV3Processor {public static final String IDENTITY="apiV3Identity";public static String requestId(org.b3log.latke.http.RequestContext c){return "membership-test";}public static void success(org.b3log.latke.http.RequestContext c,Object data){c.attr("test.status",200);c.attr("test.data",data);}public static void error(org.b3log.latke.http.RequestContext c,int status,String code,String msg){c.attr("test.status",status);c.attr("test.code",code);}}');

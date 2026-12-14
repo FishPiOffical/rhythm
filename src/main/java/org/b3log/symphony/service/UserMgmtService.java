@@ -48,6 +48,7 @@ import org.b3log.symphony.processor.SettingsProcessor;
 import org.b3log.symphony.processor.middleware.validate.UserRegisterValidationMidware;
 import org.b3log.symphony.repository.*;
 import org.b3log.symphony.util.Geos;
+import org.b3log.symphony.util.MembershipStyleCache;
 import org.b3log.symphony.util.StatusCodes;
 import org.b3log.symphony.util.Symphonys;
 import org.b3log.symphony.util.UserRegistrationDefaults;
@@ -178,6 +179,7 @@ public class UserMgmtService {
         try {
             deactivateUserInCurrentTransaction(userId);
             transaction.commit();
+            MembershipStyleCache.invalidate();
         } catch (final ServiceException e) {
             if (transaction.isActive()) {
                 transaction.rollback();
@@ -668,10 +670,14 @@ public class UserMgmtService {
             final JSONObject old = userRepository.get(userId);
             final String oldRoleId = old.optString(User.USER_ROLE);
             final String newRoleId = user.optString(User.USER_ROLE);
+            final int oldStatus = old.optInt(UserExt.USER_STATUS, -1);
 
             userRepository.update(userId, user);
 
             transaction.commit();
+            if (user.has(UserExt.USER_STATUS) && user.optInt(UserExt.USER_STATUS, -1) != oldStatus) {
+                MembershipStyleCache.invalidate();
+            }
 
             if (!oldRoleId.equals(newRoleId)) {
                 final JSONObject notification = new JSONObject();
