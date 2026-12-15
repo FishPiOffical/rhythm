@@ -27,6 +27,9 @@ import org.b3log.symphony.repository.PetJobProgressRepository;
 import org.b3log.symphony.repository.PetSkillRepository;
 import org.b3log.symphony.repository.UserPetRepository;
 import org.b3log.symphony.repository.UserRepository;
+import org.b3log.symphony.repository.ArticleRepository;
+import org.b3log.symphony.model.Article;
+import org.b3log.symphony.model.Tag;
 import org.b3log.symphony.util.ApiV3PetActivities;
 import org.b3log.symphony.util.ApiV3PetWork;
 import org.b3log.symphony.util.ApiV3RankingDto;
@@ -63,6 +66,8 @@ public class ApiV3RankingQueryService {
     private UserPetRepository pets;
     @Inject
     private UserRepository petOwners;
+    @Inject
+    private ArticleRepository articles;
     @Inject
     private PetArchiveRepository petArchives;
     @Inject
@@ -181,6 +186,23 @@ public class ApiV3RankingQueryService {
                 + " WHERE u.userStatus=? AND p.experience>=0";
     }
 
+    private List<JSONObject> articleViews(final int limit) throws RepositoryException {
+        // 只汇总公开列表可见的署名文章。当前作者状态和文章可见性在同一条查询中读取。
+        return articles.select("SELECT u.oId,u.userName,u.userNickname,u.userAvatarURL,u.userStatus,"
+                        + "SUM(a.articleViewCount) AS views,COUNT(*) AS articleCount"
+                        + " FROM `" + articles.getName() + "` a JOIN `" + petOwners.getName() + "` u ON u.oId=a.articleAuthorId"
+                        + " WHERE u.userStatus=? AND a.articleStatus IN (?,?) AND a.articleType BETWEEN 0 AND 6"
+                        + " AND a.articleType<>? AND a.articleAnonymous=? AND a.articleAnonymousView IN (?,?)"
+                        + " AND a.articleShowInList=? AND a.articleTags<>? AND a.articleTags NOT LIKE ?"
+                        + " AND a.articleViewCount>=0"
+                        + " GROUP BY u.oId,u.userName,u.userNickname,u.userAvatarURL,u.userStatus"
+                        + " HAVING SUM(a.articleViewCount)>0 ORDER BY views DESC,u.oId ASC LIMIT ?",
+                UserExt.USER_STATUS_C_VALID, Article.ARTICLE_STATUS_C_VALID, Article.ARTICLE_STATUS_C_LOCKED,
+                Article.ARTICLE_TYPE_C_DISCUSSION, Article.ARTICLE_ANONYMOUS_C_PUBLIC,
+                Article.ARTICLE_ANONYMOUS_VIEW_C_USE_GLOBAL, Article.ARTICLE_ANONYMOUS_VIEW_C_ALLOW,
+                Article.ARTICLE_SHOW_IN_LIST_C_YES, Tag.TAG_TITLE_C_SANDBOX, "B3log%", limit);
+    }
+
     private JSONObject snapshot(final String type, final String subType) throws Exception {
         final String key = type + ":" + subType;
         synchronized (locks.computeIfAbsent(key, ignored -> new Object())) {
@@ -192,7 +214,7 @@ public class ApiV3RankingQueryService {
         final long now = System.nanoTime();
         final long revision = SETTINGS_REVISION.get();
         final Snapshot cached = snapshots.get(key);
-        if (null != cached && cached.revision == revision && now - cached.at < TimeUnit.SECONDS.toNanos(10))
+        if (!"articleViews".equals(type) && null != cached && cached.revision == revision && now - cached.at < TimeUnit.SECONDS.toNanos(10))
             return new JSONObject(cached.data);
         final int count = Symphonys.TOP_CNT;
         JSONObject summary = null;
@@ -201,6 +223,7 @@ public class ApiV3RankingQueryService {
             // 等级由经验单调推导，按经验降序同时满足等级优先与同级排序；完全同分按宠物 ID 固定顺序。
             case "pets" -> source = pets.select(petRowsSql() + " ORDER BY p.experience DESC,p.oId ASC LIMIT ?",
                     UserExt.USER_STATUS_C_VALID, count);
+            case "articleViews" -> source = articleViews(count);
             case "links" -> source = links.getTopLink(count);
             case "balance" -> source = points.getTopBalanceUsers(count);
             case "consumption" -> source = points.getTopConsumptionUsers(count);
@@ -234,7 +257,7 @@ public class ApiV3RankingQueryService {
         }
         final JSONObject result = new JSONObject().put("list", list);
         if (null != summary) result.put("summary", summary);
-        snapshots.put(key, new Snapshot(now, revision, result.toString()));
+        if (!"articleViews".equals(type)) snapshots.put(key, new Snapshot(now, revision, result.toString()));
         return result;
     }
 }

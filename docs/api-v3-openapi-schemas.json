@@ -5587,6 +5587,269 @@
     "POST /api/admin/contests/{contestId}/settle": "POST /api/v3/admin/contests/{contestId}/settle"
   },
   "operations": {
+    "GET /api/v3/emoji-market": {
+      "fields": {
+        "response": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,18}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "submittedAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "count",
+                    "submittedAt"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "$ref": "#/components/schemas/Pagination"
+              }
+            },
+            "required": [
+              "list",
+              "pagination"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "GET /api/v3/emoji-market/{packId}": {
+      "fields": {
+        "response": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{0,18}$"
+              },
+              "name": {
+                "type": "string"
+              },
+              "count": {
+                "type": "integer"
+              },
+              "submittedAt": {
+                "type": "integer"
+              },
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "count",
+              "submittedAt",
+              "items"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "GET /api/v3/me/settings/emoji-market-submissions": {
+      "fields": {
+        "response": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "list": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,18}$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "count": {
+                      "type": "integer"
+                    },
+                    "submittedAt": {
+                      "type": "integer"
+                    },
+                    "groupId": {
+                      "type": "string",
+                      "pattern": "^[1-9][0-9]{0,18}$"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "approved",
+                        "rejected",
+                        "withdrawn"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "count",
+                    "submittedAt",
+                    "groupId",
+                    "status"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "pagination": {
+                "$ref": "#/components/schemas/Pagination"
+              }
+            },
+            "required": [
+              "list",
+              "pagination"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "GET /api/v3/me/settings/notification-email": {
+      "fields": {
+        "response": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "emailAvailable": {
+                "type": "boolean"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "replies": {
+                "type": "boolean"
+              },
+              "mentions": {
+                "type": "boolean"
+              },
+              "messages": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "emailAvailable",
+              "verified",
+              "replies",
+              "mentions",
+              "messages"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "PUT /api/v3/me/settings/notification-email": {
+      "fields": {
+        "response": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "emailAvailable": {
+                "type": "boolean"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "replies": {
+                "type": "boolean"
+              },
+              "mentions": {
+                "type": "boolean"
+              },
+              "messages": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "emailAvailable",
+              "verified",
+              "replies",
+              "mentions",
+              "messages"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "POST /api/v3/me/settings/notification-email/verify": {
+      "fields": {
+        "response": {
+          "data": {
+            "type": "object",
+            "properties": {
+              "emailAvailable": {
+                "type": "boolean"
+              },
+              "verified": {
+                "type": "boolean"
+              },
+              "replies": {
+                "type": "boolean"
+              },
+              "mentions": {
+                "type": "boolean"
+              },
+              "messages": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "emailAvailable",
+              "verified",
+              "replies",
+              "mentions",
+              "messages"
+            ],
+            "additionalProperties": false
+          }
+        }
+      }
+    },
     "GET /api/v3/contests": {
       "data": {
         "type": "object",
@@ -10593,6 +10856,14 @@
               },
               "clickCount": {
                 "type": "integer"
+              },
+              "views": {
+                "type": "integer",
+                "description": "公开署名帖的累计浏览量"
+              },
+              "articleCount": {
+                "type": "integer",
+                "description": "计入榜单的公开署名帖数量"
               },
               "times": {
                 "type": "integer"

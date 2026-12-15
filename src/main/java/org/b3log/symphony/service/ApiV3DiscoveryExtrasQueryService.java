@@ -128,26 +128,32 @@ public class ApiV3DiscoveryExtrasQueryService {
     }
 
     public JSONObject logs(final int p, final int size) {
+        return logs(p, size, "");
+    }
+
+    public JSONObject logs(final int p, final int size, final String category) {
         if (p < 1 || p > Integer.MAX_VALUE / 50 || size < 1 || size > 50) throw ApiV3Requests.invalid();
+        if (!category.isEmpty() && !LOG_CATEGORIES.contains(category)) throw ApiV3Requests.invalid();
         try {
+            final List<String> categories = category.isEmpty() ? LOG_CATEGORIES : List.of(category);
             final String from = " FROM `" + logs.getName() + "` WHERE `public`=? AND BINARY `type`=? AND BINARY key3 IN ("
-                    + String.join(",", Collections.nCopies(LOG_CATEGORIES.size(), "?")) + ")";
+                    + String.join(",", Collections.nCopies(categories.size(), "?")) + ")";
             final List<Object> args = new ArrayList<>(List.of(true, "simple"));
-            args.addAll(LOG_CATEGORIES);
+            args.addAll(categories);
             final long total = logs.select("SELECT COUNT(*) AS total" + from, args.toArray()).getFirst().getLong("total");
             args.add(size);
             args.add((long) (p - 1) * size);
             final JSONArray list = new JSONArray();
             for (final JSONObject row : logs.select("SELECT oId,key1,key3" + from + " ORDER BY oId DESC LIMIT ? OFFSET ?", args.toArray())) {
-                final String id = row.optString("oId"), time = row.optString("key1"), category = row.optString("key3");
-                if (!id.matches("[1-9][0-9]{0,18}") || !LOG_CATEGORIES.contains(category) || time.length() != 19)
+                final String id = row.optString("oId"), time = row.optString("key1"), rowCategory = row.optString("key3");
+                if (!id.matches("[1-9][0-9]{0,18}") || !categories.contains(rowCategory) || time.length() != 19)
                     throw unavailable();
                 try {
                     LocalDateTime.parse(time, LOG_TIME);
                 } catch (final RuntimeException badTime) {
                     throw unavailable();
                 }
-                list.put(new JSONObject().put("id", id).put("time", time).put("category", category));
+                list.put(new JSONObject().put("id", id).put("time", time).put("category", rowCategory));
             }
             return ApiV3Requests.pagination(list, p, size, total);
         } catch (final RepositoryException error) {

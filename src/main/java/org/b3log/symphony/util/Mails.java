@@ -121,7 +121,25 @@ public final class Mails {
         if (target == null || target.length() > 255 || target.codePoints().anyMatch(c -> Character.isISOControl(c) || Character.isWhitespace(c)) || !Strings.isEmail(target)
                 || code == null || !code.matches("[0-9]{6}")) return false;
         final String html = "<p>摸鱼派邮箱验证码：<strong>" + code + "</strong></p><p>10分钟内有效。请勿向他人提供验证码。</p>";
-        final String subject = "摸鱼派邮箱验证码";
+        return sendAccepted(target, "摸鱼派邮箱验证码", html);
+    }
+
+    public static boolean sendNotificationVerification(final String target, final String code) {
+        if (code == null || !code.matches("[A-Za-z0-9_-]{16}")) return false;
+        return sendAccepted(target, "摸鱼派邮件提醒验证",
+                "<p>邮件提醒验证码：<strong>" + code + "</strong></p><p>10 分钟内有效。请勿向他人提供验证码。</p>");
+    }
+
+    public static boolean sendNotificationReminder(final String target) {
+        return sendAccepted(target, "摸鱼派有新的未读消息",
+                "<p>你订阅的消息有更新，请登录摸鱼派查看。</p>"
+                        + "<p><a href=\"https://fishpi.cn/notifications\">查看站内通知</a> · "
+                        + "<a href=\"https://fishpi.cn/chat\">查看私信</a></p>");
+    }
+
+    private static boolean sendAccepted(final String target, final String subject, final String html) {
+        if (target == null || target.length() > 255 || target.codePoints().anyMatch(c -> Character.isISOControl(c)
+                || Character.isWhitespace(c)) || !Strings.isEmail(target)) return false;
         final String channel = DOMAIN_CHANNEL.getOrDefault(StringUtils.substringAfter(target, "@"), Symphonys.MAIL_CHANNEL);
         try {
             switch (channel) {

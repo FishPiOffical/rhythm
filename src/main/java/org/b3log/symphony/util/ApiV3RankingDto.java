@@ -32,7 +32,7 @@ import java.util.Set;
  */
 public final class ApiV3RankingDto {
     public static final Set<String> TYPES = Set.of("links", "balance", "consumption", "checkin", "online", "adr", "mofish",
-            "smallmofish", "lifeRestart", "evolve", "emoji", "xiaoice", "invite", "donate", "perfect", "pets");
+            "smallmofish", "lifeRestart", "evolve", "emoji", "xiaoice", "invite", "donate", "perfect", "pets", "articleViews");
 
     private ApiV3RankingDto() {
     }
@@ -91,6 +91,10 @@ public final class ApiV3RankingDto {
             case "invite" -> {
                 scoreField = "count";
                 metrics.put(scoreField, row.optLong("c"));
+            }
+            case "articleViews" -> {
+                scoreField = "views";
+                metrics.put(scoreField, row.getLong(scoreField)).put("articleCount", row.getLong("articleCount"));
             }
             case "perfect" -> {
                 scoreField = "count";
