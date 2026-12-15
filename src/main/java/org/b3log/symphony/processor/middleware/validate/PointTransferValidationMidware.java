@@ -75,29 +75,34 @@ public class PointTransferValidationMidware {
             return;
         }
 
-        final int amount = requestJSONObject.optInt(Common.AMOUNT);
-        if (amount < 2) {
-            if (!currentUser.optString(User.USER_NAME).equals("admin")) {
-                context.renderJSON(new JSONObject().put(Keys.MSG, langPropsService.get("amountInvalidLabel")));
-                context.abort();
-                return;
-            }
+        final int amount;
+        try {
+            final String raw = requestJSONObject.optString(Common.AMOUNT);
+            if (!raw.matches("[0-9]{1,10}")) throw new NumberFormatException();
+            amount = Integer.parseInt(raw);
+            if (amount < ("admin".equals(currentUser.optString(User.USER_NAME)) ? 1 : 2)) throw new NumberFormatException();
+        } catch (final NumberFormatException e) {
+            context.renderJSON(new JSONObject().put(Keys.MSG, langPropsService.get("amountInvalidLabel")));
+            context.abort();
+            return;
         }
+        // 带键的请求可能只在恢复历史回执。收款人和余额在新扣款的事务内按锁定的实际值重验。
+        final boolean keyed = StringUtils.isNotBlank(context.header("Idempotency-Key"));
 
         JSONObject toUser = userQueryService.getUserByName(userName);
-        if (null == toUser) {
+        if (!keyed && null == toUser) {
             context.renderJSON(new JSONObject().put(Keys.MSG, langPropsService.get("notFoundUserLabel")));
             context.abort();
             return;
         }
 
-        if (UserExt.USER_STATUS_C_VALID != toUser.optInt(UserExt.USER_STATUS)) {
+        if (!keyed && UserExt.USER_STATUS_C_VALID != toUser.optInt(UserExt.USER_STATUS)) {
             context.renderJSON(new JSONObject().put(Keys.MSG, langPropsService.get("userStatusInvalidLabel")));
             context.abort();
             return;
         }
 
-        request.setAttribute(Common.TO_USER, toUser);
+        if (toUser != null) request.setAttribute(Common.TO_USER, toUser);
 
         if (UserExt.USER_STATUS_C_VALID != currentUser.optInt(UserExt.USER_STATUS)) {
             context.renderJSON(new JSONObject().put(Keys.MSG, langPropsService.get("userStatusInvalidLabel")));
@@ -105,7 +110,7 @@ public class PointTransferValidationMidware {
             return;
         }
 
-        if (currentUser.optString(User.USER_NAME).equals(toUser.optString(User.USER_NAME))) {
+        if (!keyed && currentUser.optString(User.USER_NAME).equals(toUser.optString(User.USER_NAME))) {
             if (!currentUser.optString(User.USER_NAME).equals("admin")) {
                 context.renderJSON(new JSONObject().put(Keys.MSG, langPropsService.get("cannotTransferSelfLabel")));
                 context.abort();
@@ -116,7 +121,7 @@ public class PointTransferValidationMidware {
         // final int balanceMinLimit = Symphonys.POINT_TRANSER_MIN;
         final int balanceMinLimit = 0;
         final int balance = currentUser.optInt(UserExt.USER_POINT);
-        if (balance - amount < balanceMinLimit) {
+        if (!keyed && (long) balance - amount < balanceMinLimit) {
             if (!currentUser.optString(User.USER_NAME).equals("admin")) {
                 context.renderJSON(new JSONObject().put(Keys.MSG, langPropsService.get("insufficientBalanceLabel")));
                 context.abort();

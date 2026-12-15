@@ -473,6 +473,16 @@ public class PointtransferQueryService {
                         desTemplate = desTemplate.replace("{article}", longArticleLink);
                         desTemplate = desTemplate.replace("{point}", String.valueOf(record.optInt(Pointtransfer.SUM)));
                         break;
+                    case Pointtransfer.TRANSFER_TYPE_C_NEWCOMER_REWARD:
+                        desTemplate = desTemplate.replace("{step}", Escapes.escapeHTML(record.optString(Pointtransfer.MEMO)));
+                        break;
+                    case Pointtransfer.TRANSFER_TYPE_C_PROFESSION_WEEKLY:
+                    case Pointtransfer.TRANSFER_TYPE_C_LIVENESS_CATCHUP:
+                        desTemplate = desTemplate.replace("{date}", Escapes.escapeHTML(dataId));
+                        break;
+                    case Pointtransfer.TRANSFER_TYPE_C_TRANSFER_FEE:
+                    case Pointtransfer.TRANSFER_TYPE_C_FUND_AWARD:
+                    case Pointtransfer.TRANSFER_TYPE_C_PROFESSION_LEVEL_REWARD:
                     case Pointtransfer.TRANSFER_TYPE_C_APP_ADJUST:
                         break;
                     case Pointtransfer.TRANSFER_TYPE_C_APPEARANCE_PURCHASE:
@@ -723,9 +733,9 @@ public class PointtransferQueryService {
      */
     private String buildAppPointDescription(final JSONObject record, final boolean income) {
         final String sceneKey = switch (record.optString(Pointtransfer.SOURCE_SCENE)) {
-            case "payment" -> "Payment";
-            case "point_issue" -> "PointIssue";
-            case "refund" -> "Refund";
+            case "payment", "game_payment" -> "Payment";
+            case "point_issue", "game_reward" -> "PointIssue";
+            case "refund", "game_refund" -> "Refund";
             case "transfer" -> "Transfer";
             default -> "Transfer";
         };

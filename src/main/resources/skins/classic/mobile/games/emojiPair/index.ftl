@@ -96,7 +96,7 @@
                         每成功找出可增加游戏时间5秒。在有限的时间内找出尽可能多的表情符号吧。</p>
                 </div>
                 <script type="text/javascript" src="../../../../games/emojiPair/game.js"></script>
-                <script type="text/javascript" src="../../../../games/emojiPair/emojiPair.js"></script>
+                <script type="text/javascript" src="../../../../games/emojiPair/emojiPair.js?${staticResourceVersion}"></script>
                 <link rel="stylesheet" type="text/css" href="../../../../games/emojiPair/emojiPair.css">
             </div>
         </div></div></div></div></div>

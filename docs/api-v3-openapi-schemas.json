@@ -1,5 +1,199 @@
 {
   "schemas": {
+    "GardenWallet": {
+      "type": "object",
+      "description": "wallet 钱包，金额均为整数游园币，日期按北京时间。",
+      "properties": {
+        "balance": {"type": "integer", "format": "int64", "minimum": 0, "description": "本人余额，未开户时为 0"},
+        "serverNow": {"type": "integer", "format": "int64", "description": "当前服务器时间，Unix 毫秒"},
+        "days": {
+          "type": "array", "minItems": 7, "maxItems": 7, "description": "截至今天的七天收支，按日期升序",
+          "items": {
+            "type": "object",
+            "properties": {
+              "date": {"type": "string", "format": "date", "description": "收支日期"},
+              "income": {"type": "integer", "format": "int64", "minimum": 0, "description": "当天入账合计"},
+              "expense": {"type": "integer", "format": "int64", "minimum": 0, "description": "当天支出合计，取绝对值"}
+            },
+            "required": ["date", "income", "expense"]
+          }
+        },
+        "sources": {
+          "type": "array", "description": "七天内按来源汇总的入账",
+          "items": {
+            "type": "object",
+            "properties": {
+              "operation": {"type": "string", "description": "入账来源"},
+              "amount": {"type": "integer", "format": "int64", "minimum": 1, "description": "入账合计"}
+            },
+            "required": ["operation", "amount"]
+          }
+        },
+        "ledger": {
+          "type": "array", "maxItems": 20, "description": "本人全部流水，按时间倒序分页",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "description": "流水编号"},
+              "operation": {"type": "string", "description": "操作标识"},
+              "amount": {"type": "integer", "format": "int64", "description": "余额变化，支出为负数"},
+              "createdAt": {"type": "integer", "format": "int64", "description": "记账时间，Unix 毫秒"}
+            },
+            "required": ["id", "operation", "amount", "createdAt"]
+          }
+        },
+        "page": {"type": "integer", "minimum": 1, "description": "流水页码"},
+        "pageCount": {"type": "integer", "minimum": 0, "description": "流水总页数"},
+        "petRemaining": {"type": "integer", "minimum": 0, "maximum": 600, "description": "今日宠物兼职剩余收入额度"},
+        "weekStart": {"type": "string", "format": "date", "description": "本周一日期"},
+        "weekIncome": {"type": "integer", "format": "int64", "minimum": 0, "description": "本周宠物兼职、停车和搭子营业实收合计"},
+        "bonusPaid": {"type": "integer", "minimum": 0, "maximum": 250, "description": "本周已领奖励"},
+        "bonusAvailable": {"type": "integer", "minimum": 0, "maximum": 250, "description": "当前可领的奖励差额"}
+      },
+      "required": ["balance", "serverNow", "days", "sources", "ledger", "page", "pageCount", "petRemaining", "weekStart", "weekIncome", "bonusPaid", "bonusAvailable"]
+    },
+    "GardenMaterialId": {"type": "string", "enum": ["reed", "forest-seed", "sea-shell"], "description": "材料编号"},
+    "GardenOrderId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "委托或集市订单编号"},
+    "GardenOrder": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/components/schemas/GardenOrderId"},
+        "itemId": {"$ref": "#/components/schemas/GardenMaterialId"},
+        "quantity": {"type": "integer", "minimum": 1, "maximum": 10, "description": "整单材料数量，委托固定两件"},
+        "price": {"type": "integer", "minimum": 1, "maximum": 1200, "description": "整单总价"},
+        "payout": {"type": "integer", "minimum": 1, "description": "完成后接单人或卖方实收"},
+        "state": {"type": "string", "enum": ["open", "accepted", "done", "cancelled"], "description": "待接取或在售、已接取、已完成、已取消"},
+        "mine": {"type": "boolean", "description": "是否由本人发布"},
+        "assigned": {"type": "boolean", "description": "本人是否为接单人或买家"},
+        "ready": {"type": "boolean", "description": "本人是否已完成采集且材料足够交付本单"},
+        "expiresAt": {"type": "integer", "format": "int64", "minimum": 0, "description": "已接委托的交付期限，Unix 毫秒，其他状态为 0"}
+      },
+      "required": ["id", "itemId", "quantity", "price", "payout", "state", "mine", "assigned", "ready", "expiresAt"]
+    },
+    "GardenTradeBoard": {
+      "type": "object",
+      "properties": {
+        "hasPet": {"type": "boolean", "description": "本人是否已领养宠物"},
+        "materials": {
+          "type": "array", "description": "可交易材料目录和本人当前库存",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"$ref": "#/components/schemas/GardenMaterialId"},
+              "name": {"type": "string", "description": "材料名称"},
+              "place": {"type": "string", "description": "采集地点名称"},
+              "quantity": {"type": "integer", "minimum": 0, "description": "本人库存"},
+              "fee": {"type": "integer", "enum": [100, 200], "description": "两件材料的委托总价"},
+              "min": {"type": "integer", "minimum": 1, "description": "集市最低单价"},
+              "max": {"type": "integer", "minimum": 1, "description": "集市最高单价"}
+            },
+            "required": ["id", "name", "place", "quantity", "fee", "min", "max"]
+          }
+        },
+        "orders": {"type": "array", "items": {"$ref": "#/components/schemas/GardenOrder"}, "maxItems": 12, "description": "当前页可见的其他玩家挂单"},
+        "mine": {"type": "array", "items": {"$ref": "#/components/schemas/GardenOrder"}, "description": "本人的未结束订单与最近十笔历史"},
+        "page": {"type": "integer", "minimum": 1, "description": "公开挂单页码"},
+        "pageCount": {"type": "integer", "minimum": 0, "description": "公开挂单总页数"}
+      },
+      "required": ["hasPet", "materials", "orders", "mine", "page", "pageCount"]
+    },
+    "GardenEnvelopeId": {"type": "string", "pattern": "^[a-f0-9]{32}$", "description": "红包编号"},
+    "GardenEnvelopeKind": {"type": "string", "enum": ["normal", "lucky", "festival", "sect"], "description": "均分、拼手气、节日或宗门红包"},
+    "GardenEnvelope": {
+      "type": "object",
+      "properties": {
+        "id": {"$ref": "#/components/schemas/GardenEnvelopeId"},
+        "kind": {"$ref": "#/components/schemas/GardenEnvelopeKind"},
+        "amount": {"type": "integer", "minimum": 10, "maximum": 2000, "description": "红包总额"},
+        "fee": {"type": "integer", "minimum": 1, "maximum": 200, "description": "额外支付的手续费"},
+        "count": {"type": "integer", "minimum": 1, "maximum": 20, "description": "总份数"},
+        "remainingAmount": {"type": "integer", "minimum": 0, "description": "剩余金额"},
+        "remainingCount": {"type": "integer", "minimum": 0, "description": "剩余份数"},
+        "mine": {"type": "boolean", "description": "是否由本人发出"},
+        "received": {"type": "integer", "minimum": 0, "description": "本人已领金额，未领取时为 0"},
+        "expiresAt": {"type": "integer", "format": "int64", "description": "过期时间，Unix 毫秒"},
+        "returned": {"type": "boolean", "description": "剩余金额是否已退回"}
+      },
+      "required": ["id", "kind", "amount", "fee", "count", "remainingAmount", "remainingCount", "mine", "received", "expiresAt", "returned"]
+    },
+    "GardenEnvelopePage": {
+      "type": "object",
+      "description": "envelope 红包列表及指定红包详情",
+      "properties": {
+        "serverNow": {"type": "integer", "format": "int64", "description": "当前服务器时间，Unix 毫秒"},
+        "hasSect": {"type": "boolean", "description": "本人是否已加入宗门"},
+        "claimedToday": {"type": "integer", "minimum": 0, "maximum": 3, "description": "本人今天已领取的红包数"},
+        "list": {"type": "array", "maxItems": 20, "items": {"$ref": "#/components/schemas/GardenEnvelope"}, "description": "本人发出及领取的红包，待结清优先"},
+        "detail": {"anyOf": [{"$ref": "#/components/schemas/GardenEnvelope"}, {"type": "null"}], "description": "未指定 id 时为 null"}
+      },
+      "required": ["serverNow", "hasSect", "claimedToday", "list", "detail"]
+    },
+    "GardenProjectId": {"type": "string", "enum": ["gate", "hall", "plaque", "realm", "aura"], "description": "宗门建设工程编号"},
+    "GardenSect": {
+      "type": "object",
+      "description": "sect 当前宗门建设",
+      "properties": {
+        "guild": {
+          "type": ["object", "null"], "description": "当前宗门，未加入时为 null",
+          "properties": {
+            "id": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "宗门编号"},
+            "name": {"type": "string", "description": "宗门名称"},
+            "theme": {"type": "integer", "description": "宗门主题编号"},
+            "members": {"type": "integer", "description": "成员人数"}
+          },
+          "required": ["id", "name", "theme", "members"]
+        },
+        "total": {"type": "integer", "minimum": 0, "description": "当前宗门累计建设金额"},
+        "mine": {"type": "integer", "minimum": 0, "description": "本人对当前宗门的累计贡献"},
+        "title": {"type": "string", "description": "本人建设称号，没有则为空串"},
+        "projects": {
+          "type": "array", "description": "按建设顺序排列的工程",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"$ref": "#/components/schemas/GardenProjectId"},
+              "name": {"type": "string", "description": "工程名称"},
+              "price": {"type": "integer", "minimum": 1, "description": "本项工程所需金额"}
+            },
+            "required": ["id", "name", "price"]
+          }
+        }
+      },
+      "required": ["guild", "total", "mine", "title", "projects"]
+    },
+    "GardenGarageItemId": {"type": "string", "enum": ["neon", "custom", "harbor", "comet", "racing", "legend"], "description": "车库外观商品编号"},
+    "GardenGarage": {
+      "type": "object",
+      "description": "garage 车库外观",
+      "properties": {
+        "joined": {"type": "boolean", "description": "本人是否已在抢车位领取初始车"},
+        "catalog": {
+          "type": "array", "description": "外观商品目录",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"$ref": "#/components/schemas/GardenGarageItemId"},
+              "name": {"type": "string", "description": "商品名称"},
+              "slot": {"type": "string", "enum": ["plate", "backdrop", "trail", "car"], "description": "装备位置"},
+              "price": {"type": "integer", "minimum": 1, "description": "购买价格"}
+            },
+            "required": ["id", "name", "slot", "price"]
+          }
+        },
+        "owned": {"type": "array", "items": {"$ref": "#/components/schemas/GardenGarageItemId"}, "description": "已解锁的商品编号"},
+        "equipped": {
+          "type": "object", "description": "当前使用的外观，未装备的位置省略",
+          "properties": {
+            "plate": {"type": "string", "enum": ["neon", "custom"], "description": "车牌"},
+            "backdrop": {"type": "string", "enum": ["harbor"], "description": "背景"},
+            "trail": {"type": "string", "enum": ["comet"], "description": "尾焰"},
+            "car": {"type": "string", "enum": ["racing", "legend"], "description": "车型外观"}
+          }
+        },
+        "plate": {"type": "string", "pattern": "^(?:[A-Z0-9]{3,6})?$", "description": "已保存的自定义车牌，未设置时为空串"}
+      },
+      "required": ["joined", "catalog", "owned", "equipped", "plate"]
+    },
     "Contest": {
       "type": "object",
       "properties": {
@@ -5587,6 +5781,577 @@
     "POST /api/admin/contests/{contestId}/settle": "POST /api/v3/admin/contests/{contestId}/settle"
   },
   "operations": {
+    "POST /api/v3/me/point-rewards/claim": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$",
+            "description": "奖励日期 yyyyMMdd"
+          }
+        },
+        "required": [
+          "date"
+        ]
+      },
+      "data": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^[0-9]{8}$",
+            "description": "奖励日期 yyyyMMdd"
+          },
+          "claimed": {
+            "type": "boolean",
+            "description": "已领取"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "实际兑换积分",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "date",
+          "claimed",
+          "amount"
+        ]
+      }
+    },
+    "POST /api/v3/articles/{articleId}/reading-progress": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "articleId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "文章编号"
+          },
+          "counted": {
+            "type": "boolean",
+            "description": "是否计入有效阅读"
+          }
+        },
+        "required": [
+          "articleId",
+          "counted"
+        ]
+      }
+    },
+    "GET /api/v3/admin/point-economy": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "integer",
+            "description": "统计天数",
+            "minimum": 0
+          },
+          "startDate": {
+            "type": "string",
+            "description": "首日"
+          },
+          "endDate": {
+            "type": "string",
+            "description": "末日"
+          },
+          "generatedAt": {
+            "type": "integer",
+            "description": "生成时间戳",
+            "minimum": 0
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "count": {
+                "type": "integer",
+                "description": "笔数",
+                "minimum": 0
+              },
+              "issued": {
+                "type": "integer",
+                "description": "系统发出",
+                "minimum": 0
+              },
+              "recovered": {
+                "type": "integer",
+                "description": "系统收回",
+                "minimum": 0
+              },
+              "net": {
+                "type": "integer",
+                "description": "系统净发出"
+              },
+              "peer": {
+                "type": "integer",
+                "description": "用户间流转",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "count",
+              "issued",
+              "recovered",
+              "net",
+              "peer"
+            ]
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "count": {
+                  "type": "integer",
+                  "description": "笔数",
+                  "minimum": 0
+                },
+                "issued": {
+                  "type": "integer",
+                  "description": "系统发出",
+                  "minimum": 0
+                },
+                "recovered": {
+                  "type": "integer",
+                  "description": "系统收回",
+                  "minimum": 0
+                },
+                "net": {
+                  "type": "integer",
+                  "description": "系统净发出"
+                },
+                "peer": {
+                  "type": "integer",
+                  "description": "用户间流转",
+                  "minimum": 0
+                },
+                "code": {
+                  "type": "string",
+                  "description": "来源代码"
+                },
+                "label": {
+                  "type": "string",
+                  "description": "来源名称"
+                }
+              },
+              "required": [
+                "count",
+                "issued",
+                "recovered",
+                "net",
+                "peer",
+                "code",
+                "label"
+              ]
+            }
+          },
+          "alerts": {
+            "type": "object",
+            "properties": {
+              "negativeAccounts": {
+                "type": "integer",
+                "description": "负余额账号数",
+                "minimum": 0
+              },
+              "negativeBalance": {
+                "type": "integer",
+                "description": "负余额合计"
+              },
+              "highFrequencyAccounts": {
+                "type": "integer",
+                "description": "高频账号数",
+                "minimum": 0
+              },
+              "largeTransfers": {
+                "type": "integer",
+                "description": "大额转账笔数",
+                "minimum": 0
+              },
+              "balanceGaps": {
+                "type": "integer",
+                "description": "余额差异笔数",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "negativeAccounts",
+              "negativeBalance",
+              "highFrequencyAccounts",
+              "largeTransfers",
+              "balanceGaps"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "startDate",
+          "endDate",
+          "generatedAt",
+          "totals",
+          "sources",
+          "alerts"
+        ]
+      }
+    },
+    "GET /api/v3/me/point-rewards": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "description": "奖励日期"
+                },
+                "amount": {
+                  "type": "integer",
+                  "description": "实际兑换积分",
+                  "minimum": 0
+                },
+                "claimed": {
+                  "type": "boolean",
+                  "description": "是否已领"
+                },
+                "claimable": {
+                  "type": "boolean",
+                  "description": "能否领取"
+                },
+                "score": {
+                  "type": "integer",
+                  "description": "原始活跃分",
+                  "minimum": 0
+                },
+                "percent": {
+                  "type": "integer",
+                  "enum": [
+                    100,
+                    90,
+                    75,
+                    50,
+                    30,
+                    15
+                  ],
+                  "description": "实际兑换百分比"
+                }
+              },
+              "required": [
+                "date",
+                "amount",
+                "claimed",
+                "claimable"
+              ]
+            }
+          },
+          "professionMonth": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "string",
+                "description": "发放月份"
+              },
+              "earned": {
+                "type": "integer",
+                "description": "本月升级已获积分",
+                "minimum": 0
+              },
+              "limit": {
+                "type": "integer",
+                "description": "每月升级上限",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "month",
+              "earned",
+              "limit"
+            ]
+          },
+          "professionWeek": {
+            "type": "object",
+            "properties": {
+              "weekStart": {
+                "type": "string",
+                "description": "周一日期"
+              },
+              "weekEnd": {
+                "type": "string",
+                "description": "周日日期"
+              },
+              "target": {
+                "type": "integer",
+                "description": "目标贡献天数",
+                "minimum": 0
+              },
+              "days": {
+                "type": "integer",
+                "description": "实际贡献天数",
+                "minimum": 0
+              },
+              "amount": {
+                "type": "integer",
+                "description": "奖励积分",
+                "minimum": 0
+              },
+              "granted": {
+                "type": "boolean",
+                "description": "已发放"
+              }
+            },
+            "required": [
+              "weekStart",
+              "weekEnd",
+              "target",
+              "days",
+              "amount",
+              "granted"
+            ]
+          },
+          "newcomer": {
+            "type": "object",
+            "properties": {
+              "eligible": {
+                "type": "boolean",
+                "description": "适用新人奖励"
+              },
+              "activeDays": {
+                "type": "integer",
+                "description": "活跃天数",
+                "minimum": 0
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string",
+                      "description": "新人阶段"
+                    },
+                    "amount": {
+                      "type": "integer",
+                      "description": "阶段奖励",
+                      "minimum": 0
+                    },
+                    "completed": {
+                      "type": "boolean",
+                      "description": "已达标"
+                    },
+                    "granted": {
+                      "type": "boolean",
+                      "description": "已发放"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "amount",
+                    "completed",
+                    "granted"
+                  ]
+                }
+              },
+              "earned": {
+                "type": "integer",
+                "description": "已发积分",
+                "minimum": 0
+              },
+              "total": {
+                "type": "integer",
+                "description": "奖励总额",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "eligible",
+              "activeDays",
+              "steps",
+              "earned",
+              "total"
+            ]
+          }
+        },
+        "required": [
+          "days",
+          "professionMonth",
+          "professionWeek",
+          "newcomer"
+        ]
+      }
+    },
+    "GET /api/v3/comments/{commentId}/thanks": {
+      "fields": {
+        "response": {
+          "data.thankPointOptions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                3,
+                5,
+                15
+              ],
+              "description": "可选感谢积分"
+            }
+          }
+        }
+      }
+    },
+    "GET /api/v3/articles/{articleId}/thanks": {
+      "fields": {
+        "response": {
+          "data.thankPointOptions": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "enum": [
+                5,
+                10,
+                20,
+                50
+              ],
+              "description": "可选感谢积分"
+            }
+          }
+        }
+      }
+    },
+    "POST /api/v3/admin/community-fund/pay": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "quality",
+              "newcomer"
+            ],
+            "description": "任务、好帖或新人"
+          },
+          "referenceId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "凭证编号"
+          },
+          "userId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "收款账号编号"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "发放积分"
+          }
+        },
+        "required": [
+          "kind",
+          "referenceId",
+          "userId",
+          "amount"
+        ]
+      },
+      "data": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "task",
+              "quality",
+              "newcomer"
+            ],
+            "description": "任务、好帖或新人"
+          },
+          "referenceId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "凭证编号"
+          },
+          "userId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "收款账号编号"
+          },
+          "amount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "description": "发放积分"
+          },
+          "transferId": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,18}$",
+            "description": "流水编号"
+          }
+        },
+        "required": [
+          "kind",
+          "referenceId",
+          "userId",
+          "amount",
+          "transferId"
+        ]
+      }
+    },
+    "GET /api/v3/admin/community-fund": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "received": {
+            "type": "integer",
+            "description": "累计实收",
+            "minimum": 0
+          },
+          "burned": {
+            "type": "integer",
+            "description": "累计回收",
+            "minimum": 0
+          },
+          "pending": {
+            "type": "integer",
+            "description": "待分配尾数",
+            "minimum": 0
+          },
+          "taskAvailable": {
+            "type": "integer",
+            "description": "任务可用",
+            "minimum": 0
+          },
+          "taskPaid": {
+            "type": "integer",
+            "description": "任务已发",
+            "minimum": 0
+          },
+          "rewardAvailable": {
+            "type": "integer",
+            "description": "新人及内容可用",
+            "minimum": 0
+          },
+          "rewardPaid": {
+            "type": "integer",
+            "description": "新人及内容已发",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "received",
+          "burned",
+          "pending",
+          "taskAvailable",
+          "taskPaid",
+          "rewardAvailable",
+          "rewardPaid"
+        ]
+      }
+    },
     "GET /api/v3/contests": {
       "data": {
         "type": "object",
@@ -8191,7 +8956,13 @@
                   "type": "string"
                 },
                 "kind": {
-                  "type": "string", "enum": ["bubble", "frame", "mount", "redPacket"]
+                  "type": "string",
+                  "enum": [
+                    "bubble",
+                    "frame",
+                    "mount",
+                    "redPacket"
+                  ]
                 },
                 "styleId": {
                   "type": "string"
@@ -8216,6 +8987,11 @@
                 },
                 "vipIncluded": {
                   "type": "boolean"
+                },
+                "price1": {
+                  "type": "integer",
+                  "description": "头像框一天积分价",
+                  "minimum": 0
                 }
               }
             }
@@ -8321,6 +9097,14 @@
                   },
                   "thankPoint": {
                     "type": "integer"
+                  },
+                  "thankPointOptions": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "description": "可选感谢积分",
+                      "minimum": 0
+                    }
                   }
                 }
               },
@@ -9234,6 +10018,142 @@
             "$ref": "#/components/schemas/Notification"
           }
         }
+      }
+    },
+    "GET /api/v3/me/garden/{section}": {
+      "data": {
+        "description": "按路径 section 返回对应的本人游园页面。",
+        "oneOf": [
+          {"$ref": "#/components/schemas/GardenWallet"},
+          {
+            "description": "commission 委托大厅",
+            "allOf": [
+              {"$ref": "#/components/schemas/GardenTradeBoard"},
+              {
+                "type": "object",
+                "properties": {
+                  "doneToday": {"type": "integer", "minimum": 0, "maximum": 3, "description": "本人今日已交付委托数"},
+                  "earnedWeek": {"type": "integer", "minimum": 0, "maximum": 1200, "description": "本人本周交付委托实收合计"}
+                },
+                "required": ["doneToday", "earnedWeek"]
+              }
+            ]
+          },
+          {
+            "$ref": "#/components/schemas/GardenTradeBoard", "description": "market 材料集市",
+            "not": {"anyOf": [{"required": ["doneToday"]}, {"required": ["earnedWeek"]}]}
+          },
+          {"$ref": "#/components/schemas/GardenEnvelopePage"},
+          {"$ref": "#/components/schemas/GardenSect"},
+          {"$ref": "#/components/schemas/GardenGarage"}
+        ]
+      }
+    },
+    "POST /api/v3/me/garden/{action}": {
+      "idempotencyKey": true,
+      "data": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string", "description": "已确认的操作",
+            "enum": ["wallet-claim", "commission-post", "commission-accept", "commission-deliver", "commission-cancel", "market-post", "market-buy", "market-cancel", "envelope-send", "envelope-claim", "envelope-refund", "sect-donate", "garage-buy", "garage-equip"]
+          },
+          "id": {"type": "string", "minLength": 1, "description": "本周一日期、订单编号、红包编号、宗门编号或商品编号"}
+        },
+        "required": ["action", "id"]
+      },
+      "request": {
+        "description": "按路径 action 选择对应字段，金额为整数游园币。重试时保留原操作、字段和幂等键。",
+        "oneOf": [
+          {
+            "type": "object", "description": "wallet-claim 领取本周奖励差额",
+            "properties": {
+              "weekStart": {"type": "string", "format": "date", "description": "钱包返回的本周一日期"},
+              "amount": {"type": "integer", "minimum": 1, "maximum": 250, "description": "钱包返回的 bonusAvailable"}
+            },
+            "required": ["weekStart", "amount"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "commission-post 托管两件材料的悬赏",
+            "properties": {
+              "itemId": {"$ref": "#/components/schemas/GardenMaterialId"},
+              "price": {"type": "integer", "enum": [100, 200], "description": "该材料目录中的 fee"}
+            },
+            "required": ["itemId", "price"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "commission-accept 接取委托，market-buy 整单购买",
+            "properties": {
+              "id": {"$ref": "#/components/schemas/GardenOrderId"},
+              "price": {"type": "integer", "minimum": 1, "maximum": 1200, "description": "本人确认的整单总价"}
+            },
+            "required": ["id", "price"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "commission-deliver 交付材料，commission-cancel 取消或放弃委托，market-cancel 下架",
+            "properties": {"id": {"$ref": "#/components/schemas/GardenOrderId"}},
+            "required": ["id"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "market-post 上架材料",
+            "properties": {
+              "itemId": {"$ref": "#/components/schemas/GardenMaterialId"},
+              "quantity": {"type": "integer", "minimum": 1, "maximum": 10, "description": "托管材料件数"},
+              "unitPrice": {"type": "integer", "minimum": 20, "maximum": 120, "description": "单价，须在该材料目录的 min 与 max 之间，含两端"}
+            },
+            "required": ["itemId", "quantity", "unitPrice"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "envelope-send 发送红包",
+            "properties": {
+              "kind": {"$ref": "#/components/schemas/GardenEnvelopeKind"},
+              "amount": {"type": "integer", "minimum": 10, "maximum": 2000, "description": "红包总额，每份至少 1，均分红包须能整除份数"},
+              "count": {"type": "integer", "minimum": 1, "maximum": 20, "description": "红包份数"},
+              "fee": {"type": "integer", "minimum": 1, "maximum": 200, "description": "另付手续费，按总额的 10% 向上取整"}
+            },
+            "required": ["kind", "amount", "count", "fee"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "envelope-claim 领取红包，envelope-refund 取回过期红包余款",
+            "properties": {"id": {"$ref": "#/components/schemas/GardenEnvelopeId"}},
+            "required": ["id"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "sect-donate 捐助当前宗门工程",
+            "properties": {
+              "guildId": {"type": "string", "pattern": "^[1-9][0-9]{0,18}$", "description": "本人所在的宗门编号"},
+              "project": {"$ref": "#/components/schemas/GardenProjectId"},
+              "amount": {"type": "integer", "minimum": 1, "maximum": 390000, "description": "捐助金额，不可超过当前工程缺口"}
+            },
+            "required": ["guildId", "project", "amount"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "garage-buy 购买外观",
+            "properties": {
+              "item": {"$ref": "#/components/schemas/GardenGarageItemId"},
+              "price": {"type": "integer", "minimum": 1, "maximum": 1000000, "description": "本人确认的目录价格"}
+            },
+            "required": ["item", "price"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "garage-equip 卸下外观，或装备自定义车牌以外的外观",
+            "properties": {
+              "item": {"$ref": "#/components/schemas/GardenGarageItemId"},
+              "enabled": {"type": "boolean", "description": "是否装备"}
+            },
+            "not": {"properties": {"item": {"const": "custom"}, "enabled": {"const": true}}},
+            "required": ["item", "enabled"], "additionalProperties": false
+          },
+          {
+            "type": "object", "description": "garage-equip 启用自定义车牌",
+            "properties": {
+              "item": {"type": "string", "const": "custom", "description": "专属车牌"},
+              "enabled": {"type": "boolean", "const": true, "description": "启用车牌"},
+              "plate": {"type": "string", "pattern": "^[A-Z0-9]{3,6}$", "description": "3 至 6 位大写英文字母或数字"}
+            },
+            "required": ["item", "enabled", "plate"], "additionalProperties": false
+          }
+        ]
       }
     },
     "GET /api/v3/me/parking": {
@@ -10174,6 +11094,31 @@
           },
           "data.list[].benefits": {
             "$ref": "#/components/schemas/MembershipPublicConfig"
+          },
+          "data.list[].trialOptions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "days": {
+                  "type": "integer",
+                  "enum": [
+                    1,
+                    7
+                  ],
+                  "description": "VIP1 体验天数"
+                },
+                "price": {
+                  "type": "integer",
+                  "description": "积分价格",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "days",
+                "price"
+              ]
+            }
           }
         }
       }
@@ -13058,7 +14003,29 @@
       "idempotencyKey": true
     },
     "POST /api/v3/articles/{articleId}/thanks": {
-      "idempotencyKey": true
+      "idempotencyKey": true,
+      "requestBody": {
+        "required": false,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "thankPoint": {
+                  "type": "integer",
+                  "enum": [
+                    5,
+                    10,
+                    20,
+                    50
+                  ],
+                  "description": "可选感谢积分，匿名请省略"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "POST /api/v3/auth/app-login/app-status": {
       "fields": {
@@ -13206,7 +14173,28 @@
       "idempotencyKey": true
     },
     "POST /api/v3/comments/{commentId}/thanks": {
-      "idempotencyKey": true
+      "idempotencyKey": true,
+      "requestBody": {
+        "required": false,
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "thankPoint": {
+                  "type": "integer",
+                  "enum": [
+                    3,
+                    5,
+                    15
+                  ],
+                  "description": "可选感谢积分，匿名请省略"
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "POST /api/v3/fish-games/{gameId}/comments": {
       "fields": {
@@ -13255,6 +14243,7 @@
           "days": {
             "type": "integer",
             "enum": [
+              1,
               7,
               30
             ]
@@ -13379,7 +14368,19 @@
       "idempotencyKey": true
     },
     "POST /api/v3/me/membership": {
-      "idempotencyKey": true
+      "idempotencyKey": true,
+      "fields": {
+        "request": {
+          "trialDays": {
+            "type": "integer",
+            "enum": [
+              1,
+              7
+            ],
+            "description": "VIP1 体验天数"
+          }
+        }
+      }
     },
     "POST /api/v3/me/messages/realtime-ticket": {
       "idempotencyKey": false

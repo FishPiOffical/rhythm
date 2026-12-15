@@ -80,6 +80,7 @@ public class ProfessionProfileSummaryQueryService {
     public JSONArray rewards(final String userId) throws RepositoryException {
         final JSONArray result = new JSONArray();
         for (final JSONObject grant : rewardGrantRepository.getByUser(userId)) {
+            if ("HONOR".equals(grant.getString(ProfessionRewardGrant.STATUS))) continue;
             result.put(new JSONObject()
                     .put("professionId", grant.getString(ProfessionRewardGrant.PROFESSION_ID))
                     .put("levelCode", grant.getString(ProfessionRewardGrant.LEVEL_CODE))

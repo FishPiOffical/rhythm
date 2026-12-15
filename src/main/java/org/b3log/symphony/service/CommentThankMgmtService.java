@@ -29,6 +29,7 @@ import org.b3log.symphony.util.AccountPairLocks;
 import org.b3log.symphony.util.ArticlePublicationCaches;
 import org.b3log.latke.util.Ids;
 import org.b3log.symphony.util.Symphonys;
+import org.b3log.symphony.util.ThankPoints;
 import org.json.JSONObject;
 import java.util.List;
 import java.util.Objects;
@@ -80,6 +81,11 @@ public class CommentThankMgmtService {
     }
 
     public Result thankInCurrentTransaction(final String actor, final Target expected, final TargetCheck check) throws Exception {
+        return thankInCurrentTransaction(actor, expected, null, check);
+    }
+
+    public Result thankInCurrentTransaction(final String actor, final Target expected, final Integer choice,
+                                             final TargetCheck check) throws Exception {
         Objects.requireNonNull(expected); Objects.requireNonNull(check);
         if (!comments.hasTransactionBegun() || !ArticlePublicationCaches.active()) throw new IllegalStateException("comment thanks transaction required");
         if (!AccountPairLocks.lock(actor, Pointtransfer.ID_C_SYS).isHeldByCurrentThread()
@@ -100,7 +106,7 @@ public class CommentThankMgmtService {
         check.check(sender, article, comment);
         if (actor.equals(expected.author())) throw new Rejected("self");
         final int thankPoint = comment.optInt(Comment.COMMENT_ANONYMOUS) == Comment.COMMENT_ANONYMOUS_C_PUBLIC
-                ? Symphonys.POINT_THANK_COMMENT : 0;
+                ? ThankPoints.COMMENT.amount(choice) : 0;
         // Current read under the target lock: old query helpers suppress errors and are unsuitable here.
         if (!rewards.select("SELECT oId FROM `" + rewards.getName() + "` WHERE senderId=? AND dataId=? AND `type`=? LIMIT 1 FOR UPDATE",
                 actor, expected.id(), Reward.TYPE_C_COMMENT).isEmpty()) return new Result(actor, expected.author(), null, false, comment.getInt(Comment.COMMENT_THANK_CNT), thankPoint);
@@ -108,7 +114,7 @@ public class CommentThankMgmtService {
         String transferId = null;
         if (comment.optInt(Comment.COMMENT_ANONYMOUS) == Comment.COMMENT_ANONYMOUS_C_PUBLIC) {
             transferId = points.transferInCurrentTransaction(actor, expected.author(), Pointtransfer.TRANSFER_TYPE_C_COMMENT_REWARD,
-                    Symphonys.POINT_THANK_COMMENT, rewardId + "-" + expected.article(), System.currentTimeMillis(), "", PointtransferSource.EMPTY, false);
+                    thankPoint, rewardId + "-" + expected.article(), System.currentTimeMillis(), "", PointtransferSource.EMPTY, false);
             if (null == transferId || transferId.isBlank()) throw new Rejected("transfer_failed");
         }
         comment.put(Comment.COMMENT_THANK_CNT, Math.addExact(comment.optInt(Comment.COMMENT_THANK_CNT), 1));

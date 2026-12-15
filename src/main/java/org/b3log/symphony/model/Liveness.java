@@ -21,6 +21,10 @@ package org.b3log.symphony.model;
 import org.b3log.symphony.util.Symphonys;
 import org.json.JSONObject;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+
 /**
  * This class defines all liveness model relevant keys.
  *
@@ -49,6 +53,53 @@ public final class Liveness {
      * Key of liveness point.
      */
     public static final String LIVENESS_POINT = "livenessPoint";
+    public static final String GAME_MASK = "livenessGameMask";
+    public static final String VIEW_HASHES = "livenessViewHashes";
+    public static final String GIFT_SENT = "livenessGiftSent";
+    public static final int GAME_LIMIT = 60;
+    public static final int VIEW_LIMIT = 5;
+
+    /** 每个玩法占固定的一位，不能按枚举顺序重新编号。新旧客户端共用当天的记录。 */
+    public enum GameKind {
+        PET(1, 15), BRAWL(2, 15), CULTIVATION(4, 20),
+        PARKING(8, 15), PARTNER(16, 15), COMMISSION(32, 20);
+
+        private final int bit;
+        private final int points;
+
+        GameKind(final int bit, final int points) {
+            this.bit = bit;
+            this.points = points;
+        }
+
+        public boolean mark(final JSONObject day) {
+            final int old = day.optInt(GAME_MASK);
+            if ((old & bit) != 0) return false;
+            day.put(GAME_MASK, old | bit);
+            return true;
+        }
+    }
+
+    public static int gamePoints(final JSONObject day) {
+        final int mask = day.optInt(GAME_MASK);
+        if (mask == 0) return 0;
+        int total = 0;
+        for (final GameKind kind : GameKind.values()) {
+            if ((mask & kind.bit) != 0) total += kind.points;
+        }
+        return Math.min(GAME_LIMIT, total);
+    }
+
+    /** 与签到、次日领取使用同一个站点自然日。 */
+    public static String date(final long time) {
+        return Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()).toLocalDate()
+                .format(DateTimeFormatter.BASIC_ISO_DATE);
+    }
+
+    public static double percent(final int points) {
+        return Math.round(points * 10000D / Math.max(1, Symphonys.ACTIVITY_YESTERDAY_REWARD_MAX)) / 100D;
+    }
+
 
     /**
      * Key of liveness article.
@@ -116,8 +167,8 @@ public final class Liveness {
             comment = 5;
         }
         int pv = liveness.optInt(Liveness.LIVENESS_PV);
-        if (pv > 5) {
-            pv = 5;
+        if (pv > VIEW_LIMIT) {
+            pv = VIEW_LIMIT;
         }
         final int reward = liveness.optInt(Liveness.LIVENESS_REWARD);
         final int thank = liveness.optInt(Liveness.LIVENESS_THANK);
@@ -139,7 +190,8 @@ public final class Liveness {
         final int votePoint = (int) (vote * votePer);
         final int acceptAnswerPoint = (int) (acceptAnswer * acceptAnswerPer);
 
-        int ret = activityPoint + articlePoint + commentPoint + pvPoint + rewardPoint + thankPoint + votePoint + acceptAnswerPoint;
+        int ret = activityPoint + articlePoint + commentPoint + pvPoint + rewardPoint + thankPoint + votePoint + acceptAnswerPoint
+                + gamePoints(liveness);
 
         final int max = Symphonys.ACTIVITY_YESTERDAY_REWARD_MAX;
         if (ret > max) {

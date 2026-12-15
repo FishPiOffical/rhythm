@@ -45,8 +45,8 @@ public class ApiV3AppearanceShopTest {
             sql(db, "CREATE TABLE transfers(oId TEXT PRIMARY KEY,paid INT)");
             sql(db, "CREATE TABLE transfer_index(oId TEXT PRIMARY KEY,userId TEXT,rawId TEXT)");
             for (var item : ApiV3AppearanceCatalog.PRODUCTS) {
-                final int price7 = item.vipIncluded() ? (item.kind().equals("frame") ? 128 : 256) : item.weekOnly() ? 128 : 1024;
-                sql(db, "INSERT INTO product VALUES(?,?,?,1,1)", item.id(), price7, item.weekOnly() ? 0 : 3584);
+                final int price7 = item.vipIncluded() ? (item.kind().equals("frame") ? 128 : 256) : item.noMonthlyPlan() ? 128 : 1024;
+                sql(db, "INSERT INTO product VALUES(?,?,?,1,1)", item.id(), price7, item.noMonthlyPlan() ? 0 : 3584);
             }
             inject(shop, "products", new AppearanceProductRepository() {
                 public String getName() { return "product"; }
@@ -207,6 +207,46 @@ public class ApiV3AppearanceShopTest {
         }
         System.out.println("PASS 两款樱花周租、会员零扣款、旧款权益、幂等、到期及历史快照");
         redPacketSkins();
+        dailyFrames();
+    }
+
+    private static void dailyFrames() throws Exception {
+        try (final var f = new Fixture()) {
+            final var list = f.shop.catalog(true, true).getJSONArray("list");
+            for (int i = 0; i < list.length(); i++) {
+                final var item = list.getJSONObject(i);
+                if ("frame".equals(item.getString("kind"))) {
+                    Assert.assertEquals(item.getInt("price1"), 50);
+                } else {
+                    Assert.assertFalse(item.has("price1"));
+                    final var invalid = purchase(item.getString("id")).put("days", 1);
+                    error(409, () -> f.shop.buy(identity(), invalid, "other-" + item.getString("id")));
+                }
+            }
+            final var day = purchase("frame-tide").put("days", 1);
+            final var first = f.shop.buy(identity(), day, "day");
+            Assert.assertEquals(first.getLong("expiresAt"), NOW + 86_400_000L);
+            Assert.assertTrue(first.similar(f.shop.buy(identity(), day, "day")));
+            error(409, () -> f.shop.buy(identity(), purchase("frame-tide"), "day"));
+            Assert.assertEquals(f.balance(), 9950);
+            f.appearance.update(identity(), ApiV3ChatAppearanceTest.input("classic", "tide"), "wear");
+            Assert.assertEquals(f.snapshot("10").getJSONObject("appearance").getString("frameId"), "tide");
+            f.clock += 5000L;
+            final var renewed = f.shop.buy(identity(), day, "renew-day");
+            Assert.assertEquals(renewed.getLong("expiresAt"), NOW + 2 * 86_400_000L);
+            f.clock = renewed.getLong("expiresAt");
+            Assert.assertEquals(f.snapshot("11").getJSONObject("appearance").getString("frameId"), "none");
+            Assert.assertEquals(f.projected("10").getJSONObject("appearance").getString("frameId"), "tide");
+            f.clock += 1000L;
+            final var newDay = f.shop.buy(identity(), day, "after-expiry");
+            Assert.assertEquals(newDay.getLong("expiresAt"), f.clock + 86_400_000L);
+            final var vipFrame = purchase("frame-night-sakura").put("days", 1);
+            Assert.assertEquals(f.shop.buy(identity(), vipFrame, "sakura").getInt("paidPoints"), 50);
+            sql(f.db, "INSERT INTO member_data VALUES('1',1,0)");
+            error(409, () -> f.shop.buy(identity(), vipFrame, "included"));
+            Assert.assertEquals(f.balance(), 9800);
+        }
+        System.out.println("PASS 头像框 24 小时租期、续期、原键恢复、到期回退、历史快照与会员免购");
     }
 
     private static void redPacketSkins() throws Exception {

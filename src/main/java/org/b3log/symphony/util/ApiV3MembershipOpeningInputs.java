@@ -29,14 +29,19 @@ public final class ApiV3MembershipOpeningInputs {
     private ApiV3MembershipOpeningInputs() {
     }
 
-    public record Opening(String levelId, String couponCode) {
+    public static final Set<String> FIELDS = Set.of("levelId", "couponCode", "trialDays");
+
+    public record Opening(String levelId, String couponCode, ApiV3MembershipTrial trial) {
         public JSONObject normalized() {
-            return new JSONObject().put("levelId", levelId).put("couponCode", couponCode);
+            final var result = new JSONObject().put("levelId", levelId).put("couponCode", couponCode);
+            // 未选体验卡时沿用原摘要，以便恢复部署前的未确认开通。
+            if (trial != null) result.put("trialDays", trial.days);
+            return result;
         }
     }
 
     public static Opening parse(final JSONObject body) {
-        if (body == null || !Set.of("levelId", "couponCode").containsAll(body.keySet())
+        if (body == null || !FIELDS.containsAll(body.keySet())
                 || !(body.opt("levelId") instanceof String id) || !id.matches("[1-9][0-9]{0,18}"))
             throw ApiV3WriteInputs.invalid();
         String code = "";
@@ -56,6 +61,12 @@ public final class ApiV3MembershipOpeningInputs {
                 throw ApiV3WriteInputs.invalid();
             }
         }
-        return new Opening(id, code);
+        if (!body.has("trialDays")) return new Opening(id, code, null);
+        if (!code.isEmpty()) throw new ApiV3Exception(422, "invalid_coupon", "体验卡不支持优惠券");
+        final int days = ApiV3WriteInputs.integer(body, "trialDays", 0, 1, 7);
+        for (final var trial : ApiV3MembershipTrial.values()) {
+            if (days == trial.days) return new Opening(id, code, trial);
+        }
+        throw ApiV3WriteInputs.invalid();
     }
 }

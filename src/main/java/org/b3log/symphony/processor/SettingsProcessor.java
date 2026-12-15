@@ -58,7 +58,6 @@ import org.b3log.symphony.util.*;
 import org.json.JSONObject;
 import pers.adlered.simplecurrentlimiter.main.SimpleCurrentLimiter;
 
-import java.math.BigDecimal;
 import java.util.*;
 
 /**
@@ -1278,55 +1277,16 @@ public class SettingsProcessor {
             memo = "";
         }
 
-        String fromId = currentUser.optString(Keys.OBJECT_ID);
-        // 手续费
-        BigDecimal feeRate = new BigDecimal("0.01");
-        int amountInt = requestJSONObject.optInt(Common.AMOUNT);
-        // 是否是尊贵的会员
-        boolean notSVIP = true;
         try {
-            // 获取用户会员状态
-            JSONObject memberShip = membershipQueryService.getStatusByUserId(fromId);
-            if (Objects.nonNull(memberShip) && memberShip.getInt(Membership.STATE) != 0) {
-                if (memberShip.optString(Membership.LV_CODE).contains("VIP4")) {
-                    // 免税
-                    notSVIP = false;
-                }
-            }
-        } catch (final ServiceException e) {
-        }
-        // 手续费减免
-        int fee = notSVIP ? (amountInt < 100 ? 1 : BigDecimal.valueOf(amountInt).multiply(feeRate).intValue()) : 0;
-        // 最后金额
-        final int amount = amountInt - fee;
-
-        String fromUsername = currentUser.optString(User.USER_NAME);
-        if (fromUsername.equals("admin")) {
-            fromId = Pointtransfer.ID_C_SYS;
-        }
-        final String toId = toUser.optString(Keys.OBJECT_ID);
-
-        final String transferId = pointtransferMgmtService.transfer(fromId, toId,
-                Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, amount, toId, System.currentTimeMillis(), memo);
-        if (notSVIP) {
-            // 手续费给admin
-            pointtransferMgmtService.transfer(fromId, userQueryService.getUserByName("admin").optString(Keys.OBJECT_ID),
-                    Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, fee, fromId, System.currentTimeMillis(),
-                    "转账手续费，纳税人：" + fromUsername);
-        }
-        
-        final boolean succ = null != transferId;
-        if (succ) {
+            final String key = context.header("Idempotency-Key");
+            BeanManager.getInstance().getReference(org.b3log.symphony.service.ApiV3PointTransferService.class)
+                    .legacy(currentUser.getString(Keys.OBJECT_ID), toUser == null ? "" : toUser.getString(Keys.OBJECT_ID),
+                            requestJSONObject.getString(User.USER_NAME), requestJSONObject.optInt(Common.AMOUNT), memo,
+                            StringUtils.isBlank(key) ? java.util.UUID.randomUUID().toString() : key,
+                            "admin".equals(currentUser.getString(User.USER_NAME)));
             ret.put(Keys.CODE, StatusCodes.SUCC);
-        }
-        if (!succ) {
+        } catch (final Exception e) {
             ret.put(Keys.MSG, langPropsService.get("transferFailLabel"));
-        } else {
-            final JSONObject notification = new JSONObject();
-            notification.put(Notification.NOTIFICATION_USER_ID, toId);
-            notification.put(Notification.NOTIFICATION_DATA_ID, transferId);
-
-            notificationMgmtService.addPointTransferNotification(notification);
         }
     }
 

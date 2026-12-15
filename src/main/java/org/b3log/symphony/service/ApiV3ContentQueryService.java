@@ -39,7 +39,7 @@ import org.b3log.symphony.repository.ReactionRepository;
 import org.b3log.symphony.repository.RewardRepository;
 import org.b3log.symphony.repository.VoteRepository;
 import org.b3log.symphony.util.ApiV3Votes;
-import org.b3log.symphony.util.Symphonys;
+import org.b3log.symphony.util.ThankPoints;
 import org.b3log.symphony.model.Tag;
 import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.ArticleRepository;
@@ -366,8 +366,8 @@ public class ApiV3ContentQueryService {
                 vote.remove("vote");
             } else {
                 final boolean thanked = ownThanks.contains(id);
-                thank.put("thanked", thanked).put("canThank", !thanked && !actor.equals(row.optString(Comment.COMMENT_AUTHOR_ID)))
-                        .put("thankPoint", item.getBoolean("anonymous") ? 0 : Symphonys.POINT_THANK_COMMENT);
+                thank.put("thanked", thanked).put("canThank", !thanked && !actor.equals(row.optString(Comment.COMMENT_AUTHOR_ID)));
+                ThankPoints.COMMENT.describe(thank, item.getBoolean("anonymous"));
             }
             snapshot.put("vote", vote).put("thanks", thank).put("reactions", new JSONObject()
                     .put("targetId", id).put("targetType", Reaction.TARGET_TYPE_COMMENT).put("groupType", Reaction.GROUP_EMOJI)

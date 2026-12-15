@@ -32,6 +32,7 @@ import org.b3log.symphony.util.ApiV3Votes;
 import org.b3log.symphony.util.ApiV3CommentInputs;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3WriteInputs;
+import org.b3log.symphony.util.ThankPoints;
 
 @Singleton
 public class ApiV3CommentProcessor {
@@ -93,9 +94,9 @@ public class ApiV3CommentProcessor {
 
     public void thank(final RequestContext context) {
         ApiV3Requests.respond(context, () -> {
-            ApiV3WriteInputs.body(context, java.util.Set.of(), true);
+            final var body = ApiV3WriteInputs.body(context, ThankPoints.FIELDS, true);
             return comments.thank(ApiV3Requests.viewer(context), ApiV3Requests.id(context, "commentId"),
-                    ApiV3WriteInputs.idempotencyKey(context));
+                    ApiV3WriteInputs.idempotencyKey(context), ThankPoints.COMMENT.choice(body));
         });
     }
 

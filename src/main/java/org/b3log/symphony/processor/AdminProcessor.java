@@ -2263,8 +2263,8 @@ public class AdminProcessor {
 
             final String memo = context.param(Common.MEMO);
 
-            final String transferId = pointtransferMgmtService.transfer(userId, Pointtransfer.ID_C_SYS,
-                    Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT, point, memo, System.currentTimeMillis(), "");
+            final String transferId = pointtransferMgmtService.transferPenalty(userId, point, memo, System.currentTimeMillis());
+            if (transferId == null) throw new IllegalStateException("罚单入账失败");
             operationMgmtService.addOperation(Operation.newOperation(request, Operation.OPERATION_CODE_C_DEDUCT_POINT, transferId));
 
             final JSONObject notification = new JSONObject();
@@ -2305,7 +2305,8 @@ public class AdminProcessor {
                     = pointtransferQueryService.getLatestPointtransfers(userId, Pointtransfer.TRANSFER_TYPE_C_INIT, 1);
             if (records.isEmpty()) {
                 final String transferId = pointtransferMgmtService.transfer(Pointtransfer.ID_C_SYS, userId, Pointtransfer.TRANSFER_TYPE_C_INIT,
-                        Pointtransfer.TRANSFER_SUM_C_INIT, userId, Long.valueOf(userId), "");
+                        Pointtransfer.TRANSFER_SUM_C_INIT, userId, System.currentTimeMillis(), "", PointtransferSource.internal("admin.point.init"));
+                if (transferId == null) throw new IllegalStateException("积分初始化失败");
                 operationMgmtService.addOperation(Operation.newOperation(request, Operation.OPERATION_CODE_C_INIT_POINT, transferId));
             }
         } catch (final Exception e) {
@@ -2347,7 +2348,8 @@ public class AdminProcessor {
             final String memo = String.valueOf(Math.floor(point / (double) Symphonys.POINT_EXCHANGE_UNIT));
 
             final String transferId = pointtransferMgmtService.transfer(userId, Pointtransfer.ID_C_SYS,
-                    Pointtransfer.TRANSFER_TYPE_C_EXCHANGE, point, memo, System.currentTimeMillis(), "");
+                    Pointtransfer.TRANSFER_TYPE_C_EXCHANGE, point, memo, System.currentTimeMillis(), "", PointtransferSource.internal("admin.point.exchange"));
+            if (transferId == null) throw new IllegalStateException("积分兑换失败");
             operationMgmtService.addOperation(Operation.newOperation(request, Operation.OPERATION_CODE_C_EXCHANGE_POINT, transferId));
 
             final JSONObject notification = new JSONObject();

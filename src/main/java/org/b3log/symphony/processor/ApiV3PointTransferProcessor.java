@@ -39,6 +39,8 @@ public class ApiV3PointTransferProcessor {
     private ApiV3PointTransferService service;
 
     public static void register() {
+        ApiV3PointRewardsProcessor.register();
+        ApiV3LongArticleProgressProcessor.register();
         final var beans = BeanManager.getInstance();
         final var p = beans.getReference(ApiV3PointTransferProcessor.class);
         final var auth = beans.getReference(ApiV3AuthMidware.class);

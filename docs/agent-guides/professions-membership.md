@@ -1,5 +1,7 @@
 # 职业、会员与勋章
 
+职业升级首次达成按账号跨职业共用每月 5000 积分，额度内发实际剩余，耗尽时仅留 HONOR。周贡献奖励单独结算，见[成长奖励](../growth-rewards.md)。
+
 本文件为相关任务实施前必读的项目约定，与根目录 `AGENTS.md` 共同生效；迁移不代表重新验证实现或完成人工验收。文中从项目根出发的代码路径保留原写法。
 
 关联阅读：[当前昵称快照协议](../api-v3-membership-snapshot-work.md)、[职业部署](../profession-production-deployment.md)、[积分事务](points-notifications.md)。
@@ -7,7 +9,7 @@
 ## 职业来源与隐私
 
 - 职业来源事件未关联外部应用/请求时保留sourceAppId/externalRequestId为NULL，不能以空字符串占位；二者有组合唯一约束。消费验证须区分受控来源输入与真实业务捕获/结算。
-- v3职业成长提示/排行/公开资料由`ApiV3ProfessionGuideQueryService`、`ApiV3ProfessionRankingQueryService`、`ApiV3ProfessionPublicQueryService`只读投影；当前展示revision和等级scheme各自发布，scheme可绑定同职业退休revision。排行先按ranking隐私筛可见人群再连续编号，隐藏experience仍保留等级名次；公开资料十模块独立判断且experience跨贡献/动态省略，rarity/ranking共用可见榜口径。公开动态必须当前PUBLIC来源及目标可读，sourceDescription仅投影来源类型标签，匿名来源不关联，HIDDEN对本人也无公开路径例外。activityFeed和levelHistory在服务端按occurredAt/oId倒序分批扫描，feed达到30条后后续页面只读取等级实际变化记录，分别返回最近30条当前可见记录；等级迁移产生的`level.migration`空来源效果不属于公开来源动态，跳过后继续扫描。此为内部读取逻辑，不改变单次HTTP响应契约。
+- v3职业成长提示/排行/公开资料由`ApiV3ProfessionGuideQueryService`、`ApiV3ProfessionRankingQueryService`、`ApiV3ProfessionPublicQueryService`只读投影；当前展示revision和等级scheme各自发布，scheme可绑定同职业退休revision。排行先按ranking隐私筛可见人群再连续编号，隐藏experience仍保留等级名次；公开资料十模块独立判断且experience跨贡献/动态省略，rarity/ranking共用可见榜口径。公开动态必须当前PUBLIC来源及目标可读，sourceDescription仅投影来源类型标签，匿名来源不关联，HIDDEN对本人也无公开路径例外。`activityFeed` 只收录实际经验变化非零的记录，保留扣减，经验隐藏时仍按实际变化筛选并省略数值。`levelHistory` 独立按等级变化筛选。两者按 occurredAt/oId 倒序分批扫描，各取最近 30 条可见记录，动态已满后仅查询等级变化；等级迁移产生的`level.migration`空来源效果不属于公开来源动态，跳过后继续扫描。此为内部读取逻辑，不改变单次HTTP响应契约。
 - 主职业设置`ApiV3ProfessionPrimaryService`只选当前已发布职业、免费且不造progress，按列更新privacy中的selection/userProgressVersion；旧职业隐私整行写仍有并发覆盖局限。`ApiV3MedalDisplayService`按本人/定义/持有锁设置display而非toggle，重复定义或持有409；两者重放前重查当前账号，原回执不覆盖后续设置。
 - v3职业/勋章/会员读取分别在`ApiV3ProfessionQueryService`、`ApiV3MedalQueryService`、`ApiV3MembershipQueryService`。职业目录仅发布版本，本人进度按历史版本且不伪造零级；`ApiV3ProfessionDetailQueryService`提供本人真实详情及90天APPLIED非零记录，无progress为404，仅白名单概要、不返回来源正文/内部ID。本人勋章只读有效记录（含隐藏），公开仅有效展示，禁止复用会删过期记录的旧查询；会员仅本人状态和已知权益白名单，不裸返configJson/benefits。
 - `ApiV3ProfessionSettingsService`的skip沿旧规则清空主职业，privacy沿旧六预设/十模块，仅按相关列和版本写入；`ApiV3MedalOrderService`按全部本人持有（含隐藏/过期）相邻移动后重编号，并列按order/oId，超技术预算503而非截断。两者每次及重放在严格根当前锁有效用户，回执不覆盖后续操作；旧隐私/勋章整行写未同步改造，不能宣称新旧整体原子化。
@@ -21,7 +23,7 @@
 ## 会员设置与昵称样式
 
 - 捐助链接 GET 由 `ApiV3DonationPage` 固定配置站点/charge/point，不发 Cookie 或订单，浏览器仍需页面登录。会员昵称样式以本节的全量快照规则为准；指定1..100个ID的旧协议已于2026-11-06被替代，当前不得恢复 `userIds` 或裸返全库 `configJson`。历史变化及依据见 `history.md` 和 `../api-v3-membership-snapshot-work.md`。
-- 会员写入在`ApiV3MembershipSettingsService`/`ApiV3MembershipOpeningService`：仅支持的bold/underline/color可改，VIP4效果仅精确YEAR/MONTH两码，空旧配置只合并显式字段；完整defaults仅供开通。无效/用尽券422不扣费，有效/永久禁止重复开通，自然日期限与积分/券/记录/礼包同严格事务。内部回执转账ID必须投影后才HTTP返回；提交后按主账PK核验并幂等修复积分索引，先迁移20261022_api_v3_membership.sql。新旧开通均事务前取账户对锁，但旧赠包/缓存/提交策略未整体改造，不宣称新旧全部原子或缓存强一致。
+- 会员写入在`ApiV3MembershipSettingsService`/`ApiV3MembershipOpeningService`：仅支持的bold/underline/color可改，VIP4效果仅精确YEAR/MONTH两码，空旧配置只合并显式字段；完整defaults仅供开通。无效/用尽券422不扣费，有效/永久禁止重复开通，期限与积分/券/记录/礼包同严格事务。常规开通按自然日，VIP1_MONTH 的可选 trialDays 使用 24/168 小时，不用券或年礼包，见[会员开通](../api-v3-membership-opening-work.md)。内部回执转账ID必须投影后才HTTP返回；提交后按主账PK核验并幂等修复积分索引，先迁移20261022_api_v3_membership.sql。新旧开通均事务前取账户对锁，但旧赠包/缓存/提交策略未整体改造，不宣称新旧全部原子或缓存强一致。
 - 公开 `GET /api/v3/membership/nickname-styles` 通过 optionalProfile 和匿名阅读中间件，只发带可见样式的用户 ID、仅含展示字段的 configJson，有效期最长 5 分钟。原 `/api/v3/membership/styles` 保留 profile.read、完整三字段名单、异常 null 和最长 30 秒的客户端有效期。两份内容独立计算 SHA-256，版本不变均省略 list。会员写入、档位和账号状态变更使进程内快照失效，读取预热不触发失效，按最近自然到期与一小时兜底时间按需重建。详见[昵称快照](../api-v3-membership-snapshot-work.md)。
 
 ## 勋章与 VIP 页面

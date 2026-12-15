@@ -58,6 +58,7 @@ import java.util.Locale;
  */
 @Service
 public class CommentMgmtService {
+    @Inject private GrowthRewardRepository growthRewards;
 
     /**
      * Logger.
@@ -453,6 +454,7 @@ public class CommentMgmtService {
                         id, System.currentTimeMillis(), "", PointtransferSource.EMPTY, false);
             }
         }, pointPlan);
+        if (GrowthReward.validComment(comment, article)) growthRewards.complete(actor, GrowthReward.Step.COMMENT);
         return new Publication(comment, articleRepository.getForUpdate(articleId), request.optInt(UserExt.USER_COMMENT_VIEW_MODE),
                 transfers, refreshRead, !anonymousComment && !anonymousArticle);
     }

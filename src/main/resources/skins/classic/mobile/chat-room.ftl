@@ -60,7 +60,8 @@
                         </div>
                     </div>
                     <div id="chatContent"></div>
-                    <div id="liveliness"></div>
+                    <div id="liveliness" role="progressbar" aria-label="今日活跃度" aria-valuenow="${liveness?c}"
+                         data-liveness-actor="${currentUser.oId?html}" data-percent="${liveness?c}" style="width:${liveness?c}%"></div>
                     <div class="fn-clear" style="padding: 15px 0px 12px 0px;">
                         <svg id="redPacketBtn" style="width: 30px; height: 30px; cursor:pointer;">
                             <use xlink:href="#redPacketIcon"></use>
@@ -256,6 +257,9 @@
     </a></div>
 <#assign chatRoomScriptRevision="-display">
 <#include "footer.ftl">
+<#if isLoggedIn>
+<script defer src="${staticServePath}/js/classic-liveness${miniPostfix}.js?${staticResourceVersion}"></script>
+</#if>
 <script>
     Label.uploadLabel = "${uploadLabel}";
     Label.vipUsers = ${vipUsers};
@@ -340,10 +344,6 @@
 </script>
 <#if currentUser??><script src="${staticServePath}/js/chat-game-status${miniPostfix}.js?${staticResourceVersion}-display-portrait"></script></#if>
 <script type="text/javascript">
-    function getActivityStatus() {
-        let liveness = ${liveness};
-        $('#liveliness').css("width", liveness + '%');
-    }
     $(document).ready(function () {
         $(window).scroll(function () {
             var scrollTop = $(this).scrollTop();
@@ -362,8 +362,6 @@
             $("html,body").animate({scrollTop: 0}, 800);
             return false;
         });
-
-        getActivityStatus();
     });
 </script>
 </body>

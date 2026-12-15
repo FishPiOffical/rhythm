@@ -32,6 +32,8 @@ import org.b3log.symphony.model.ExternalPointRequest;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.repository.ExternalPointRequestRepository;
+import org.b3log.symphony.util.ApiV3Transactions;
+import org.b3log.symphony.util.ArticlePublicationCaches;
 import org.json.JSONObject;
 
 import java.util.concurrent.locks.ReentrantLock;
@@ -73,6 +75,15 @@ public class ExternalPointAdjustMgmtService {
     public String adjust(final RequestContext context, final String userId, final String userName,
                          final int point, final String memo, final PointtransferSource source)
             throws ServiceException {
+        if (source == null || source.appId().isBlank() || source.appName().isBlank() || source.requestId().isBlank()
+                || source.scene().isBlank() || point == 0 || point == Integer.MIN_VALUE) {
+            throw new ServiceException("交易金额或应用来源无效。");
+        }
+        if (switch (source.scene()) {
+            case "game_payment" -> point > 0;
+            case "game_reward", "game_refund" -> point < 0;
+            default -> false; // Existing applications keep their signed protocol.
+        }) throw new ServiceException("积分方向与游戏场景不符。");
         final String requestHash = requestHash(userId, point, memo, source);
         final int requestLockIndex = Math.floorMod(31 * source.appId().hashCode() + source.requestId().hashCode(),
                 LOCK_STRIPE_COUNT);
@@ -89,8 +100,13 @@ public class ExternalPointAdjustMgmtService {
             final String toId = income ? userId : Pointtransfer.ID_C_SYS;
             try {
                 return pointtransferMgmtService.executeWithTransferLock(fromId, toId,
-                        () -> execute(context, userId, userName, point, memo, source,
-                                requestHash, fromId, toId, income));
+                        () -> {
+                            if (externalPointRequestRepository.hasTransactionBegun()) throw new IllegalStateException("root transaction required");
+                            try (var caches = ArticlePublicationCaches.open(externalPointRequestRepository::hasTransactionBegun)) {
+                                return execute(context, userId, userName, point, memo, source,
+                                        requestHash, fromId, toId, income);
+                            }
+                        });
             } catch (final ServiceException e) {
                 throw e;
             } catch (final Exception e) {
@@ -106,7 +122,7 @@ public class ExternalPointAdjustMgmtService {
                            final int point, final String memo, final PointtransferSource source,
                            final String requestHash, final String fromId, final String toId,
                            final boolean income) throws ServiceException {
-        final Transaction transaction = externalPointRequestRepository.beginTransaction();
+        final Transaction transaction = ApiV3Transactions.strict(externalPointRequestRepository.beginTransaction());
         String transferId = null;
         JSONObject publicLog = null;
         try {
@@ -118,7 +134,7 @@ public class ExternalPointAdjustMgmtService {
             request.put(ExternalPointRequest.CREATE_TIME, System.currentTimeMillis());
             final String externalRequestId = externalPointRequestRepository.add(request);
 
-            final int sum = Math.abs(point);
+            final int sum = Math.absExact(point);
             transferId = pointtransferMgmtService.transferInCurrentTransaction(
                     fromId, toId, Pointtransfer.TRANSFER_TYPE_C_APP_ADJUST, sum, "",
                     System.currentTimeMillis(), memo, source, false);
@@ -142,8 +158,7 @@ public class ExternalPointAdjustMgmtService {
                 return resolveExisting(existing, requestHash);
             }
 
-            LOGGER.log(Level.ERROR, "External point adjustment failed [requestId=" + source.requestId()
-                    + ", appId=" + source.appId() + ", userId=" + userId + "]", e);
+            LOGGER.warn("External point adjustment failed, reason={}", e.getClass().getSimpleName());
             if (e instanceof ServiceException) {
                 throw (ServiceException) e;
             }

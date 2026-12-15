@@ -33,6 +33,11 @@ public record PointtransferSource(String appId, String appName, String scene, St
      */
     public static final PointtransferSource EMPTY = new PointtransferSource("", "", "", "");
 
+    /** Fixed business source, without pretending to be an external order. */
+    public static PointtransferSource internal(final String scene) {
+        return new PointtransferSource("", "", scene, "");
+    }
+
     /**
      * Normalizes nullable values.
      */

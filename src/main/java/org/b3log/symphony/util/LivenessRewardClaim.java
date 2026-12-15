@@ -72,10 +72,10 @@ public final class LivenessRewardClaim {
     }
     /** Table names come only from repositories; values remain bound by the caller. */
     public static String claimedSql(final String table, final boolean lock) {
-        return "SELECT oId FROM " + table + " WHERE fromId=? AND toId=? AND type=? AND time>=? AND time<?"
+        return "SELECT oId,`sum` FROM " + table + " WHERE fromId=? AND toId=? AND type=? AND time>=? AND time<?"
                 + " ORDER BY time DESC,oId DESC LIMIT 1" + (lock ? " FOR UPDATE" : "");
     }
     public static String livenessSql(final String table, final boolean lock) {
-        return "SELECT * FROM " + table + " WHERE livenessUserId=? AND livenessDate=? LIMIT 1" + (lock ? " FOR UPDATE" : "");
+        return "SELECT * FROM " + table + " WHERE livenessUserId=? AND livenessDate=? ORDER BY oId LIMIT 1" + (lock ? " FOR UPDATE" : "");
     }
 }

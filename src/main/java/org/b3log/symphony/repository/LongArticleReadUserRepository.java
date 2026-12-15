@@ -40,9 +40,30 @@ public class LongArticleReadUserRepository extends AbstractRepository {
         super(LongArticleRead.USER);
     }
 
+    public List<JSONObject> recent(final String articleId, final String reader, final long firstWindow,
+                                   final long lastWindow) throws RepositoryException {
+        if (!hasTransactionBegun()) throw new IllegalStateException("reading transaction required");
+        return select("SELECT oId,windowStart,firstReadAt,qualifiedAt FROM `" + getName()
+                + "` WHERE articleId=? AND userId=? AND windowStart BETWEEN ? AND ? ORDER BY windowStart DESC FOR UPDATE",
+                articleId, reader, firstWindow, lastWindow);
+    }
+
+    // 六小时 UTC 窗口可能横跨北京时间零点。旧奖励已汇总，重新打开时为新的一天单独计时。
+    public boolean reopen(final String article, final String reader, final long window, final long midnight, final long time)
+            throws RepositoryException {
+        return AtomicRepositorySupport.executeUpdate("UPDATE `" + getName()
+                + "` SET firstReadAt=?,qualifiedAt=0 WHERE articleId=? AND userId=? AND windowStart=?"
+                + " AND qualifiedAt>0 AND qualifiedAt<?", time, article, reader, window, midnight) == 1;
+    }
+
+    public boolean qualify(final String id, final long now) throws RepositoryException {
+        return AtomicRepositorySupport.executeUpdate("UPDATE `" + getName()
+                + "` SET qualifiedAt=? WHERE oId=? AND qualifiedAt=0", now, id) == 1;
+    }
+
     public boolean claim(final LongArticleReadClaim claim) throws RepositoryException {
-        final String sql = "INSERT INTO `" + getName() + "` (`oId`,`articleId`,`userId`,`windowStart`,`firstReadAt`) "
-                + "VALUES (?,?,?,?,?) ON DUPLICATE KEY UPDATE `oId`=`oId`";
+        final String sql = "INSERT INTO `" + getName() + "` (`oId`,`articleId`,`userId`,`windowStart`,`firstReadAt`,`qualifiedAt`) "
+                + "VALUES (?,?,?,?,?,0) ON DUPLICATE KEY UPDATE `oId`=`oId`";
         AtomicRepositorySupport.executeUpdate(sql, claim.id(), claim.articleId(), claim.subjectId(), claim.windowStart(),
                 claim.occurredAt());
         final String selectSql = "SELECT `oId` FROM `" + getName() + "` WHERE `articleId`=? AND `userId`=? AND `windowStart`=? FOR UPDATE";

@@ -20,14 +20,16 @@ package org.b3log.symphony.util;
 
 import java.util.List;
 
-/** 稳定素材目录只允许本地已发布的资源，价格和上下架状态另由数据库维护。 */
+/** 只允许本地已发布的资源。日租价固定，周价、月价和上下架状态由数据库维护。 */
 public final class ApiV3AppearanceCatalog {
     public static final String LEGACY_SAKURA = "night-sakura";
     public static final String SAKURA_LETTER = "sakura-letter";
     public static final String SAKURA_MOON = "sakura-moon";
 
     public record Product(String id, String kind, String styleId, String name, String verb) {
-        public boolean weekOnly() { return vipIncluded() || "redPacket".equals(kind); }
+        public int dailyPrice() { return "frame".equals(kind) ? 50 : 0; }
+
+        public boolean noMonthlyPlan() { return vipIncluded() || "redPacket".equals(kind); }
 
         public boolean vipIncluded() {
             return SAKURA_LETTER.equals(styleId) || SAKURA_MOON.equals(styleId);
@@ -79,7 +81,7 @@ public final class ApiV3AppearanceCatalog {
 
     /** 按精确时长续期；同键恢复不再执行此计算。 */
     public static long extend(long now, long previous, int days) {
-        if (days != 7 && days != 30) throw ApiV3WriteInputs.invalid();
+        if (days != 1 && days != 7 && days != 30) throw ApiV3WriteInputs.invalid();
         try {
             final long expiry = Math.addExact(Math.max(now, previous), Math.multiplyExact((long) days, 86400000L));
             if (expiry > 8640000000000000L) throw ApiV3WriteInputs.invalid();

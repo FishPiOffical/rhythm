@@ -25,6 +25,8 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
+import org.b3log.symphony.service.ApiV3AdminPointEconomyService;
+import org.b3log.symphony.service.CommunityFundService;
 import org.b3log.symphony.service.ApiV3AdminService;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3Requests;
@@ -51,6 +53,9 @@ public class ApiV3AdminProcessor {
 
     @Inject
     private ApiV3AdminService adminService;
+    @Inject
+    private ApiV3AdminPointEconomyService economy;
+    @Inject private CommunityFundService fund;
 
     /**
      * 声明管理后台全部 V3 路由映射；保持方法体内无条件或循环语句以符合契约审计规范。
@@ -63,6 +68,9 @@ public class ApiV3AdminProcessor {
 
         Dispatcher.get("/api/v3/admin/capabilities", admin::getCapabilities, auth::profileRead);
         Dispatcher.get("/api/v3/admin/dashboard", admin::getDashboard, auth::profileRead);
+        Dispatcher.get("/api/v3/admin/community-fund", admin::getCommunityFund, auth::profileRead);
+        Dispatcher.post("/api/v3/admin/community-fund/pay", admin::payCommunityFund, auth::settingsWrite, writes::handle);
+        Dispatcher.get("/api/v3/admin/point-economy", admin::getPointEconomy, auth::profileRead);
         Dispatcher.get("/api/v3/admin/reports", admin::getReports, auth::profileRead);
         Dispatcher.post("/api/v3/admin/reports/{reportId}/handle", admin::handleReport, auth::settingsWrite, writes::handle);
         Dispatcher.post("/api/v3/admin/reports/{reportId}/ignore", admin::ignoreReport, auth::settingsWrite, writes::handle);
@@ -103,6 +111,20 @@ public class ApiV3AdminProcessor {
      */
     public void getDashboard(final RequestContext context) {
         ApiV3Requests.read(context, () -> adminService.dashboard(identity(context)));
+    }
+
+    public void getCommunityFund(final RequestContext context) {
+        ApiV3Requests.read(context, () -> fund.report(identity(context)));
+    }
+
+    public void payCommunityFund(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> fund.pay(identity(context), ApiV3WriteInputs.idempotencyKey(context),
+                ApiV3WriteInputs.body(context, Set.of("kind", "referenceId", "userId", "amount"), false)));
+    }
+
+    public void getPointEconomy(final RequestContext context) {
+        ApiV3Requests.read(context, () -> economy.report(identity(context),
+                Integer.parseInt(ApiV3Requests.choice(context, "days", "30", Set.of("7", "30", "90")))));
     }
 
     /**

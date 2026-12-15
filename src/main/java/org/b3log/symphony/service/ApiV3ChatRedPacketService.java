@@ -62,6 +62,7 @@ public class ApiV3ChatRedPacketService {
     private NotificationMgmtService notificationDelivery;
     @Inject
     private PointtransferMgmtService points;
+    @Inject private CommunityFundService fund;
     @Inject
     private PointtransferRepository transfers;
     @Inject
@@ -109,18 +110,18 @@ public class ApiV3ChatRedPacketService {
         final String requestId = requestId(actor, "chat.red-packets.create", key);
         final JSONObject previous = receiptHint(actor, requestId, "chat.red-packets.create");
         // 回放时从原回执确定手续费接收方，以便锁定原交易账号并修复索引。
-        final String fee = previous == null ? feeRecipient() : previous.getString("feeRecipientId");
-        if (!id(fee))
-            throw unavailable();
+        final String fee = previous == null ? Pointtransfer.ID_C_SYS : previous.getString("feeRecipientId");
+        final boolean pooled = Pointtransfer.ID_C_SYS.equals(fee);
+        if (!pooled && !id(fee)) throw unavailable();
         final var ids = new TreeSet<String>(input.recipientIds());
         ids.add(actor);
-        ids.add(fee);
+        if (!pooled) ids.add(fee);
         final var classicFrequencyAllowed = new AtomicReference<Boolean>();
         final var saved = new AtomicReference<JSONObject>();
         final var repeat = new AtomicReference<ChatMessageAbuseState.Repeat>();
         final var penalty = new AtomicReference<ChatMessagePenaltyMgmtService.Result>();
         final var confirmed = new AtomicReference<String>();
-        final var execution = points.executeWithTransferLocks(Pointtransfer.ID_C_SYS, List.of(actor, fee), () -> {
+        final var execution = points.executeWithTransferLocks(Pointtransfer.ID_C_SYS, pooled ? List.of(actor) : List.of(actor, fee), () -> {
             try (final var cache = ArticlePublicationCaches.open(requests::hasTransactionBegun)) {
                 cacheActor(actor);
                 return ApiV3IdempotencyMgmtService.runAtomicWithOutcome(guarded(actor, ids), actor, "chat.red-packets.create", key, input.normalized(), () ->
@@ -129,9 +130,8 @@ public class ApiV3ChatRedPacketService {
                             final var recipients = new HashMap<String, JSONObject>();
                             for (String recipient : input.recipientIds())
                                 recipients.put(recipient, requireActor(recipient, false));
-                            final JSONObject collector = requireActor(fee, false);
-                            if (!"admin".equals(collector.optString(User.USER_NAME)))
-                                throw new ApiV3Exception(409, "recipient_changed", "收款账号已变更，请重试");
+                            // 旧回执只能回放，不能再次按历史收款人结算。
+                            if (!pooled) throw unavailable();
                             final String command = "[redpacket]" + input.normalized() + "[/redpacket]";
                             final String prepared;
                             try {
@@ -178,7 +178,7 @@ public class ApiV3ChatRedPacketService {
                                 throw unavailable();
                             final var source = new PointtransferSource("", "", "chat.red-packets.create", requestId);
                             final String main = transfer(actor, Pointtransfer.ID_C_SYS, Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_SEND_RED_PACKET, price.principal(), messageId, time, source);
-                            final String tax = price.tax() == 0 ? "" : transfer(Pointtransfer.ID_C_SYS, fee, Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, price.tax(), messageId, time, source);
+                            // 手续费已经包含在本金中，凭本金原账入基金，不再另行扣款。
                             packets.add(new JSONObject().put("oId", messageId).put("senderId", actor).put("type", input.type()).put("message", input.message())
                                     .put("money", input.money()).put("count", input.count()).put("got", 0).put("principalPoints", price.principal())
                                     .put("poolPoints", price.pool()).put("taxPoints", price.tax()).put("feeRecipientId", fee).put("createdAt", time).put("senderGesture", input.gesture()));
@@ -191,9 +191,10 @@ public class ApiV3ChatRedPacketService {
                                 notifications.add(new JSONObject().put("userId", recipient).put("dataId", messageId)
                                         .put("dataType", Notification.DATA_TYPE_C_RED_PACKET).put("hasRead", false).put("content", ""));
                             users.updateColumnsInCurrentTransaction(actor, new JSONObject().put(UserExt.USER_LATEST_CMT_TIME, time));
+                            if (price.tax() > 0) fund.collect(true, main, actor, price.tax(), time);
                             saved.set(message);
                             return new JSONObject().put("result", new JSONObject().put("id", messageId).put("createdAt", time).put("principalPoints", price.principal()).put("poolPoints", price.pool()).put("taxPoints", price.tax()))
-                                    .put("feeRecipientId", fee).put("transferId", main).put("taxTransferId", tax);
+                                    .put("feeRecipientId", fee).put("transferId", main).put("taxTransferId", "");
                         }));
             }
         });
@@ -659,13 +660,6 @@ public class ApiV3ChatRedPacketService {
         return number(row.opt("state")) == 1 && (number(row.opt("expiresAt")) == 0 || number(row.opt("expiresAt")) > time) && Set.of("VIP4_YEAR", "VIP4_MONTH").contains(row.optString("lvCode"));
     }
 
-    private String feeRecipient() throws RepositoryException {
-        final var rows = users.select("SELECT oId,userName FROM `" + users.getName() + "` WHERE userName=? ORDER BY oId LIMIT 2", "admin");
-        if (rows.size() != 1 || !"admin".equals(rows.getFirst().optString("userName")) || !id(rows.getFirst().optString("oId")))
-            throw unavailable();
-        return rows.getFirst().getString("oId");
-    }
-
     private JSONObject receiptHint(String actor, String id, String operation) throws RepositoryException {
         final var rows = requests.select("SELECT responseJson FROM `" + requests.getName() + "` WHERE oId=? AND userId=? AND operation=? LIMIT 2", id, actor, operation);
         if (rows.size() > 1) throw unavailable();
@@ -718,14 +712,15 @@ public class ApiV3ChatRedPacketService {
     }
 
     private static JSONObject creationResult(JSONObject receipt) {
-        if (!receipt.keySet().equals(Set.of("result", "feeRecipientId", "transferId", "taxTransferId")) || !id(receipt.optString("feeRecipientId")) || !id(receipt.optString("transferId"))
+        if (!receipt.keySet().equals(Set.of("result", "feeRecipientId", "transferId", "taxTransferId")) || !(Pointtransfer.ID_C_SYS.equals(receipt.optString("feeRecipientId")) || id(receipt.optString("feeRecipientId")))
+                || !id(receipt.optString("transferId")) || !(receipt.opt("taxTransferId") instanceof String)
                 || !receipt.optString("taxTransferId").isEmpty() && !id(receipt.optString("taxTransferId")))
             throw unavailable();
         final JSONObject result = receipt.optJSONObject("result");
         if (result == null || !result.keySet().equals(Set.of("id", "createdAt", "principalPoints", "poolPoints", "taxPoints")) || !id(result.optString("id")))
             throw unavailable();
         final long principal = number(result.opt("principalPoints")), pool = number(result.opt("poolPoints")), tax = number(result.opt("taxPoints"));
-        if (number(result.opt("createdAt")) <= 0 || principal < 32 || principal > 1024000 || pool < 1 || pool > principal || tax < 0 || tax > principal || principal != pool + tax || tax == 0 != receipt.getString("taxTransferId").isEmpty())
+        if (number(result.opt("createdAt")) <= 0 || principal < 32 || principal > 1024000 || pool < 1 || pool > principal || tax < 0 || tax > principal || principal != pool + tax || (tax == 0 || Pointtransfer.ID_C_SYS.equals(receipt.getString("feeRecipientId"))) != receipt.getString("taxTransferId").isEmpty())
             throw unavailable();
         return new JSONObject(result.toString());
     }

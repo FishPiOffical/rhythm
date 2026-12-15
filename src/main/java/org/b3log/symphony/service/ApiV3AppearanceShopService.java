@@ -62,11 +62,12 @@ public class ApiV3AppearanceShopService {
             // 旧客户端要求内置商品存在月档，只有显式支持周租的客户端才接收新增商品。
             if (item == null) continue;
             if ("redPacket".equals(item.kind()) ? !includeRedPacketSkins : item.vipIncluded() && !includeVipWeekly) continue;
-            validatePrice(row, item.weekOnly());
+            validatePrice(row, item.noMonthlyPlan());
             final JSONObject product = new JSONObject().put("id", item.id()).put("kind", item.kind()).put("styleId", item.styleId())
                     .put("name", item.name()).put("version", 1).put("price7", row.getInt("price7"))
                     .put("price30", row.getInt("price30")).put("enabled", row.getInt("enabled") == 1)
                     .put("revision", row.getLong("revision"));
+            if (item.dailyPrice() > 0) product.put("price1", item.dailyPrice());
             if (item.vipIncluded()) product.put("vipIncluded", true);
             list.put(product);
         }
@@ -108,37 +109,38 @@ public class ApiV3AppearanceShopService {
         final String productId = input.optString("productId");
         final var product = ApiV3AppearanceCatalog.find(productId);
         final boolean custom = ApiV3BubbleStyle.customId(productId);
-        if (product == null && !custom || !(input.opt("days") instanceof Number days) || days.doubleValue() != days.intValue()
-                || !Set.of(7, 30).contains(days.intValue()) || !(input.opt("revision") instanceof Number revision)
+        final int days = ApiV3WriteInputs.integer(input, "days", 0, 1, 30);
+        if (product == null && !custom || !Set.of(1, 7, 30).contains(days) || !(input.opt("revision") instanceof Number revision)
                 || revision.longValue() < 1 || revision.doubleValue() != revision.longValue()) throw ApiV3WriteInputs.invalid();
-        final JSONObject normalized = new JSONObject().put("productId", productId).put("days", days.intValue()).put("revision", revision.longValue());
+        final JSONObject normalized = new JSONObject().put("productId", productId).put("days", days).put("revision", revision.longValue());
         return points.executeWithTransferLocks(actor, List.of(Pointtransfer.ID_C_SYS), () -> {
             try (final var boundary = ArticlePublicationCaches.open(requests::hasTransactionBegun)) {
                 return ApiV3IdempotencyMgmtService.runAtomic(store(identity), actor, "appearance.buy", key, normalized, () -> {
                     final JSONObject user = owner(actor);
-                    final boolean vipWeekly = product != null && product.vipIncluded();
-                    if (vipWeekly && ApiV3ChatAppearanceService.hasActiveMembership(memberships, actor, now()))
+                    if (days == 1 && (product == null || product.dailyPrice() == 0))
+                        throw new ApiV3Exception(409, "duration_unavailable", "仅头像框支持日租");
+                    if (product != null && product.vipIncluded() && ApiV3ChatAppearanceService.hasActiveMembership(memberships, actor, now()))
                         throw new ApiV3Exception(409, "appearance_included_in_vip", "会员可免费装备该外观");
                     final var published = custom ? bubbles.published(productId, true) : null;
                     if (custom && (published == null || !"points".equals(published.access()))) throw ApiV3Requests.notFound();
                     final var prices = products.select("SELECT oId,price7,price30,enabled,revision FROM `" + products.getName() + "` WHERE oId=? FOR UPDATE", productId);
                     if (prices.size() != 1) throw ApiV3Requests.notFound();
                     final JSONObject price = prices.getFirst();
-                    validatePrice(price, custom || product.weekOnly());
+                    validatePrice(price, custom || product.noMonthlyPlan());
                     if (price.getInt("enabled") != 1 || custom && !published.active())
                         throw new ApiV3Exception(409, "product_unavailable", "该外观已下架");
                     if (price.getLong("revision") != revision.longValue()) throw new ApiV3Exception(409, "quote_changed", "价格已更新，请重新确认");
-                    final int paid = price.getInt(days.intValue() == 7 ? "price7" : "price30");
-                    if (paid == 0 || product != null && product.weekOnly() && days.intValue() != 7)
+                    final int paid = days == 1 ? product.dailyPrice() : price.getInt(days == 7 ? "price7" : "price30");
+                    if (paid == 0 || product != null && product.noMonthlyPlan() && days == 30)
                         throw new ApiV3Exception(409, "duration_unavailable", "该外观暂未开放此购买时长");
                     if (user.getLong("userPoint") < paid) throw new ApiV3Exception(409, "insufficient_points", "积分不足");
                     final String entitlementId = entitlementId(actor, productId);
                     final var previous = entitlements.select("SELECT expiresAt FROM `" + entitlements.getName() + "` WHERE oId=? FOR UPDATE", entitlementId);
                     final long time = now();
-                    final long expiry = ApiV3AppearanceCatalog.extend(time, previous.isEmpty() ? 0 : previous.getFirst().getLong("expiresAt"), days.intValue());
+                    final long expiry = ApiV3AppearanceCatalog.extend(time, previous.isEmpty() ? 0 : previous.getFirst().getLong("expiresAt"), days);
                     final String purchaseId = Ids.genTimeMillisId();
                     final String transferId = points.transferInCurrentTransaction(actor, Pointtransfer.ID_C_SYS,
-                            Pointtransfer.TRANSFER_TYPE_C_APPEARANCE_PURCHASE, paid, "购买外观：" + (custom ? published.name() : product.name()) + "（" + days.intValue() + "天）",
+                            Pointtransfer.TRANSFER_TYPE_C_APPEARANCE_PURCHASE, paid, "购买外观：" + (custom ? published.name() : product.name()) + "（" + days + "天）",
                             time, "", new PointtransferSource("", "", "appearance.buy", purchaseId), false);
                     if (transferId == null) throw unavailable();
                     // 积分流水索引也在本事务落库，不在提交后补查或异步写入。
@@ -152,7 +154,7 @@ public class ApiV3AppearanceShopService {
                         entitlements.update(entitlementId, new JSONObject().put("expiresAt", expiry).put("updatedAt", time), "expiresAt", "updatedAt");
                     }
                     purchases.add(new JSONObject().put("oId", purchaseId).put("userId", actor).put("productId", productId)
-                            .put("days", days.intValue()).put("paidPoints", paid).put("expiresAt", expiry).put("transferId", transferId).put("createdAt", time));
+                            .put("days", days).put("paidPoints", paid).put("expiresAt", expiry).put("transferId", transferId).put("createdAt", time));
                     return new JSONObject().put("id", purchaseId).put("productId", productId).put("paidPoints", paid).put("expiresAt", expiry);
                 });
             }
@@ -259,9 +261,9 @@ public class ApiV3AppearanceShopService {
         }
     }
 
-    static void validatePrice(JSONObject row, boolean allowSevenDaysOnly) {
+    static void validatePrice(JSONObject row, boolean allowMissingMonth) {
         for (final String field : List.of("price7", "price30", "revision")) {
-            final int minimum = allowSevenDaysOnly && "price30".equals(field) ? 0 : 1;
+            final int minimum = allowMissingMonth && "price30".equals(field) ? 0 : 1;
             if (!(row.opt(field) instanceof Number number) || number.doubleValue() != number.longValue() || number.longValue() < minimum
                     || (field.startsWith("price") && number.longValue() > 100000000)) throw unavailable();
         }

@@ -57,7 +57,7 @@ public class ChatMessagePenaltyMgmtService {
         String transfer = "";
         if (user.optInt(UserExt.USER_POINT) >= REPEAT_POINTS) {
             transfer = points.transferInCurrentTransaction(actor, Pointtransfer.ID_C_SYS, Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT,
-                    REPEAT_POINTS, "机器人罚单-聊天室复读频率过高", now, "", PointtransferSource.EMPTY, false);
+                    REPEAT_POINTS, "机器人罚单-聊天室复读频率过高", now, "", PointtransferSource.internal("chat.penalty"), false);
             if (transfer == null || transfer.isBlank()) throw new RepositoryException("chat repetition deduction failed");
             notifications.addAbusePointDeductNotificationInCurrentTransaction(actor, transfer);
         }

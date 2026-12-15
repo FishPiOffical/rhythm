@@ -247,7 +247,7 @@ public class ApiV3ArticleReadSettlementMysqlTest extends ApiV3ArticleReadMysqlTe
         }
 
         void seed(int registered, int anon) throws Exception {
-            sql(db, "INSERT INTO symphony_article_long_read_window VALUES('100','10',?,?,?,'OPEN','',0,?,?)", START, registered, anon, START, START);
+            sql(db, "INSERT INTO symphony_article_long_read_window (oId,articleId,windowStart,registeredCnt,anonymousCnt,state,settlementId,settledAt,createdAt,updatedAt) VALUES('100','10',?,?,?,'OPEN','',0,?,?)", START, registered, anon, START, START);
         }
 
         int balance() throws Exception {
@@ -373,6 +373,19 @@ public class ApiV3ArticleReadSettlementMysqlTest extends ApiV3ArticleReadMysqlTe
             ok(f.count("events") == 1);
             ok(f.count("symphony_article_long_read_history") == 1);
             System.out.println("PASS read settlement mysql 6 zero window retains historical event/history behavior without zero ledger/index");
+            f.reset();
+            f.seed(2, 0);
+            sql(f.db, "UPDATE symphony_article_long_read_window SET qualifiedCnt=0,registeredReward=0");
+            f.run();
+            ok(f.balance() == 1000 && f.count("events") == 0 && f.count("transfers") == 0);
+            f.reset();
+            f.seed(3, 0);
+            sql(f.db, "UPDATE symphony_article_long_read_window SET qualifiedCnt=2,registeredReward=25");
+            f.run();
+            f.committed(25);
+            f.run();
+            f.committed(25);
+            System.out.println("PASS passive views excluded and qualified reward settled once");
             f.reset();
             f.seed(2, 0);
             var pool = Executors.newFixedThreadPool(2);

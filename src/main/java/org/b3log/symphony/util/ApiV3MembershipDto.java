@@ -18,6 +18,7 @@
  */
 package org.b3log.symphony.util;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.jsoup.Jsoup;
 import org.jsoup.safety.Safelist;
@@ -46,11 +47,19 @@ public final class ApiV3MembershipDto {
     }
 
     public static JSONObject level(final JSONObject row) {
-        return new JSONObject().put("id", text(row.opt("oId"), 19)).put("code", text(row.opt("lvCode"), 32))
+        final var level = new JSONObject().put("id", text(row.opt("oId"), 19)).put("code", text(row.opt("lvCode"), 32))
                 .put("name", text(row.opt("lvName"), 64)).put("price", integer(row.opt("price"), false))
                 .put("durationType", text(row.opt("durationType"), 16))
                 .put("durationValue", integer(row.opt("durationValue"), true))
                 .put("benefits", configuration(row.opt("benefits")));
+        if (ApiV3MembershipTrial.LEVEL_CODE.equals(row.opt("lvCode"))) {
+            final var options = new JSONArray();
+            for (final var trial : ApiV3MembershipTrial.values()) {
+                options.put(new JSONObject().put("days", trial.days).put("price", trial.price));
+            }
+            level.put("trialOptions", options);
+        }
+        return level;
     }
 
     public static JSONObject configuration(final Object raw) {

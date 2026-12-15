@@ -26,6 +26,8 @@ import org.b3log.symphony.model.Notification;
 import org.b3log.symphony.repository.*;
 import org.b3log.symphony.util.AccountPairLocks;
 import org.b3log.symphony.util.ArticlePublicationCaches;
+import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ThankPoints;
 import org.b3log.symphony.util.CommentRemoval;
 import org.json.JSONObject;
 import org.testng.Assert;
@@ -60,6 +62,26 @@ public class CommentThankServiceTest {
             Assert.assertEquals(f.indexEvents,1);Assert.assertEquals(f.activityEvents,1);Assert.assertEquals(f.refreshed,List.of("owner"));
         }
         System.out.println("PASS actual thanks service commits payment/counter/reward/notification together, indexes only after commit, and duplicates do not pay or publish");
+        for (final int point : List.of(3, 5, 15)) {
+            try (var f = new Thanks()) {
+                final int other = point == 3 ? 15 : 3;
+                Assert.assertTrue(f.idempotentPoint("selected", point).applied());
+                Assert.assertFalse(f.idempotentPoint("selected", point).applied());
+                try {
+                    f.idempotentPoint("selected", other);
+                    Assert.fail();
+                } catch (ApiV3Exception expected) {
+                    Assert.assertEquals(expected.status, 409);
+                }
+                f.idempotentPoint("another-key", other);
+                f.thanks.thank("older", "30");
+                Assert.assertEquals(f.scalar("SELECT COUNT(*) FROM ledger"), 1L);
+                Assert.assertEquals(f.scalar("SELECT amount FROM ledger"), (long) point);
+                Assert.assertEquals(f.scalar("SELECT commentThankCnt FROM comment WHERE oId='30'"), 1L);
+                Assert.assertEquals(f.activityEvents, 1);
+            }
+        }
+        System.out.println("PASS 评论三档按所选金额结算，换档、重放和经典入口不重复付费或增加活跃");
         for(String failure:List.of("reward.select","comment.update","reward.add","notification.add","debit-null","debit-blank","debit-failure")){
             try(var f=new Thanks()){
                 String before=f.snapshot();f.fail=failure;
@@ -153,11 +175,14 @@ public class CommentThankServiceTest {
             });
         }
         ApiV3IdempotencyMgmtService.Execution idempotent(String key)throws Exception {
+            return idempotentPoint(key, null);
+        }
+        ApiV3IdempotencyMgmtService.Execution idempotentPoint(String key, Integer point)throws Exception {
             final var expected=thanks.target("30");
             return new ArticleMgmtService().withPublicationLocks("older",null==expected?List.of(Pointtransfer.ID_C_SYS):List.of(Pointtransfer.ID_C_SYS,expected.author()),()->{
-                return ApiV3IdempotencyMgmtService.runAtomicWithOutcome(requestStore(),"older","comments.thank:30",key,new JSONObject(),()->{
+                return ApiV3IdempotencyMgmtService.runAtomicWithOutcome(requestStore(),"older","comments.thank:30",key,ThankPoints.command(point),()->{
                     if(null==expected)throw new CommentThankMgmtService.Rejected("not_found");
-                    mutations++;pending=thanks.thankInCurrentTransaction("older",expected,(a,b,c)->{});
+                    mutations++;pending=thanks.thankInCurrentTransaction("older",expected,point,(a,b,c)->{});
                     if(null==pending)throw new CommentThankMgmtService.Rejected("not_found");
                     return new JSONObject().put("id","30").put("thanked",true);
                 });

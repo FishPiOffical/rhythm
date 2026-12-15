@@ -42,8 +42,11 @@ public class LongArticleReadWindowRepository extends AbstractRepository {
 
     public boolean increment(final LongArticleReadWindowIncrement increment) throws RepositoryException {
         final String sql = "INSERT INTO `" + getName() + "` (`oId`,`articleId`,`windowStart`,`registeredCnt`,"
-                + "`anonymousCnt`,`state`,`settlementId`,`settledAt`,`createdAt`,`updatedAt`) VALUES "
-                + "(?,?,?,?,?,'OPEN','',0,?,?) ON DUPLICATE KEY UPDATE "
+                + "`anonymousCnt`,`state`,`settlementId`,`settledAt`,`createdAt`,`updatedAt`,`qualifiedCnt`,`registeredReward`) VALUES "
+                + "(?,?,?,?,?,'OPEN','',0,?,?,0,0) ON DUPLICATE KEY UPDATE "
+                // 对上线前尚未结算的旧窗口，先保留已登记的旧奖励，再增加新浏览数。
+                + "qualifiedCnt=IF(state='OPEN' AND qualifiedCnt=-1,registeredCnt,qualifiedCnt),"
+                + "registeredReward=IF(state='OPEN' AND registeredReward=-1,registeredCnt*10,registeredReward),"
                 + "`registeredCnt`=IF(`state`='OPEN',`registeredCnt`+VALUES(`registeredCnt`),`registeredCnt`),"
                 + "`anonymousCnt`=IF(`state`='OPEN',`anonymousCnt`+VALUES(`anonymousCnt`),`anonymousCnt`),"
                 + "`updatedAt`=IF(`state`='OPEN',VALUES(`updatedAt`),`updatedAt`)";
@@ -54,6 +57,14 @@ public class LongArticleReadWindowRepository extends AbstractRepository {
         final var rows = select("SELECT `state` FROM `" + getName()
                 + "` WHERE `articleId`=? AND `windowStart`=? FOR UPDATE", increment.articleId(), increment.windowStart());
         return rows.size() == 1 && OPEN.equals(rows.getFirst().optString("state"));
+    }
+
+    public boolean qualify(final String article, final long window, final long now, final int amount)
+            throws RepositoryException {
+        return AtomicRepositorySupport.executeUpdate("UPDATE `" + getName()
+                + "` SET qualifiedCnt=qualifiedCnt+1,registeredReward=registeredReward+?,updatedAt=?"
+                + " WHERE articleId=? AND windowStart=? AND state='OPEN' AND qualifiedCnt>=0"
+                + " AND qualifiedCnt<registeredCnt AND registeredReward>=0", amount, now, article, window) == 1;
     }
 
     public JSONObject getForUpdate(final String id) throws RepositoryException {

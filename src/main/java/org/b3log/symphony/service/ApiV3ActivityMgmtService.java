@@ -18,9 +18,12 @@
  */
 package org.b3log.symphony.service;
 
+import org.b3log.latke.Keys;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ApiV3Requests;
+import org.b3log.symphony.util.ApiV3WriteInputs;
 import org.b3log.symphony.util.LivenessRewardClaim;
 import org.json.JSONObject;
 
@@ -30,6 +33,22 @@ public class ApiV3ActivityMgmtService {
     private LivenessRewardMgmtService rewards;
     @Inject
     private ApiV3IdempotencyMgmtService idempotency;
+
+    @Inject private ApiV3ContentQueryService visibility;
+    @Inject private LivenessMgmtService liveness;
+
+    /** 读取详情和预取始终只读。登记阅读时在幂等事务内重新核验账号和文章，客户端不能指定分值。 */
+    public JSONObject articleView(final JSONObject viewer, final String id, final String key) throws Exception {
+        if (id == null || !id.matches("[0-9]{1,32}")) throw ApiV3WriteInputs.invalid();
+        final String actor = viewer.getString(Keys.OBJECT_ID);
+        final JSONObject input = new JSONObject().put("articleId", id);
+        return idempotency.execute(actor, "activity.article-view", key, input, () -> {
+            final var article = visibility.viewableArticle(id, viewer);
+            if (article == null || !id.equals(article.optString(Keys.OBJECT_ID))) throw ApiV3Requests.notFound();
+            liveness.articleViewedInCurrentTransaction(actor, id);
+            return input;
+        });
+    }
 
     public JSONObject status(final String actor) throws Exception {
         return rewards.status(actor);

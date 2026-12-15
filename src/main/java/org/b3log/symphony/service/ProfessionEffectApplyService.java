@@ -18,21 +18,25 @@
  */
 package org.b3log.symphony.service;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.b3log.latke.Keys;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.ProfessionEventEffect;
 import org.b3log.symphony.model.UserProfession;
-import org.b3log.symphony.repository.ProfessionEventEffectRepository;
+import org.b3log.symphony.repository.GrowthRewardRepository;
 import org.b3log.symphony.repository.ProfessionContributionIncrement;
-import org.b3log.symphony.repository.UserProfessionRepository;
+import org.b3log.symphony.repository.ProfessionEventEffectRepository;
 import org.b3log.symphony.repository.UserProfessionContributionRepository;
+import org.b3log.symphony.repository.UserProfessionRepository;
+import org.b3log.symphony.util.AccountPairLocks;
 import org.b3log.symphony.util.ApiV3Transactions;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
+import org.b3log.symphony.util.ArticlePublicationCaches;
 import org.json.JSONObject;
 
 import java.util.List;
@@ -40,6 +44,7 @@ import java.util.List;
 /** 将职业效果、汇总、等级变化和奖励放在同一事务内。 */
 @Service
 public class ProfessionEffectApplyService {
+    @Inject private GrowthRewardRepository growthRewards;
 
     private static final Logger LOGGER = LogManager.getLogger(ProfessionEffectApplyService.class);
     private static final int BATCH_SIZE = 100;
@@ -55,7 +60,7 @@ public class ProfessionEffectApplyService {
     public void applyPending() {
         try {
             for (final JSONObject effect : effectExecutionService.getPending(BATCH_SIZE)) {
-                apply(effect.getString(Keys.OBJECT_ID));
+                apply(effect.getString(Keys.OBJECT_ID), effect.getString(ProfessionEventEffect.USER_ID));
             }
         } catch (final RepositoryException e) {
             throw new IllegalStateException("读取待应用职业效果失败", e);
@@ -80,11 +85,26 @@ public class ProfessionEffectApplyService {
         }
     }
 
-    private void apply(final String effectId) {
+    private void apply(final String effectId, final String actor) {
         final ProfessionEffectExecutionService.Claim claim = effectExecutionService.claim(effectId);
         if (null == claim) {
             return;
         }
+        // 候选仅提供锁提示，实际身份必须在效果锁内重新核对。
+        final JSONObject notification;
+        try {
+            notification = AccountPairLocks.execute(List.of(new AccountPairLocks.Pair(Pointtransfer.ID_C_SYS, actor)), () -> {
+                try (var cache = ArticlePublicationCaches.open(effectRepository::hasTransactionBegun)) {
+                    return applyClaimed(claim, actor);
+                }
+            });
+        } catch (final Exception e) {
+            throw new IllegalStateException("职业效果结算失败", e);
+        }
+        if (notification != null) sendNotification(effectId, notification);
+    }
+
+    private JSONObject applyClaimed(final ProfessionEffectExecutionService.Claim claim, final String actor) {
         final Transaction transaction = ApiV3Transactions.strict(effectRepository.beginTransaction());
         JSONObject effect;
         NotificationKind kind;
@@ -93,8 +113,10 @@ public class ProfessionEffectApplyService {
             effect = effectExecutionService.lockClaimed(claim);
             if (null == effect) {
                 transaction.commit();
-                return;
+                return null;
             }
+            if (!actor.equals(effect.getString(ProfessionEventEffect.USER_ID)))
+                throw new IllegalStateException("职业效果账号已变化");
             kind = notificationKind(effect);
             final JSONObject summary = summaryForUpdate(effect, now);
             final ApplyContext context = applyContext(effect, summary, now);
@@ -104,16 +126,16 @@ public class ProfessionEffectApplyService {
                 updateContribution(context);
             }
             updateEffect(context);
+            // 只使用已算出的实际经验差额，和经验变更同一次提交，等级奖励仍走原路径。
+            if (kind == NotificationKind.OTHER) growthRewards.contribution(effect, now);
             privacyMgmtService.touchProgressInCurrentTransaction(
                     effect.getString(ProfessionEventEffect.USER_ID), now);
             transaction.commit();
         } catch (final Exception e) {
             retry(claim, transaction, e);
-            return;
+            return null;
         }
-        if (kind == NotificationKind.NOTIFICATION) {
-            sendNotification(effectId, effect);
-        }
+        return kind == NotificationKind.NOTIFICATION ? effect : null;
     }
 
     private NotificationKind notificationKind(final JSONObject effect) throws RepositoryException {

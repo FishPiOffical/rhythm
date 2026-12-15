@@ -28,6 +28,7 @@ import org.b3log.symphony.model.Notification;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.model.UserExt;
+import org.b3log.symphony.model.Role;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.MembershipRepository;
 import org.b3log.symphony.repository.NotificationRepository;
@@ -65,6 +66,7 @@ public class ApiV3PointTransferService {
     private ApiV3RequestRepository requests;
     @Inject
     private PointtransferMgmtService points;
+    @Inject private CommunityFundService fund;
     @Inject
     private PointtransferRepository transfers;
     @Inject
@@ -84,7 +86,18 @@ public class ApiV3PointTransferService {
 
     public JSONObject transfer(final String actor, final JSONObject body, final String key) throws Exception {
         if (!id(actor)) throw ApiV3Requests.invalid();
-        final var input = ApiV3PointTransferInputs.parse(body);
+        return settle(actor, ApiV3PointTransferInputs.parse(body), key, null, false);
+    }
+
+    /** 经典入口已经在原中间件核身并清理备注，锁内仍须核对收款人。 */
+    public JSONObject legacy(final String actor, final String target, final String name, final int amount,
+                             final String memo, final String key, final boolean grant) throws Exception {
+        if (!id(actor) || name.isBlank() || name.length() > 64 || amount < (grant ? 1 : 2) || memo.length() > 255) throw ApiV3Requests.invalid();
+        return settle(actor, new ApiV3PointTransferInputs.Transfer(name, amount, memo), key, target, grant);
+    }
+
+    private JSONObject settle(final String actor, final ApiV3PointTransferInputs.Transfer input,
+                              final String key, final String expected, final boolean grant) throws Exception {
         if (key == null || !key.matches("[A-Za-z0-9._:-]{1,128}")) throw ApiV3Requests.invalid();
         final String requestId = ApiV3TokenUtil.hash("request-key\0" + actor + "\0" + OPERATION + "\0" + key);
         final String billingId = ApiV3TokenUtil.hash(OPERATION + "\0" + actor + "\0" + key);
@@ -93,10 +106,14 @@ public class ApiV3PointTransferService {
             // 收款人改名或停用后仍能回放已完成的回执，避免重新执行该笔转账。
             final JSONObject hint = receiptHint(actor, requestId);
             final Targets targets = hint == null ? resolve(input.userName()) : targets(hint);
+            if (hint == null && expected != null && !expected.equals(targets.receiverId())) throw ApiV3Requests.invalid();
+            final String sender = grant ? Pointtransfer.ID_C_SYS : actor;
+            final JSONObject normalized = input.normalized();
+            if (expected != null) normalized.put("legacy", grant ? "grant" : "transfer");
             final var destinations = new ArrayList<String>();
             destinations.add(targets.receiverId());
-            destinations.add(targets.feeId());
-            final var execution = points.executeWithTransferLocks(actor, destinations, () -> {
+            if (!grant) destinations.add(targets.feeId());
+            final var execution = points.executeWithTransferLocks(sender, destinations, () -> {
                 try (final var cache = ArticlePublicationCaches.open(requests::hasTransactionBegun)) {
                     final ApiV3MutationStore store = new ApiV3MutationStore() {
                         public Transaction beginTransaction() {
@@ -108,7 +125,7 @@ public class ApiV3PointTransferService {
                         }
 
                         public JSONObject getForUpdate(String id) throws RepositoryException {
-                            lockAccounts(actor, targets);
+                            lockAccounts(actor, targets, grant);
                             return requests.getForUpdate(id);
                         }
 
@@ -120,13 +137,13 @@ public class ApiV3PointTransferService {
                             requests.update(id, row, fields);
                         }
                     };
-                    return ApiV3IdempotencyMgmtService.runAtomicWithOutcome(store, actor, OPERATION, key, input.normalized(),
-                            () -> apply(actor, input, targets, billingId));
+                    return ApiV3IdempotencyMgmtService.runAtomicWithOutcome(store, actor, OPERATION, key, normalized,
+                            () -> apply(actor, input, targets, billingId, grant));
                 }
             });
             final var durable = execution.result();
             final JSONObject result = publicResult(durable);
-            index(actor, billingId, durable);
+            index(sender, billingId, durable);
             if (execution.applied())
                 try {
                     notificationService.publishRefreshNotification(targets.receiverId());
@@ -152,32 +169,24 @@ public class ApiV3PointTransferService {
         return durable;
     }
 
-    private Targets resolve(final String receiverName) throws RepositoryException {
-        final JSONObject receiver = byName(receiverName, false);
-        final JSONObject fee = byName("admin", true);
-        return new Targets(receiver.getString("oId"), receiver.getString("userName"), fee.getString("oId"));
-    }
-
-    private JSONObject byName(final String name, final boolean administrator) throws RepositoryException {
+    private Targets resolve(final String name) throws RepositoryException {
         final var rows = users.select("SELECT oId,userName FROM `" + users.getName() + "` WHERE userName=? ORDER BY oId LIMIT 2", name);
         if (rows.isEmpty()) {
-            if (administrator)
-                throw unavailable();
             throw ApiV3Requests.notFound();
         }
         if (rows.size() != 1) throw unavailable();
         final var row = rows.getFirst();
         if (!id(row.optString("oId")) || !(row.opt("userName") instanceof String canonical) || canonical.isBlank() || canonical.length() > 64)
             throw unavailable();
-        if (administrator && !"admin".equals(canonical)) throw unavailable();
-        return row;
+        return new Targets(row.getString("oId"), canonical, Pointtransfer.ID_C_SYS);
     }
 
-    private HashMap<String, JSONObject> lockAccounts(final String actor, final Targets targets) throws RepositoryException {
+    private HashMap<String, JSONObject> lockAccounts(final String actor, final Targets targets, final boolean grant) throws RepositoryException {
         final var locked = new HashMap<String, JSONObject>();
         final var ids = new TreeSet<String>(List.of(actor, targets.receiverId(), targets.feeId()));
+        ids.remove(Pointtransfer.ID_C_SYS);
         for (final String id : ids) {
-            final var rows = users.select("SELECT oId,userName,userStatus,userPoint,userUsedPoint FROM `" + users.getName() + "` WHERE oId=? FOR UPDATE", id);
+            final var rows = users.select("SELECT oId,userName,userRole,userStatus,userPoint,userUsedPoint FROM `" + users.getName() + "` WHERE oId=? FOR UPDATE", id);
             if (rows.size() > 1) throw unavailable();
             if (!rows.isEmpty()) {
                 final var row = rows.getFirst();
@@ -187,44 +196,38 @@ public class ApiV3PointTransferService {
             }
         }
         validAccount(locked.get(actor));
+        if (grant && (!"admin".equals(locked.get(actor).optString("userName"))
+                || !Role.ROLE_ID_C_ADMIN.equals(locked.get(actor).optString("userRole")))) throw ApiV3Requests.forbidden();
         return locked;
     }
 
-    private JSONObject apply(final String actor, final ApiV3PointTransferInputs.Transfer input, final Targets targets, final String billingId) throws Exception {
+    private JSONObject apply(final String actor, final ApiV3PointTransferInputs.Transfer input, final Targets targets, final String billingId, final boolean grant) throws Exception {
         if (!requests.hasTransactionBegun()) throw new IllegalStateException("point transfer transaction required");
         return ApiV3TransactionSavepoint.run(() -> {
-            final var locked = lockAccounts(actor, targets);
-            final JSONObject owner = locked.get(actor), receiver = locked.get(targets.receiverId()), feeRecipient = locked.get(targets.feeId());
+            final var locked = lockAccounts(actor, targets, grant);
+            final JSONObject owner = locked.get(actor), receiver = locked.get(targets.receiverId());
             validAccount(receiver);
             if (!targets.receiverName().equals(receiver.optString("userName")))
                 throw new ApiV3Exception(409, "recipient_changed", "收款账号已变更，请重试");
-            if (actor.equals(targets.receiverId()) || UserExt.COM_BOT_NAME.equals(receiver.optString("userName")))
+            if ((!grant && actor.equals(targets.receiverId())) || UserExt.COM_BOT_NAME.equals(receiver.optString("userName")))
                 throw ApiV3Requests.invalid();
-            final boolean premium = premium(actor);
-            final boolean feeAccount = actor.equals(targets.feeId());
-            if (feeAccount && !"admin".equals(owner.optString("userName")))
-                throw new ApiV3Exception(409, "recipient_changed", "收款账号已变更，请重试");
-            final int fee = ApiV3PointTransferInputs.fee(input.amount(), feeAccount || premium);
-            if (fee > 0) {
-                validAccount(feeRecipient);
-                if (!"admin".equals(feeRecipient.optString("userName")))
-                    throw new ApiV3Exception(409, "recipient_changed", "收款账号已变更，请重试");
-            }
+            if (!Pointtransfer.ID_C_SYS.equals(targets.feeId())) throw unavailable();
+            final int fee = grant ? 0 : ApiV3PointTransferInputs.fee(input.amount(), "admin".equals(owner.getString("userName"))
+                    || input.amount() >= 100 && premium(actor));
             final int received = Math.subtractExact(input.amount(), fee);
-            if (number(owner.opt("userPoint")) < input.amount())
+            if (!grant && number(owner.opt("userPoint")) < input.amount())
                 throw new ApiV3Exception(409, "insufficient_points", "积分不足");
             checkBalance(receiver, received);
-            if (fee > 0)
-                checkBalance(feeRecipient, fee + (targets.receiverId().equals(targets.feeId()) ? (long) received : 0L));
             final long time = now();
-            final String main = points.transferInCurrentTransaction(actor, targets.receiverId(), Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT,
+            final String main = points.transferInCurrentTransaction(grant ? Pointtransfer.ID_C_SYS : actor, targets.receiverId(), Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT,
                     received, targets.receiverId(), time, input.memo(), new PointtransferSource("", "", OPERATION, billingId), false);
             if (!id(main)) throw unavailable();
             String feeTransfer = "";
             if (fee > 0) {
-                feeTransfer = points.transferInCurrentTransaction(actor, targets.feeId(), Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT,
+                feeTransfer = points.transferInCurrentTransaction(actor, targets.feeId(), Pointtransfer.TRANSFER_TYPE_C_TRANSFER_FEE,
                         fee, actor, time, "转账手续费", new PointtransferSource("", "", OPERATION, billingId), false);
                 if (!id(feeTransfer)) throw unavailable();
+                fund.collect(false, feeTransfer, actor, fee, time);
             }
             final String notification = notifications.add(new JSONObject().put(Notification.NOTIFICATION_USER_ID, targets.receiverId())
                     .put(Notification.NOTIFICATION_DATA_ID, main).put(Notification.NOTIFICATION_DATA_TYPE, Notification.DATA_TYPE_C_POINT_TRANSFER)
@@ -293,9 +296,11 @@ public class ApiV3PointTransferService {
 
     private void repair(final String actor, final String recipient, final String transferId, final int sum, final String billingId) throws RepositoryException {
         final var rows = transfers.select("SELECT oId FROM `" + transfers.getName() + "` WHERE oId=? AND fromId=? AND toId=? AND sum=? AND type=? AND sourceScene=? AND sourceRequestId=? LIMIT 2 FOR UPDATE",
-                transferId, actor, recipient, sum, Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, OPERATION, billingId);
+                transferId, actor, recipient, sum, Pointtransfer.ID_C_SYS.equals(recipient)
+                        ? Pointtransfer.TRANSFER_TYPE_C_TRANSFER_FEE : Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, OPERATION, billingId);
         if (rows.size() != 1 || !transferId.equals(rows.getFirst().optString("oId"))) throw unavailable();
-        for (final String owner : List.of(actor, recipient)) {
+        for (final String owner : Pointtransfer.ID_C_SYS.equals(recipient) ? List.of(actor) : List.of(actor, recipient)) {
+            if (Pointtransfer.ID_C_SYS.equals(owner)) continue;
             final var existing = transferIndex.select("SELECT oId FROM `" + transferIndex.getName() + "` WHERE userId=? AND rawId=? LIMIT 2 FOR UPDATE", owner, transferId);
             if (existing.isEmpty() && ApiV3TransactionStatements.execute("INSERT INTO `" + transferIndex.getName() + "` (oId,userId,rawId) VALUES (?,?,?)", Ids.genTimeMillisId(), owner, transferId) != 1)
                 throw unavailable();
@@ -303,14 +308,14 @@ public class ApiV3PointTransferService {
     }
 
     private static JSONObject publicResult(final JSONObject durable) {
-        if (!durable.keySet().equals(Set.of("result", "feeRecipientId", "feeTransferId")) || !id(durable.optString("feeRecipientId"))
+        if (!durable.keySet().equals(Set.of("result", "feeRecipientId", "feeTransferId")) || !(Pointtransfer.ID_C_SYS.equals(durable.optString("feeRecipientId")) || id(durable.optString("feeRecipientId")))
                 || !(durable.opt("result") instanceof JSONObject result) || !result.keySet().equals(Set.of("transferId", "recipient", "amount", "receivedPoints", "feePoints", "memo"))
                 || !id(result.optString("transferId")) || !(result.opt("recipient") instanceof JSONObject recipient)
                 || !recipient.keySet().equals(Set.of("userId", "userName")) || !id(recipient.optString("userId"))
                 || !(recipient.opt("userName") instanceof String name) || name.isBlank() || name.length() > 64
                 || !(result.opt("memo") instanceof String memo) || memo.length() > 255) throw unavailable();
         final long amount = number(result.opt("amount")), received = number(result.opt("receivedPoints")), fee = number(result.opt("feePoints"));
-        if (amount < 2 || amount > Integer.MAX_VALUE || received < 1 || fee < 0 || amount != received + fee
+        if (amount < 1 || amount > Integer.MAX_VALUE || received < 1 || fee < 0 || amount != received + fee
                 || fee > 0 && !id(durable.optString("feeTransferId")) || fee == 0 && !"".equals(durable.opt("feeTransferId")))
             throw unavailable();
         return new JSONObject().put("transferId", result.getString("transferId")).put("recipient", new JSONObject().put("userId", recipient.getString("userId")).put("userName", name))

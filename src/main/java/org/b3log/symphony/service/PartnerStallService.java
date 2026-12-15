@@ -22,6 +22,7 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.model.Liveness;
 import org.b3log.symphony.repository.PartnerMemberRepository;
 import org.b3log.symphony.repository.PartnerStallRepository;
 import org.b3log.symphony.repository.UserRepository;
@@ -44,6 +45,7 @@ public class PartnerStallService {
     @Inject private PartnerStallRepository stalls;
     @Inject private UserRepository users;
     @Inject private GameWalletService wallet;
+    @Inject private GameLivenessService gameLiveness;
     static final int LANTERN_PRICE = 360;
     static final long DAY = 86_400_000L;
     static final Set<String> ACTIONS = Set.of("stall-invite", "stall-accept", "stall-decline", "stall-serve",
@@ -236,6 +238,8 @@ public class PartnerStallService {
         } else { finish(own,order); finish(other,order); }
         save(actor,own);
         save(peer,other);
+        // 同一张客单会同时写入双方存档，只计本次真正出餐的掌勺人。
+        if ("stall-serve".equals(action)) gameLiveness.record(actor, Liveness.GameKind.PARTNER, now);
         return new JSONObject().put("action",action).put("order",order.getString("id"));
     }
     private JSONObject decor(String actor, String action, JSONObject input, long now) throws RepositoryException {

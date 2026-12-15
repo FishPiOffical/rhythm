@@ -54,7 +54,7 @@ public class AdminSalaryService {
     public String payInCurrentTransaction(final String recipient, final int amount, final String memo)
             throws RepositoryException {
         final String transferId = points.transferAdminInCurrentTransaction(Pointtransfer.ID_C_SYS, recipient,
-                Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, amount, recipient, System.currentTimeMillis(), memo);
+                Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, amount, recipient, System.currentTimeMillis(), memo, "admin.salary");
         if (StringUtils.isBlank(transferId)) throw new IllegalStateException("工资流水生成失败");
         notifications.addPointTransferNotificationInCurrentTransaction(recipient, transferId);
         return transferId;

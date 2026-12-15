@@ -25,6 +25,7 @@ import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
 import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.model.Liveness;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.PetAccountRepository;
 import org.b3log.symphony.repository.PetActivityRepository;
@@ -62,6 +63,7 @@ import java.util.Set;
 @Service
 public class ApiV3PetService {
     @Inject private ApiV3PetBrawl brawl;
+    @Inject private GameLivenessService gameLiveness;
     @Inject private ApiV3PetCoffee coffee;
     @Inject private PetAnalyticsService analytics;
     @Inject private ApiV3PetSeasons seasons;
@@ -177,6 +179,8 @@ public class ApiV3PetService {
             final String owner = actor(identity);
             final long current = now();
             final JSONObject result = brawl.fight(owner, brawlPet(owner, id), weapon, skill, stage, practice, current);
+            // 正式关卡以战报落库为准，不受胜负或当日材料奖励次数影响。
+            if (!practice) gameLiveness.record(owner, Liveness.GameKind.BRAWL, current);
             return receipt("brawl-fight", id, current).put("matchId", result.getString("matchId"));
         });
     }
@@ -213,6 +217,8 @@ public class ApiV3PetService {
                 java.util.Arrays.fill(trace.candidateCounts, -1);
                 trace.matchedTier = trace.weaponGap = -1;
                 final JSONObject result = brawl.match(owner, brawlPet(owner, id), revision, this::now, trace);
+                // 匹配只计主动挑战者，离线被匹配的对手没有发起操作。
+                gameLiveness.record(owner, Liveness.GameKind.BRAWL, result.getLong("createdAt"));
                 return receipt("brawl-match", id, result.getLong("createdAt")).put("matchId", result.getString("matchId"));
             });
             if (trace.matchedTier >= 0)
@@ -920,6 +926,8 @@ public class ApiV3PetService {
             results.add(new JSONObject().put("oId", activityId).put("userId", actor).put("petId", id).put("actualJson", actual.toString()));
             record(actor, id, "activity-claim", actual.getInt("coins"), rewards.getInt("food"), current);
             advanceStories(actor, "activity", "", activity.getString("kind"), activity.getString("entryId"), current);
+            // 外出、课程、兼职均在本人领取成果时计入，查状态和自然到期不计。
+            gameLiveness.record(actor, Liveness.GameKind.PET, current);
             return receipt("activity-claim", id, current).put("activityId", activityId);
         });
     }

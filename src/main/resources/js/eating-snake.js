@@ -24,6 +24,7 @@
  * @author <a href="http://88250.b3log.org">Liang Ding</a>
  * @author zonghua */
 var EatingSnake = {
+    round: null,
     dir: null,
     lastDir: null,
     map: null,
@@ -142,24 +143,42 @@ var EatingSnake = {
     gameover: function () {
         clearInterval(EatingSnake.interval);
 
-        var requestJSONObject = {
-            score: (EatingSnake.snake.length - EatingSnake.baseLen)
-        };
-
+        var round = EatingSnake.round;
+        if (!round || round.score != null) return;
+        round.score = EatingSnake.snake.length - EatingSnake.baseLen;
+        EatingSnake.collect(round);
+    },
+    retry: function (message, action) {
+        $('#snake-status').text(message);
+        $('#snake-retry').prop('hidden', false).off('click').one('click', function () {
+            $(this).prop('hidden', true);
+            action();
+        });
+    },
+    collect: function (round) {
+        $('#snake-status').text('正在结算本局…');
         $.ajax({
             url: Label.servePath + "/activity/eating-snake/collect",
             type: "POST",
+            headers: {"csrfToken": round.csrf},
             cache: false,
-            data: JSON.stringify(requestJSONObject),
-            beforeSend: function () {
-                var $btn = $("button.green");
-                $btn.attr("disabled", "disabled").css("opacity", "0.3").text($btn.text() + 'ing');
+            data: JSON.stringify({roundId: round.id, score: round.score}),
+            error: function () {
+                EatingSnake.retry('未确认本局结算', function () { EatingSnake.collect(round); });
             },
-            success: function (result, textStatus) {
-                if (0 !== result.code) {
-                    Util.alert(result.msg);
-
+            success: function (result) {
+                if (!result || result.code !== 0 || !Number.isInteger(result.coins)) {
+                    EatingSnake.retry(result && result.msg || '未确认本局结算', function () { EatingSnake.collect(round); });
                     return;
+                }
+                EatingSnake.round = null;
+                if (result.fee > 0 && result.prompt) {
+                    Label.snakeFee = result.fee;
+                    Label.activityStartEatingSnakeTipLabel = result.prompt;
+                    $('#snake-status').text(result.msg);
+                    $('#snake-start').prop('disabled', false);
+                } else {
+                    $('#snake-status').text(result.msg + '，请刷新页面获取下局费用');
                 }
 
                 EatingSnake.snakeCanvas.fillStyle = "black";
@@ -191,11 +210,6 @@ var EatingSnake = {
                 }
                 textWidth = EatingSnake.snakeCanvas.measureText(resultText).width;
                 EatingSnake.snakeCanvas.fillText(resultText, 155 + (290 - textWidth) / 2, 250);
-            },
-            complete: function () {
-                var $btn = $("button.green");
-                $btn.removeAttr("disabled").css("opacity", "1").text($btn.text().substr(0, $btn.text().length - 3));
-
             }
         });
 
@@ -308,7 +322,15 @@ var EatingSnake = {
 //        EatingSnake.oMark.innerHtml = EatingSnake.snake.length - EatingSnake.baseLen;
     },
     start: function (csrfToken) {
-
+        if (EatingSnake.round) return;
+        var bytes = crypto.getRandomValues(new Uint8Array(16));
+        var id = Array.from(bytes, function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+        EatingSnake.round = {id: id, csrf: csrfToken, fee: Label.snakeFee};
+        $('#snake-start').prop('disabled', true);
+        EatingSnake.openRound(EatingSnake.round);
+    },
+    openRound: function (round) {
+        $('#snake-status').text('正在确认开局…');
         window.addEventListener('keydown', function (event) {
             // 如果游戏的时候时使用方向键
             if (event.keyCode == 37 || event.keyCode == 38 || event.keyCode == 39 || event.keyCode == 40) {
@@ -321,26 +343,20 @@ var EatingSnake = {
         $.ajax({
             url: Label.servePath + "/activity/eating-snake/start",
             type: "POST",
-            headers: {"csrfToken": csrfToken},
+            headers: {"csrfToken": round.csrf},
+            data: JSON.stringify({currency: 'garden', roundId: round.id, fee: round.fee}),
             cache: false,
-            success: function (result, textStatus) {
-                if (0 === result.code) {
-                    EatingSnake.init();
-                    // countTime = 0;
-                    EatingSnake.interval = setInterval(EatingSnake.gameRun, EatingSnake.currTime);
-                    // startTime = new Date().getTime();
-
+            error: function () {
+                EatingSnake.retry('未确认开局，请重试原操作', function () { EatingSnake.openRound(round); });
+            },
+            success: function (result) {
+                if (!result || result.code !== 0) {
+                    EatingSnake.retry(result && result.msg || '未确认开局', function () { EatingSnake.openRound(round); });
                     return;
-                } else {
-                    $("#tip").addClass("error").removeClass('succ').html('<ul><li>' + result.msg + '</li></ul>');
-                    Util.alert(result.msg);
                 }
-
-                $("#tip").show();
-
-                setTimeout(function () {
-                    $("#tip").hide();
-                }, 3000);
+                $('#snake-status').text('本局已支付 ' + round.fee + ' 游园币');
+                EatingSnake.init();
+                EatingSnake.interval = setInterval(EatingSnake.gameRun, EatingSnake.currTime);
             }
         });
     }

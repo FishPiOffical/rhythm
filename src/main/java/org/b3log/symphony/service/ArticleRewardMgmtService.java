@@ -27,6 +27,7 @@ import org.b3log.symphony.model.*;
 import org.b3log.symphony.repository.*;
 import org.b3log.symphony.util.AccountPairLocks;
 import org.b3log.symphony.util.ArticlePublicationCaches;
+import org.b3log.symphony.util.ThankPoints;
 import org.json.JSONObject;
 import java.util.List;
 import java.util.Objects;
@@ -59,6 +60,11 @@ public class ArticleRewardMgmtService {
 
     public Result applyInCurrentTransaction(final String actor, final String id, final String expectedAuthor,
                                              final Kind kind, final TargetCheck check) throws Exception {
+        return applyInCurrentTransaction(actor, id, expectedAuthor, kind, null, check);
+    }
+
+    public Result applyInCurrentTransaction(final String actor, final String id, final String expectedAuthor,
+                                             final Kind kind, final Integer thankPoint, final TargetCheck check) throws Exception {
         Objects.requireNonNull(kind); Objects.requireNonNull(check);
         if (!articles.hasTransactionBegun() || !ArticlePublicationCaches.active()
                 || !AccountPairLocks.lock(actor, Pointtransfer.ID_C_SYS).isHeldByCurrentThread()
@@ -73,7 +79,7 @@ public class ArticleRewardMgmtService {
         if (null == article || article.optInt(Article.ARTICLE_STATUS) == Article.ARTICLE_STATUS_C_INVALID) return result(actor, expectedAuthor, kind, State.UNAVAILABLE, null);
         if (!expectedAuthor.equals(article.optString(Article.ARTICLE_AUTHOR_ID))) throw new Rejected("target_changed");
         check.check(sender, article);
-        final int amount = kind == Kind.THANK ? Pointtransfer.TRANSFER_SUM_C_ARTICLE_THANK : article.optInt(Article.ARTICLE_REWARD_POINT);
+        final int amount = kind == Kind.THANK ? ThankPoints.ARTICLE.amount(thankPoint) : article.optInt(Article.ARTICLE_REWARD_POINT);
         if (kind == Kind.REWARD && amount < 1) return result(actor, expectedAuthor, kind, State.NOT_ENABLED, null);
         if (amount < 0) throw new IllegalStateException("negative article thank fee");
         if (actor.equals(expectedAuthor)) return result(actor, expectedAuthor, kind, State.OWN, null);

@@ -50,7 +50,7 @@
                         <#case "VIP2_YEAR">年费VIP2<#break>
                         <#case "VIP2_MONTH">月费VIP2<#break>
                         <#case "VIP1_YEAR">年费VIP1<#break>
-                        <#case "VIP1_MONTH">月费VIP1<#break>
+                        <#case "VIP1_MONTH">VIP1<#break>
                         <#default>${member.lvCode!}
                     </#switch>
                 </span>

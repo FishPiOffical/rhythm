@@ -27,6 +27,8 @@ import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.ApiV3ActivityMgmtService;
+import org.b3log.symphony.service.ApiV3TokenMgmtService;
+import org.json.JSONObject;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3WriteInputs;
 
@@ -44,11 +46,23 @@ public class ApiV3ActivityProcessor {
         final ApiV3WriteMidware writes = beans.getReference(ApiV3WriteMidware.class);
         Dispatcher.get("/api/v3/me/activity/yesterday-reward", p::status, auth::activityRead);
         Dispatcher.post("/api/v3/me/activity/yesterday-reward", p::claim, auth::activityWrite, writes::handle);
+        Dispatcher.post("/api/v3/me/activity/article-views", p::articleView, auth::activityWrite, writes::handle);
         ApiV3ContestProcessor.register();
     }
 
     public void status(final RequestContext c) {
         ApiV3Requests.read(c, () -> management.status(actor(c)));
+    }
+
+    public void articleView(final RequestContext c) {
+        ApiV3Requests.respond(c, () -> {
+            final JSONObject identity = (JSONObject) c.attr(ApiV3Processor.IDENTITY);
+            if (identity == null || !ApiV3TokenMgmtService.hasScope(identity.optString("scope"), "content.read"))
+                throw ApiV3Requests.forbidden();
+            final var body = ApiV3WriteInputs.body(c, Set.of("articleId"), false, 1024);
+            return management.articleView(ApiV3Requests.viewer(c),
+                    ApiV3WriteInputs.string(body, "articleId", 32, false), ApiV3WriteInputs.idempotencyKey(c));
+        });
     }
 
     public void claim(final RequestContext c) {

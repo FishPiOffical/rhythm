@@ -47,7 +47,6 @@ import org.b3log.symphony.repository.LongArticleColumnRepository;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3DraftDto;
 import org.b3log.symphony.util.Markdowns;
-import org.b3log.symphony.util.Symphonys;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -92,12 +91,9 @@ public class ApiV3PersonalQueryService {
                         .put("skin", user.optString(UserExt.USER_SKIN)).put("mobileSkin", user.optString(UserExt.USER_MOBILE_SKIN)));
     }
 
-    public JSONObject checkin(final JSONObject user) {
+    public JSONObject checkin(final JSONObject user) throws RepositoryException {
         final String id = user.optString(Keys.OBJECT_ID);
-        final int point = livenessQueryService.getCurrentLivenessPoint(id);
-        final double liveness = Math.round(point * 10000D / Math.max(1, Symphonys.ACTIVITY_YESTERDAY_REWARD_MAX)) / 100D;
-        return new JSONObject().put("checkedIn", activityQueryService.isCheckedinToday(id)).put("liveness", liveness)
-                .put("threshold", Symphonys.ACTIVITY_AUTO_CHECKIN_LIVENESS_THRESHOLD)
+        return livenessQueryService.progress(id).put("checkedIn", activityQueryService.isCheckedinToday(id))
                 .put("streak", user.optInt(UserExt.USER_CURRENT_CHECKIN_STREAK));
     }
 

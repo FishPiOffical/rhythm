@@ -40,6 +40,8 @@ public class ApiV3ParkingProcessor {
         Dispatcher.get("/api/v3/me/parking", processor::state, auth::profileRead);
         Dispatcher.get("/api/v3/me/parking/weekly", processor::weekly, auth::profileRead);
         Dispatcher.post("/api/v3/me/parking/{action}", processor::write, auth::settingsWrite);
+        // 车库装扮与共享钱包由游园模块独立处理，沿用现有游戏注册入口。
+        ApiV3GardenProcessor.register();
     }
 
     public void state(final RequestContext context) {

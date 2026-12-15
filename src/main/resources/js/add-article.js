@@ -444,7 +444,7 @@ var AddArticle = {
       return
     }
 
-    // 长文章（articleType=6）默认视为好帖，直接发放奖励
+    // 长文章默认标记为好帖，是否计入活跃度由服务端判定。
     if (Label.articleType === 6) {
       AddArticle.add(csrfToken, it, true)
       return
@@ -472,10 +472,10 @@ var AddArticle = {
   showGoodArticleInfo: function () {
     Swal.fire({
       title: '好帖奖励',
-      html: "根据 <a href='https://fishpi.cn/article/1684378758315' target='_blank'>摸鱼派发帖规范细则</a>，请对帖子进行自觉分类。勾选后可领取<a target='_blank' href='https://fishpi.cn/article/1683775497629'>好帖积分和活跃度奖励</a>（300 积分和 45% 活跃度，每日仅第一次有效）。<br><br>" +
-          "<b>可领取奖励：</b>原创技术文章；原创且用心的美食、旅游、生活内容；发自内心的分享；有营养的问答；原创且用心的长短篇小说、故事、纪实创作。<br><br>" +
-          "<b>不可领取奖励：</b>发牢骚、感慨；非原创内容；无意义内容帖、单纯的水帖；新人报道帖；广告帖；不用心、无价值的长短篇小说、故事、纪实创作。<br><br>" +
-          "<b>请注意：</b>帖子发布后 24 小时内无法删除。领取奖励后会进行检查，不符合规则时将扣除奖励。",
+      html: "请按<a href='https://fishpi.cn/article/1684378758315' target='_blank' rel='noopener noreferrer'>摸鱼派发帖规范细则</a>勾选好帖。每天首篇符合规则的非匿名好帖计入当日活跃度，次日可领取昨日活跃奖励。<br><br>" +
+          "<b>适合勾选的内容</b><br>原创技术文章、用心的美食旅行和生活分享、有价值的问答、原创小说或纪实作品。<br><br>" +
+          "<b>请勿勾选的内容</b><br>牢骚感慨、非原创内容、水帖、新人报到、广告或缺少实质内容的创作。<br><br>" +
+          "<b>发布提醒</b><br>帖子发布后 24 小时内无法删除。好帖会接受审核，不符合规则的奖励将被扣除。",
       icon: 'question',
       confirmButtonColor: '#3085d6',
       confirmButtonText: '知道了',

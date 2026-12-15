@@ -23,6 +23,7 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.model.Liveness;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.PartnerMemberRepository;
 import org.b3log.symphony.repository.UserRepository;
@@ -47,6 +48,7 @@ public class PartnerService {
     @Inject private ApiV3RequestRepository requests;
     @Inject private ApiV3SecurityProofService proofs;
     @Inject private GameWalletService wallet;
+    @Inject private GameLivenessService gameLiveness;
 
     private static ApiV3Exception conflict(String message) {
         return new ApiV3Exception(409, "partner_changed", message);
@@ -330,6 +332,8 @@ public class PartnerService {
             }
         }
         r.save();
+        // 大厅读取和转手也可能结算多人的营业收益。只有主动请人的账号计入活跃度。
+        if ("hire".equals(action)) gameLiveness.record(actor, Liveness.GameKind.PARTNER, r.now);
         return new JSONObject().put("action", action);
     }
 

@@ -27,7 +27,7 @@
         <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}" />
         <link rel="canonical" href="${servePath}/activity/gobang">
     </head>
-    <body onbeforeunload="closing();">
+    <body>
         <#include "../header.ftl">
         <div class="main">
             <div class="wrapper">
@@ -65,9 +65,11 @@
         </div>
         <#include "../footer.ftl">
         <script src="${staticServePath}/js/activity${miniPostfix}.js?${staticResourceVersion}"></script>
-        <script src="${staticServePath}/js/gobang${miniPostfix}.js?${staticResourceVersion}"></script>
+        <script src="${staticServePath}/js/gobang${miniPostfix}.js?${staticResourceVersion}-garden"></script>
         <script>
-            Label.activityStartGobangTipLabel = '${activityStartGobangTipLabel}';
+            Label.gobangFee = ${gobangFee?c};
+            Label.gobangCSRF = '${csrfToken?js_string}';
+            Label.activityStartGobangTipLabel = '${activityStartGobangTipLabel?js_string}';
             Label.activityAskForDrawLabel='${activityAskForDrawLabel}';
             Gobang.initCanvas('oMark', 'gobangCanvas');
             document.getElementById("gobangCanvas").addEventListener("click",Gobang.moveChess, false);

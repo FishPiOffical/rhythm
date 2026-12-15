@@ -23,6 +23,7 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.model.Liveness;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.repository.CultivationDrawResultRepository;
@@ -62,6 +63,7 @@ public class CultivationService {
     @Inject private CultivationWorldService world;
     @Inject private CultivationJourneyService journey;
     @Inject private CultivationEconomyService economy;
+    @Inject private GameLivenessService gameLiveness;
     @Inject private CultivationPriceRepository prices;
     @Inject private CultivationDrawResultRepository drawResults;
     @Inject private PointtransferMgmtService points;
@@ -277,9 +279,21 @@ public class CultivationService {
             economy.command(actor, action, player, result, now);
             record(player, result);
             save(actor, player);
+            if (earnsLiveness(action, result)) {
+                gameLiveness.record(actor, Liveness.GameKind.CULTIVATION, result.getLong("at"));
+            }
             return result;
         });
         return CultivationRules.presentReceipt(receipt);
+    }
+
+    /** 只看本次成功的主动指令。补算巡猎、切换状态、宗谱补录和无奖励探索不计。 */
+    static boolean earnsLiveness(String action, JSONObject result) {
+        return switch (action) {
+            case "explore" -> result.optBoolean("rewarded");
+            case "refine", "guild-craft", "guild-contribute" -> true;
+            default -> false;
+        };
     }
 
     private long pointBalance(String actor) throws RepositoryException {

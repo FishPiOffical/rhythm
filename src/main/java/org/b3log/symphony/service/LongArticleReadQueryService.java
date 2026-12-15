@@ -60,7 +60,9 @@ public class LongArticleReadQueryService {
     }
 
     private JSONObject copyWindow(final JSONObject window, final JSONObject result) {
-        result.put(LongArticleRead.REGISTERED_UNSETTLED, window.optInt(LongArticleRead.REGISTERED_CNT));
+        final int qualified = window.optInt("qualifiedCnt", -1);
+        result.put(LongArticleRead.REGISTERED_UNSETTLED,
+                qualified == -1 ? window.optInt(LongArticleRead.REGISTERED_CNT) : qualified);
         result.put(LongArticleRead.ANON_UNSETTLED, window.optInt(LongArticleRead.ANON_CNT));
         result.put(LongArticleRead.REGISTERED_TOTAL, window.optInt(LongArticleRead.REGISTERED_CNT));
         result.put(LongArticleRead.ANON_TOTAL, window.optInt(LongArticleRead.ANON_CNT));

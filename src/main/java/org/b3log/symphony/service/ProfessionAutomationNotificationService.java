@@ -28,14 +28,17 @@ import org.b3log.latke.repository.SortDirection;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
 import org.b3log.symphony.model.Notification;
+import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.ProfessionAutomation;
 import org.b3log.symphony.model.ProfessionAutomationRevision;
 import org.b3log.symphony.model.ProfessionEventEffect;
 import org.b3log.symphony.model.ProfessionRevision;
+import org.b3log.symphony.repository.PointtransferRepository;
 import org.b3log.symphony.repository.ProfessionAutomationRepository;
 import org.b3log.symphony.repository.ProfessionAutomationRevisionRepository;
 import org.b3log.symphony.repository.ProfessionEventEffectRepository;
 import org.b3log.symphony.repository.ProfessionRevisionRepository;
+import org.b3log.symphony.repository.ProfessionRewardGrantRepository;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -63,6 +66,8 @@ public class ProfessionAutomationNotificationService {
     @Inject private ProfessionEventEffectRepository effectRepository;
     @Inject private ProfessionLevelResolver levelResolver;
     @Inject private NotificationMgmtService notificationMgmtService;
+    @Inject private ProfessionRewardGrantRepository grants;
+    @Inject private PointtransferRepository transfers;
 
     public boolean isNotificationEffect(final JSONObject effect) throws RepositoryException {
         final String revisionId = effect.optString(ProfessionEventEffect.AUTOMATION_REVISION_ID);
@@ -84,7 +89,7 @@ public class ProfessionAutomationNotificationService {
         if ("LEVEL_UP".equals(action.when()) && !context.levelUp()) {
             return;
         }
-        final String content = render(action.content(), context);
+        final String content = render(action.content(), context, effect);
         if (content.length() > Notification.MAX_LENGTH_C_CUSTOM_SYS_CONTENT) {
             throw new IllegalStateException("职业系统通知内容超过长度限制");
         }
@@ -219,9 +224,9 @@ public class ProfessionAutomationNotificationService {
         final String schemeId = effect.getString(ProfessionEventEffect.LEVEL_SCHEME_ID);
         final JSONObject beforeLevel = levelResolver.resolve(schemeId, beforeExperience);
         final JSONObject afterLevel = levelResolver.resolve(schemeId, afterExperience);
-        final List<JSONObject> crossed = levelResolver.crossedLevels(schemeId, beforeExperience, afterExperience);
+        final List<String> sources = effects.stream().map(row -> row.getString(Keys.OBJECT_ID)).toList();
         return new NotificationContext(professionName(effect.getString(ProfessionEventEffect.PROFESSION_REVISION_ID)),
-                beforeLevel, afterLevel, beforeExperience, afterExperience, crossed,
+                beforeLevel, afterLevel, beforeExperience, afterExperience, sources,
                 afterExperience > beforeExperience && !beforeLevel.getString("levelCode").equals(afterLevel.getString("levelCode")));
     }
 
@@ -236,7 +241,7 @@ public class ProfessionAutomationNotificationService {
         final JSONObject beforeLevel = levelResolver.resolve(schemeId, beforeExperience);
         return new NotificationContext(professionName(effect.getString(ProfessionEventEffect.PROFESSION_REVISION_ID)),
                 beforeLevel, afterLevel, effect.getLong(ProfessionEventEffect.BEFORE_EXPERIENCE),
-                effect.getLong(ProfessionEventEffect.AFTER_EXPERIENCE), List.of(afterLevel), true);
+                effect.getLong(ProfessionEventEffect.AFTER_EXPERIENCE), List.of(effect.getString(ProfessionEventEffect.EVENT_KEY)), true);
     }
 
     private List<JSONObject> relatedExperienceEffects(final JSONObject effect) throws RepositoryException {
@@ -279,21 +284,32 @@ public class ProfessionAutomationNotificationService {
         return null == existing ? name : existing;
     }
 
-    private String render(final String template, final NotificationContext context) {
+    private String render(final String template, final NotificationContext context, final JSONObject effect)
+            throws RepositoryException {
         return template.replace("{职业}", context.professionName()).replace("{等级}", context.afterLevel().getString("displayName"))
                 .replace("{经验}", String.valueOf(context.afterExperience()))
                 .replace("{变化}", String.valueOf(context.afterExperience() - context.beforeExperience()))
-                .replace("{奖励}", rewards(context.crossedLevels()));
+                .replace("{奖励}", template.contains("{奖励}") ? rewards(context.sources(), effect) : "");
     }
 
-    private String rewards(final List<JSONObject> levels) {
+    /** 等级配置只代表计划金额。取本次实际发放记录，迁移通知还需精确到当前等级。 */
+    String rewards(final List<String> sources, final JSONObject effect) throws RepositoryException {
+        final boolean migration = MIGRATION_NOTIFICATION_SOURCE.equals(effect.optString(ProfessionEventEffect.SOURCE_EVENT_ID));
+        final String sql = "SELECT g.levelCode,g.status,g.rewardType,g.externalReferenceId,t.`sum` AS paid"
+                + " FROM `" + grants.getName() + "` g LEFT JOIN `" + transfers.getName() + "` t"
+                + " ON g.rewardType='POINT' AND t.oId=g.externalReferenceId AND t.toId=g.userId AND t.dataId=g.oId"
+                + " AND t.fromId=? AND t.type=? WHERE g.sourceEffectId=? AND g.userId=? AND g.professionId=?"
+                + " AND g.status IN ('GRANTED','HONOR') ORDER BY g.oId";
         final List<String> result = new ArrayList<>();
-        for (final JSONObject level : levels) {
-            for (final Object item : level.getJSONArray("rewards")) {
-                final JSONObject reward = (JSONObject) item;
-                final JSONObject config = new JSONObject(reward.getString("rewardConfigJson"));
-                result.add("POINT".equals(reward.getString("rewardType")) ? "+" + config.getInt("amount") + "积分"
-                        : "勋章 " + config.optString("medalId"));
+        for (final String id : sources) {
+            final var rows = grants.select(sql, Pointtransfer.ID_C_SYS, Pointtransfer.TRANSFER_TYPE_C_PROFESSION_LEVEL_REWARD,
+                    id, effect.getString(ProfessionEventEffect.USER_ID), effect.getString(ProfessionEventEffect.PROFESSION_ID));
+            for (final JSONObject row : rows) {
+                if (migration && !row.getString("levelCode").equals(effect.getString(ProfessionEventEffect.AFTER_LEVEL_CODE)))
+                    continue;
+                if ("HONOR".equals(row.getString("status"))) result.add("升级荣誉（本月积分已达上限）");
+                else if ("POINT".equals(row.getString("rewardType"))) result.add("+" + row.getInt("paid") + "积分");
+                else result.add("勋章 " + row.getString("externalReferenceId"));
             }
         }
         return result.isEmpty() ? "无" : String.join("、", result);
@@ -306,7 +322,7 @@ public class ProfessionAutomationNotificationService {
     }
 
     private record NotificationContext(String professionName, JSONObject beforeLevel, JSONObject afterLevel,
-                                       long beforeExperience, long afterExperience, List<JSONObject> crossedLevels,
+                                       long beforeExperience, long afterExperience, List<String> sources,
                                        boolean levelChanged) {
         private boolean levelUp() {
             return levelChanged;

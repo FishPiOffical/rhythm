@@ -18,17 +18,9 @@
  */
 package org.b3log.symphony.repository;
 
-import org.apache.logging.log4j.Level;
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
 import org.b3log.latke.repository.AbstractRepository;
-import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.annotation.Repository;
-import org.b3log.symphony.model.Common;
 import org.b3log.symphony.model.Pointtransfer;
-import org.json.JSONObject;
-
-import java.util.List;
 
 /**
  * Pointtransfer repository.
@@ -39,44 +31,6 @@ import java.util.List;
  */
 @Repository
 public class PointtransferRepository extends AbstractRepository {
-
-    /**
-     * Logger.
-     */
-    private static final Logger LOGGER = LogManager.getLogger(PointtransferRepository.class);
-
-    /**
-     * Gets average point of activity eating snake of a user specified by the given user id.
-     *
-     * @param userId the given user id
-     * @return average point, if the point small than {@code 1}, returns {@code pointActivityEatingSnake} which
-     * configured in sym.properties
-     */
-    public int getActivityEatingSnakeAvg(final String userId) {
-        int ret = Pointtransfer.TRANSFER_SUM_C_ACTIVITY_EATINGSNAKE;
-
-        try {
-            final List<JSONObject> result = select("SELECT\n"
-                    + "	AVG(sum) AS point\n"
-                    + "FROM\n"
-                    + "	`" + getName() + "`\n"
-                    + "WHERE\n"
-                    + "	type = 27\n"
-                    + "AND toId = ?\n"
-                    + "", userId);
-            if (!result.isEmpty()) {
-                ret = result.get(0).optInt(Common.POINT, ret);
-            }
-        } catch (final Exception e) {
-            LOGGER.log(Level.ERROR, "Calc avg point failed", e);
-        }
-
-        if (ret < 1) {
-            ret = Pointtransfer.TRANSFER_SUM_C_ACTIVITY_EATINGSNAKE;
-        }
-
-        return ret;
-    }
 
     /**
      * Public constructor.

@@ -65,10 +65,11 @@ public class UserProfessionRepository extends AbstractRepository {
         return values.isEmpty() ? new JSONObject() : values.getFirst();
     }
 
+    /** 锁提示只用于事务前取得账户对锁。事务中按原账号列表重新锁定并检查当前方案。 */
     public List<JSONObject> getMigrationBatch(final String professionId, final String targetSchemeId,
                                               final int limit) throws RepositoryException {
-        final String sql = "SELECT * FROM `" + getName() + "` WHERE `professionId`=? AND `levelSchemeId`<>? "
-                + "ORDER BY `oId` LIMIT ? FOR UPDATE";
+        final String sql = "SELECT `userId` FROM `" + getName() + "` WHERE `professionId`=? AND `levelSchemeId`<>? "
+                + "ORDER BY `oId` LIMIT ?";
         return select(sql, professionId, targetSchemeId, limit);
     }
 

@@ -130,6 +130,10 @@ public class ApiV3ArticleReadMysqlTest {
         F() throws Exception {
             inject(service, "windowRepository", windows);
             inject(service, "userRepository", new LongArticleReadUserRepository() {
+                public boolean hasTransactionBegun() {
+                    return active();
+                }
+
                 public String getName() {
                     return "symphony_article_long_read_user";
                 }
@@ -276,6 +280,43 @@ public class ApiV3ArticleReadMysqlTest {
         Latkes.setLatkeProps(props);
         Latkes.setLocalProps(props);
         try (var f = new F()) {
+            f.reset();
+            final long morning = java.time.Instant.parse("2026-12-15T00:00:00Z").toEpochMilli();
+            f.clock = morning;
+            ok(!f.service.qualify("10", "2", 15, 20));
+            ok(f.service.recordCurrent("10", "2"));
+            status(422, () -> f.service.qualify("10", "2", 15, 19));
+            ok(!f.service.qualify("10", "2", 99, 100));
+            f.clock += 15_000;
+            ok(f.service.qualify("10", "2", 15, 20));
+            ok(!f.service.qualify("10", "2", 15, 20));
+            f.clock = morning + W - 10_000;
+            ok(!f.service.recordCurrent("10", "2"));
+            f.clock = morning + W;
+            ok(f.service.recordCurrent("10", "2"));
+            f.clock += 15_000;
+            ok(f.service.qualify("10", "2", 15, 90));
+            ok(rows(f.db, "SELECT SUM(registeredReward) n FROM symphony_article_long_read_window").getFirst().getInt("n") == 25);
+            f.clock = morning + W * 2 + 15_000;
+            ok(f.service.recordCurrent("10", "2"));
+            f.clock += 15_000;
+            ok(f.service.qualify("10", "2", 15, 90));
+            f.clock = morning + 16 * 3600000L;
+            ok(f.service.recordCurrent("10", "2"));
+            f.clock += 15_000;
+            ok(f.service.qualify("10", "2", 15, 90));
+            ok(rows(f.db, "SELECT SUM(registeredReward) n FROM symphony_article_long_read_window").getFirst().getInt("n") == 50);
+            f.reset();
+            f.clock = morning;
+            ok(f.service.recordCurrent("10", "2"));
+            f.clock = morning + W - 5_000;
+            ok(!f.service.recordCurrent("10", "2"));
+            f.clock += 16_000;
+            ok(f.service.qualify("10", "2", 16, 35));
+            ok(!f.service.qualify("10", "2", 16, 35));
+            ok(rows(f.db, "SELECT SUM(registeredReward) n FROM symphony_article_long_read_window").getFirst().getInt("n") == 20);
+            f.clock = T;
+            System.out.println("PASS verified reading, duplicate, elapsed time, 20/5 points and midnight");
             // 同一读者在同一窗口只计一次，跨窗口后可重新登记。
             f.reset();
             ok(f.service.recordCurrent("10", "2"));

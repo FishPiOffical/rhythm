@@ -13,7 +13,7 @@
 
 ## 已确认契约
 
-总金额为含手续费整数，2 至 Integer.MAX_VALUE；接收者须当前有效他人，排除旧 COM_BOT 账号。普通手续费 floor(amount/100)，至少 1，剩余到帐。精确 `VIP4_YEAR` / `VIP4_MONTH`、state=1 且永久或未到期免手续费；实际手续费收款账号当前精确 `admin` 自己发起也免手续费，主款仍从本人扣除，无 sys 代付。
+总金额为含手续费整数，2 至 Integer.MAX_VALUE；接收者须当前有效他人，排除旧 COM_BOT 账号。普通手续费 floor(amount/100)，2～99 免收，实收进入[社区基金](point-circulation.md)。精确 `VIP4_YEAR` / `VIP4_MONTH`、state=1 且永久或未到期免手续费；原免收账号 `admin` 自己发起也免手续费，主款仍从本人扣除，无 sys 代付。
 
 请求为 `userName`、`amount`、可选 `memo`。备注与旧规则一致：trim 后最多 128 UTF-16，再使用项目声明的 Jsoup/Safelist.none 去 HTML；省略为 `""`。客户端不可提供 fromId、fee 或会员状态。余额不足、接收方积分溢出均 409，不产生部分账。
 
@@ -21,9 +21,9 @@
 
 ## 锁、写入与恢复
 
-前置仅查询收款账号和精确 admin 的 ID；持有 actor→receiver 和 actor→admin 完整共享账户对后才打开严格根。根内按账户 ID 字典序当前读锁用户，再锁回执；新业务另锁会员。回执提示仅供锁定位，不能越过根内的 body hash 与本人验证。
+新请求前置仅查询收款账号，持有 actor→receiver 和 actor→sys 完整共享账户对后才打开严格根。根内按账户 ID 字典序当前读锁用户，再锁回执；新业务另锁会员。回执提示仅供锁定位，不能越过根内的 body hash 与本人验证。
 
-实际使用 `PointtransferMgmtService.transferInCurrentTransaction(..., indexAsync=false)`，主款或手续费任何一步 null 均回滚根；`NotificationRepository.add` 及其 revision、幂等回执同根提交。额外保存点也不能掩盖失败。admin 同时是接收者时，按主款加手续费检查总增量。免手续费不要求无关 admin 当前有效，避免会员被停用收费账号误拒绝；前置精确 admin 缺失/重复/大小写伪装仍视配置损坏 503，不能猜测替代收款者。
+实际使用 `PointtransferMgmtService.transferInCurrentTransaction(..., indexAsync=false)`，主款、手续费、基金、通知、回执任一失败整体回滚。新收手续费不再记入管理员账户。旧回执仍锁定历史收款方并按原类型修复索引。
 
 内部回执保存 feeRecipientId/feeTransferId，HTTP 只能显式投影公开字段。索引在已提交主账 PK 锁下校验 from/to/sum/type/scene/request hash，仅补缺失 `(userId,rawId)`；失败不逆转已完成转账，同键重试可修复。通知刷新仅提交后执行，刷新失败不重复转账或通知。需要已有 pointtransfer 来源字段迁移和 `sql/20261022_api_v3_membership.sql` 索引迁移；不新增表或 Repository。
 
@@ -102,8 +102,8 @@ curl -X POST 'http://localhost:8080/api/v3/me/point-transfers' \
 | - feePoints | 手续费积分 | 1 |
 | - memo | 处理后的备注 | 谢谢 |
 
-> 普通手续费为总额的1%向下取整，至少1积分；有效的VIP4_YEAR/VIP4_MONTH及手续费收款账号本人发起时免手续费。总额包含手续费。余额不足或接收者积分超过上限时返回409，不扣款。
+> 普通手续费为总额的 1% 向下取整，2～99 免收。有效 VIP4 和原免收账号免手续费。总额包含手续费。余额不足或接收者积分超过上限时返回409，不扣款。
 >
-> 同键同请求返回原转账结果，接收者后续改名或停用不改变该历史结果；同键不同请求返回409。旧转账接口保持原规则。
+> 同键同请求返回原转账结果，接收者后续改名或停用不改变该历史结果；同键不同请求返回409。旧版普通转账同样免收小额手续费。
 
 主代理最终输入复核：接收者用户名按1至64位字母/数字/下划线/连字符校验；备注原始trim后128 UTF16，拒绝孤立代理项/非文本控制字符，清洗后须符合已有memo列255 UTF16预算，超出422，避免返回与实际截断存储不一致。新增边界仍包含在第8组，主代理最终9组重跑退出0。receivedPoints仅主款，若接收者亦手续费收款者，其实际总入账还包含独立手续费款。

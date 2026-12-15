@@ -44,6 +44,7 @@ import org.b3log.symphony.util.CommentEditing;
 import org.b3log.symphony.util.CommentValidation;
 import org.b3log.symphony.util.CommentRemoval;
 import org.b3log.symphony.util.ApiV3ContentUtil;
+import org.b3log.symphony.util.ThankPoints;
 import org.json.JSONObject;
 
 import java.util.Set;
@@ -119,6 +120,10 @@ public class ApiV3CommentMgmtService {
     private ApiV3CommentRewardQueryService rewardQueries;
 
     public JSONObject thank(final JSONObject viewer, final String id, final String key) throws Exception {
+        return thank(viewer, id, key, null);
+    }
+
+    public JSONObject thank(final JSONObject viewer, final String id, final String key, final Integer thankPoint) throws Exception {
         thankPermission(viewer);
         final String actor = viewer.optString(Keys.OBJECT_ID);
         final var expected = thanks.target(id);
@@ -126,20 +131,22 @@ public class ApiV3CommentMgmtService {
                 : java.util.List.of(Pointtransfer.ID_C_SYS, expected.author());
         final var thanked = new AtomicReference<CommentThankMgmtService.Result>();
         final var outcome = articleWrites.withPublicationLocks(actor, destinations,
-                () -> idempotency.executeWithOutcome(actor, "comments.thank:" + id, key, new JSONObject(), () -> {
+                () -> idempotency.executeWithOutcome(actor, "comments.thank:" + id, key, ThankPoints.command(thankPoint), () -> {
                     if (null == expected) throw ApiV3Requests.notFound();
                     try {
-                        final var result = thanks.thankInCurrentTransaction(actor, expected, (sender, article, comment) -> {
+                        final var result = thanks.thankInCurrentTransaction(actor, expected, thankPoint, (sender, article, comment) -> {
                             thankPermission(sender);
                             if (null == content.viewableArticle(article.optString(Keys.OBJECT_ID), sender)
                                     || !ApiV3ContentUtil.canViewCommentContent(comment, article, sender))
                                 throw ApiV3Requests.notFound();
+                            if (thankPoint != null && comment.optInt(Comment.COMMENT_ANONYMOUS) == Comment.COMMENT_ANONYMOUS_C_ANONYMOUS)
+                                throw new ApiV3Exception(422, "invalid_request", "感谢匿名评论无需指定积分");
                         });
                         if (null == result) throw ApiV3Requests.notFound();
                         thanked.set(result);
-                        // 感谢结果与计数一起保存在同一幂等事务中。
-                        return new JSONObject().put("id", id).put("thanked", true).put("canThank", false)
-                                .put("thankCount", result.thankCount()).put("thankPoint", result.thankPoint());
+                        // 回执中的互动状态与 GET 同义。重复感谢没有新扣款，不能将所选档位写作实际支付额。
+                        return ThankPoints.COMMENT.describe(new JSONObject().put("id", id).put("thanked", true)
+                                .put("canThank", false).put("thankCount", result.thankCount()), result.thankPoint() == 0);
                     } catch (final CommentThankMgmtService.Rejected e) {
                         if ("target_changed".equals(e.code)) throw new ApiV3Exception(409, e.code, "评论已变化，请重试");
                         throw new ApiV3Exception(422, e.code, "感谢条件未满足，请检查评论作者与积分余额");

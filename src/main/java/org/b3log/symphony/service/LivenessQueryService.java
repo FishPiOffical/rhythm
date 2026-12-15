@@ -29,6 +29,7 @@ import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Stopwatchs;
 import org.b3log.symphony.model.Liveness;
 import org.b3log.symphony.repository.LivenessRepository;
+import org.b3log.symphony.util.Symphonys;
 import org.json.JSONObject;
 
 import java.util.Date;
@@ -53,6 +54,26 @@ public class LivenessQueryService {
      */
     @Inject
     private LivenessRepository livenessRepository;
+
+    public float cachedPercent(final String actor) {
+        try {
+            return livenessRepository.cachedPercent(actor, Liveness.date(System.currentTimeMillis()));
+        } catch (final RepositoryException e) {
+            LOGGER.log(Level.ERROR, "读取活跃度失败", e);
+            return 0;
+        }
+    }
+
+    /** 两站共享同一份日记录，签到门槛和全天进度分别返回。 */
+    public JSONObject progress(final String actor) throws RepositoryException {
+        final String date = Liveness.date(System.currentTimeMillis());
+        final JSONObject row = livenessRepository.getByUserAndDate(actor, date);
+        final int point = row == null ? 0 : Liveness.calcPoint(row);
+        return new JSONObject().put("date", date).put("points", point)
+                .put("maxPoints", Symphonys.ACTIVITY_YESTERDAY_REWARD_MAX)
+                .put("gamePoints", row == null ? 0 : Liveness.gamePoints(row)).put("gameLimit", Liveness.GAME_LIMIT)
+                .put("liveness", Liveness.percent(point)).put("threshold", Symphonys.ACTIVITY_AUTO_CHECKIN_LIVENESS_THRESHOLD);
+    }
 
     /**
      * Gets point of current liveness.
