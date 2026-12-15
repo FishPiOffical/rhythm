@@ -43,7 +43,7 @@
 ## Java、数据库与 Repository
 
 - WSL 执行 Maven 优先使用：`-Dmaven.repo.local=/mnt/c/.m2/repository`；Java 固定 25。
-- 未经用户明确要求，不主动执行 `mvn` 编译。用户提到编译问题或主动要求编译时可按授权范围执行；其他情形确有必要时，先解释原因并取得同意。获准的编译检查使用 `-Dlicense.skip=true`；Java 固定25，WSL 仓库参数见上一条。
+- 未经用户明确要求，不主动执行 `mvn` 编译。用户提到编译问题或主动要求编译时可按授权范围执行；其他情形确有必要时，先解释原因并取得同意。Java 固定25，WSL 仓库参数见上一条。Maven 构建不再自动添加许可证头，保留已有版权和许可声明。
 - 涉及数据库写操作（增/删/改）必须使用 `Transaction` 并完整 `commit`。
 - `Repository` 相关类直接 `import`，不要在代码里写 `org.b3log.latke.repository` 全限定名。
 - 新增 Repository（新表/集合）时：同步更新 `src/main/resources/repository.json`；`super("...")`/模型常量不要写 `symphony_` 前缀。

@@ -28,12 +28,12 @@
 - 资源：`src/main/resources`（配置、静态资源、`skins` 模板）。
 - 前端编译输出：`src/main/resources/css`、`src/main/resources/js`。
 - 构建：后端 Maven（`pom.xml`），前端 Gulp（`gulpfile.js`、`package.json`）。
-- PR 和 master 的 `rhythm-builder` 用 Java 25 执行 `mvn -B -ntp -Dlicense.skip=true -DfailIfNoTests=true -Pci clean verify`，一次完成测试和打包。SQLite JDBC 仅供内存数据库测试使用，保持 Maven `test` 作用域，不进入 `target/symphony.zip`。失败用例可在 Actions 任务摘要中查看。
+- PR 和 master 的 `rhythm-builder` 用 Java 25 执行 `mvn -B -ntp -DfailIfNoTests=true -Pci clean verify`，一次完成测试和打包。SQLite JDBC 仅供内存数据库测试使用，保持 Maven `test` 作用域，不进入 `target/symphony.zip`。失败用例可在 Actions 任务摘要中查看。
 - 本地 Latke 框架源码：`C:\Users\陈辉\IdeaProjects\rhy-latke`（非官方版本，分析框架行为优先对照这里，不要假设与官方仓库一致）。
 
 ## 事务与 IoC 陷阱
 
-- `ChatroomProcessor` 到 `ApiV3ChatRedPacketService` 必须请求时获取，不能字段注入：红包服务发布消息又依赖该处理器，Latke 启动会递归溢出。常规编译检查使用 `-Dlicense.skip=true`，避免既有 license:format 批量改源码头。
+- `ChatroomProcessor` 到 `ApiV3ChatRedPacketService` 必须请求时获取，不能字段注入：红包服务发布消息又依赖该处理器，Latke 启动会递归溢出。
 - `ApiV3TransactionSavepoint`嵌套primitive须检测原owner仍active且TX未换；内层回滚保存点失败已中止根时，外层不可再次碰已关闭连接或覆盖原错。
 - 当前Latke JDBC `commit()`会吞掉提交异常；v3幂等/Token/Socket根事务用`ApiV3Transactions.strict`提交，primitive不能绕回原提交。旧注解事务未全局替换，不能仅凭事务结束判定成功；升级jar需重跑提交故障专项。WS回调和后台worker必须显式释放JDBC线程资源，不能依赖HTTP收尾。
 - Latke IoC 会通过 Javassist 为每个 `@Singleton` Bean 生成子类代理，因此 `@Singleton` 类不能声明为 `final`；新增或修改 Bean 后需检查这一点，否则生产启动可能只显示 `Latke init failed`。

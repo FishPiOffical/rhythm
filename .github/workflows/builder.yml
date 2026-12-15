@@ -37,7 +37,7 @@ jobs:
           cache: maven
 
       - name: Test and package with Maven
-        run: mvn -B -ntp -Dlicense.skip=true -DfailIfNoTests=true -Pci clean verify
+        run: mvn -B -ntp -DfailIfNoTests=true -Pci clean verify
 
       - name: Summarize Maven tests
         if: ${{ !cancelled() && hashFiles('target/surefire-reports/TEST-*.xml') != '' }}
