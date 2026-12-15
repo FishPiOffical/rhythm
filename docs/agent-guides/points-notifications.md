@@ -34,6 +34,7 @@
 
 - v3 通知的分类统一在 `ApiV3NotificationTypes`，读取走 `ApiV3NotificationQueryService`，状态写入走 `NotificationStateMgmtService` + 幂等事务；刷新通知必须在提交后发布。通知里的文章/评论需按 Bearer 阅读者重新检查可见性，禁止裸返 dataId、owner 或完整消息 JSON。
 - 邮件提醒使用独立的本人偏好。当前绑定邮箱通过提醒验证才可启用，换邮箱须再次确认，现有邮件订阅开关用于旧订阅链。定时合并检查新的未读回复、@ 和私信，邮件仅含站内入口。迁移见 `sql/20261215_notification_mail.sql`。
+- 邮件提醒先保存待发送的扫描上界，再在事务外投递；通道确认接收后才推进游标。失败或进程中断后继续检查同一段当前未读；取消订阅或换邮箱时作废待办。投递成功但回写失败时可能再次发送，不保证恰好一次。须在基础表之后执行 `sql/20261215_notification_mail_retry.sql`，新旧邮件任务不要混跑。
 - 聊天室 @ 与红包通知共用当前消息投影。消息有效且 ID 符合聊天室格式时，列表和详情同时提供 `chatMessageId` 及 `/cr#chatroom{chatMessageId}`。消息已撤回时使用不可用占位。
 - 内容删除通知引用由 `ContentNotificationReferences` 统一区分直接ID、组合ID和reward记录ID；奖励清理返回被删reward ID，同事务清理相应通知，禁止仅按dataId扫删通知。旧AT未存目标类型，文章/评论ID碰撞时保留歧义AT；不得推测归属。
 - 通知金手指：`POST /user/edit/notification`（`UserProcessor#sendSystemNotification`），使用 `gold.finger.notification` 校验；请求体使用 `userName` + `notification` + `goldFingerKey`，新正文优先写 `notification.content`（最大 4096），老库未补 `content` 列时仅兼容旧 64 字纯文本 `dataId` 链路。

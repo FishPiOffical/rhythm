@@ -596,7 +596,15 @@ final class MailSender implements java.io.Serializable {
 
     private void sendMessage(String[] tos, String subject, String content, boolean allowLogging) throws Exception {
         // 1、创建session
-        Session session = Session.getInstance(prop);
+        final Properties transportProperties = new Properties();
+        transportProperties.putAll(prop);
+        if (!allowLogging) {
+            final String prefix = "mail." + mail_transport_protocol + ".";
+            transportProperties.setProperty(prefix + "connectiontimeout", "5000");
+            transportProperties.setProperty(prefix + "timeout", "30000");
+            transportProperties.setProperty(prefix + "writetimeout", "30000");
+        }
+        Session session = Session.getInstance(transportProperties);
         // 开启Session的debug模式，这样就可以查看到程序发送Email的运行状态
         session.setDebug(allowLogging && is_debug);
         // 2、通过session得到transport对象

@@ -155,7 +155,15 @@ public class CronMgmtService {
      */
     public void start() {
         long delay = 10000;
-        Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(notificationMail::sendDue, 1, 1, TimeUnit.MINUTES);
+        Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
+            try {
+                notificationMail.sendDue();
+            } catch (final RuntimeException failure) {
+                LOGGER.warn("邮件提醒调度失败 ({})", failure.getClass().getSimpleName());
+            } finally {
+                try { ApiV3Transactions.releaseThreadResources(); } finally { Stopwatchs.release(); }
+            }
+        }, 1, 1, TimeUnit.MINUTES);
 
         Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
             try {

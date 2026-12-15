@@ -83,7 +83,7 @@ public class NotificationMailService {
             if (mask != 0 && !verified) throw new ApiV3Exception(409, "email_verification_required", "请先验证当前邮箱");
             if (current != null && mask != current.getInt("choiceMask")) {
                 final long now = System.currentTimeMillis();
-                update("choiceMask=?,checkedThrough=?,nextCheckAt=?", mask, now, mask == 0 ? 0 : now + CHECK_DELAY, owner);
+                update("choiceMask=?,checkedThrough=?,pendingThrough=0,nextCheckAt=?", mask, now, mask == 0 ? 0 : now + CHECK_DELAY, owner);
                 current.put("choiceMask", mask);
             }
             return settings(address, current);
@@ -128,27 +128,27 @@ public class NotificationMailService {
                     || current.getLong("codeSentAt") + CODE_TTL <= now || !MessageDigest.isEqual(
                     hash(code).getBytes(StandardCharsets.US_ASCII), current.getString("codeHash").getBytes(StandardCharsets.US_ASCII)))
                 throw new ApiV3Exception(422, "invalid_mail_code", "验证码不正确或已经失效");
-            update("verifiedHash=?,codeHash='',codeAddressHash='',choiceMask=0,checkedThrough=?,nextCheckAt=0",
+            update("verifiedHash=?,codeHash='',codeAddressHash='',choiceMask=0,checkedThrough=?,pendingThrough=0,nextCheckAt=0",
                     hash(address), now, owner);
             return settings(address, current.put("verifiedHash", hash(address)).put("choiceMask", 0));
         });
     }
 
-    /** 每轮按已到期账号检查当前未读。事务先更新扫描位置，再联系邮件服务，避免多节点重复寄送。 */
     public void sendDue() {
         if (!processing.compareAndSet(false, true)) return;
         try {
             final long now = System.currentTimeMillis();
-            for (final JSONObject item : prefs.select("SELECT oId FROM " + prefs.getName()
-                    + " WHERE nextCheckAt>0 AND nextCheckAt<=? ORDER BY nextCheckAt,oId LIMIT 30", now)) {
+            final var due = prefs.select("SELECT oId FROM " + prefs.getName()
+                    + " WHERE nextCheckAt>0 AND nextCheckAt<=? ORDER BY nextCheckAt,oId LIMIT 30", now);
+            ApiV3Transactions.releaseThreadResources();
+            for (final JSONObject item : due) {
                 try {
-                    final String destination = claim(item.getString("oId"), now);
-                    if (!destination.isEmpty() && !Mails.sendNotificationReminder(destination)) {
-                        LOGGER.warn("邮件提醒投递未获确认");
-                        break;
-                    }
-                } catch (final RuntimeException ignored) {
-                    LOGGER.warn("核对邮件提醒失败");
+                    final Delivery delivery = claim(item.getString("oId"), System.currentTimeMillis());
+                    if (delivery == null) continue;
+                    if (sendReminder(delivery.address())) acknowledge(delivery);
+                    else LOGGER.warn("邮件提醒投递未获确认，等待重试");
+                } catch (final RuntimeException failure) {
+                    LOGGER.warn("处理邮件提醒失败，等待重试 ({})", failure.getClass().getSimpleName());
                 }
             }
         } catch (final RepositoryException ignored) {
@@ -158,17 +158,29 @@ public class NotificationMailService {
         }
     }
 
-    private String claim(final String owner, final long now) {
+    boolean sendReminder(final String address) {
+        return Mails.sendNotificationReminder(address);
+    }
+
+    private record Delivery(String owner, String address, long through, long retryAt) { }
+
+    private Delivery claim(final String owner, final long now) {
         return inTransaction(() -> {
             final String address = address(owner, true);
             final JSONObject current = row(owner, true);
-            if (current == null || current.getLong("nextCheckAt") <= 0 || current.getLong("nextCheckAt") > now) return "";
+            if (current == null || current.getLong("nextCheckAt") <= 0 || current.getLong("nextCheckAt") > now) return null;
             if (!verified(address, current)) {
-                update("verifiedHash='',choiceMask=0,nextCheckAt=0", owner);
-                return "";
+                update("verifiedHash='',choiceMask=0,pendingThrough=0,nextCheckAt=0", owner);
+                return null;
             }
             final int mask = current.getInt("choiceMask");
-            final long end = now - COMMIT_GRACE;
+            if (mask == 0) {
+                update("pendingThrough=0,nextCheckAt=0", owner);
+                return null;
+            }
+            final long retryAt = now + CHECK_DELAY;
+            final long pending = current.getLong("pendingThrough");
+            final long end = pending > 0 ? pending : Math.max(current.getLong("checkedThrough"), now - COMMIT_GRACE);
             final String from = Long.toString(current.getLong("checkedThrough")), through = Long.toString(end);
             final boolean hasNew = (mask & REPLIES) != 0 && hasNotice(owner, from, through,
                             Notification.DATA_TYPE_C_COMMENTED, Notification.DATA_TYPE_C_COMMENT, Notification.DATA_TYPE_C_REPLY)
@@ -176,8 +188,21 @@ public class NotificationMailService {
                             Notification.DATA_TYPE_C_AT, Notification.DATA_TYPE_C_CHAT_ROOM_AT)
                     || (mask & MESSAGES) != 0 && !unread.select("SELECT oId FROM " + unread.getName()
                             + " WHERE toId=? AND fromId<>? AND messageId>? AND messageId<=? LIMIT 1", owner, owner, from, through).isEmpty();
-            update("checkedThrough=?,nextCheckAt=?", end, now + CHECK_DELAY, owner);
-            return hasNew ? address : "";
+            if (!hasNew) {
+                update("checkedThrough=?,pendingThrough=0,nextCheckAt=?", end, retryAt, owner);
+                return null;
+            }
+            update("pendingThrough=?,nextCheckAt=?", end, retryAt, owner);
+            return new Delivery(owner, address, end, retryAt);
+        });
+    }
+
+    private void acknowledge(final Delivery delivery) {
+        inTransaction(() -> {
+            ApiV3TransactionStatements.execute("UPDATE " + prefs.getName()
+                            + " SET checkedThrough=?,pendingThrough=0 WHERE oId=? AND pendingThrough=? AND nextCheckAt=? AND verifiedHash=?",
+                    delivery.through(), delivery.owner(), delivery.through(), delivery.retryAt(), hash(delivery.address()));
+            return null;
         });
     }
 

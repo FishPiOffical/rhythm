@@ -36,6 +36,7 @@
 - 管理工作台的新旧网页活跃账号按上海自然日保存，每个账号每天可同时有新版、经典版两个标记。最早留存记录是采集起点，不能删除历史行后再把早期缺失解释为零。合并人数按账号去重，接口仅给工作台有权管理员返回每日汇总。独立迁移见 [网页使用统计](../../sql/20261202_frontend_usage.sql)。
 - v3 社区读取走 `ApiV3CommunityQueryService`：鱼游/大事记必须按审核状态过滤；同城用户和文章均需检查作者公开位置，文章还排除匿名发表。统计只输出明确数字字段，在线总数已包含成员；鱼游新 API 必须使用真实分页，不能复用旧 getApproved 的 100 条截断。
 - v3 排行榜由 `ApiV3RankingProcessor` + `ApiV3RankingQueryService` 提供；邀请/赞助/优选/小冰共用 `RankingQueryService`，旧接口也调用该服务。V3 捐助榜沿旧版展示人数上限最多返回前 10 名，summary 金额和支持天数按这 10 名计算，单行金额/次数字段保持不变；其他榜单不受影响。游戏榜只投影排名指标，不得直接输出 cloud 存档；JSON 集合读取需兼容 `JSONArray` 与 `List`。
+- 文章浏览榜短期缓存全站排名的候选作者 ID，不缓存可见性和计数。每次分页按候选 ID 用当前数据库内容重新汇总，只计入仍公开的署名文章；新入榜作者或递补名次在下次全站刷新后出现。
 - 关注/收藏/订阅统一经 `FollowMgmtService#setInCurrentTransaction` + `FollowMutation`，锁定操作者与目标后维护关系/计数；旧入口自行提交事务，v3 加入幂等事务。缓存需在提交或回滚后失效；关注通知经 `NotificationMgmtService#addFollowNotificationInCurrentTransaction` 写入，提交后再刷新。
 - 复读机新旧投稿共用 RepeaterContentModerationService 七牛审核（事务外，异常拒绝）；v3 新回执以 textVersion 区分保留换行规则，旧成功回执仅兼容读。举报 type=4 复用 report；管理员删除须同根软删、职业 targetRemoved 与 operation 审计，PC/mobile 首页及举报后台均有入口。
 

@@ -38,10 +38,12 @@ import org.b3log.symphony.util.Symphonys;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 公开排行榜快照，仅使用预设的类型与子类型组合作为缓存键。
@@ -49,6 +51,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Singleton
 public class ApiV3RankingQueryService {
     private static final int DONATE_RANKING_LIMIT = 10;
+    private static final long SNAPSHOT_TTL = TimeUnit.SECONDS.toNanos(10);
 
     @Inject
     private RankingQueryService rankings;
@@ -76,6 +79,7 @@ public class ApiV3RankingQueryService {
     private PetJobProgressRepository petJobs;
     private final Map<String, Snapshot> snapshots = new ConcurrentHashMap<>();
     private final Map<String, Object> locks = new ConcurrentHashMap<>();
+    private ArticleViewCandidates articleViewCandidates;
     private static final java.util.concurrent.atomic.AtomicLong SETTINGS_REVISION = new java.util.concurrent.atomic.AtomicLong();
 
     public static void invalidateSettings() {
@@ -84,6 +88,8 @@ public class ApiV3RankingQueryService {
 
     private record Snapshot(long at, long revision, String data) {
     }
+
+    private record ArticleViewCandidates(long at, long revision, List<String> authorIds) { }
 
     public JSONObject ranking(final String type, final String subType, final int p, final int size) throws Exception {
         final String normalizedSubType = ApiV3RankingDto.subType(type, subType);
@@ -186,7 +192,17 @@ public class ApiV3RankingQueryService {
                 + " WHERE u.userStatus=? AND p.experience>=0";
     }
 
-    private List<JSONObject> articleViews(final int limit) throws RepositoryException {
+    private List<JSONObject> articleViews(final int limit, final List<String> candidates) throws RepositoryException {
+        if (candidates != null && candidates.isEmpty()) return List.of();
+        final var parameters = new ArrayList<Object>(List.of(
+                UserExt.USER_STATUS_C_VALID, Article.ARTICLE_STATUS_C_VALID, Article.ARTICLE_STATUS_C_LOCKED,
+                Article.ARTICLE_TYPE_C_DISCUSSION, Article.ARTICLE_ANONYMOUS_C_PUBLIC,
+                Article.ARTICLE_ANONYMOUS_VIEW_C_USE_GLOBAL, Article.ARTICLE_ANONYMOUS_VIEW_C_ALLOW,
+                Article.ARTICLE_SHOW_IN_LIST_C_YES, Tag.TAG_TITLE_C_SANDBOX, "B3log%"));
+        final String restriction = candidates == null ? "" : " AND a.articleAuthorId IN ("
+                + String.join(",", Collections.nCopies(candidates.size(), "?")) + ")";
+        if (candidates != null) parameters.addAll(candidates);
+        parameters.add(limit);
         // 只汇总公开列表可见的署名文章。当前作者状态和文章可见性在同一条查询中读取。
         return articles.select("SELECT u.oId,u.userName,u.userNickname,u.userAvatarURL,u.userStatus,"
                         + "SUM(a.articleViewCount) AS views,COUNT(*) AS articleCount"
@@ -194,13 +210,21 @@ public class ApiV3RankingQueryService {
                         + " WHERE u.userStatus=? AND a.articleStatus IN (?,?) AND a.articleType BETWEEN 0 AND 6"
                         + " AND a.articleType<>? AND a.articleAnonymous=? AND a.articleAnonymousView IN (?,?)"
                         + " AND a.articleShowInList=? AND a.articleTags<>? AND a.articleTags NOT LIKE ?"
-                        + " AND a.articleViewCount>=0"
+                        + " AND a.articleViewCount>=0" + restriction
                         + " GROUP BY u.oId,u.userName,u.userNickname,u.userAvatarURL,u.userStatus"
                         + " HAVING SUM(a.articleViewCount)>0 ORDER BY views DESC,u.oId ASC LIMIT ?",
-                UserExt.USER_STATUS_C_VALID, Article.ARTICLE_STATUS_C_VALID, Article.ARTICLE_STATUS_C_LOCKED,
-                Article.ARTICLE_TYPE_C_DISCUSSION, Article.ARTICLE_ANONYMOUS_C_PUBLIC,
-                Article.ARTICLE_ANONYMOUS_VIEW_C_USE_GLOBAL, Article.ARTICLE_ANONYMOUS_VIEW_C_ALLOW,
-                Article.ARTICLE_SHOW_IN_LIST_C_YES, Tag.TAG_TITLE_C_SANDBOX, "B3log%", limit);
+                parameters.toArray());
+    }
+
+    private List<JSONObject> currentArticleViews(final int limit, final long now, final long revision) throws RepositoryException {
+        final ArticleViewCandidates cached = articleViewCandidates;
+        if (cached != null && cached.revision() == revision && now - cached.at() < SNAPSHOT_TTL) {
+            return articleViews(limit, cached.authorIds());
+        }
+        final var rows = articleViews(limit, null);
+        articleViewCandidates = new ArticleViewCandidates(System.nanoTime(), revision,
+                rows.stream().map(row -> row.getString("oId")).toList());
+        return rows;
     }
 
     private JSONObject snapshot(final String type, final String subType) throws Exception {
@@ -214,7 +238,7 @@ public class ApiV3RankingQueryService {
         final long now = System.nanoTime();
         final long revision = SETTINGS_REVISION.get();
         final Snapshot cached = snapshots.get(key);
-        if (!"articleViews".equals(type) && null != cached && cached.revision == revision && now - cached.at < TimeUnit.SECONDS.toNanos(10))
+        if (null != cached && cached.revision == revision && now - cached.at < SNAPSHOT_TTL)
             return new JSONObject(cached.data);
         final int count = Symphonys.TOP_CNT;
         JSONObject summary = null;
@@ -223,7 +247,7 @@ public class ApiV3RankingQueryService {
             // 等级由经验单调推导，按经验降序同时满足等级优先与同级排序；完全同分按宠物 ID 固定顺序。
             case "pets" -> source = pets.select(petRowsSql() + " ORDER BY p.experience DESC,p.oId ASC LIMIT ?",
                     UserExt.USER_STATUS_C_VALID, count);
-            case "articleViews" -> source = articleViews(count);
+            case "articleViews" -> source = currentArticleViews(count, now, revision);
             case "links" -> source = links.getTopLink(count);
             case "balance" -> source = points.getTopBalanceUsers(count);
             case "consumption" -> source = points.getTopConsumptionUsers(count);
