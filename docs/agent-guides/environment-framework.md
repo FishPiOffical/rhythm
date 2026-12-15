@@ -10,6 +10,12 @@
 - 在 WSL 环境中不要依赖 git 状态/差异判断工作区是否干净（可能存在异常噪声）；默认按任务目标直接改指定文件，git 清理由用户在 Windows 环境统一处理
 - 当前开发地址按用户2026-11-13确认使用8080；旧 `Rhythm Local` 的8081、独立 MySQL容器/3319、IPv4/IPv6分流与临时target仅属历史恢复记录，见 `history.md`、`../local-idea-environment.md`，不得据此覆盖当前环境。向服务发送凭据前核对监听进程及无凭据响应；不停止其他项目。私有配置保持忽略，历史路径 `.idea/rhythm-local/` 由 `LATKE_LOCAL_PROPS` 加载。自动建表不替代正式 SQL 迁移（生成列、索引、种子）；Docker mysql 显式 `--default-character-set=utf8mb4`，读取正文/JSON 用 `--raw` 或 HEX 传输，防止字符集及批量反斜杠转义损坏内容。
 
+## 生产配置交付
+
+- 成功拉取后，以 SQL 使用的同一基线对比到拉取后 `HEAD`。只导出 `src/main/resources/` 下 `latke.properties`、`local.properties`、`symphony.properties` 实际变动的配置；容器、测试副本和本地未提交修改不纳入。没有变化的文件不复制；没有 SQL 时仍按相同方式交付配置差异。
+- SQL 和每个有变更的配置核对稿都放在桌面 `YYYY-MM-DD` 文件夹（用户本地的拉取日期）；文件名用提交范围区分同日多次拉取。分别列出新增、删除及修改的键、非敏感旧值和新值，并给出完整路径。只供对照手工更新，不导出可用于整文件覆盖生产的配置，也不自动修改生产。
+- 不复制本机或生产的配置文件、凭据和其他秘密；敏感变化只标注键名及需手工核对，具体值不进入核对稿。遵守[文档保密要求](maintenance.md#文档保密要求)。
+
 ## 目录与框架来源
 
 - 后端：`src/main/java/org/b3log/symphony`（入口 `Server.java`，核心分层 `processor/service/repository/model/util`）。
