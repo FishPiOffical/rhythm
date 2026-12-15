@@ -141,6 +141,9 @@ public class CronMgmtService {
     @Inject
     private YearbookQueueService yearbookQueue;
 
+    @Inject
+    private ApiV3ScheduledArticlePublishService scheduledArticlePublishService;
+
 
     /**
      * Start all cron tasks.
@@ -157,6 +160,16 @@ public class CronMgmtService {
                 try { ApiV3Transactions.releaseThreadResources(); } finally { Stopwatchs.release(); }
             }
         }, delay, 10_000, TimeUnit.MILLISECONDS);
+
+        Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
+            try {
+                scheduledArticlePublishService.publishDue();
+            } catch (final Exception e) {
+                LOGGER.log(Level.ERROR, "定时发帖巡检失败", e);
+            } finally {
+                try { ApiV3Transactions.releaseThreadResources(); } finally { Stopwatchs.release(); }
+            }
+        }, delay, 30 * 1000, TimeUnit.MILLISECONDS);
 
         Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
             try {

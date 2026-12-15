@@ -159,7 +159,8 @@ public class ApiV3PersonalQueryService {
         final Filter filter = new PropertyFilter(ArticleDraft.USER_ID, FilterOperator.EQUAL, userId);
         final Query query = new Query().setFilter(filter).setPage(p, size).setPageCount(1)
                 .select(Keys.OBJECT_ID, ArticleDraft.TITLE, ArticleDraft.SUMMARY, ArticleDraft.TAGS, ArticleDraft.ARTICLE_TYPE,
-                        ArticleDraft.COLUMN_ID, ArticleDraft.COLUMN_TITLE, ArticleDraft.CHAPTER_NO, ArticleDraft.CREATED_TIME, ArticleDraft.UPDATED_TIME)
+                        ArticleDraft.COLUMN_ID, ArticleDraft.COLUMN_TITLE, ArticleDraft.CHAPTER_NO, ArticleDraft.CREATED_TIME,
+                        ArticleDraft.UPDATED_TIME, ArticleDraft.SCHEDULED_AT)
                 .addSort(ArticleDraft.UPDATED_TIME, SortDirection.DESCENDING).addSort(Keys.OBJECT_ID, SortDirection.DESCENDING);
         final JSONArray list = new JSONArray();
         for (final JSONObject row : articleDraftRepository.getList(query)) list.put(draftDto(row, false));
