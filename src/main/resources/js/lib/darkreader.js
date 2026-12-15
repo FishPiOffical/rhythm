@@ -1392,25 +1392,41 @@
         };
         return Object.assign(throttled, {cancel});
     }
+    const FRAME_WORK_BUDGET = 1000 / 60 / 2;
     function createAsyncTasksQueue() {
         const tasks = [];
+        let nextTask = 0;
         let frameId = null;
         function runTasks() {
-            let task;
-            while ((task = tasks.shift())) {
-                task();
+            const deadline = performance.now() + FRAME_WORK_BUDGET;
+            try {
+                do {
+                    const task = tasks[nextTask];
+                    tasks[nextTask++] = null;
+                    task();
+                } while (nextTask < tasks.length && performance.now() < deadline);
+            } finally {
+                frameId = null;
+                if (nextTask < tasks.length) {
+                    frameId = requestAnimationFrame(runTasks);
+                } else {
+                    tasks.length = 0;
+                    nextTask = 0;
+                }
             }
-            frameId = null;
         }
         function add(task) {
             tasks.push(task);
-            if (!frameId) {
+            if (frameId === null) {
                 frameId = requestAnimationFrame(runTasks);
             }
         }
         function cancel() {
-            tasks.splice(0);
-            cancelAnimationFrame(frameId);
+            tasks.length = 0;
+            nextTask = 0;
+            if (frameId !== null) {
+                cancelAnimationFrame(frameId);
+            }
             frameId = null;
         }
         return {add, cancel};
@@ -1714,7 +1730,7 @@
     function cleanReadyStateCompleteListeners() {
         readyStateCompleteListeners.clear();
     }
-    if (!isDOMReady()) {
+    if (!isReadyStateComplete()) {
         const onReadyStateChange = () => {
             if (isDOMReady()) {
                 readyStateListeners.forEach((listener) => listener());
@@ -5319,7 +5335,7 @@
     ) {
         if (treeObservers.has(root)) {
             treeObservers.get(root).disconnect();
-            attrObservers.get(root).disconnect();
+            attrObservers.get(root)();
         }
         const discoveredNodes = new WeakSet();
         function discoverNodes(node) {
@@ -5408,18 +5424,79 @@
             ),
             subtree: true
         });
-        attrObservers.set(root, attrObserver);
+        attrObservers.set(root, () => {
+            attrObserver.disconnect();
+            handleAttributeMutations.cancel();
+            if (timeoutId !== null) {
+                clearTimeout(timeoutId);
+            }
+        });
     }
     function stopWatchingForInlineStyles() {
         treeObservers.forEach((o) => o.disconnect());
-        attrObservers.forEach((o) => o.disconnect());
+        attrObservers.forEach((stop) => stop());
         treeObservers.clear();
         attrObservers.clear();
     }
-    const inlineStyleCache = new WeakMap();
+    let inlineStyleCache = new WeakMap();
     const svgInversionCache = new WeakSet();
     const svgAnalysisConditionCache = new WeakMap();
     const themeProps = ["brightness", "contrast", "grayscale", "sepia", "mode"];
+    const SMALL_SVG_LIMIT = 32;
+    const pendingSVGFill = new Map();
+    let svgFillFrame = null;
+    function scheduleSVGFill() {
+        if (svgFillFrame === null && pendingSVGFill.size > 0) {
+            svgFillFrame = requestAnimationFrame(flushSVGFill);
+        }
+    }
+    function flushSVGFill() {
+        const measured = [];
+        const deadline = performance.now() + FRAME_WORK_BUDGET / 2;
+        try {
+            for (const [element, {value, apply}] of pendingSVGFill) {
+                pendingSVGFill.delete(element);
+                if (!element.isConnected) {
+                    inlineStyleCache.delete(element);
+                } else if (
+                    element.getAttribute("fill") === value &&
+                    !element.style?.getPropertyValue("fill")
+                ) {
+                    const {width, height} = element.getBoundingClientRect();
+                    measured.push({
+                        apply,
+                        isBackground:
+                            width > SMALL_SVG_LIMIT || height > SMALL_SVG_LIMIT
+                    });
+                }
+                if (performance.now() >= deadline) {
+                    break;
+                }
+            }
+            measured.forEach(({apply, isBackground}) =>
+                apply(isBackground ? "background-color" : "color", theme)
+            );
+        } finally {
+            svgFillFrame = null;
+            scheduleSVGFill();
+        }
+    }
+    function queueSVGFill(element, value, apply) {
+        pendingSVGFill.set(element, {value, apply});
+        if (isReadyStateComplete()) {
+            scheduleSVGFill();
+        } else {
+            addReadyStateCompleteListener(scheduleSVGFill);
+        }
+    }
+    function cancelSVGFill() {
+        pendingSVGFill.clear();
+        readyStateCompleteListeners.delete(scheduleSVGFill);
+        if (svgFillFrame !== null) {
+            cancelAnimationFrame(svgFillFrame);
+            svgFillFrame = null;
+        }
+    }
     function shouldAnalyzeSVGAsImage(svg) {
         if (svgAnalysisConditionCache.has(svg)) {
             return svgAnalysisConditionCache.get(svg);
@@ -5459,7 +5536,12 @@
             return;
         }
         const unsetProps = new Set(Object.keys(overrides));
-        function setCustomProp(targetCSSProp, modifierCSSProp, cssVal) {
+        function setCustomProp(
+            targetCSSProp,
+            modifierCSSProp,
+            cssVal,
+            colorTheme = theme
+        ) {
             const mod = getModifiableCSSDeclaration(
                 modifierCSSProp,
                 cssVal,
@@ -5522,8 +5604,9 @@
                     );
                 });
             }
-            const value =
-                typeof mod.value === "function" ? mod.value(theme) : mod.value;
+            const value = typeof mod.value === "function"
+                ? mod.value(colorTheme)
+                : mod.value;
             if (typeof value === "string") {
                 setStaticValue(value);
             } else if (value instanceof Promise) {
@@ -5617,27 +5700,22 @@
         }
         if (isSVGElement) {
             if (element.hasAttribute("fill")) {
-                const SMALL_SVG_LIMIT = 32;
                 const value = element.getAttribute("fill");
                 if (value !== "none") {
                     if (!(element instanceof SVGTextElement)) {
-                        const handleSVGElement = () => {
-                            const {width, height} =
-                                element.getBoundingClientRect();
-                            const isBg =
-                                width > SMALL_SVG_LIMIT ||
-                                height > SMALL_SVG_LIMIT;
-                            setCustomProp(
-                                "fill",
-                                isBg ? "background-color" : "color",
-                                value
+                        queueSVGFill(element, value, (modifier, currentTheme) => {
+                            const previousKey = getInlineStyleCacheKey(
+                                element,
+                                currentTheme
                             );
-                        };
-                        if (isReadyStateComplete()) {
-                            handleSVGElement();
-                        } else {
-                            addReadyStateCompleteListener(handleSVGElement);
-                        }
+                            setCustomProp("fill", modifier, value, currentTheme);
+                            if (previousKey === inlineStyleCache.get(element)) {
+                                inlineStyleCache.set(
+                                    element,
+                                    getInlineStyleCacheKey(element, currentTheme)
+                                );
+                            }
+                        });
                     } else {
                         setCustomProp("fill", "color", value);
                     }
@@ -7968,6 +8046,8 @@
             }
             clearColorPalette();
         }
+        cancelSVGFill();
+        inlineStyleCache = new WeakMap();
         if (fixes) {
             ignoredImageAnalysisSelectors = Array.isArray(
                 fixes.ignoreImageAnalysis
@@ -8093,6 +8173,9 @@
         removeDocumentVisibilityListener();
         cancelRendering();
         stopWatchingForUpdates();
+        cancelSVGFill();
+        inlineStyleCache = new WeakMap();
+        asyncQueue.cancel();
         cleanModificationCache();
         clearColorCache();
         releaseVariablesSheet();
