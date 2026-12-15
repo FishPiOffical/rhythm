@@ -82,6 +82,9 @@
             <@head title="宠物日志 - ${symphonyLabel}"></@head>
             <link rel="stylesheet" href="${staticServePath}/css/pet-admin-logs.css?${staticResourceVersion}" />
         </#if>
+        <#if type == "emoji-market">
+            <@head title="表情包目录审核 - ${symphonyLabel}"></@head>
+        </#if>
         <#if type == "auditlog">
             <@head title="${auditlogLabel} - ${symphonyLabel}"></@head>
         </#if>
@@ -160,6 +163,7 @@
                                     <a href="${servePath}/admin/ip"<#if type == "ip"> class="current"</#if>>IP 管理</a>
                                 </#if>
                                 <#if isLoggedIn && "adminRole" == currentUser.userRole>
+                                <a href="${servePath}/admin/emoji-market"<#if type == "emoji-market"> class="current"</#if>>表情包目录审核</a>
                                 <a href="${servePath}/admin/medal" target="_blank">勋章管理</a>
                                 <#if permissions["menuAdmin"].permissionGrant>
                                     <a href="${servePath}/admin/vote" target="_blank" rel="noopener">评选管理</a>

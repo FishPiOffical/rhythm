@@ -278,5 +278,17 @@ public class ApiV3DiscoveryExtrasQueryTest {
             Assert.assertEquals(list(f.service.random(null, 20, "")).length(), 0);
         }
         System.out.println("PASS extras 10 legitimate empty records differ from read failures, without mock output");
+        try (var f = new Fixture()) {
+            f.log("101", 1, "simple", "增加积分", "2026-10-28 01:02:03");
+            f.log("102", 1, "simple", "扣除积分", "2026-10-28 01:02:03");
+            f.log("103", 1, "simple", "扣除积分", "2026-10-28 01:02:03");
+            f.log("104", 0, "simple", "扣除积分", "2026-10-28 01:02:03");
+            final var page = f.service.logs(2, 1, "扣除积分");
+            Assert.assertEquals(page.getJSONObject("pagination").getInt("total"), 2);
+            Assert.assertEquals(ids(page), Set.of("102"));
+            Assert.assertEquals(list(f.service.logs(1, 20, "发送弹幕")).length(), 0);
+            status(422, () -> f.service.logs(1, 20, "未公开的操作"));
+        }
+        System.out.println("PASS extras 11 chosen category applies to the total and each page without exposing private entries");
     }
 }

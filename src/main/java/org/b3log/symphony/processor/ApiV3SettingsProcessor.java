@@ -28,6 +28,11 @@ import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.ApiV3SettingsMgmtService;
+import org.b3log.symphony.service.NotificationMailService;
+import org.b3log.symphony.util.ApiV3UserCapabilities;
+import org.json.JSONObject;
+
+import java.util.Set;
 import org.b3log.symphony.service.ApiV3AvatarQueryService;
 import org.b3log.symphony.service.ApiV3PersonalityQueryService;
 import org.b3log.symphony.util.ApiV3Personality;
@@ -43,6 +48,8 @@ public class ApiV3SettingsProcessor {
     private ApiV3AvatarQueryService avatars;
     @Inject
     private ApiV3PersonalityQueryService personalities;
+    @Inject
+    private NotificationMailService notificationMail;
 
     public static void register() {
         final BeanManager beans = BeanManager.getInstance();
@@ -51,6 +58,10 @@ public class ApiV3SettingsProcessor {
     }
 
     public static void registerRoutes(final ApiV3SettingsProcessor p, final ApiV3AuthMidware auth, final ApiV3WriteMidware writes) {
+        Dispatcher.get("/api/v3/me/settings/notification-email", p::notificationEmail, auth::profileRead);
+        Dispatcher.put("/api/v3/me/settings/notification-email", p::saveNotificationEmail, auth::settingsWrite, writes::handle);
+        Dispatcher.post("/api/v3/me/settings/notification-email/verification", p::sendNotificationEmailCode, auth::settingsWrite, writes::handle);
+        Dispatcher.post("/api/v3/me/settings/notification-email/verify", p::verifyNotificationEmail, auth::settingsWrite, writes::handle);
         Dispatcher.get("/api/v3/me/settings/personality", p::personality, auth::profileRead);
         Dispatcher.get("/api/v3/me/settings/personality-options", p::personalityOptions, auth::profileRead);
         Dispatcher.get("/api/v3/me/settings/avatar", p::avatar, auth::profileRead);
@@ -72,6 +83,32 @@ public class ApiV3SettingsProcessor {
         Dispatcher.put("/api/v3/me/settings/card-background", p::updateCardBackground, auth::settingsWrite, writes::handle);
         Dispatcher.put("/api/v3/me/settings/privacy", p::updatePrivacy, auth::settingsWrite, writes::handle);
         Dispatcher.put("/api/v3/me/settings/display", p::updateDisplay, auth::settingsWrite, writes::handle);
+    }
+
+    private static String mailOwner(final RequestContext context) {
+        if (!ApiV3UserCapabilities.website((JSONObject) context.attr(ApiV3Processor.IDENTITY))) throw ApiV3Requests.forbidden();
+        return ApiV3Requests.viewer(context).getString(Keys.OBJECT_ID);
+    }
+
+    public void notificationEmail(final RequestContext context) {
+        ApiV3Requests.read(context, () -> notificationMail.settings(mailOwner(context)));
+    }
+
+    public void saveNotificationEmail(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> notificationMail.save(mailOwner(context),
+                ApiV3WriteInputs.body(context, Set.of("replies", "mentions", "messages"), false, 128)));
+    }
+
+    public void sendNotificationEmailCode(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> {
+            ApiV3WriteInputs.body(context, Set.of(), true, 16);
+            return notificationMail.sendCode(mailOwner(context));
+        });
+    }
+
+    public void verifyNotificationEmail(final RequestContext context) {
+        ApiV3Requests.respond(context, () -> notificationMail.verify(mailOwner(context), ApiV3WriteInputs.string(
+                ApiV3WriteInputs.body(context, Set.of("code"), false, 128), "code", 16, true)));
     }
 
     public void personality(final RequestContext c) {

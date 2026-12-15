@@ -62,23 +62,23 @@
                         </div>
                     </div>
                     <#if type == "achievement">
-                        <div class="cmts tooltipped tooltipped-w" aria-label="共获得成就 ${user.data.top.achievement} 个">
-                            获得成就 ${user.data.top.achievement} 个<br>
+                        <div class="cmts tooltipped tooltipped-w" aria-label="共获得成就 ${(user.data.top.achievement)!0} 个">
+                            获得成就 ${(user.data.top.achievement)!0} 个<br>
                         </div>
                     </#if>
                     <#if type == "know">
-                        <div class="cmts tooltipped tooltipped-w" aria-label="累计知识消耗 ${user.data.top.know}; 当前周期: ${user.data.stats.know}">
-                            知识消耗 ${user.data.top.know} <br>
+                        <div class="cmts tooltipped tooltipped-w" aria-label="累计知识消耗 ${(user.data.top.know)!0}; 当前周期: ${(user.data.stats.know)!0}">
+                            知识消耗 ${(user.data.top.know)!0} <br>
                         </div>
                     </#if>
                     <#if type == "reset">
-                        <div class="cmts tooltipped tooltipped-w" aria-label="核爆重置: ${user.data.stats.mad} 次; 播种重置: ${user.data.stats.bioseed} 次; 黑洞重置: ${user.data.stats.blackhole} 次; 飞升重置: ${user.data.stats.ascend} 次; 大灾变重置: ${user.data.stats.cataclysm} 次; 恶魔灌注: ${user.data.stats.descend} 次">
-                            重置 ${user.data.top.reset} 次<br>
+                        <div class="cmts tooltipped tooltipped-w" aria-label="核爆重置: ${(user.data.stats.mad)!0} 次; 播种重置: ${(user.data.stats.bioseed)!0} 次; 黑洞重置: ${(user.data.stats.blackhole)!0} 次; 飞升重置: ${(user.data.stats.ascend)!0} 次; 大灾变重置: ${(user.data.stats.cataclysm)!0} 次; 恶魔灌注: ${(user.data.stats.descend)!0} 次">
+                            重置 ${(user.data.top.reset)!0} 次<br>
                         </div>
                     </#if>
                     <#if type == "days">
-                        <div class="cmts tooltipped tooltipped-w" aria-label="累计游戏天数 ${user.data.top.days} 天; 当前周期: ${user.data.stats.days} 天">
-                            游戏天数 ${user.data.top.days} 天<br>
+                        <div class="cmts tooltipped tooltipped-w" aria-label="累计游戏天数 ${(user.data.top.days)!0} 天; 当前周期: ${(user.data.stats.days)!0} 天">
+                            游戏天数 ${(user.data.top.days)!0} 天<br>
                         </div>
                     </#if>
                 </div>

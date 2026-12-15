@@ -4183,6 +4183,48 @@
       ]
     },
     {
+      "name": "notification_mail",
+      "description": "本人邮件提醒偏好和验证状态",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "verifiedHash",
+          "type": "String",
+          "length": 64
+        },
+        {
+          "name": "codeHash",
+          "type": "String",
+          "length": 64
+        },
+        {
+          "name": "codeAddressHash",
+          "type": "String",
+          "length": 64
+        },
+        {
+          "name": "codeSentAt",
+          "type": "long"
+        },
+        {
+          "name": "choiceMask",
+          "type": "int"
+        },
+        {
+          "name": "checkedThrough",
+          "type": "long"
+        },
+        {
+          "name": "nextCheckAt",
+          "type": "long"
+        }
+      ]
+    },
+    {
       "name": "notification",
       "description": "通知表",
       "keys": [
@@ -6395,6 +6437,50 @@
           "name": "emojiGroupItemCreateTime",
           "type": "long",
           "description": "创建时间"
+        }
+      ]
+    },
+    {
+      "name": "emoji_market",
+      "description": "表情包目录投稿与审核",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "ownerId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "groupId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "shareCode",
+          "type": "String",
+          "length": 16
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "length": 16
+        },
+        {
+          "name": "createdAt",
+          "type": "long"
+        },
+        {
+          "name": "reviewerId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "reviewedAt",
+          "type": "long"
         }
       ]
     },

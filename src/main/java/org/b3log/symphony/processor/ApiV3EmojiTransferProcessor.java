@@ -45,6 +45,7 @@ public class ApiV3EmojiTransferProcessor {
         Dispatcher.post("/api/v3/me/settings/emoji-groups/{groupId}/shares", p::share, auth::settingsWrite, writes::handle);
         Dispatcher.post("/api/v3/me/settings/emoji-group-imports", p::importShare, auth::settingsWrite, writes::handle);
         Dispatcher.post("/api/v3/me/settings/emoji-migrations", p::migrate, auth::settingsWrite, writes::handle);
+        ApiV3EmojiMarketProcessor.register();
     }
 
     public void share(RequestContext c) {

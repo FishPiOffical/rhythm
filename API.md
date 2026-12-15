@@ -7310,6 +7310,7 @@ curl 'https://fishpi.cn/api/v3/articles/random?size=8&excludeId=1770000000000'
 | Authorization | 请求头 | Bearer ACCESS_TOKEN |
 | p | 页码，默认1，1至42949672 | 1 |
 | size | 每页条数，默认20，最多50 | 20 |
+| category | 可选的操作类别，取下列公开类别之一。省略时读取全部 | 扣除积分 |
 
 请求示例：
 
@@ -10217,7 +10218,7 @@ curl -X PUT 'https://fishpi.cn/api/v3/fish-games/1760000000000' \
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| type | URL 参数；links、balance、consumption、checkin、online、adr、mofish、smallmofish、lifeRestart、evolve、emoji、xiaoice、invite、donate、perfect、pets | balance |
+| type | URL 参数；links、balance、consumption、checkin、online、adr、mofish、smallmofish、lifeRestart、evolve、emoji、xiaoice、invite、donate、perfect、pets、articleViews | balance |
 | subType | evolve 支持 achievement（默认）、know、reset、days；xiaoice 支持 0（默认）、1、2、3；其他榜单省略 | achievement |
 | p | 页码，默认 1 | 1 |
 | size | 每页条数，默认 20，最大 50；donate 榜实际最多返回前 10 名 | 20 |
@@ -10259,6 +10260,7 @@ curl --location --request GET 'https://fishpi.cn/api/v3/rankings/evolve?subType=
 | lifeRestart | 重开次数 | times、achievement（成就数量） |
 | evolve | subType 选中的历史最高指标 | achievement、know、reset、days、currentKnow、currentDays |
 | xiaoice | 0 经验 / 1 死亡次数 / 2 历练次数 / 3 吐纳次数 | 对应 exp / dieTimes / allExTimes / allBsTimes；0 另有 ancestry、gongfa |
+| articleViews | 作者公开署名帖的累计浏览量 | views、articleCount（计入榜单的帖子数） |
 | invite | 邀请次数 | count |
 | donate | 赞助金额 | amount、count（赞助次数） |
 | perfect | 优选文章数量 | count |
@@ -11863,6 +11865,219 @@ curl -X DELETE 'https://fishpi.cn/api/v3/me/settings/emoji-groups/1790000000000/
 | - deleted | 已移除 | true |
 
 > 从自定义分组移出仅影响该组；从全部分组移出会同步移出本人所有分组。不会删除其他用户成员或已有分享。同键重试返回原结果；新键操作不存在成员返回404。
+
+#### API v3 表情包目录
+
+目录仅展示审核通过的公开表情包。投稿时提交分组快照，随后编辑来源分组不更新这份快照。图片须使用韵图公开地址。添加完全免费，存入账号的收藏分组。撤回后停止继续提供预览和添加，已添加的副本仍可使用。经典站管理员在 `/admin/emoji-market` 审核。
+
+##### 分页浏览公开表情包
+
+`GET /api/v3/emoji-market`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 页码，默认 1 | 1 |
+| size | 每页条数，默认 20，最多 50 | 20 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 分页结果 | {} |
+| - list | 已上架表情包 | [] |
+| -- id | 表情包 ID | 1770000000123 |
+| -- name | 表情包名称 | 示例表情包 |
+| -- count | 图片总数 | 8 |
+| -- submittedAt | 投稿时刻，Unix 毫秒 | 1770000000123 |
+| - pagination | 分页信息，含 p、size、total、pageCount | {} |
+
+##### 预览公开表情包
+
+`GET /api/v3/emoji-market/{packId}`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| packId | 表情包 ID | 1770000000123 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 表情包详情，包含公开目录中同样的单项字段 | {} |
+| - items | 图片数组，按原分组顺序展示 | [] |
+| -- name | 名称，可以为空字符串 | 示例 |
+| -- url | 图片 URL | https://file.fishpi.cn/demo/example.png |
+
+下架、待审及不存在的表情包均返回 404。
+
+##### 查询本人的投稿
+
+`GET /api/v3/me/settings/emoji-market-submissions`
+
+第一方网站凭据，要求 `profile.read`。分页使用 `p` 和 `size`，格式同公开目录。每项另有 `groupId` 和 `status`。状态为 `pending`、`approved`、`rejected` 或 `withdrawn`。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 请求头 | Bearer ACCESS_TOKEN |
+| p | 页码，默认 1 | 1 |
+| size | 每页条数，默认 20，最多 50 | 20 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 分页结果 | {} |
+| - list | 本人的投稿记录 | [] |
+| -- id | 投稿 ID | 1770000000123 |
+| -- groupId | 来源分组 ID | 1770000000012 |
+| -- name | 投稿的表情包名称 | 示例表情包 |
+| -- count | 图片数 | 8 |
+| -- submittedAt | 投稿时刻，Unix 毫秒 | 1770000000123 |
+| -- status | 当前投稿状态 | pending |
+| - pagination | 分页信息，含 p、size、total、pageCount | {} |
+
+##### 提交本人的自定义表情分组
+
+`POST /api/v3/me/settings/emoji-groups/{groupId}/market-submissions`
+
+第一方网站凭据，要求 `settings.write`。请求体为空或 `{}`。若同一组已有待审或已上架的投稿，则返回该投稿 ID。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 请求头 | Bearer ACCESS_TOKEN |
+| Idempotency-Key | 请求头，同一次投稿重试沿用 | REQUEST_KEY |
+| groupId | 本人的自定义分组 ID | 1770000000012 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 投稿 ID，当前状态请重新读取本人的投稿 | 1770000000123 |
+
+##### 添加上架表情包
+
+`POST /api/v3/me/settings/emoji-market/{packId}/import`
+
+第一方网站凭据，要求 `settings.write`。请求体为空或 `{}`。成功后读取当前分组列表。无法确认结果时，用原标识重试。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 请求头 | Bearer ACCESS_TOKEN |
+| Idempotency-Key | 请求头，同一次添加重试沿用 | REQUEST_KEY |
+| packId | 表情包 ID | 1770000000123 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 添加回执 | {} |
+| - groupId | 新分组 ID | 1770000000456 |
+| - groupName | 新分组名称 | 示例表情包 |
+| - emojiCount | 已添加图片数 | 8 |
+| - sourceGroupName | 原表情包名称 | 示例表情包 |
+
+##### 撤回本人的投稿
+
+`DELETE /api/v3/me/settings/emoji-market-submissions/{packId}`
+
+第一方网站凭据，要求 `settings.write`。待审和已上架的投稿均可撤回。相同投稿重复撤回返回相同状态。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 请求头 | Bearer ACCESS_TOKEN |
+| packId | 本人的投稿 ID | 1770000000123 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.id | 投稿 ID | 1770000000123 |
+| data.status | 撤回状态 | withdrawn |
+
+#### API v3 邮件提醒
+
+以下接口仅限第一方网站。读取需要 `profile.read`，其他操作需要 `settings.write`。使用当前绑定并已在此验证的邮箱。未读消息会合并提醒，邮件只包含站内查看入口。配置和邮箱验证状态不对外公开。
+
+##### 获取邮件提醒设置
+
+`GET /api/v3/me/settings/notification-email`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 请求头 | Bearer ACCESS_TOKEN |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 当前邮件提醒设置 | {} |
+| - emailAvailable | 账号已绑定可用邮箱 | true |
+| - verified | 当前邮箱已完成提醒验证 | true |
+| - replies | 通知帖子评论及评论回复 | true |
+| - mentions | 通知帖子、评论或聊天室的 @ 提醒 | false |
+| - messages | 通知私信 | false |
+
+##### 保存邮件提醒设置
+
+`PUT /api/v3/me/settings/notification-email`
+
+提交以下三个开关。打开任意开关前需要验证邮箱，否则返回 409。响应与查询设置相同。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 请求头 | Bearer ACCESS_TOKEN |
+| replies | 是否提醒帖子评论及评论回复 | true |
+| mentions | 是否提醒 @ | false |
+| messages | 是否提醒私信 | false |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 当前邮件提醒设置 | {} |
+| - emailAvailable | 已绑定可用邮箱 | true |
+| - verified | 当前邮箱已通过提醒验证 | true |
+| - replies | 回复提醒是否开启 | true |
+| - mentions | @ 提醒是否开启 | false |
+| - messages | 私信提醒是否开启 | false |
+
+##### 发送邮件验证证明
+
+`POST /api/v3/me/settings/notification-email/verification`
+
+向本人当前绑定地址发送验证码。请求体为空或 `{}`。没有可用邮箱或已验证时返回 409，频繁申请返回 429。如果是否寄出尚无法确认，请先检查邮箱。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 请求头 | Bearer ACCESS_TOKEN |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.sent | 邮件服务已接受验证码邮件 | true |
+
+##### 验证当前邮箱
+
+`POST /api/v3/me/settings/notification-email/verify`
+
+验证码为大小写敏感的 16 位字符串，10 分钟内有效。响应与查询设置相同。修改绑定邮箱后需重新验证。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 请求头 | Bearer ACCESS_TOKEN |
+| code | 邮件中的验证码 | VERIFICATION_CODE |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 当前邮件提醒设置 | {} |
+| - emailAvailable | 已绑定可用邮箱 | true |
+| - verified | 当前邮箱已通过提醒验证 | true |
+| - replies | 回复提醒是否开启 | true |
+| - mentions | @ 提醒是否开启 | false |
+| - messages | 私信提醒是否开启 | false |
 
 #### API v3 图片表情分享与迁移
 

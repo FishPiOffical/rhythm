@@ -33,6 +33,7 @@ import org.b3log.symphony.repository.CloudRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.checkerframework.checker.units.qual.C;
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
@@ -280,41 +281,36 @@ public class ActivityQueryService {
      * @return users, returns an empty list if not found
      */
     public List<JSONObject> getEvolve(final String type, final int fetchSize) {
-        List<JSONObject> ret = new ArrayList<>();
-
+        final List<JSONObject> result = new ArrayList<>();
         try {
-            Query query = new Query()
+            final Query query = new Query()
                     .setFilter(new PropertyFilter("gameId", FilterOperator.EQUAL, 40))
                     .addSort(Keys.OBJECT_ID, SortDirection.DESCENDING)
                     .setPage(1, 100);
-            List<JSONObject> gameData = cloudRepository.getList(query);
-
-            // 排序并剪切
-            gameData.sort((o1, o2) -> {
-                long x = new JSONObject(o2.optString("data")).getJSONObject("top").optLong(type);
-                long y = new JSONObject(o1.optString("data")).getJSONObject("top").optLong(type);
-                return Long.compare(x, y);
-            });
-            if (gameData.size() > fetchSize) {
-                gameData = gameData.subList(0, fetchSize);
+            final List<JSONObject> ranked = new ArrayList<>();
+            for (final JSONObject row : cloudRepository.getList(query)) {
+                try {
+                    final JSONObject data = new JSONObject(row.optString("data"));
+                    if (data.optJSONObject("top") == null) continue;
+                    ranked.add(new JSONObject(row.toString()).put("data", data));
+                } catch (final JSONException ignored) {
+                    // 旧存档可能无法解析。跳过该份存档，其余成绩仍可查看。
+                }
             }
-
-            // 渲染用户信息
-            for (final JSONObject data : gameData) {
-                String userId = data.optString("userId");
-                JSONObject user = userRepository.get(userId);
+            ranked.sort(Comparator.comparingLong((JSONObject row) -> row.getJSONObject("data")
+                    .getJSONObject("top").optLong(type)).reversed());
+            for (final JSONObject row : ranked) {
+                if (result.size() >= fetchSize) break;
+                final JSONObject user = userRepository.get(row.optString("userId"));
+                if (user == null) continue;
                 removePrivateData(user);
-                data.put("profile", user);
-
-                data.put("data", new JSONObject(data.optString("data")));
+                result.add(row.put("profile", user));
             }
-
-            ret = gameData;
         } catch (final RepositoryException e) {
             LOGGER.log(Level.ERROR, "Gets top Evolve users failed", e);
+            return List.of();
         }
-
-        return ret;
+        return result;
     }
 
     /**

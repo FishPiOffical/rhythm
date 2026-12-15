@@ -98,6 +98,9 @@ public class CronMgmtService {
     @Inject
     private MailMgmtService mailMgmtService;
 
+    @Inject
+    private NotificationMailService notificationMail;
+
     /**
      * User management service.
      */
@@ -152,6 +155,7 @@ public class CronMgmtService {
      */
     public void start() {
         long delay = 10000;
+        Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(notificationMail::sendDue, 1, 1, TimeUnit.MINUTES);
 
         Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
             try {

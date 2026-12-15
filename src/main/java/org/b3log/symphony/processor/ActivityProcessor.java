@@ -154,6 +154,7 @@ public class ActivityProcessor {
         Dispatcher.get("/activities", activityProcessor::showActivities, loginCheck::handle);
         ApiV3ContestProcessor.registerClassic();
         ClassicGardenEnvelopeProcessor.register();
+        ApiV3EmojiMarketProcessor.registerClassic();
         // Dispatcher.get("/activity/daily-checkin-api", activityProcessor::dailyCheckinApi, loginCheck::handle);
         Dispatcher.get("/activity/yesterday-liveness-reward-api", activityProcessor::yesterdayLivenessRewardApi, loginCheck::handle);
         Dispatcher.post("/activity/yesterday-liveness-reward-api", activityProcessor::yesterdayLivenessRewardApiGold);

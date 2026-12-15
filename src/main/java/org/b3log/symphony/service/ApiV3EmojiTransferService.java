@@ -59,6 +59,8 @@ public class ApiV3EmojiTransferService {
     private ApiV3EmojiItemService members;
     @Inject
     private ApiV3EmojiGroupService groupWrites;
+    @Inject
+    private EmojiMarketService market;
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final String ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
 
@@ -69,6 +71,16 @@ public class ApiV3EmojiTransferService {
 
     public JSONObject importShare(String actor, JSONObject body, String key) {
         return execute(actor, "import", new JSONObject().put("shareCode", ApiV3EmojiTransferInputs.code(body)), key);
+    }
+
+    public JSONObject submitMarket(String actor, String groupId, String key) {
+        id(groupId);
+        return execute(actor, "market-submit", new JSONObject().put("groupId", groupId), key);
+    }
+
+    public JSONObject importMarket(String actor, String marketId, String key) {
+        id(marketId);
+        return execute(actor, "market-import", new JSONObject().put("marketId", marketId), key);
     }
 
     public JSONObject migrate(String actor, String key) {
@@ -112,7 +124,7 @@ public class ApiV3EmojiTransferService {
 
     public JSONObject applyInCurrentTransaction(String actor, String operation, JSONObject input) throws Exception {
         id(actor);
-        if (!Set.of("share", "import", "migrate").contains(operation)) throw ApiV3WriteInputs.invalid();
+        if (!Set.of("share", "import", "migrate", "market-submit", "market-import").contains(operation)) throw ApiV3WriteInputs.invalid();
         if (!requests.hasTransactionBegun()) throw new IllegalStateException("emoji transfer transaction required");
         return ApiV3TransactionSavepoint.run(() -> {
             lockNamespaceAndActor(actor);
@@ -133,6 +145,14 @@ public class ApiV3EmojiTransferService {
             return switch (operation) {
                 case "share" -> createShare(actor, input.getString("groupId"), owned);
                 case "import" -> importSnapshot(actor, ApiV3EmojiTransferInputs.code(input), owned);
+                case "market-submit" -> {
+                    final String groupId = input.getString("groupId");
+                    final String existing = market.activeSubmission(actor, groupId);
+                    final String marketId = existing.isEmpty()
+                            ? market.submit(actor, groupId, createShare(actor, groupId, owned).getString("shareCode")) : existing;
+                    yield new JSONObject().put("id", marketId);
+                }
+                case "market-import" -> importSnapshot(actor, market.approvedCode(input.getString("marketId")), owned);
                 default -> migrateCloud(actor);
             };
         });
@@ -290,8 +310,12 @@ public class ApiV3EmojiTransferService {
             if (!row.optString("shareCode").matches("[A-Z0-9]{12}")) throw ApiV3EmojiTransferInputs.unavailable();
             return new JSONObject().put("shareCode", row.getString("shareCode")).put("groupName", row.getString("groupName")).put("emojiCount", integer(row, "emojiCount")).put("createdTime", number(row, "createdTime"));
         }
+        if ("market-submit".equals(operation)) {
+            id(row.optString("id"));
+            return new JSONObject().put("id", row.getString("id"));
+        }
         id(row.optString("groupId"));
-        if (operation.equals("import"))
+        if ("market-import".equals(operation) || operation.equals("import"))
             return new JSONObject().put("groupId", row.getString("groupId")).put("groupName", row.getString("groupName")).put("emojiCount", integer(row, "emojiCount")).put("sourceGroupName", row.getString("sourceGroupName"));
         return new JSONObject().put("groupId", row.getString("groupId")).put("processedCount", integer(row, "processedCount")).put("addedCount", integer(row, "addedCount"));
     }
