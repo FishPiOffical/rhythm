@@ -39,4 +39,4 @@
 - website_v3 前端每次开始修改前先检查分支/差异并 pull 最新代码，保留已有改动；拉取冲突或失败必须显式处理，不得覆盖本地工作或省略失败继续改。修改完成并验证后，须取得用户明确同意，才可推送工作分支并创建 PR；不得直接 push 目标分支，也不自动合并。此项是前端专用约定，后端 Rhythm 沿用原提交/推送流程，细节见 [联调专题](docs/agent-guides/website-v3-integration.md#前端同步与-pr-交付)。
 - 用户消息去除首尾空白后仅为 `commit`，即授权提交当前工作区全部未提交内容；仅为 `push`，在 Rhythm 授权先提交全部未提交内容再推送，website_v3 仍走前述 PR 流程，不因此直接 push 目标分支。Rhythm 与 website_v3 分别提交，未明确要求不推送；提交消息必须中文，技术标识可保留英文，开头可加一个 Git emoji，**emoji 后必须加一个空格**，例如 `:memo: 精简项目约定`。
 
-目录、模块入口和全部细节见 [专题索引](docs/agent-guides/README.md)；旧条目去向见 [迁移对照](docs/agent-guides/migration-map.md)。Claude/Gemini 入口只引用本文件，不另存一套规则。
+目录、模块入口和全部细节见 [专题索引](docs/agent-guides/README.md)，宠物账号保护的启用前置见 [宠物部署约定](docs/agent-guides/frontend-games.md#宠物账号保护)；旧条目去向见 [迁移对照](docs/agent-guides/migration-map.md)。Claude/Gemini 入口只引用本文件，不另存一套规则。
