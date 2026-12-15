@@ -53,6 +53,7 @@ public class ApiV3DiscoveryExtrasProcessor {
     }
 
     public void logs(final RequestContext context) {
-        ApiV3Requests.read(context, () -> extras.logs(ApiV3Requests.page(context), ApiV3Requests.size(context)));
+        ApiV3Requests.read(context, () -> extras.logs(ApiV3Requests.page(context), ApiV3Requests.size(context),
+                ApiV3Requests.text(context.param("category"), 32, false)));
     }
 }
