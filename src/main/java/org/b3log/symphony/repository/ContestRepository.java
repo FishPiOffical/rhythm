@@ -136,6 +136,12 @@ public class ContestRepository extends AbstractRepository {
                 + " WHERE contestId=? AND status='APPROVED' ORDER BY oId FOR UPDATE", id);
     }
 
+    /** 开票前的匿名展览只读当前过审稿件。改稿会恢复待审，不读取作者或评审记录。 */
+    public List<JSONObject> showcase(final String id) throws RepositoryException {
+        return select("SELECT title,content,imageUrl FROM " + entries()
+                + " WHERE contestId=? AND status='APPROVED' ORDER BY oId", id);
+    }
+
     public List<JSONObject> works(final String id, final List<String> group, final boolean published)
             throws RepositoryException {
         if (group.isEmpty()) return List.of();

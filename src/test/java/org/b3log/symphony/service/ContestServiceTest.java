@@ -443,6 +443,42 @@ public class ContestServiceTest {
     }
 
     @Test
+    public void showcaseIsAnonymousAndFollowsCurrentApprovalUntilVoting() throws Exception {
+        final String id = create(config("TEXT"));
+        final var first = submit(A, id, "春");
+        final var rejected = submit(B, id, "未通过");
+        service.write(ADMIN, id, "review", "reject", rejected.put("approve", false).put("reason", "请修改"));
+        assertEquals(service.detail(WEB, id).getJSONArray("showcase").length(), 0);
+        service.write(ADMIN, id, "review", "approve", first);
+        final int before = count("symphony_contest_ballot");
+        final var read = service.detail(YOUNG, id);
+        assertFalse(read.getBoolean("eligible"));
+        assertTrue(read.isNull("ballot"));
+        final var works = read.getJSONArray("showcase");
+        assertEquals(works.length(), 1);
+        assertEquals(works.getJSONObject(0).keySet(), Set.of("title", "content", "imageUrl"));
+        assertEquals(works.getJSONObject(0).getString("title"), "春");
+        assertTrue(service.detail(WEB, id).getJSONArray("showcase").similar(works));
+        assertEquals(count("symphony_contest_ballot"), before);
+        final int version = service.detail(A, id).getJSONObject("myEntry").getInt("version");
+        service.write(A, id, "entry", "edit", new JSONObject().put("title", "春").put("content", "新稿").put("version", version));
+        assertEquals(service.detail(C, id).getJSONArray("showcase").length(), 0);
+        first.put("version", service.detail(A, id).getJSONObject("myEntry").getInt("version"));
+        clock = START + DAY;
+        service.write(ADMIN, id, "review", "approve-again", first);
+        assertEquals(service.detail(C, id).getJSONArray("showcase").getJSONObject(0).getString("content"), "新稿");
+        clock = OPEN;
+        assertFalse(service.detail(C, id).has("showcase"));
+        clock = END;
+        assertFalse(service.detail(C, id).has("showcase"));
+    }
+
+    @Test
+    public void organizerOptionsAreNotPreviewed() throws Exception {
+        assertFalse(service.detail(WEB, create(config("OPTION"))).has("showcase"));
+    }
+
+    @Test
     public void frozenBlindGroupExcludesSelfAndRejectedWorkAcrossCookieAndV3() throws Exception {
         final String id = create(config("TEXT"));
         final var mine = submit(A, id, "自己的文章");
