@@ -30,7 +30,6 @@ import org.b3log.latke.util.Stopwatchs;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.CloudRepository;
-import org.b3log.symphony.repository.PointtransferRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.checkerframework.checker.units.qual.C;
 import org.json.JSONArray;
@@ -56,10 +55,10 @@ public class ActivityQueryService {
     private static final Logger LOGGER = LogManager.getLogger(ActivityQueryService.class);
 
     /**
-     * Pointtransfer repository.
+     * 经典游戏新旧成绩。
      */
     @Inject
-    private PointtransferRepository pointtransferRepository;
+    private ClassicGameScores classicScores;
 
     /**
      * User repository.
@@ -93,7 +92,11 @@ public class ActivityQueryService {
      * configured in sym.properties
      */
     public int getEatingSnakeAvgPoint(final String userId) {
-        return pointtransferRepository.getActivityEatingSnakeAvg(userId);
+        try {
+            return classicScores.snakeFee(userId);
+        } catch (final RepositoryException e) {
+            throw new IllegalStateException("贪吃蛇开局费用暂不可用", e);
+        }
     }
 
     /**
@@ -103,33 +106,7 @@ public class ActivityQueryService {
      * @return users, returns an empty list if not found
      */
     public List<JSONObject> getTopEatingSnakeUsersMax(final int fetchSize) {
-        final List<JSONObject> ret = new ArrayList<>();
-
-        try {
-            final List<JSONObject> users = userRepository.select("SELECT\n"
-                    + "	u.*, MAX(sum) AS point\n"
-                    + "FROM\n"
-                    + "	" + pointtransferRepository.getName() + " AS p,\n"
-                    + "	" + userRepository.getName() + " AS u\n"
-                    + "WHERE\n"
-                    + "	p.toId = u.oId\n"
-                    + "AND type = 27\n"
-                    + "GROUP BY\n"
-                    + "	toId\n"
-                    + "ORDER BY\n"
-                    + "	point DESC\n"
-                    + "LIMIT ?", fetchSize);
-
-            for (final JSONObject user : users) {
-                avatarQueryService.fillUserAvatarURL(user);
-
-                ret.add(user);
-            }
-        } catch (final RepositoryException e) {
-            LOGGER.log(Level.ERROR, "Gets top eating snake users failed", e);
-        }
-
-        return ret;
+        return classicRank(Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_EATINGSNAKE_COLLECT, false, fetchSize);
     }
 
     /**
@@ -139,33 +116,7 @@ public class ActivityQueryService {
      * @return users, returns an empty list if not found
      */
     public List<JSONObject> getTopEatingSnakeUsersSum(final int fetchSize) {
-        final List<JSONObject> ret = new ArrayList<>();
-
-        try {
-            final List<JSONObject> users = userRepository.select("SELECT\n"
-                    + "	u.*, Sum(sum) AS point\n"
-                    + "FROM\n"
-                    + "	" + pointtransferRepository.getName() + " AS p,\n"
-                    + "	" + userRepository.getName() + " AS u\n"
-                    + "WHERE\n"
-                    + "	p.toId = u.oId\n"
-                    + "AND type = 27\n"
-                    + "GROUP BY\n"
-                    + "	toId\n"
-                    + "ORDER BY\n"
-                    + "	point DESC\n"
-                    + "LIMIT ?", fetchSize);
-
-            for (final JSONObject user : users) {
-                avatarQueryService.fillUserAvatarURL(user);
-
-                ret.add(user);
-            }
-        } catch (final RepositoryException e) {
-            LOGGER.log(Level.ERROR, "Gets top eating snake users failed", e);
-        }
-
-        return ret;
+        return classicRank(Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_EATINGSNAKE_COLLECT, true, fetchSize);
     }
 
     /**
@@ -428,33 +379,7 @@ public class ActivityQueryService {
      * @return users, returns an empty list if not found
      */
     public List<JSONObject> getTopMofish(final int fetchSize) {
-        final List<JSONObject> ret = new ArrayList<>();
-
-        try {
-            final List<JSONObject> users = userRepository.select("SELECT\n"
-                    + "	u.*, MAX(sum) AS point, MAX(p.dataId) AS passTime\n"
-                    + "FROM\n"
-                    + "	" + pointtransferRepository.getName() + " AS p,\n"
-                    + "	" + userRepository.getName() + " AS u\n"
-                    + "WHERE\n"
-                    + "	p.toId = u.oId\n"
-                    + "AND type = 39\n"
-                    + "GROUP BY\n"
-                    + "	toId\n"
-                    + "ORDER BY\n"
-                    + "	point DESC, passTime ASC\n"
-                    + "LIMIT ?", fetchSize);
-
-            for (final JSONObject user : users) {
-                avatarQueryService.fillUserAvatarURL(user);
-
-                ret.add(user);
-            }
-        } catch (final RepositoryException e) {
-            LOGGER.log(Level.ERROR, "Gets top Mofish users failed", e);
-        }
-
-        return ret;
+        return classicRank(Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_MOFISH, false, fetchSize);
     }
 
     /**
@@ -464,34 +389,8 @@ public class ActivityQueryService {
      * @return users, returns an empty list if not found
      */
     public List<JSONObject> getTopSmallMofish(final int fetchSize) {
-      final List<JSONObject> ret = new ArrayList<>();
-
-      try {
-          final List<JSONObject> users = userRepository.select("SELECT\n"
-                  + "	u.*, MAX(sum) AS point, MAX(p.dataId) AS passTime\n"
-                  + "FROM\n"
-                  + "	" + pointtransferRepository.getName() + " AS p,\n"
-                  + "	" + userRepository.getName() + " AS u\n"
-                  + "WHERE\n"
-                  + "	p.toId = u.oId\n"
-                  + "AND type = 47\n"
-                  + "GROUP BY\n"
-                  + "	toId\n"
-                  + "ORDER BY\n"
-                  + "	point DESC, passTime ASC\n"
-                  + "LIMIT ?", fetchSize);
-
-          for (final JSONObject user : users) {
-              avatarQueryService.fillUserAvatarURL(user);
-
-              ret.add(user);
-          }
-      } catch (final RepositoryException e) {
-          LOGGER.log(Level.ERROR, "Gets top SmallMofish users failed", e);
-      }
-
-      return ret;
-  }
+        return classicRank(Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_SMALLMOFISH, false, fetchSize);
+    }
 
     /**
      * Gets the top ADR users (single game max) with the specified fetch size.
@@ -500,33 +399,7 @@ public class ActivityQueryService {
      * @return users, returns an empty list if not found
      */
     public List<JSONObject> getTopADR(final int fetchSize) {
-        final List<JSONObject> ret = new ArrayList<>();
-
-        try {
-            final List<JSONObject> users = userRepository.select("SELECT\n"
-                    + "	u.*, MAX(dataId+0) AS point, MAX(p.time) as passTime\n"
-                    + "FROM\n"
-                    + "	" + pointtransferRepository.getName() + " AS p,\n"
-                    + "	" + userRepository.getName() + " AS u\n"
-                    + "WHERE\n"
-                    + "	p.toId = u.oId\n"
-                    + "AND type = 38\n"
-                    + "GROUP BY\n"
-                    + "	toId\n"
-                    + "ORDER BY\n"
-                    + "	point DESC, passTime ASC\n"
-                    + "LIMIT ?", fetchSize);
-
-            for (final JSONObject user : users) {
-                avatarQueryService.fillUserAvatarURL(user);
-
-                ret.add(user);
-            }
-        } catch (final RepositoryException e) {
-            LOGGER.log(Level.ERROR, "Gets top ADR users failed", e);
-        }
-
-        return ret;
+        return classicRank(Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_ADR, false, fetchSize);
     }
 
     /**
@@ -536,33 +409,17 @@ public class ActivityQueryService {
      * @return users, returns an empty list if not found
      */
     public List<JSONObject> getTopEmoji(final int fetchSize) {
-        final List<JSONObject> ret = new ArrayList<>();
+        return classicRank(Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_PLAY_EMOJI_PAIR, false, fetchSize);
+    }
 
+    private List<JSONObject> classicRank(final int game, final boolean total, final int count) {
         try {
-            final List<JSONObject> users = userRepository.select("SELECT\n"
-                    + "	u.*, MAX(dataId+0) AS point, MAX(p.time) as passTime\n"
-                    + "FROM\n"
-                    + "	" + pointtransferRepository.getName() + " AS p,\n"
-                    + "	" + userRepository.getName() + " AS u\n"
-                    + "WHERE\n"
-                    + "	p.toId = u.oId\n"
-                    + "AND type = 44\n"
-                    + "GROUP BY\n"
-                    + "	toId\n"
-                    + "ORDER BY\n"
-                    + "	point DESC, passTime ASC\n"
-                    + "LIMIT ?", fetchSize);
-
-            for (final JSONObject user : users) {
-                avatarQueryService.fillUserAvatarURL(user);
-
-                ret.add(user);
-            }
+            final List<JSONObject> users = classicScores.top(game, total, count);
+            for (final JSONObject user : users) avatarQueryService.fillUserAvatarURL(user);
+            return users;
         } catch (final RepositoryException e) {
-            LOGGER.log(Level.ERROR, "Gets top Emoji rank users failed", e);
+            throw new IllegalStateException("经典游戏榜单暂不可用", e);
         }
-
-        return ret;
     }
 
     private void removePrivateData(JSONObject user) {

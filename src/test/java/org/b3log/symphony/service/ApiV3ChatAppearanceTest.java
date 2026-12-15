@@ -97,6 +97,20 @@ public class ApiV3ChatAppearanceTest {
                     return selectSQL(q, a);
                 }
             };
+            sql(db, "CREATE TABLE limited_style(oId TEXT PRIMARY KEY,userId TEXT,productId TEXT,expiresAt BIGINT,equipped INT)");
+            final var display = new ApiV3LimitedDisplayService();
+            inject(display, "items", new LimitedAppearanceRepository() {
+                @Override
+                public String getName() { return "limited_style"; }
+
+                @Override
+                public List<JSONObject> select(String query, Object... args) throws RepositoryException {
+                    Assert.assertTrue(active());
+                    Assert.assertTrue(query.endsWith(" FOR UPDATE"));
+                    return selectSQL(query, args);
+                }
+            });
+            inject(appearance, "limitedDisplay", display);
             inject(appearance, "users", users);
             inject(appearance, "appearances", choice);
             inject(appearance, "memberships", members);
@@ -125,7 +139,11 @@ public class ApiV3ChatAppearanceTest {
         }
 
         RequestContext requestAppearance(String method, String token, String key, String body) throws Exception {
-            final var raw = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, io.netty.handler.codec.http.HttpMethod.valueOf(method), "/api/v3/me/chat-appearance");
+            return requestPath("/api/v3/me/chat-appearance", method, token, key, body);
+        }
+
+        RequestContext requestPath(String path, String method, String token, String key, String body) throws Exception {
+            final var raw = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, io.netty.handler.codec.http.HttpMethod.valueOf(method), path);
             try {
                 if (token != null) raw.headers().set("Authorization", "Bearer " + token);
                 if (key != null) raw.headers().set("Idempotency-Key", key);
@@ -140,7 +158,11 @@ public class ApiV3ChatAppearanceTest {
                 final var c = new RequestContext(req, new Response(null, new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK)));
                 c.addHandler(new org.b3log.latke.http.handler.RouteHandler());
                 c.addHandler(x -> {
-                    if (method.equals("GET")) endpointAppearance.read(x);
+                    if (path.endsWith("/limited-shop")) endpointAppearance.limitedShop(x);
+                    else if (path.endsWith("/lighthouse")) endpointAppearance.lighthouse(x);
+                    else if (path.endsWith("/limited-purchases")) endpointAppearance.limitedPurchase(x);
+                    else if (path.endsWith("/limited-equipment")) endpointAppearance.limitedEquipment(x);
+                    else if (method.equals("GET")) endpointAppearance.read(x);
                     else endpointAppearance.save(x);
                 });
                 c.handle();
@@ -161,6 +183,20 @@ public class ApiV3ChatAppearanceTest {
         props.setProperty("contextPath", "");
         Latkes.setLatkeProps(props);
         Latkes.setLocalProps(props);
+        try (var f = new Fixture()) {
+            sql(f.db, "INSERT INTO limited_style VALUES ('1:night-voyage','1','night-voyage',?,1),"
+                    + "('1:moonrise','1','moonrise',?,1),('1:aquarium','1','aquarium',?,1)", NOW+1, NOW+2, NOW+3);
+            final var first = f.snapshot("301").getJSONObject("appearance");
+            Assert.assertEquals(first.keySet(), Set.of("nightVoyage", "moonrise", "bubbleId", "frameId", "version"));
+            Assert.assertTrue(first.getBoolean("nightVoyage") && first.getBoolean("moonrise"));
+            sql(f.db, "UPDATE limited_style SET expiresAt=? WHERE productId='night-voyage'", NOW);
+            sql(f.db, "UPDATE limited_style SET equipped=0 WHERE productId='moonrise'");
+            Assert.assertTrue(f.snapshot("302").getJSONObject("appearance").similar(ApiV3ChatAppearance.defaults()));
+            Assert.assertTrue(f.projected("301").getJSONObject("appearance").similar(first));
+            error(422, () -> ApiV3ChatAppearance.input(input("classic", "none").put("moonrise", true)));
+            Assert.assertFalse(ApiV3ChatAppearance.publicSnapshot(input("classic", "none")
+                    .put("version", 1).put("nightVoyage", "true")).has("nightVoyage"));
+        }
         for (JSONObject invalid : List.of(input("../../evil", "none"), input("classic", "url(https://bad)"), input("classic", "none").put("userId", "2"), input("classic", "none").put("version", 1)))
             error(422, () -> ApiV3ChatAppearance.input(invalid));
         try (var f = new Fixture()) {
@@ -207,8 +243,45 @@ public class ApiV3ChatAppearanceTest {
         }
         System.out.println("PASS appearance 3 rollback keeps choice/receipt atomic and revoked identity cannot recover a prior command");
         try (var f = new Fixture()) {
+            // 这里验证路由、权限及输入校验，真实扣款和回滚由 ApiV3LimitedShopTest 执行。
+            inject(f.endpointAppearance, "limited", new ApiV3LimitedShopService() {
+                @Override
+                public JSONObject inventory(JSONObject owner) { return new JSONObject(); }
+
+                @Override
+                public JSONObject lighthouse() { return new JSONObject().put("lighthouse", JSONObject.NULL); }
+
+                @Override
+                public JSONObject buy(JSONObject owner, JSONObject body, String key) {
+                    Assert.assertEquals(key, "limited-buy");
+                    return body;
+                }
+
+                @Override
+                public JSONObject equip(JSONObject owner, JSONObject body, String key) {
+                    Assert.assertEquals(key, "limited-wear");
+                    return body;
+                }
+            });
             ApiV3ChatAppearanceProcessor.registerRoutes(f.endpointAppearance, f.auth, f.writes);
             Dispatcher.mapping();
+            for (String url : List.of("/api/v3/me/limited-shop", "/api/v3/community/lighthouse")) {
+                Assert.assertEquals(f.requestPath(url, "GET", null, null, null).attr("test.status"), 401);
+                Assert.assertEquals(f.requestPath(url, "GET", "owner", null, null).attr("test.status"), 200);
+            }
+            final String buy = "/api/v3/me/limited-purchases";
+            final String wear = "/api/v3/me/limited-equipment";
+            final var purchase = new JSONObject().put("productId", "moonrise").put("revision", 1);
+            final var equip = new JSONObject().put("productId", "moonrise").put("equipped", false);
+            Assert.assertEquals(f.requestPath(buy, "POST", null, "limited-buy", purchase.toString()).attr("test.status"), 401);
+            Assert.assertEquals(f.requestPath(buy, "POST", "scope", "limited-buy", purchase.toString()).attr("test.status"), 403);
+            Assert.assertEquals(f.requestPath(wear, "PUT", "scope", "limited-wear", equip.toString()).attr("test.status"), 403);
+            Assert.assertEquals(f.requestPath(buy, "POST", "owner", "limited-buy", purchase.toString()).attr("test.status"), 200);
+            Assert.assertEquals(f.requestPath(wear, "PUT", "owner", "limited-wear", equip.toString()).attr("test.status"), 200);
+            Assert.assertEquals(f.requestPath(buy, "POST", "owner", "limited-buy",
+                    purchase.put("price", 0).toString()).attr("test.status"), 422);
+            Assert.assertEquals(f.requestPath(wear, "PUT", "owner", "limited-wear",
+                    equip.put("userId", "2").toString()).attr("test.status"), 422);
             Assert.assertEquals(f.requestAppearance("GET", null, null, null).attr("test.status"), 401);
             Assert.assertEquals(f.requestAppearance("PUT", "scope", "scope", input("classic", "none").toString()).attr("test.status"), 403);
             Assert.assertEquals(f.requestAppearance("PUT", "owner", "http", input("fishpond-blue", "none").toString()).attr("test.status"), 200);

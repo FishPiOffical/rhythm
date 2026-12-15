@@ -23,6 +23,8 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.censor.CensorFactory;
+import org.b3log.symphony.model.GrowthReward;
+import org.b3log.symphony.repository.GrowthRewardRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3Settings;
@@ -36,6 +38,8 @@ import org.apache.logging.log4j.LogManager;
 /** Current-transaction settings primitive; no nested transactions or cache/session publication. */
 @Service
 public class UserSettingsMgmtService {
+    @Inject private GrowthRewardRepository growthRewards;
+
     @Inject private UserRepository users;
     @Inject private SkinQueryService skins;
     public JSONObject read(final String actor, final String group) throws RepositoryException {
@@ -44,7 +48,7 @@ public class UserSettingsMgmtService {
         return ApiV3Settings.dto(group, rows.getFirst());
     }
     public JSONObject updateInCurrentTransaction(final String actor, final String group, final JSONObject requested, final boolean quota) throws RepositoryException {
-        return UserSettingsMutation.apply(new UserSettingsMutation.Store() {
+        final JSONObject updated = UserSettingsMutation.apply(new UserSettingsMutation.Store() {
             public boolean hasTransaction() { return users.hasTransactionBegun(); }
             public JSONObject lockOwner(final String id) throws RepositoryException { return users.getForUpdate(id); }
             public String canonicalSkin(final String skin, final String device) {
@@ -63,6 +67,10 @@ public class UserSettingsMgmtService {
             }
             public void update(final String id, final JSONObject values) throws RepositoryException { users.updateSettingsInCurrentTransaction(id, values); }
         }, actor, group, requested, quota, System.currentTimeMillis());
+        if ("profile".equals(group) && GrowthReward.profileComplete(updated)) {
+            growthRewards.complete(actor, GrowthReward.Step.PROFILE);
+        }
+        return updated;
     }
 
     public void updateLegacy(final String actor, final String group, final JSONObject changes) throws RepositoryException {

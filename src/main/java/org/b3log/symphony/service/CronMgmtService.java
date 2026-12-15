@@ -42,6 +42,8 @@ import java.util.concurrent.TimeUnit;
  */
 @Service
 public class CronMgmtService {
+    @Inject
+    private GrowthRewardService growthRewards;
 
     /**
      * Logger.
@@ -155,8 +157,6 @@ public class CronMgmtService {
         long delay = 10000;
         Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(notificationMail::sendDue, 1, 1, TimeUnit.MINUTES);
 
-        livenessMgmtService.initCheckLiveness();
-
         Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
             try {
                 yearbookQueue.tick();
@@ -194,6 +194,16 @@ public class CronMgmtService {
                 Stopwatchs.release();
             }
         }, delay, 60 * 1000, TimeUnit.MILLISECONDS);
+
+        Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleWithFixedDelay(() -> {
+            try {
+                growthRewards.tick();
+            } catch (final Exception e) {
+                LOGGER.error("成长任务结算调度失败", e);
+            } finally {
+                try { ApiV3Transactions.releaseThreadResources(); } finally { Stopwatchs.release(); }
+            }
+        }, delay, 15_000, TimeUnit.MILLISECONDS);
 
         Symphonys.SCHEDULED_EXECUTOR_SERVICE.scheduleAtFixedRate(() -> {
             try {

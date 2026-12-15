@@ -72,6 +72,7 @@ import java.util.function.IntUnaryOperator;
  */
 @Service
 public class UserMgmtService {
+    @Inject private GrowthRewardRepository growthRewards;
 
     @Inject
     private UserNameMgmtService userNames;
@@ -330,6 +331,7 @@ public class UserMgmtService {
             oldUser.put(UserExt.USER_UPDATE_TIME, System.currentTimeMillis());
 
             userRepository.update(oldUserId, oldUser);
+            if (GrowthReward.profileComplete(oldUser)) growthRewards.complete(oldUserId, GrowthReward.Step.PROFILE);
 
             transaction.commit();
         } catch (final RepositoryException e) {

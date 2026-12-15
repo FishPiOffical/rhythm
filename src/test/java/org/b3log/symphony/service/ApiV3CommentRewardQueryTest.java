@@ -25,6 +25,7 @@ import org.b3log.symphony.repository.CommentRepository;
 import org.b3log.symphony.repository.RewardRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ThankPoints;
 import org.json.JSONObject;
 import org.testng.Assert;
 
@@ -56,6 +57,23 @@ public class ApiV3CommentRewardQueryTest {
         props.setProperty("runtimeDatabase", "NONE");
         Latkes.setLatkeProps(props);
         Latkes.setLocalProps(props);
+        for (final var prices : ThankPoints.values()) {
+            final boolean article = prices == ThankPoints.ARTICLE;
+            final var options = article ? List.of(5, 10, 20, 50) : List.of(3, 5, 15);
+            Assert.assertEquals(prices.describe(new JSONObject(), false).getJSONArray("thankPointOptions").toString(),
+                    new org.json.JSONArray(options).toString());
+            Assert.assertEquals(prices.describe(new JSONObject(), true).getJSONArray("thankPointOptions").length(), 0);
+            Assert.assertEquals(prices.amount(null), article ? 20 : 15);
+            Assert.assertTrue(ThankPoints.command(prices.choice(new JSONObject())).isEmpty());
+            for (final int price : options) {
+                final var input = new JSONObject().put("thankPoint", price);
+                Assert.assertEquals(prices.amount(prices.choice(input)), price);
+                Assert.assertTrue(ThankPoints.command(prices.choice(input)).similar(input));
+            }
+            for (final Object invalid : List.of(0, -1, "5", true, JSONObject.NULL, 5.5, 4294967301L, article ? 3 : 20))
+                error(422, () -> prices.choice(new JSONObject().put("thankPoint", invalid)));
+        }
+        System.out.println("PASS 感谢金额按目标校验，匿名无可选金额，未指定金额保留旧请求摘要");
         try (var db = DriverManager.getConnection("jdbc:sqlite::memory:")) {
             try (var s = db.createStatement()) {
                 s.execute("CREATE TABLE users(oId TEXT PRIMARY KEY,userStatus INT)");
@@ -112,7 +130,9 @@ public class ApiV3CommentRewardQueryTest {
             });
             final JSONObject owner = new JSONObject().put("oId", "1"), author = new JSONObject().put("oId", "2"), other = new JSONObject().put("oId", "3");
             final var thanks = service.read(owner, "11", false);
-            Assert.assertEquals(thanks.keySet(), Set.of("id", "thanked", "canThank", "thankCount", "thankPoint"));
+            Assert.assertEquals(thanks.keySet(), Set.of("id", "thanked", "canThank", "thankCount", "thankPoint", "thankPointOptions"));
+            Assert.assertEquals(thanks.getInt("thankPoint"), 15);
+            Assert.assertEquals(thanks.getJSONArray("thankPointOptions").toString(), "[3,5,15]");
             Assert.assertTrue(thanks.getBoolean("thanked"));
             Assert.assertFalse(thanks.getBoolean("canThank"));
             Assert.assertEquals(thanks.getInt("thankCount"), 7);
@@ -122,6 +142,7 @@ public class ApiV3CommentRewardQueryTest {
             System.out.println("PASS comment rewards 1 exact actor/type EXISTS, duplicate rewards, self qualifications and whitelist");
             error(404, () -> service.read(other, "12", false));
             Assert.assertEquals(service.read(owner, "12", false).getInt("thankPoint"), 0);
+            Assert.assertEquals(service.read(owner, "12", false).getJSONArray("thankPointOptions").length(), 0);
             Assert.assertEquals(service.read(author, "12", true).getInt("offerPoint"), 0);
             hidden[0] = true;
             error(404, () -> service.read(owner, "11", false));

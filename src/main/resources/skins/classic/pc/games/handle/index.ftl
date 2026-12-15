@@ -38,6 +38,11 @@
 <#include "/classic/shared/frontend-usage.ftl">
 </head>
 <body>
+  <#if handleCoins != 0>
+    <div role="status" style="text-align:center;padding:0.5em">
+      <#if handleCoins gt 0>今日汉兜奖励已到账，共 ${handleCoins} 游园币。<#else>今日汉兜奖励暂未确认，请刷新页面核对。</#if>
+    </div>
+  </#if>
   <div id="app"></div>
   <script>
     (function() {

@@ -136,15 +136,13 @@ function updateTime(){
                 cache: false,
                 headers: {'csrfToken': Label.csrfToken},
                 success: function (result, textStatus) {
-                    if (0 === result.code) {
-                        if (found > 30) {
-                            TweenMax.set('.rewardTxt', {textContent: hint + " 30积分奖励已到账 " + hint, fontSize: 35});
-                        } else {
-                            TweenMax.set('.rewardTxt', {textContent: hint + " " + found + "积分奖励已到账 " + hint, fontSize: 35});
-                        }
-                    } else {
-                        TweenMax.set('.rewardTxt', {textContent: ''});
-                    }
+                    var text = result.code === 0 && result.coins > 0
+                        ? hint + " " + result.coins + " 游园币已到账 " + hint
+                        : result.msg || "本次奖励未确认";
+                    TweenMax.set('.rewardTxt', {textContent: text, fontSize: 26});
+                },
+                error: function () {
+                    TweenMax.set('.rewardTxt', {textContent: '本次奖励未确认，请核对游园币流水', fontSize: 26});
                 }
             });
         }

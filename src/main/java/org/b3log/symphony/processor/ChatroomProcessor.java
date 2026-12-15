@@ -1209,7 +1209,7 @@ public class ChatroomProcessor {
             final boolean succ = null != pointtransferMgmtService.transfer(Pointtransfer.ID_C_SYS, userId,
                     Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_RECEIVE_RED_PACKET,
                     meGot, "", System.currentTimeMillis(), "");
-            if ("rockPaperScissors".equals(redPacket.getString("type")) && meGot <= 0) {
+            if (succ && "rockPaperScissors".equals(redPacket.getString("type")) && meGot <= 0) {
                 pointtransferMgmtService.transfer(Pointtransfer.ID_C_SYS, redPacket.optString("senderId"),
                         Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_RECEIVE_RED_PACKET,
                         meGot < 0 ? money * 2 : money, "", System.currentTimeMillis(), "");

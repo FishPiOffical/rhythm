@@ -41,6 +41,7 @@ import org.b3log.symphony.repository.CloudRepository;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3MembershipConfiguration;
 import org.b3log.symphony.util.ApiV3MembershipOpeningInputs;
+import org.b3log.symphony.util.ApiV3MembershipTrial;
 import org.b3log.symphony.util.ApiV3MutationStore;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3Transactions;
@@ -194,17 +195,26 @@ public class ApiV3MembershipOpeningService {
             if (planRows.isEmpty()) throw ApiV3Requests.notFound();
             if (planRows.size() != 1) throw unavailable();
             final JSONObject plan = planRows.getFirst();
-            final String levelId = text(plan, "oId", 19), code = text(plan, "lvCode", 32), name = text(plan, "lvName", 64), duration = text(plan, "durationType", 16);
+            final String levelId = text(plan, "oId", 19), code = text(plan, "lvCode", 32);
             if (!input.levelId().equals(levelId)) throw unavailable();
-            final long price = number(plan.opt("price")), days = number(plan.opt("durationValue"));
+            final var trial = input.trial();
+            if (trial != null && !ApiV3MembershipTrial.LEVEL_CODE.equals(code))
+                throw new ApiV3Exception(422, "invalid_trial_level", "该档位没有体验卡");
+            final String name = trial == null ? text(plan, "lvName", 64) : "VIP1";
+            final String duration = trial == null ? text(plan, "durationType", 16) : trial.label;
+            final long price = trial == null ? number(plan.opt("price")) : trial.price;
+            final long days = trial == null ? number(plan.opt("durationValue")) : trial.days;
             if (price < 0 || price > Integer.MAX_VALUE || days < 1 || days > Integer.MAX_VALUE) throw unavailable();
             final JSONObject config = ApiV3MembershipConfiguration.defaults(plan);
             final long now = now();
             final ZoneId zone = zone();
             final long expires;
             try {
-                expires = Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1L + days)
-                        .atStartOfDay(zone).toInstant().toEpochMilli();
+                // 体验卡从当前时刻计满 24/168 小时。其他档位保留原自然日算法。
+                expires = trial == null
+                        ? Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1L + days)
+                                .atStartOfDay(zone).toInstant().toEpochMilli()
+                        : Math.addExact(now, days * 86_400_000L);
             } catch (RuntimeException e) {
                 throw unavailable();
             }

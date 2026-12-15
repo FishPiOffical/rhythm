@@ -420,8 +420,11 @@ public class ChatRoomBot {
                         OperationMgmtService operationMgmtService = beanManager.getReference(OperationMgmtService.class);
                         NotificationMgmtService notificationMgmtService = beanManager.getReference(NotificationMgmtService.class);
 
-                        final String transferId = pointtransferMgmtService.transfer(targetUserId, Pointtransfer.ID_C_SYS,
-                                Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT, point, reas0n, System.currentTimeMillis(), "");
+                        final String transferId = pointtransferMgmtService.transferPenalty(targetUserId, point, reas0n, System.currentTimeMillis());
+                        if (transferId == null) {
+                            sendBotMsg("罚单入账失败。");
+                            break;
+                        }
                         operationMgmtService.addOperation(Operation.newOperation(request, Operation.OPERATION_CODE_C_DEDUCT_POINT, transferId, currentUser));
 
                         final JSONObject notification = new JSONObject();
@@ -792,8 +795,8 @@ public class ChatRoomBot {
     public static void abusePoint(String userId, int point, String memo) {
         final BeanManager beanManager = BeanManager.getInstance();
         PointtransferMgmtService pointtransferMgmtService = beanManager.getReference(PointtransferMgmtService.class);
-        final String transferId = pointtransferMgmtService.transfer(userId, Pointtransfer.ID_C_SYS,
-                Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT, point, memo, System.currentTimeMillis(), "");
+        final String transferId = pointtransferMgmtService.transferPenalty(userId, point, memo, System.currentTimeMillis());
+        if (transferId == null) return;
 
         NotificationMgmtService notificationMgmtService = beanManager.getReference(NotificationMgmtService.class);
         final JSONObject notification = new JSONObject();

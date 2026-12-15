@@ -26,6 +26,7 @@ import org.b3log.symphony.model.*;
 import org.b3log.symphony.repository.*;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3Requests;
+import org.b3log.symphony.util.ThankPoints;
 import org.json.JSONObject;
 
 import java.util.List;
@@ -83,24 +84,33 @@ public class ApiV3ArticleRewardService {
     private static JSONObject thankState(final String id, final JSONObject article, final boolean recorded) {
         final int count = article.optInt(Article.ARTICLE_THANK_CNT);
         if (count < 0) throw new IllegalStateException("negative stored article thank count");
-        return new JSONObject().put("id", id).put("thanked", recorded).put("thankCount", count)
-                .put("thankPoint", article.optInt(Article.ARTICLE_ANONYMOUS) == Article.ARTICLE_ANONYMOUS_C_ANONYMOUS ? 0 : Pointtransfer.TRANSFER_SUM_C_ARTICLE_THANK);
+        return ThankPoints.ARTICLE.describe(new JSONObject().put("id", id).put("thanked", recorded).put("thankCount", count),
+                article.optInt(Article.ARTICLE_ANONYMOUS) == Article.ARTICLE_ANONYMOUS_C_ANONYMOUS);
     }
 
     public JSONObject apply(final JSONObject viewer, final String id, final ArticleRewardMgmtService.Kind kind, final String key) throws Exception {
+        return apply(viewer, id, kind, key, null);
+    }
+
+    public JSONObject apply(final JSONObject viewer, final String id, final ArticleRewardMgmtService.Kind kind,
+                            final String key, final Integer thankPoint) throws Exception {
         final String actor = actor(viewer);
         permission(viewer, kind);
+        if (kind != ArticleRewardMgmtService.Kind.THANK && thankPoint != null)
+            throw new ApiV3Exception(422, "invalid_request", "打赏不支持指定感谢积分");
         final String expectedAuthor = articles.getCommentPublicationAuthor(id);
         final var destinations = expectedAuthor.isBlank() ? List.of(Pointtransfer.ID_C_SYS) : List.of(Pointtransfer.ID_C_SYS, expectedAuthor);
         final var applied = new AtomicReference<ArticleRewardMgmtService.Result>();
         final var outcome = articleWrites.withPublicationLocks(actor, destinations,
                 () -> idempotency.executeWithOutcome(actor, kind == ArticleRewardMgmtService.Kind.THANK ? "articles.thank:" + id : "articles.reward:" + id,
-                        key, new JSONObject(), () -> {
+                        key, ThankPoints.command(thankPoint), () -> {
                             if (expectedAuthor.isBlank()) throw missing();
                             try {
-                                final var result = mutations.applyInCurrentTransaction(actor, id, expectedAuthor, kind, (sender, article) -> {
+                                final var result = mutations.applyInCurrentTransaction(actor, id, expectedAuthor, kind, thankPoint, (sender, article) -> {
                                     permission(sender, kind);
                                     readable(sender, article);
+                                    if (thankPoint != null && article.optInt(Article.ARTICLE_ANONYMOUS) == Article.ARTICLE_ANONYMOUS_C_ANONYMOUS)
+                                        throw new ApiV3Exception(422, "invalid_request", "感谢匿名文章无需指定积分");
                                 });
                                 switch (result.state()) {
                                     case UNAVAILABLE -> throw missing();

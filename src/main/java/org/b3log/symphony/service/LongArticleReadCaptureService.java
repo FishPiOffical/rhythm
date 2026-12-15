@@ -44,6 +44,8 @@ import org.b3log.symphony.repository.LongArticleReadUserRepository;
 import org.b3log.symphony.repository.LongArticleReadWindowRepository;
 
 import java.util.concurrent.TimeUnit;
+import java.time.Instant;
+import java.time.ZoneId;
 
 /** 持久化长篇阅读去重与窗口计数。 */
 @Service
@@ -67,13 +69,23 @@ public class LongArticleReadCaptureService {
 
     /** Current-reader eligibility, per-window claim and counter are one atomic operation. */
     public boolean recordCurrent(final String articleId, final String actor) {
+        return capture(articleId, actor, false);
+    }
+
+    public boolean qualify(final String articleId, final String actor, final int visibleSeconds, final int progress) {
+        if (visibleSeconds < 15 || visibleSeconds > 86400 || progress < 20 || progress > 100)
+            throw ApiV3Requests.invalid();
+        return capture(articleId, actor, true);
+    }
+
+    private boolean capture(final String articleId, final String actor, final boolean qualifying) {
         if (articleId == null || !articleId.matches("[1-9][0-9]{0,18}")) throw ApiV3Requests.invalid();
         if (actor == null || !actor.matches("[1-9][0-9]{0,18}"))
             throw new ApiV3Exception(401, "unauthorized", "需要登录");
         Transaction transaction = null;
         try {
             if (!windowRepository.hasTransactionBegun()) transaction = ApiV3Transactions.strict(windowRepository.beginTransaction());
-            final boolean recorded = ApiV3TransactionSavepoint.run(() -> recordCurrentInTransaction(articleId, actor));
+            final boolean recorded = ApiV3TransactionSavepoint.run(() -> recordCurrentInTransaction(articleId, actor, qualifying));
             if (transaction != null) transaction.commit();
             return recorded;
         } catch (final Exception error) {
@@ -84,7 +96,7 @@ public class LongArticleReadCaptureService {
         }
     }
 
-    private boolean recordCurrentInTransaction(final String articleId, final String actor) throws Exception {
+    private boolean recordCurrentInTransaction(final String articleId, final String actor, final boolean qualifying) throws Exception {
         // Resolve a lock hint only. Never treat an earlier article/user entity as authorization.
         final String author = articleRepository.getCommentPublicationAuthor(articleId);
         if (!author.matches("[1-9][0-9]{0,18}")) throw ApiV3Requests.notFound();
@@ -115,7 +127,48 @@ public class LongArticleReadCaptureService {
         final long time = now();
         if (time <= 0) throw new IllegalStateException("invalid capture clock");
         final long windowStart = time / WINDOW_MILLIS * WINDOW_MILLIS;
-        if (!userRepository.claim(new LongArticleReadClaim(Ids.genTimeMillisId(), articleId, actor, windowStart, time))) return false;
+        if (qualifying) return qualifyInTransaction(articleId, actor, time, windowStart);
+        return register(articleId, actor, time, windowStart);
+    }
+
+    private static long midnight(final long time) {
+        final ZoneId zone = ZoneId.of("Asia/Shanghai");
+        return Instant.ofEpochMilli(time).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli();
+    }
+
+    private boolean qualifyInTransaction(final String articleId, final String actor, final long time,
+                                         final long windowStart) throws RepositoryException {
+        final long midnight = midnight(time);
+        final List<JSONObject> rows = userRepository.recent(articleId, actor,
+                midnight / WINDOW_MILLIS * WINDOW_MILLIS, windowStart);
+        if (rows.isEmpty()) return false;
+        final JSONObject latest = rows.getFirst();
+        final long start = latest.getLong("firstReadAt");
+        if (start <= 0 || time - start < 15_000) return false;
+        long previous = 0;
+        for (final JSONObject row : rows) {
+            final long qualified = row.getLong("qualifiedAt");
+            if (qualified >= midnight) previous = Math.max(previous, qualified);
+        }
+        if (previous > 0 && time - previous < WINDOW_MILLIS) return false;
+        // 跨过六小时边界时，原窗口可能已经结算，只向当前窗口记账。
+        String id = latest.getString("oId");
+        if (latest.getLong("windowStart") != windowStart) {
+            if (latest.getLong("windowStart") != windowStart - WINDOW_MILLIS || latest.getLong("qualifiedAt") != 0
+                    || time - windowStart > TimeUnit.MINUTES.toMillis(10)
+                    || !register(articleId, actor, time, windowStart)) return false;
+            id = userRepository.recent(articleId, actor, windowStart, windowStart).getFirst().getString("oId");
+        } else if (latest.getLong("qualifiedAt") != 0) return false;
+        if (!userRepository.qualify(id, time)) return false;
+        if (!windowRepository.qualify(articleId, windowStart, time, previous == 0 ? 20 : 5))
+            throw new RepositoryException("有效阅读未能计入当前窗口");
+        return true;
+    }
+
+    private boolean register(final String articleId, final String actor, final long time, final long windowStart)
+            throws RepositoryException {
+        if (!userRepository.claim(new LongArticleReadClaim(Ids.genTimeMillisId(), articleId, actor, windowStart, time))
+                && !userRepository.reopen(articleId, actor, windowStart, midnight(time), time)) return false;
         if (!windowRepository.increment(new LongArticleReadWindowIncrement(Ids.genTimeMillisId(), articleId, windowStart, 1, 0, time)))
             throw new RepositoryException("长篇阅读窗口已进入结算");
         return true;

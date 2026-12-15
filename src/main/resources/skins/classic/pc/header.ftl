@@ -65,6 +65,10 @@
             <svg>
                 <use xlink:href="#chat"></use>
             </svg> ${chatRoomLabel}</a>
+        <#if isLoggedIn>
+        <a href="https://new.fishpi.cn/garden" target="_blank" rel="noopener noreferrer" title="在新标签页打开新版游园中心">
+            <svg><use xlink:href="#playgame"></use></svg> 新版游园中心 ↗</a>
+        </#if>
         <a pjax-title="${domainLabel} - ${symphonyLabel}"
            href="${servePath}/domains"<#if selected?? && 'domains' == selected> class="current"</#if>>
             <svg>

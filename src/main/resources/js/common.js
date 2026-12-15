@@ -1629,23 +1629,11 @@ var Util = {
      * 每日活跃样式
      * @returns {undefined}
      */
-    _initActivity: function (percent, color) {
-        if (percent <= 0) {
-            percent = 1;
-        }
-        let now = 0;
-        let topAnimation = setInterval(() => {
-            now++;
-            if (now >= percent) {
-                now = percent;
-                clearInterval(topAnimation)
-            }
-            let top = (20 - (percent / 2)) + "px";
-            $("#activityProcessor .percent-wave-before").css("top", top);
-            $("#activityProcessor .percent-wave-after").css("top", top);
-            $("#activityProcessor .percent").html(parseInt(now) + "%")
-
-        }, 10)
+    _initActivity: function (percent) {
+        // 波浪使用实际进度，文字直接显示两位小数，避免重复刷新时旧动画回写。
+        if (!Number.isFinite(percent) || percent < 0 || percent > 100) return;
+        $("#activityProcessor .percent-wave-before, #activityProcessor .percent-wave-after").css("top", (20 - percent / 2) + "px");
+        $("#activityProcessor .percent").text(percent.toFixed(2) + "%");
     },
     /**
      * 初始化清风明月

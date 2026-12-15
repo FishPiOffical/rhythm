@@ -251,7 +251,7 @@ public class LongArticleReadSettlementService {
     private JSONObject persistSettlement(final SettlementContext context) throws Exception {
         final String historyId = persistHistory(context);
         persistPoint(context);
-        persistSourceEvent(context);
+        if (context.reward() > 0 || context.window().optInt("qualifiedCnt", -1) == -1) persistSourceEvent(context);
         settlementRepository.complete(context.settlementId(), historyId, context.now());
         windowRepository.completeSettlement(context.window().optString(Keys.OBJECT_ID), context.now());
         return buildResult(context);
@@ -362,10 +362,18 @@ public class LongArticleReadSettlementService {
 
         private static SettlementContext from(final JSONObject window, final JSONObject article,
                                               final String settlementId, final long now) {
-            final int registeredCount = count(window, LongArticleRead.REGISTERED_CNT);
+            final int views = count(window, LongArticleRead.REGISTERED_CNT);
+            final boolean legacy = (!window.has("qualifiedCnt") && !window.has("registeredReward"))
+                    || (Integer.valueOf(-1).equals(window.opt("qualifiedCnt"))
+                    && Integer.valueOf(-1).equals(window.opt("registeredReward")));
+            final int registeredCount = legacy ? views : count(window, "qualifiedCnt");
+            final int registeredReward = legacy ? Math.multiplyExact(views, REGISTERED_REWARD) : count(window, "registeredReward");
+            if (registeredCount > views || registeredReward < registeredCount * 5L || registeredReward > registeredCount * 20L
+                    || registeredReward % 5 != 0)
+                throw new IllegalStateException("invalid qualified reading total");
             final int anonymousCount = count(window, LongArticleRead.ANON_CNT);
             final int countedAnonymous = Math.min(anonymousCount, ANONYMOUS_REWARD_CAP);
-            final int reward = Math.addExact(Math.multiplyExact(registeredCount, REGISTERED_REWARD),
+            final int reward = Math.addExact(registeredReward,
                     Math.multiplyExact(countedAnonymous, ANONYMOUS_REWARD));
             return new SettlementContext(window, article, settlementId, now, registeredCount, anonymousCount,
                     countedAnonymous, reward);

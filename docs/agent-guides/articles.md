@@ -32,11 +32,12 @@
 
 - 文章投票复用 `VoteMgmtService#setInCurrentTransaction`，旧toggle自行提交，v3 `/articles/{id}/vote` 经 `ApiV3ArticleVoteService` 加幂等事务（GET content.read，写 content.write）。文章计数、`tag_article`的redditScore及点赞通知同事务，关联只更新分数，保留原整数时间排名规则；刷新/活跃度在提交后。文章/评论共用 `ApiV3Votes` 输入及DTO，但查询、mutation和幂等operation均按资源类型隔离。
 - 文章感谢/打赏共用 `ArticleRewardMgmtService`，先取得actor/sys与actor/作者完整账户对，再同事务转账、计数、reward及通知；匿名免转账、感谢也计入原LIVENESS_REWARD。v3 `/articles/{id}/thanks`、`/reward`提供GET状态与幂等POST，正文始终经文章详情按当前读者读取，不能存进幂等结果。锁定但可读文章仍可投票/感谢/打赏。旧`/article/reward`已获用户批准收紧正文返回：通过`rewardForViewer`在扣款前校验显式读者，提交后重查读者/文章及购买资格，仅合法启用打赏返回原HTML；不得退回Sessions身份或只凭无操作结果放行。
+- v3 文章感谢用 `ThankPoints.ARTICLE` 返回默认 `thankPoint` 和可选 `thankPointOptions`（5、10、20、50）。POST 可传整数 `thankPoint` 并计入幂等摘要，省略沿用空命令和原价 20。匿名默认 0、列表为空，显式金额拒绝。切换档位或更换幂等键都不能对同一文章重复感谢。打赏价格与感谢档位独立。
 
 ## 长篇、阅读与专栏
 
 - 长篇段落双视图须只改变受限链接的标签，链接目标/属性保持一致；ShortLinkQueryService.linkArticleWithUrlTitles字面绑定配置来源并保留原URL为目标/安全标签，缺失标题仍不展开；旧Function入口保持原重写语义。正文/目标真正不对应继续409，不可忽略href差异放宽结构校验。段落测试用项目版本Flexmark，清洗/媒体仍为夹具，不能宣称完整渲染HTTP已验。
-- 长篇阅读登记统一在LongArticleReadCaptureService：v3显式正文后POST双scope，旧Markdown/经典浏览量仅计当前有效登录他人、当前可列出署名有效长篇；排序当前用户锁→文章→claim/窗口同根或owner保存点。读者表已改article/user/window唯一，先停登记迁移20261030；Connector/J匹配未改行不代表计数成功，须锁读窗口OPEN。正常结算公式与历史匿名计数保留，不从SSR/预览或客户端发奖。结算先point pair→当前作者→文章/窗口，积分/历史/职业事件/两侧账本索引同严格根；负数或溢出回滚，缓存边界后刷新、通知提交后发、后台结束释放连接。
+- 长篇阅读登记统一在LongArticleReadCaptureService：v3显式正文后POST双scope，旧Markdown/经典浏览量仅计当前有效登录他人、当前可列出署名有效长篇；排序当前用户锁→文章→claim/窗口同根或owner保存点。读者表已改article/user/window唯一，先停登记迁移20261030；Connector/J匹配未改行不代表计数成功，须锁读窗口OPEN。[有效阅读](../point-rewards.md)与打开登记分开，保留旧窗口和历史匿名计数，不从SSR/预览或客户端发奖。结算先point pair→当前作者→文章/窗口，积分/历史/职业事件/两侧账本索引同严格根；负数或溢出回滚，缓存边界后刷新、通知提交后发、后台结束释放连接。
 - v3 专栏管理走 `ApiV3ColumnProcessor`，与旧入口共用 `LongArticleColumnMgmtService` / `ColumnCoverMgmtService` 事务内方法；专栏元数据写入和章节归属校验共用父行锁，章节统计使用当前读，避免删除与新增章节竞争。排序允许只提交部分专栏，未提交项保持原排序。
 - 专栏封面链路：封面字段是 `long_article_column.columnCoverURL`；默认封面在 `LongArticleColumnQueryService` 填充；作者管理页为 `/column/manage`，编辑长篇页的弹窗脚本是 `long-article-cover-dialog.js`，新建长篇封面随 `/article` 请求的 `columnCoverURL` 写入；封面保存接口为 `POST /api/columns/{columnId}/cover`，处理器是 `LongArticleColumnProcessor`。
 - 长文阅读页以 `articleType=6` 区分，PC/移动模板均为 `skins/classic/*/article.ftl`，样式在 `index.scss`/`mobile-base.scss`，交互在 `long-article.js`/`m-long-article.js`；模板通过 `hidePageChrome` 不渲染顶部与底部视觉内容，但 footer 的公共脚本仍需加载；桌面宽度和两端字号统一保存在 `localStorage.longArticleSettings`，宽度仅在 PC 生效；PC 评论按钮控制居中的“正文 + 评论”阅读舞台，移动端使用右侧抽屉，现有评论列表、筛选、分页和编辑器均复用；专栏目录直接复用阅读页数据模型中的 `longArticleChapters`，PC/移动均需同步目录模板、样式与工具栏脚本。

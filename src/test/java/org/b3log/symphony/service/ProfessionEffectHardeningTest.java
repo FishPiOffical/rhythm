@@ -21,8 +21,11 @@ package org.b3log.symphony.service;
 import org.b3log.latke.Latkes;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
+import org.b3log.symphony.repository.ChatRoomRepository;
+import org.b3log.symphony.repository.GrowthRewardRepository;
 import org.b3log.symphony.repository.ProfessionContributionIncrement;
 import org.b3log.symphony.repository.ProfessionEventEffectRepository;
+import org.b3log.symphony.repository.ProfessionSourceEventRepository;
 import org.b3log.symphony.repository.UserProfessionContributionRepository;
 import org.b3log.symphony.repository.UserProfessionRepository;
 import org.json.JSONObject;
@@ -34,7 +37,9 @@ import org.testng.annotations.Test;
 import java.lang.reflect.Method;
 import java.lang.reflect.InvocationTargetException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 public class ProfessionEffectHardeningTest {
@@ -93,6 +98,7 @@ public class ProfessionEffectHardeningTest {
                 Assert.assertEquals(fixture.effect.getString("status"), "APPLIED");
                 Assert.assertEquals(fixture.persistedStatus, "APPLIED");
                 Assert.assertEquals(fixture.contributions, "other".equals(scenario) ? 1 : 0);
+                Assert.assertEquals(fixture.weeklyDays, "other".equals(scenario) ? 1 : 0);
                 Assert.assertEquals(fixture.sends, "notification".equals(scenario) ? 1 : 0);
             }
         }
@@ -165,6 +171,66 @@ public class ProfessionEffectHardeningTest {
         Assert.assertEquals(calls, List.of("source:source", "event:event"));
     }
 
+    @Test(timeOut = 60000)
+    public void publicActivityCountsOnlyExperienceChangesAndKeepsLevelHistory() throws Exception {
+        final var service = new ApiV3ProfessionPublicQueryService();
+        final long now = System.currentTimeMillis();
+        final List<JSONObject> effects = new ArrayList<>();
+        // 每次发言有通知和经验两项效果。前两次经验变化在同一毫秒，不能按时间去重。
+        for (int i = 0; i < 31; i++) {
+            final String source = String.valueOf(90 - i);
+            final long time = i == 1 ? now : now - i;
+            effects.add(activity(source, time, "level-up", 0));
+            effects.add(activity(source, time, "experience", i == 1 ? -1 : 1));
+        }
+        effects.add(activity("50", now - 31, "level-adjust", 0).put("afterLevelCode", "L3"));
+        inject(service, "effects", new ProfessionEventEffectRepository() {
+            @Override public String getName() { return "effects"; }
+            @Override public List<JSONObject> select(final String sql, final Object... args) { return effects; }
+        });
+        inject(service, "sources", new ProfessionSourceEventRepository() {
+            @Override public String getName() { return "sources"; }
+            @Override public List<JSONObject> select(final String sql, final Object... args) {
+                return List.of(new JSONObject().put("subjectUserId", "1").put("visibilityClass", "PUBLIC")
+                        .put("targetType", "chatroom_message").put("targetId", args[0]));
+            }
+        });
+        inject(service, "chats", new ChatRoomRepository() {
+            @Override public String getName() { return "chats"; }
+            @Override public List<JSONObject> select(final String sql, final Object... args) {
+                return List.of(new JSONObject().put("oId", args[0]));
+            }
+        });
+        final Method append = ApiV3ProfessionPublicQueryService.class.getDeclaredMethod("appendActivity",
+                JSONObject.class, String.class, JSONObject.class, JSONObject.class, boolean.class, Map.class);
+        append.setAccessible(true);
+        final var visibility = new JSONObject().put("activityFeed", "PUBLIC").put("levelHistory", "PUBLIC");
+        final var reader = new JSONObject().put("oId", "2");
+        for (final boolean showExperience : List.of(true, false)) {
+            final var result = new JSONObject();
+            append.invoke(service, result, "1", visibility, reader, showExperience, new LinkedHashMap<>());
+            final var feed = result.getJSONArray("activityFeed");
+            Assert.assertEquals(feed.length(), 30);
+            for (int i = 0; i < feed.length(); i++) {
+                final var item = feed.getJSONObject(i);
+                Assert.assertEquals(item.getString("actionCode"), "experience");
+                Assert.assertEquals(item.getLong("occurredAt"), i == 1 ? now : now - i);
+                Assert.assertEquals(item.has("experienceDelta"), showExperience);
+                if (showExperience) Assert.assertEquals(item.getLong("experienceDelta"), i == 1 ? -1L : 1L);
+            }
+            final var history = result.getJSONArray("levelHistory");
+            Assert.assertEquals(history.length(), 1);
+            Assert.assertEquals(history.getJSONObject(0).getString("afterLevelCode"), "L3");
+        }
+    }
+
+    private static JSONObject activity(final String source, final long time, final String action, final long delta) {
+        return new JSONObject().put("oId", source + (delta == 0 ? "2" : "1"))
+                .put("sourceEventId", source).put("occurredAt", time).put("professionId", "10")
+                .put("effectStatus", "APPLIED").put("actionCode", action).put("actualExperienceDelta", delta)
+                .put("beforeLevelCode", "L2").put("afterLevelCode", "L2");
+    }
+
     private static JSONObject row(final String id, final String event, final String source, final long created, final long delta) {
         return new JSONObject().put("oId", id).put("eventKey", event).put("sourceEventId", source)
                 .put("automationRevisionId", "revision").put("userId", "user")
@@ -183,13 +249,15 @@ public class ProfessionEffectHardeningTest {
         final ProfessionEffectApplyService service = new ProfessionEffectApplyService();
         boolean committed, rolledBack;
         String persistedStatus = "PENDING_APPLY";
-        int retries, sends, contributions, classifications, unlockedReads, effectUpdates;
+        int retries, sends, contributions, classifications, unlockedReads, effectUpdates, weeklyDays;
 
         Fixture(final String scenario) throws Exception {
             this.scenario = scenario;
             inject(service, "effectRepository", new ProfessionEventEffectRepository() {
                 @Override public JSONObject get(final String id) { unlockedReads++; return effect; }
+                @Override public boolean hasTransactionBegun() { return false; }
                 @Override public Transaction beginTransaction() {
+                    Assert.assertTrue(org.b3log.symphony.util.AccountPairLocks.lock("sys", "user").isHeldByCurrentThread());
                     return new Transaction() {
                         boolean active = true;
                         @Override public void commit() {
@@ -233,6 +301,14 @@ public class ProfessionEffectHardeningTest {
                     if ("business".equals(scenario)) throw new IllegalStateException("business failure");
                 }
             });
+            inject(service, "growthRewards", new GrowthRewardRepository() {
+                @Override public void contribution(final JSONObject value, final long now) {
+                    Assert.assertFalse(committed);
+                    Assert.assertEquals(value.getString("status"), "APPLIED");
+                    Assert.assertEquals(value.getLong("actualExperienceDelta"), 10L);
+                    weeklyDays++;
+                }
+            });
             inject(service, "contributionRepository", new UserProfessionContributionRepository() {
                 @Override public void increment(final ProfessionContributionIncrement increment) { contributions++; }
             });
@@ -242,9 +318,9 @@ public class ProfessionEffectHardeningTest {
         }
 
         void run() throws Exception {
-            final Method method = ProfessionEffectApplyService.class.getDeclaredMethod("apply", String.class);
+            final Method method = ProfessionEffectApplyService.class.getDeclaredMethod("apply", String.class, String.class);
             method.setAccessible(true);
-            method.invoke(service, "1");
+            method.invoke(service, "1", "user");
         }
     }
 }

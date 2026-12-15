@@ -29,6 +29,7 @@ import org.b3log.symphony.service.ApiV3ArticleRewardService;
 import org.b3log.symphony.service.ArticleRewardMgmtService;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3WriteInputs;
+import org.b3log.symphony.util.ThankPoints;
 
 @Singleton
 public class ApiV3ArticleRewardProcessor {
@@ -68,8 +69,10 @@ public class ApiV3ArticleRewardProcessor {
 
     private void write(final RequestContext context, final ArticleRewardMgmtService.Kind kind) {
         ApiV3Requests.respond(context, () -> {
-            ApiV3WriteInputs.body(context, java.util.Set.of(), true);
-            return rewards.apply(ApiV3Requests.viewer(context), ApiV3Requests.id(context, "articleId"), kind, ApiV3WriteInputs.idempotencyKey(context));
+            final boolean thanking = kind == ArticleRewardMgmtService.Kind.THANK;
+            final var body = ApiV3WriteInputs.body(context, thanking ? ThankPoints.FIELDS : java.util.Set.of(), true);
+            return rewards.apply(ApiV3Requests.viewer(context), ApiV3Requests.id(context, "articleId"), kind,
+                    ApiV3WriteInputs.idempotencyKey(context), thanking ? ThankPoints.ARTICLE.choice(body) : null);
         });
     }
 }

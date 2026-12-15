@@ -63,6 +63,6 @@ public final class ApiV3PointTransferInputs {
     public static int fee(final int amount, final boolean exempt) {
         if (amount < 2)
             throw ApiV3WriteInputs.invalid();
-        return exempt ? 0 : Math.max(1, amount / 100);
+        return exempt ? 0 : amount / 100;
     }
 }

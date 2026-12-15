@@ -28,6 +28,8 @@ import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.util.AccountPairLocks;
+import org.b3log.symphony.util.ApiV3Transactions;
+import org.b3log.symphony.util.ArticlePublicationCaches;
 import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.PointtransferRedcRepository;
@@ -106,78 +108,44 @@ public class PointtransferMgmtService {
     public String transfer(final String fromId, final String toId, final int type, final int sum,
                            final String dataId, final long time, final String memo,
                            final PointtransferSource source) {
-        if (StringUtils.equals(fromId, toId)) {
-            LOGGER.log(Level.WARN, "The from id is equal to the to id [" + fromId + "]");
-            return null;
-        }
+        return transferStandalone(fromId, toId, type, sum, dataId, time, memo, source, false);
+    }
 
-        // 按 fromId+toId 维度加锁
+    /** Only the established moderation paths can impose a fine that creates a debt. */
+    public String transferPenalty(final String userId, final int points, final String reason, final long time) {
+        return transferStandalone(userId, Pointtransfer.ID_C_SYS, Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT,
+                points, reason, time, "", PointtransferSource.internal("admin.penalty"), true);
+    }
+
+    private String transferStandalone(final String fromId, final String toId, final int type, final int sum,
+                                      final String dataId, final long time, final String memo,
+                                      final PointtransferSource source, final boolean allowOverdraw) {
+        if (StringUtils.equals(fromId, toId) || pointtransferRepository.hasTransactionBegun()) return null;
         final ReentrantLock lock = getTransferLock(fromId, toId);
         lock.lock();
-
-        final Transaction transaction = pointtransferRepository.beginTransaction();
-
-        try {
-            final TransferUsers transferUsers = lockTransferUsers(fromId, toId);
-            int fromBalance = 0;
-            if (!Pointtransfer.ID_C_SYS.equals(fromId)) {
-                final JSONObject fromUser = transferUsers.fromUser();
-                fromBalance = Math.subtractExact(fromUser.optInt(UserExt.USER_POINT), sum);
-                if (type != Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT) {
-                    if (fromBalance < 0) {
-                        throw new Exception("Insufficient balance");
-                    }
-                }
-
-                List<Integer> canIncludeArray = new ArrayList<>();
-                Collections.addAll(canIncludeArray, 1, 2, 3, 15, 19, 20, 22, 23, 24, 26, 30, 32, 34, 36, 37, 45, 48, 49, 50, 55, 57, Pointtransfer.TRANSFER_TYPE_C_PET_BRAWL_UPGRADE, Pointtransfer.TRANSFER_TYPE_C_PET_COFFEE, Pointtransfer.TRANSFER_TYPE_C_CULTIVATION_PURCHASE);
-                if (canIncludeArray.contains(type)) {
-                    fromUser.put(UserExt.USER_USED_POINT,
-                            Math.addExact(fromUser.optInt(UserExt.USER_USED_POINT), sum));
-                }
-                fromUser.put(UserExt.USER_POINT, fromBalance);
-                userRepository.update(fromId, fromUser, UserExt.USER_POINT, UserExt.USER_USED_POINT);
+        final String transferId;
+        try (var caches = ArticlePublicationCaches.open(pointtransferRepository::hasTransactionBegun)) {
+            final Transaction tx = ApiV3Transactions.strict(pointtransferRepository.beginTransaction());
+            try {
+                transferId = writeTransferInCurrentTransaction(fromId, toId, type, sum, dataId, time, memo,
+                        source, false, false, allowOverdraw);
+                if (StringUtils.isBlank(transferId)) throw new IllegalStateException("Missing transfer id");
+                tx.commit();
+            } finally {
+                if (tx.isActive()) tx.rollback();
             }
-
-            int toBalance = 0;
-            if (!Pointtransfer.ID_C_SYS.equals(toId)) {
-                final JSONObject toUser = transferUsers.toUser();
-                toBalance = Math.addExact(toUser.optInt(UserExt.USER_POINT), sum);
-                toUser.put(UserExt.USER_POINT, toBalance);
-                userRepository.update(toId, toUser, UserExt.USER_POINT);
-            }
-
-            final JSONObject pointtransfer = new JSONObject();
-            pointtransfer.put(Pointtransfer.FROM_ID, fromId);
-            pointtransfer.put(Pointtransfer.TO_ID, toId);
-            pointtransfer.put(Pointtransfer.SUM, sum);
-            pointtransfer.put(Pointtransfer.FROM_BALANCE, fromBalance);
-            pointtransfer.put(Pointtransfer.TO_BALANCE, toBalance);
-            pointtransfer.put(Pointtransfer.TIME, time);
-            pointtransfer.put(Pointtransfer.TYPE, type);
-            pointtransfer.put(Pointtransfer.DATA_ID, dataId);
-            pointtransfer.put(Pointtransfer.MEMO, memo);
-            putSource(pointtransfer, source);
-
-            final String ret = pointtransferRepository.add(pointtransfer);
-
-            indexTransferAsync(fromId, toId, ret);
-
-            transaction.commit();
-
-            return ret;
         } catch (final Exception e) {
-            if (transaction.isActive()) {
-                transaction.rollback();
-            }
-
-            LOGGER.log(Level.ERROR, "Transfer [fromId=" + fromId + ", toId=" + toId + ", sum=" + sum +
-                    ", type=" + type + ", dataId=" + dataId + ", memo=" + memo + "] failed", e);
-
+            LOGGER.warn("Transfer failed, type={}, reason={}", type, e.getClass().getSimpleName());
             return null;
         } finally {
             lock.unlock();
         }
+        try {
+            indexTransferAsync(fromId, toId, transferId);
+        } catch (final RuntimeException e) {
+            LOGGER.error("Unable to index committed transfer, type={}", type, e);
+        }
+        return transferId;
     }
 
     /**
@@ -207,7 +175,7 @@ public class PointtransferMgmtService {
         try {
             return writeTransferInCurrentTransaction(fromId, toId, type, sum, dataId, time, memo, source, indexAsync, false, false);
         } catch (final Exception e) {
-            LOGGER.error("积分事务失败，type={} dataId={}", type, dataId, e);
+            LOGGER.error("积分事务失败，type={} reason={}", type, e.getClass().getSimpleName());
             return null;
         }
     }
@@ -216,23 +184,29 @@ public class PointtransferMgmtService {
     public String transferAdminInCurrentTransaction(final String fromId, final String toId, final int type,
                                                       final int sum, final String dataId, final long time,
                                                       final String memo) throws RepositoryException {
-        return transferAdmin(fromId, toId, type, sum, dataId, time, memo, false);
+        return transferAdminInCurrentTransaction(fromId, toId, type, sum, dataId, time, memo, "");
+    }
+
+    public String transferAdminInCurrentTransaction(final String fromId, final String toId, final int type,
+                                                     final int sum, final String dataId, final long time,
+                                                     final String memo, final String scene) throws RepositoryException {
+        return transferAdmin(fromId, toId, type, sum, dataId, time, memo, scene, false);
     }
 
     public String transferAdminPenaltyInCurrentTransaction(final String actor, final int points,
                                                              final String dataId, final long time) throws RepositoryException {
         return transferAdmin(actor, Pointtransfer.ID_C_SYS, Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT,
-                points, dataId, time, "", true);
+                points, dataId, time, "", "admin.penalty", true);
     }
 
     private String transferAdmin(final String fromId, final String toId, final int type,
                                   final int sum, final String dataId, final long time, final String memo,
-                                  final boolean allowOverdraw) throws RepositoryException {
+                                  final String scene, final boolean allowOverdraw) throws RepositoryException {
         if (!pointtransferRepository.hasTransactionBegun() || !getTransferLock(fromId, toId).isHeldByCurrentThread()) {
             throw new IllegalStateException("后台积分写入需要活动事务和账户对锁");
         }
         return writeTransferInCurrentTransaction(fromId, toId, type, sum, dataId, time, memo,
-                PointtransferSource.EMPTY, false, true, allowOverdraw);
+                PointtransferSource.internal(scene), false, true, allowOverdraw);
     }
 
     private String writeTransferInCurrentTransaction(final String fromId, final String toId, final int type,
@@ -245,6 +219,15 @@ public class PointtransferMgmtService {
             return null;
         }
 
+        // The old RPS claim encodes a loss as a negative receipt. Other debits use the sender.
+        if (sum < 0 && (sum == Integer.MIN_VALUE || !Pointtransfer.ID_C_SYS.equals(fromId)
+                || type != Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_RECEIVE_RED_PACKET)) {
+            throw new IllegalArgumentException("Invalid transfer sum");
+        }
+        if (allowOverdraw && (sum <= 0 || !Pointtransfer.ID_C_SYS.equals(toId)
+                || type != Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT)) {
+            throw new IllegalArgumentException("Invalid penalty");
+        }
         final ReentrantLock lock = getTransferLock(fromId, toId);
         lock.lock();
         try {
@@ -277,6 +260,7 @@ public class PointtransferMgmtService {
             if (!Pointtransfer.ID_C_SYS.equals(toId)) {
                 final JSONObject toUser = transferUsers.toUser();
                 toBalance = Math.addExact(toUser.optInt(UserExt.USER_POINT), sum);
+                if (sum < 0 && toBalance < 0) throw new IllegalStateException("Insufficient balance");
                 toUser.put(UserExt.USER_POINT, toBalance);
                 if (adminSettlement) {
                     userRepository.updateColumnsInCurrentTransaction(toId, new JSONObject().put(UserExt.USER_POINT, toBalance));

@@ -129,6 +129,9 @@ public class LogsService {
         return switch (scene) {
             case "payment" -> "支付";
             case "point_issue" -> "发放";
+            case "game_payment" -> "游戏扣款";
+            case "game_reward" -> "游戏奖励";
+            case "game_refund" -> "游戏退款";
             case "refund" -> "退款";
             case "transfer" -> "转账";
             default -> "应用操作";

@@ -51,6 +51,8 @@ public class ApiV3ChatAppearanceService {
     @Inject
     private ApiV3AppearanceShopService shop;
     @Inject
+    private ApiV3LimitedDisplayService limitedDisplay;
+    @Inject
     private ApiV3BubbleStyleService bubbles;
 
     protected long now() {
@@ -137,7 +139,10 @@ public class ApiV3ChatAppearanceService {
         if (owner == null || owner.optInt(UserExt.USER_STATUS, -1) != UserExt.USER_STATUS_C_VALID)
             throw ApiV3Requests.notFound();
         final JSONObject value = choice(actor);
-        return effective(actor, value, includeRedPacketSkin, Set.of(), false);
+        final JSONObject snapshot = effective(actor, value, includeRedPacketSkin, Set.of(), false);
+        final JSONObject limited = limitedDisplay.display(actor, now(), true);
+        for (final String field : limited.keySet()) snapshot.put(field, limited.get(field));
+        return snapshot;
     }
 
     private static boolean paid(JSONObject value) {

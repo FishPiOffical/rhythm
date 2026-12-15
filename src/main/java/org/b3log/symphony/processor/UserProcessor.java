@@ -85,7 +85,8 @@ public class UserProcessor {
 
     private static final Pattern SOURCE_APP_ID_PATTERN = Pattern.compile("[A-Za-z0-9_.-]{1,64}");
     private static final Pattern SOURCE_REQUEST_ID_PATTERN = Pattern.compile("[A-Za-z0-9_:.-]{1,128}");
-    private static final Set<String> SOURCE_SCENES = Set.of("payment", "point_issue", "refund", "transfer");
+    private static final Set<String> SOURCE_SCENES = Set.of("payment", "point_issue", "refund", "transfer",
+            "game_reward", "game_payment", "game_refund");
 
     /**
      * User management service.
@@ -218,16 +219,6 @@ public class UserProcessor {
 
     @Inject
     private MembershipQueryService membershipQueryService;
-
-    /**
-     * Cache for liveness.
-     */
-    public static final Map<String, Float> livenessCache = Collections.synchronizedMap(new LinkedHashMap<String, Float>() {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry eldest) {
-            return size() > 2000;
-        }
-    });
 
     /**
      * Register request handlers.
@@ -887,7 +878,7 @@ public class UserProcessor {
         final JSONObject requestJSONObject = context.requestJSON();
         final String goldFingerKey = requestJSONObject.optString("goldFingerKey");
         final String pointKey = Symphonys.get("gold.finger.point");
-        if (!StringUtils.equals(goldFingerKey, pointKey)) {
+        if (StringUtils.isBlank(pointKey) || !StringUtils.equals(goldFingerKey, pointKey)) {
             context.renderJSON(StatusCodes.ERR);
             context.renderMsg("金手指(point类型)不正确。");
             return;
@@ -923,10 +914,10 @@ public class UserProcessor {
                 return;
             }
 
-            System.out.println("金手指-积分：用户: " + userName + ", 积分: " + point + ", 描述: " + memo);
             if (point > 0) {
                 final String transferId = pointtransferMgmtService.transfer(Pointtransfer.ID_C_SYS, userId,
-                        Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, point, userId, System.currentTimeMillis(), memo);
+                        Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, point, userId, System.currentTimeMillis(), memo,
+                        PointtransferSource.internal("legacy.adjust"));
                 if (null == transferId) {
                     throw new IllegalStateException("无法完成交易。");
                 }
@@ -942,7 +933,8 @@ public class UserProcessor {
 
             final int sum = Math.abs(point);
             final String transferId = pointtransferMgmtService.transfer(userId, Pointtransfer.ID_C_SYS,
-                    Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT, sum, memo, System.currentTimeMillis(), "");
+                    Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT, sum, memo, System.currentTimeMillis(), "",
+                    PointtransferSource.internal("legacy.adjust"));
             if (null == transferId) {
                 throw new IllegalStateException("无法完成交易。");
             }
@@ -974,7 +966,7 @@ public class UserProcessor {
         }
     }
 
-    private PointtransferSource parsePointSource(final JSONObject requestJSONObject) {
+    static PointtransferSource parsePointSource(final JSONObject requestJSONObject) {
         final String appId = StringUtils.trimToEmpty(requestJSONObject.optString(Pointtransfer.SOURCE_APP_ID));
         final String appName = StringUtils.trimToEmpty(requestJSONObject.optString(Pointtransfer.SOURCE_APP_NAME));
         final String scene = StringUtils.trimToEmpty(requestJSONObject.optString(Pointtransfer.SOURCE_SCENE));
@@ -997,13 +989,19 @@ public class UserProcessor {
         if (!SOURCE_SCENES.contains(scene)) {
             throw new IllegalArgumentException("积分场景无效。");
         }
+        if (scene.startsWith("game_") && (!(requestJSONObject.opt(Pointtransfer.SOURCE_APP_ID) instanceof String)
+                || !(requestJSONObject.opt(Pointtransfer.SOURCE_APP_NAME) instanceof String)
+                || !(requestJSONObject.opt(Pointtransfer.SOURCE_SCENE) instanceof String)
+                || !(requestJSONObject.opt("requestId") instanceof String))) {
+            throw new IllegalArgumentException("游戏来源与订单编号必须为字符串。");
+        }
         if (!SOURCE_REQUEST_ID_PATTERN.matcher(requestId).matches()) {
             throw new IllegalArgumentException("请求编号无效。");
         }
         return new PointtransferSource(appId, appName, scene, requestId);
     }
 
-    private int codePointLength(final String value) {
+    private static int codePointLength(final String value) {
         return value.codePointCount(0, value.length());
     }
 
@@ -1258,16 +1256,7 @@ public class UserProcessor {
     public static float getLiveness(String userId) {
         final BeanManager beanManager = BeanManager.getInstance();
         final LivenessQueryService livenessQueryService = beanManager.getReference(LivenessQueryService.class);
-        if (livenessCache.containsKey(userId)) {
-            float liveness = livenessCache.get(userId);
-            return liveness;
-        } else {
-            final int livenessMax = Symphonys.ACTIVITY_YESTERDAY_REWARD_MAX;
-            final int currentLiveness = livenessQueryService.getCurrentLivenessPoint(userId);
-            float liveness = (float) (Math.round((float) currentLiveness / livenessMax * 100 * 100)) / 100;
-            livenessCache.put(userId, liveness);
-            return liveness;
-        }
+        return livenessQueryService.cachedPercent(userId);
     }
 
     /**

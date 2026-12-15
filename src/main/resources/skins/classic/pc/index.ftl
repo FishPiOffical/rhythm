@@ -26,7 +26,7 @@
     <@head title="${symphonyLabel}">
         <meta name="description" content="${symDescriptionLabel}"/>
     </@head>
-    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}"/>
+    <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-liveness"/>
     <link rel="canonical" href="${servePath}">
     <link rel="stylesheet" href="${staticServePath}/css/home-v3-promo.css?${staticResourceVersion}"/>
 </head>
@@ -412,22 +412,21 @@
                             </div>
                         </article>
 
-                        <article class="activity-hub__card activity-hub__card--liveness">
+                        <article class="activity-hub__card activity-hub__card--liveness"
+                                 data-liveness-actor="${currentUser.oId?html}" data-percent="${liveness?c}">
                             <header class="activity-hub__card-header">
-                                <div class="activity-hub__status" id="checkedInStatus">
-                                </div>
-                                <div class="activity-hub__status-tag">
-                                    今日活跃进度
-                                </div>
+                                <span class="activity-hub__status" id="checkedInStatus" role="status">签到状态读取中</span>
+                                <button class="activity-hub__status-tag" type="button" data-liveness-refresh
+                                        aria-label="刷新今日活跃度和签到状态">今日活跃 ↻</button>
                             </header>
                             <div class="activity-hub__progress-row">
                                 <div class="activity-hub__progress">
-                                    <div class="activity-hub__progress-done" id="sp1"></div>
+                                    <div class="activity-hub__progress-done" id="sp1" style="width:${liveness?c}%"></div>
                                 </div>
-                                <span class="activity-hub__progress-percent" id="sp2">0%</span>
+                                <span class="activity-hub__progress-percent" id="sp2">${liveness?string["0.00"]}%</span>
                             </div>
-                            <p class="activity-hub__desc" id="activityDesc">
-                            </p>
+                            <p class="activity-hub__desc" id="activityDesc"></p>
+                            <p class="activity-hub__desc" id="livenessDetails" hidden></p>
                         </article>
                     </div>
 
@@ -849,6 +848,9 @@
 <script src="${staticServePath}/js/channel${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/home-personalize${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/home-modules${miniPostfix}.js?${staticResourceVersion}"></script>
+<#if isLoggedIn>
+<script defer src="${staticServePath}/js/classic-liveness${miniPostfix}.js?${staticResourceVersion}"></script>
+</#if>
 <script src="${staticServePath}/js/repeater-station${miniPostfix}.js?${staticResourceVersion}"></script>
 <script type="text/javascript">
     // tag click
@@ -1102,76 +1104,6 @@
         ctx.fillStyle = "#be4145";
         ctx.fill();
     }
-    var liveness = ${liveness};
-    var checkedIn = false;
-    function getCheckedInStatus() {
-        $.ajax({
-            url: Label.servePath + "/user/checkedIn",
-            method: "get",
-            cache: false,
-            async: false,
-            success: function (result) {
-                checkedIn = result.checkedIn;
-            }
-        });
-    }
-    function getActivityStatus() {
-        liveness = ${liveness};
-    }
-    function refreshActivities() {
-        <#if isLoggedIn>
-        getCheckedInStatus();
-        getActivityStatus();
-        </#if>
-        if (checkedIn === true) {
-            $("#checkedInStatus").html('' +
-                '<p style="user-select:none;color:#3caf36;font-weight:bold;font-size:13px">' +
-                '今日已签到' +
-                '</p>');
-        } else if (checkedIn === false) {
-            $("#checkedInStatus").html('' +
-                '<p style="user-select:none;color:#c46b25;font-weight:bold;font-size:13px">' +
-                '今日未签到' +
-                '</p>');
-        }
-        $("#sp1").css("width", liveness + "%");
-        let formatedLiveness;
-        for (let i = 0; i <= liveness; i++) {
-            formatedLiveness = i;
-        }
-        let nowLiveness = parseInt($("#sp2").text().replace("%", ""));
-        if (liveness == 0) {
-            nowLiveness = 0;
-        }
-        if ($("#sp2").html() !== formatedLiveness + "%") {
-            let j = 1;
-            for (let i = nowLiveness; i <= liveness; i++) {
-                setTimeout(function () {
-                    $("#sp2").html(i + "%");
-                    if (i < 10) {
-                        $("#sp1").css("background", "linear-gradient(to left, #f11616, #d71212)");
-                    } else if (i >= 10 && i < 100) {
-                        $("#sp1").css("background", "linear-gradient(to left, #24b0b7, #1dacb3)");
-                    } else if (i == 100) {
-                        $("#sp1").css("background", "linear-gradient(to left, #29d120, #3caf36)");
-                    }
-                }, j * 10);
-                j++;
-            }
-        }
-        if (liveness < 10 && !checkedIn) {
-            $("#activityDesc").html("今日活跃度到达 10% 后<br>系统将自动签到");
-        } else if (liveness < 10 && checkedIn) {
-            $("#activityDesc").html("您的免签卡今日已生效");
-        } else if (liveness >= 10 && !checkedIn) {
-            $("#activityDesc").html("已提交自动签到至系统<br>请稍候查看签到状态");
-        } else if (liveness < 100) {
-            $("#activityDesc").html("今日活跃度到达 100%<br>可获免签卡&明日天降红包资格");
-        } else {
-            $("#activityDesc").html("礼物已放入背包，并获得明日天降红包资格！明天在线时如有新人注册，将获得天降红包");
-        }
-    }
-    refreshActivities();
 </script>
 <script>
     $('#chatRoomIndex').on('click', '.vditor-reset img', function () {

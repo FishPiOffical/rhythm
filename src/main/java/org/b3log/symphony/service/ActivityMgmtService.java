@@ -34,7 +34,6 @@ import org.b3log.symphony.model.Liveness;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.CharacterRepository;
-import org.b3log.symphony.repository.PointtransferRepository;
 import org.b3log.symphony.util.StatusCodes;
 import org.b3log.symphony.util.Symphonys;
 import org.b3log.symphony.util.Tesseracts;
@@ -72,12 +71,6 @@ public class ActivityMgmtService {
      */
     @Inject
     private CharacterRepository characterRepository;
-
-    /**
-     * Pointtransfer repository.
-     */
-    @Inject
-    private PointtransferRepository pointtransferRepository;
 
     /**
      * Pointtransfer query service.
@@ -135,55 +128,6 @@ public class ActivityMgmtService {
 
     @Inject
     private LivenessRewardMgmtService livenessRewardMgmtService;
-
-    /**
-     * Starts eating snake.
-     *
-     * @param userId the specified user id
-     * @return result
-     */
-    public synchronized JSONObject startEatingSnake(final String userId) {
-        final JSONObject ret = new JSONObject().put(Keys.CODE, StatusCodes.ERR);
-        final int startPoint = pointtransferRepository.getActivityEatingSnakeAvg(userId);
-        final boolean succ = null != pointtransferMgmtService.transfer(userId, Pointtransfer.ID_C_SYS,
-                Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_EATINGSNAKE,
-                startPoint, "", System.currentTimeMillis(), "");
-        if (succ) {
-            ret.put(Keys.CODE, StatusCodes.SUCC);
-        }
-        final String msg = succ ? "started" : langPropsService.get("activityStartEatingSnakeFailLabel");
-        ret.put(Keys.MSG, msg);
-        return ret;
-    }
-
-    /**
-     * Collects eating snake.
-     *
-     * @param userId the specified user id
-     * @param score  the specified score
-     * @return result
-     */
-    public synchronized JSONObject collectEatingSnake(final String userId, final int score) {
-        final JSONObject ret = new JSONObject().put(Keys.CODE, StatusCodes.ERR);
-
-        if (score < 1) {
-            ret.put(Keys.CODE, StatusCodes.SUCC);
-            return ret;
-        }
-
-        final int max = Symphonys.POINT_ACTIVITY_EATINGSNAKE_COLLECT_MAX;
-        final int amout = score > max ? max : score;
-
-        final boolean succ = null != pointtransferMgmtService.transfer(Pointtransfer.ID_C_SYS, userId,
-                Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_EATINGSNAKE_COLLECT, amout,
-                "", System.currentTimeMillis(), "");
-        if (!succ) {
-            ret.put(Keys.MSG, "Sorry, transfer point failed, please contact admin");
-        } else {
-            ret.put(Keys.CODE, StatusCodes.SUCC);
-        }
-        return ret;
-    }
 
     /**
      * Submits the specified character to recognize.
@@ -412,45 +356,5 @@ public class ActivityMgmtService {
 
     public synchronized int yesterdayLivenessRewardApi(final String userId) {
         return livenessRewardMgmtService.claimLegacy(userId);
-    }
-
-    /**
-     * Starts Gobang.
-     *
-     * @param userId the specified user id
-     * @return result
-     */
-    public synchronized JSONObject startGobang(final String userId) {
-        final JSONObject ret = new JSONObject().put(Keys.CODE, StatusCodes.ERR);
-        final int startPoint = Pointtransfer.TRANSFER_SUM_C_ACTIVITY_GOBANG_START;
-        final boolean succ = null != pointtransferMgmtService.transfer(userId, Pointtransfer.ID_C_SYS,
-                Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_GOBANG,
-                startPoint, "", System.currentTimeMillis(), "");
-        if (succ) {
-            ret.put(Keys.CODE, StatusCodes.SUCC);
-        }
-        final String msg = succ ? "started" : langPropsService.get("activityStartGobangFailLabel");
-        ret.put(Keys.MSG, msg);
-        return ret;
-    }
-
-    /**
-     * Collects Gobang.
-     *
-     * @param userId the specified user id
-     * @param score  the specified score
-     * @return result
-     */
-    public synchronized JSONObject collectGobang(final String userId, final int score) {
-        final JSONObject ret = new JSONObject().put(Keys.CODE, StatusCodes.ERR);
-        final boolean succ = null != pointtransferMgmtService.transfer(Pointtransfer.ID_C_SYS, userId,
-                Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_GOBANG_COLLECT, score,
-                "", System.currentTimeMillis(), "");
-        if (!succ) {
-            ret.put(Keys.MSG, "Sorry, transfer point failed, please contact admin");
-        } else {
-            ret.put(Keys.CODE, StatusCodes.SUCC);
-        }
-        return ret;
     }
 }

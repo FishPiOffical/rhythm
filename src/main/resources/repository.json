@@ -10,6 +10,173 @@
   "since": "0.2.0",
   "repositories": [
     {
+      "name": "community_fund",
+      "description": "积分基金累计实收及两个账户的累计发放",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 24
+        },
+        {
+          "name": "received",
+          "type": "long"
+        },
+        {
+          "name": "taskPaid",
+          "type": "long"
+        },
+        {
+          "name": "rewardPaid",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "community_fund_entry",
+      "description": "积分基金不可重复的手续费和凭证流水",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 40
+        },
+        {
+          "name": "kind",
+          "type": "String",
+          "length": 16
+        },
+        {
+          "name": "referenceId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "transferId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "actorId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "userId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "amount",
+          "type": "long"
+        },
+        {
+          "name": "createdAt",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "growth_reward",
+      "description": "新人阶段及职业周贡献结算记录",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 40
+        },
+        {
+          "name": "userId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "startedAt",
+          "type": "long"
+        },
+        {
+          "name": "referralId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "generatorId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "weekStart",
+          "type": "String",
+          "length": 10
+        },
+        {
+          "name": "readyMask",
+          "type": "int"
+        },
+        {
+          "name": "grantedMask",
+          "type": "int"
+        },
+        {
+          "name": "nextCheckAt",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "classic_game_round",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 64
+        },
+        {
+          "name": "userId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "opponentId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "gameType",
+          "type": "int"
+        },
+        {
+          "name": "score",
+          "type": "int"
+        },
+        {
+          "name": "entryFee",
+          "type": "int"
+        },
+        {
+          "name": "award",
+          "type": "int"
+        },
+        {
+          "name": "outcome",
+          "type": "String",
+          "length": 24
+        },
+        {
+          "name": "passTime",
+          "type": "long"
+        },
+        {
+          "name": "startedAt",
+          "type": "long"
+        },
+        {
+          "name": "settledAt",
+          "type": "long"
+        }
+      ]
+    },
+    {
       "name": "yearbook_queue",
       "description": "按账号和年度去重的年报预约、生成租约与个人快照",
       "keys": [
@@ -1341,6 +1508,60 @@
       ]
     },
     {
+      "name": "game_trade",
+      "description": "委托与集市托管订单",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "kind", "type": "String", "length": 16 },
+        { "name": "ownerId", "type": "String", "length": 19 },
+        { "name": "peerId", "type": "String", "length": 19 },
+        { "name": "itemId", "type": "String", "length": 24 },
+        { "name": "quantity", "type": "int" },
+        { "name": "price", "type": "int" },
+        { "name": "state", "type": "String", "length": 16 },
+        { "name": "createdAt", "type": "long" },
+        { "name": "acceptedAt", "type": "long" },
+        { "name": "closedAt", "type": "long" }
+      ]
+    },
+    {
+      "name": "garden_showcase",
+      "description": "宗门建设、个人车库陈列及游园写锁",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 64 },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
+      "name": "garden_envelope",
+      "description": "游园红包及未领取的托管余额",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 32 },
+        { "name": "ownerId", "type": "String", "length": 19 },
+        { "name": "kind", "type": "String", "length": 12 },
+        { "name": "guildId", "type": "String", "length": 19 },
+        { "name": "amount", "type": "int" },
+        { "name": "fee", "type": "int" },
+        { "name": "pieces", "type": "int" },
+        { "name": "remainingAmount", "type": "int" },
+        { "name": "remainingCount", "type": "int" },
+        { "name": "createdAt", "type": "long" },
+        { "name": "expiresAt", "type": "long" },
+        { "name": "returnedAt", "type": "long" }
+      ]
+    },
+    {
+      "name": "garden_claim",
+      "description": "红包领取明细和账号每日领取次数",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 32 },
+        { "name": "envelopeId", "type": "String", "length": 32 },
+        { "name": "userId", "type": "String", "length": 19 },
+        { "name": "amount", "type": "int" },
+        { "name": "createdAt", "type": "long" }
+      ]
+    },
+    {
       "name": "game_wallet",
       "keys": [
         {
@@ -1602,6 +1823,39 @@
         },
         {
           "name": "revision",
+          "type": "long"
+        }
+      ]
+    },
+    {
+      "name": "limited_appearance",
+      "description": "限定外观权益与全站灯塔赞助位",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 43
+        },
+        {
+          "name": "userId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "productId",
+          "type": "String",
+          "length": 20
+        },
+        {
+          "name": "expiresAt",
+          "type": "long"
+        },
+        {
+          "name": "equipped",
+          "type": "int"
+        },
+        {
+          "name": "updatedAt",
           "type": "long"
         }
       ]
@@ -3530,6 +3784,22 @@
           "name": "livenessAcceptAnswer",
           "type": "int",
           "description": "采纳回答计数"
+        },
+        {
+          "name": "livenessGameMask",
+          "type": "int",
+          "description": "当天已完成的游园类别"
+        },
+        {
+          "name": "livenessViewHashes",
+          "type": "String",
+          "length": 224,
+          "description": "当天计分文章的去重摘要，最多五篇"
+        },
+        {
+          "name": "livenessGiftSent",
+          "type": "int",
+          "description": "满活免签卡发放状态，旧记录为 -1"
         }
       ]
     },
@@ -5753,6 +6023,11 @@
           "name": "firstReadAt",
           "type": "long",
           "description": "首次阅读时间"
+        },
+        {
+          "name": "qualifiedAt",
+          "type": "long",
+          "description": "有效阅读时间"
         }
       ]
     },
@@ -8128,6 +8403,16 @@
           "name": "registeredCnt",
           "type": "int",
           "description": "注册读者数量"
+        },
+        {
+          "name": "registeredReward",
+          "type": "int",
+          "description": "有效注册阅读奖励合计"
+        },
+        {
+          "name": "qualifiedCnt",
+          "type": "int",
+          "description": "有效注册读者数量"
         },
         {
           "name": "anonymousCnt",

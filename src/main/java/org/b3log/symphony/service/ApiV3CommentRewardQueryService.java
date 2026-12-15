@@ -31,6 +31,7 @@ import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3ContentUtil;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.Symphonys;
+import org.b3log.symphony.util.ThankPoints;
 import org.json.JSONObject;
 
 /**
@@ -80,8 +81,8 @@ public class ApiV3CommentRewardQueryService {
         if (count < 0 || Symphonys.POINT_THANK_COMMENT < 0)
             throw new IllegalStateException("invalid comment thanks values");
         final boolean recorded = comment.getInt("recorded") != 0;
-        return new JSONObject().put("id", id).put("thanked", recorded).put("canThank", !own && !recorded)
-                .put("thankCount", count).put("thankPoint", anonymous ? 0 : Symphonys.POINT_THANK_COMMENT);
+        return ThankPoints.COMMENT.describe(new JSONObject().put("id", id).put("thanked", recorded)
+                .put("canThank", !own && !recorded).put("thankCount", count), anonymous);
     }
 
     private static ApiV3Exception missing() {

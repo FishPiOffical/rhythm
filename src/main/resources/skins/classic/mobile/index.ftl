@@ -281,7 +281,7 @@
     </h2>
 </div>
 
-<ul class="menu">
+<ul class="menu" data-liveness-actor="${currentUser.oId?html}" data-percent="${liveness?c}">
     <#if TGIF == '0'>
         <li class="menu__item">
             <a class="title" onclick="window.location.href=Label.servePath+'/post?type=0&tags=摸鱼周报&title=摸鱼周报 ${yyyyMMdd}'">
@@ -300,12 +300,18 @@
             </a>
         </li>
     </#if>
-    <li class="menu__item"><a class="title" style="text-decoration: none" id="livenessToday">
-        </a>
+    <li class="menu__item">
+        <div class="title" id="livenessToday">
+            <span>⭐ 今日活跃度 <strong id="sp2">${liveness?string["0.00"]}%</strong></span>
+            <button type="button" data-liveness-refresh aria-label="刷新今日活跃度和签到状态"
+                    style="margin-left:auto;background:none;border:0;color:#0f766e;padding:10px 6px">刷新 ↻</button>
+        </div>
+        <div id="livenessDetails" style="font-size:13px;color:#64748b;margin-bottom:10px" hidden></div>
     </li>
-    <li class="menu__item"><a class="title" style="text-decoration: none" id="checkIn">
-        </a>
-    </li >
+    <li class="menu__item" id="checkIn" style="padding:10px 0">
+        <strong id="checkedInStatus" role="status">签到状态读取中</strong>
+        <div id="activityDesc" style="font-size:13px;color:#64748b;margin-top:4px"></div>
+    </li>
     <li class="menu__item"><a class="title" style="text-decoration: none" id="yesterday" onclick="yesterday()">✅ 领取昨日活跃奖励</a>
     </li>
 </ul>
@@ -374,6 +380,9 @@
 </body>
 <script src="${staticServePath}/js/home-personalize${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/home-modules${miniPostfix}.js?${staticResourceVersion}"></script>
+<#if isLoggedIn>
+<script defer src="${staticServePath}/js/classic-liveness${miniPostfix}.js?${staticResourceVersion}"></script>
+</#if>
 <script src="${staticServePath}/js/repeater-station${miniPostfix}.js?${staticResourceVersion}"></script>
 <script>
     var chatRoomPictureStatus = "<#if 0 == chatRoomPictureStatus> blur</#if>";
@@ -431,41 +440,6 @@
     });
 </script>
 <script>
-    var liveness = ${liveness};
-    var checkedIn = false;
-    function getCheckedInStatus() {
-        $.ajax({
-            url: Label.servePath + "/user/checkedIn",
-            method: "get",
-            cache: false,
-            async: false,
-            success: function (result) {
-                checkedIn = result.checkedIn;
-            }
-        });
-    }
-    function getActivityStatus() {
-        liveness = ${liveness};
-    }
-    function refreshActivities() {
-        <#if isLoggedIn>
-        getCheckedInStatus();
-        getActivityStatus();
-        </#if>
-        $("#livenessToday").html("⭐ 今日活跃度：" + liveness + "%");
-        if (liveness < 10 && !checkedIn) {
-            $("#checkIn").html("🚀 今日活跃度到达 10% 后<br>系统将自动签到");
-        } else if (liveness < 10 && checkedIn) {
-            $("#checkIn").html("⭐ 您的免签卡今日已生效");
-        } else if (liveness >= 10 && !checkedIn) {
-            $("#checkIn").html("♾️ 已提交自动签到至系统<br>请稍候查看签到状态");
-        } else if (liveness < 100) {
-            $("#checkIn").html("🎯 今日活跃度到达 100% 后<br>可获得神秘礼物及明日天降红包资格");
-        } else {
-            $("#checkIn").html("🎁 礼物已放入背包，并获得明日天降红包资格！<br>明天在线时如有新人注册，将获得天降红包");
-        }
-    }
-    refreshActivities();
 
     <#if userPhone == "">
     Util.alert("⛔ 为了确保账号的安全及正常使用，依照相关法规政策要求：<br>您需要绑定手机号后方可正常访问摸鱼派。<br><br><button onclick='location.href=\"${servePath}/settings/account#bind-phone\"'>点击这里前往设置</button>")

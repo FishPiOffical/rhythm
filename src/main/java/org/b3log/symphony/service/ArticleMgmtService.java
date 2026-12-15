@@ -62,6 +62,7 @@ import java.util.*;
  */
 @Service
 public class ArticleMgmtService {
+    @Inject private GrowthRewardRepository growthRewards;
 
     /**
      * Logger.
@@ -870,6 +871,7 @@ public class ArticleMgmtService {
             }
         }, pointPlan);
         professionSourceEventCaptureService.articlePublished(article);
+        if (GrowthReward.goodArticle(article)) growthRewards.complete(authorId, GrowthReward.Step.ARTICLE);
         return new Publication(article, userRepository.getForUpdate(authorId),
                 new JSONObject(requestJSONObject.toString()), transfers);
 

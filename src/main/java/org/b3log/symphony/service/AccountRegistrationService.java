@@ -33,6 +33,8 @@ import java.util.*;
 /** Activates an existing pending phone registration; never calls the self-committing addUser. */
 @Service
 public class AccountRegistrationService {
+    @Inject private GrowthRewardRepository growthRewards;
+
     @Inject private UserRepository users;
     @Inject private OptionRepository options;
     @Inject private InvitecodeRepository invitations;
@@ -139,18 +141,20 @@ public class AccountRegistrationService {
                 users.updateColumnsInCurrentTransaction(plan.actor(),new JSONObject().put(User.USER_PASSWORD,password).put(UserExt.USER_APP_ROLE,role).put(UserExt.USER_STATUS,UserExt.USER_STATUS_C_VALID).put("mbti",mbti));
                 for(String id:defeated){touched.add(id);users.updateColumnsInCurrentTransaction(id,new JSONObject().put(User.USER_NAME,UserExt.NULL_USER_NAME).put(User.USER_EMAIL,""));}
                 final var transfers=new ArrayList<Transfer>();final var recipients=new LinkedHashSet<String>();
-                transfer(transfers,plan.actor(),Pointtransfer.TRANSFER_TYPE_C_INIT,Pointtransfer.TRANSFER_SUM_C_INIT,plan.actor(),time);
+                // 只有新激活账号登记新人任务。邀请码和链接分别冻结受益人，不再按后来的用户名查找。
+                growthRewards.register(plan.actor(), plan.referralId(),
+                        Pointtransfer.ID_C_SYS.equals(plan.generator()) ? "" : plan.generator(), time);
+                transfer(transfers, plan.actor(), Pointtransfer.TRANSFER_TYPE_C_INIT,
+                        GrowthReward.Step.REGISTRATION.amount, plan.actor(), time);
                 notify(recipients,plan.actor(),"",Notification.DATA_TYPE_C_SYS_ANNOUNCE_NEW_USER);
                 if(!plan.referralId().isEmpty()){
                     transfer(transfers,plan.actor(),Pointtransfer.TRANSFER_TYPE_C_INVITED_REGISTER,Pointtransfer.TRANSFER_SUM_C_INVITE_REGISTER,plan.referralId(),time);
-                    transfer(transfers,plan.referralId(),Pointtransfer.TRANSFER_TYPE_C_INVITE_REGISTER,Pointtransfer.TRANSFER_SUM_C_INVITE_REGISTER,plan.actor(),time);
                     notify(recipients,plan.referralId(),plan.actor(),Notification.DATA_TYPE_C_INVITATION_LINK_USED);
                 }
                 if(unused){
                     int changed=ApiV3TransactionStatements.execute("UPDATE `"+invitations.getName()+"` SET status=?,useTime=? WHERE oId=? AND userId=? AND status=?",Invitecode.STATUS_C_USED,time,plan.inviteId(),plan.actor(),Invitecode.STATUS_C_UNUSED);
                     if(changed!=1)throw changed();
                     if(!plan.generator().isEmpty()&&!Pointtransfer.ID_C_SYS.equals(plan.generator())){
-                        transfer(transfers,plan.generator(),Pointtransfer.TRANSFER_TYPE_C_INVITECODE_USED,Pointtransfer.TRANSFER_SUM_C_INVITECODE_USED,plan.actor(),time);
                         notify(recipients,plan.generator(),plan.actor(),Notification.DATA_TYPE_C_INVITECODE_USED);
                     }
                 }

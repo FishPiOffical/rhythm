@@ -5642,20 +5642,19 @@ code .dec {
   margin-bottom: 8px;
 }
 
-/* JS 会往里塞文本：今日已签到 / 今日未签到 */
 .activity-hub__status {
   font-size: 13px;
   font-weight: 600;
   color: #166534;
-}
-
-/* 如果 JS 插入“未签到”字样，可以简单用 contains selector 自定义颜色（渐进增强） */
-.activity-hub__status:has(span:contains('未签到')),
-.activity-hub__status:has(:contains('未签到')) {
-  color: #b45309;
+  &[data-state="pending"] { color: #b45309; }
+  &[data-state="error"] { color: #b91c1c; }
 }
 
 .activity-hub__status-tag {
+  cursor: pointer;
+  white-space: nowrap;
+  line-height: 1.5;
+  &:disabled { opacity: 0.6; cursor: wait; }
   font-size: 11px;
   padding: 2px 8px;
   border-radius: 999px;
@@ -5690,6 +5689,7 @@ code .dec {
 }
 
 .activity-hub__progress-percent {
+  font-variant-numeric: tabular-nums;
   font-size: 12px;
   color: #111827;
   min-width: 32px;

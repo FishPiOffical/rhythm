@@ -41,8 +41,10 @@
                         </h2>
                         <br>
                         <div class="fn-clear fn-content">
-                            <button class="green fn-right" onclick="Activity.startSnake('${csrfToken}')">${gameStartLabel}</button>
+                            <button class="green fn-right" id="snake-start" onclick="Activity.startSnake('${csrfToken}')">${gameStartLabel}</button>
                         </div>
+                        <p id="snake-status" role="status"></p>
+                        <button id="snake-retry" hidden>重试原操作</button>
                         <div id="yard">
                             <canvas id="snakeCanvas" height="600px" width="600px"></canvas>
                         </div>
@@ -87,9 +89,10 @@
         </div>
         <#include "../footer.ftl">
         <script src="${staticServePath}/js/activity${miniPostfix}.js?${staticResourceVersion}"></script>
-        <script src="${staticServePath}/js/eating-snake${miniPostfix}.js?${staticResourceVersion}"></script>
+        <script src="${staticServePath}/js/eating-snake${miniPostfix}.js?${staticResourceVersion}-garden"></script>
         <script>
-            Label.activityStartEatingSnakeTipLabel = '${activityStartEatingSnakeTipLabel}';
+            Label.snakeFee = ${snakeFee?c};
+            Label.activityStartEatingSnakeTipLabel = '${activityStartEatingSnakeTipLabel?js_string}';
             Activity.initSnake();
         </script>
     </body>

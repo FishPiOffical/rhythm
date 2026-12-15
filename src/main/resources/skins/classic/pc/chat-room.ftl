@@ -35,6 +35,7 @@
         }
     </style>
     <link rel="stylesheet" href="${staticServePath}/css/red-packet-skins.css?${staticResourceVersion}-rhypic"/>
+    <link rel="stylesheet" href="${staticServePath}/css/chat-garden-envelope.css?${staticResourceVersion}"/>
 </head>
 <body>
 <#include "header.ftl">
@@ -59,6 +60,7 @@
                                 <svg id="redPacketBtn" style="width: 30px; height: 30px; cursor:pointer;">
                                     <use xlink:href="#redPacketIcon"></use>
                                 </svg>
+                                <#include "/classic/shared/garden-chat.ftl">
                                 <svg id="emojiBtn" style="width: 30px; height: 30px; cursor:pointer;">
                                     <use xlink:href="#emojiIcon"></use>
                                 </svg>
@@ -275,7 +277,8 @@
 <script src="${staticServePath}/js/lib/jquery/file-upload/jquery.fileupload.min.js"></script>
 <script src="${staticServePath}/js/emoji-groups${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/channel${miniPostfix}.js?${staticResourceVersion}"></script>
-<script src="${staticServePath}/js/chat-room${miniPostfix}.js?${staticResourceVersion}-rhypic"></script>
+<script src="${staticServePath}/js/chat-garden-envelope${miniPostfix}.js?${staticResourceVersion}"></script>
+<script src="${staticServePath}/js/chat-room${miniPostfix}.js?${staticResourceVersion}-garden"></script>
 <script src="${staticServePath}/js/lib/viewer.min.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/lib/barrager/jquery.barrager.min.js"></script>
 <script>

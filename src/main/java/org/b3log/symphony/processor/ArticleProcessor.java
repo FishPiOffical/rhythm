@@ -622,7 +622,7 @@ public class ArticleProcessor {
 
         //加活跃（匿名访问不计活跃）
         if (loggedIn) {
-            livenessMgmtService.incLiveness(currentUserId, Liveness.LIVENESS_PV);
+            livenessMgmtService.articleViewed(currentUserId, articleId);
         }
 
 
@@ -1621,7 +1621,7 @@ public class ArticleProcessor {
 
         final JSONObject viewer = Sessions.getUser();
         if (null != viewer) {
-            livenessMgmtService.incLiveness(viewer.optString(Keys.OBJECT_ID), Liveness.LIVENESS_PV);
+            livenessMgmtService.articleViewed(viewer.optString(Keys.OBJECT_ID), articleId);
         }
 
         if (Sessions.isBot()) {

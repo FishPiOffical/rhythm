@@ -21,7 +21,6 @@ package org.b3log.symphony.processor;
 import org.apache.commons.io.IOUtils;
 import org.apache.commons.lang.StringUtils;
 import org.apache.commons.lang.time.DateFormatUtils;
-import org.apache.commons.lang.time.DateUtils;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -147,17 +146,8 @@ public class IndexProcessor {
     @Inject
     private LivenessQueryService livenessQueryService;
 
-    /**
-     * Pointtransfer management service.
-     */
     @Inject
-    private PointtransferMgmtService pointtransferMgmtService;
-
-    /**
-     * Pointtransfer query service.
-     */
-    @Inject
-    private PointtransferQueryService pointtransferQueryService;
+    private ClassicGameService classicGames;
 
     /**
      * Article cache.
@@ -406,14 +396,12 @@ public class IndexProcessor {
         final AbstractFreeMarkerRenderer renderer = new SkinRenderer(context, "games/handle/index.ftl");
         final Map<String, Object> dataModel = renderer.getDataModel();
         dataModelService.fillHeaderAndFooter(context, dataModel);
-        // 发放积分
-        JSONObject currentUser = Sessions.getUser();
-        // 校验该用户今日是否已经获得汉兜每日奖励
-        List<JSONObject> list = pointtransferQueryService.getLatestPointtransfers(currentUser.optString(Keys.OBJECT_ID), Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_PLAY_HANDLE, 1);
-        if (list.isEmpty() || !DateUtils.isSameDay(new Date(), new Date(list.get(0).optLong("time")))) {
-            pointtransferMgmtService.transfer(Pointtransfer.ID_C_SYS, currentUser.optString(Keys.OBJECT_ID),
-                    Pointtransfer.TRANSFER_TYPE_C_ACTIVITY_PLAY_HANDLE,
-                    60, "", System.currentTimeMillis(), "");
+        context.setHeader("Cache-Control", "private, no-store");
+        try {
+            dataModel.put("handleCoins", classicGames.handle(Sessions.getUser().getString(Keys.OBJECT_ID)));
+        } catch (final Exception failure) {
+            LOGGER.warn("汉兜游园币奖励未确认", failure);
+            dataModel.put("handleCoins", -1);
         }
     }
 
@@ -718,13 +706,10 @@ public class IndexProcessor {
             // 是否领取过昨日奖励
             final String userId = currentUser.optString(Keys.OBJECT_ID);
             currentUserId = userId;
-            dataModel.put("collectedYesterdayLivenessReward",
-                    (
-                            // 没领取过，返回true
-                            (!activityQueryService.isCollectedYesterdayLivenessReward(userId))
-                            // 有奖励，返回true
-                            && livenessQueryService.getYesterdayLiveness(userId) != null
-                    ) ? 0 : 1);
+            final var yesterday = livenessQueryService.getYesterdayLiveness(userId);
+            final boolean claimable = yesterday != null && Liveness.calcPoint(yesterday) > 0
+                    && !activityQueryService.isCollectedYesterdayLivenessReward(userId);
+            dataModel.put("collectedYesterdayLivenessReward", claimable ? 0 : 1);
 
             // 用户手机号
             dataModel.put("userPhone", currentUser.optString("userPhone"));

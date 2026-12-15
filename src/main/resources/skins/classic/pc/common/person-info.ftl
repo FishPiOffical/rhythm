@@ -32,7 +32,7 @@
 </#if>
 
 <#if isLoggedIn>
-<div class="module person-info" data-percent="${liveness}">
+<div class="module person-info" data-liveness-actor="${currentUser.oId?html}" data-percent="${liveness?c}">
     <div class="module-panel">
         <ul class="status fn-flex">
             <li class="fn-pointer" onclick="window.location.href = '${servePath}/member/${currentUser.userName}/following/tags'">
@@ -48,12 +48,13 @@
                 <span class="ft-gray">${followingArticlesLabel}</span>
             </li>
             <li class="fn-pointer">
-                <div id="activityProcessor" class="fn-right" style="margin-top: 6px">
+                <div id="activityProcessor" class="fn-right" style="margin-top: 6px" role="button" tabindex="0"
+                     data-liveness-refresh aria-label="刷新今日活跃度和签到状态">
                     <div class="percent-container">
                         <div class="percent-wave">
                             <div class="percent-wave-before"></div>
                             <div class="percent-wave-after"></div>
-                            <div class="percent">0%</div>
+                            <div class="percent" style="font-size:11px;color:#155e75;font-variant-numeric:tabular-nums">${liveness?string["0.00"]}%</div>
                         </div>
                     </div>
                 </div>
@@ -71,32 +72,6 @@
             </div>
         </div>
     </div>
-    <script>
-        function getActivityStatus() {
-            let percent = ${liveness};
-            if (percent == 100) {
-                Util._initActivity(percent, "#ff6515");
-            } else if (percent > 80) {
-                Util._initActivity(percent, "#ff930c");
-            } else if (percent > 50) {
-                Util._initActivity(percent, "#fdd802");
-            } else if (percent > 15) {
-                Util._initActivity(percent, "#587aff");
-            } else {
-                Util._initActivity(percent, "#5bde0f");
-            }
-        }
-
-        <#--setTimeout(function () {-->
-        <#--    var ccref = document.createElement('script')-->
-        <#--    ccref.setAttribute("type", "text/javascript")-->
-        <#--    ccref.setAttribute("src", '${staticServePath}/js/lib/circleChart.min.js')-->
-        <#--    document.getElementsByTagName("head")[0].appendChild(ccref)-->
-        <#--    console.log("Circle Chart loaded.")-->
-        <#--}, 1000);-->
-        setTimeout(function () {
-            getActivityStatus();
-        }, 2000);
-    </script>
+    <script defer src="${staticServePath}/js/classic-liveness${miniPostfix}.js?${staticResourceVersion}"></script>
 </div>
 </#if>

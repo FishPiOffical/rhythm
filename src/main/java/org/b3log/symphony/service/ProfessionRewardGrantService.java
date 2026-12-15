@@ -29,11 +29,14 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
 import org.b3log.symphony.model.Pointtransfer;
+import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.model.ProfessionEventEffect;
 import org.b3log.symphony.model.ProfessionRewardGrant;
+import org.b3log.symphony.repository.PointtransferRedcRepository;
 import org.b3log.symphony.repository.ProfessionRewardGrantRepository;
 import org.b3log.symphony.repository.UserMedalRepository;
 import org.b3log.symphony.repository.UserRepository;
+import org.b3log.symphony.util.AccountPairLocks;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -47,38 +50,61 @@ public class ProfessionRewardGrantService {
     @Inject private PointtransferMgmtService pointtransferMgmtService;
     @Inject private UserMedalRepository userMedalRepository;
     @Inject private UserRepository userRepository;
+    @Inject private ProfessionPointBudget budget;
+    @Inject private PointtransferRedcRepository indexes;
 
     public void grantCrossed(final JSONObject effect, final List<JSONObject> crossedLevels, final long now)
             throws RepositoryException {
+        // 同次跨级只查一次可用额度，逐笔消费。重放命中的奖励不消耗新额度。
+        final String userId = effect.getString(ProfessionEventEffect.USER_ID);
+        Integer remaining = null;
         for (final JSONObject level : crossedLevels) {
             final JSONArray rewards = level.getJSONArray("rewards");
             for (final Object item : rewards) {
-                grant(new GrantContext(effect, level, (JSONObject) item, now));
+                final var context = new GrantContext(effect, level, (JSONObject) item, now);
+                final JSONObject grant = grantRecord(context);
+                if (!grantRepository.addIfAbsent(grant)) {
+                    requireCompletedGrant(grant);
+                    continue;
+                }
+                final String reference;
+                switch (grant.getString(ProfessionRewardGrant.REWARD_TYPE)) {
+                    case "POINT" -> {
+                        if (remaining == null) {
+                            if (!AccountPairLocks.lock(Pointtransfer.ID_C_SYS, userId).isHeldByCurrentThread()
+                                    || !grantRepository.hasTransactionBegun())
+                                throw new IllegalStateException("职业奖励须在账户对锁与事务内结算");
+                            if (userRepository.getForUpdate(userId) == null)
+                                throw new RepositoryException("职业奖励用户不存在");
+                            remaining = budget.remaining(userId, now);
+                        }
+                        final JSONObject config = new JSONObject(grant.getString(ProfessionRewardGrant.REWARD_CONFIG_JSON));
+                        final int planned = config.getInt("amount");
+                        if (planned <= 0) throw new IllegalStateException("职业奖励积分不合法");
+                        final int paid = Math.min(remaining, planned);
+                        reference = paid == 0 ? "" : grantPoint(context, grant, config, paid);
+                        remaining -= paid;
+                    }
+                    case "MEDAL" -> reference = grantMedal(context);
+                    default -> throw new IllegalStateException("未注册的职业奖励类型");
+                }
+                complete(grant, reference, now);
             }
         }
     }
 
-    private void grant(final GrantContext context) throws RepositoryException {
-        final JSONObject grant = grantRecord(context);
-        if (!grantRepository.addIfAbsent(grant)) {
-            requireCompletedGrant(grant);
-            return;
-        }
-        final String externalReference = switch (grant.getString(ProfessionRewardGrant.REWARD_TYPE)) {
-            case "POINT" -> grantPoint(context, grant);
-            case "MEDAL" -> grantMedal(context);
-            default -> throw new IllegalStateException("未注册的职业奖励类型");
-        };
-        grant.put(ProfessionRewardGrant.EXTERNAL_REFERENCE_ID, externalReference);
-        grant.put(ProfessionRewardGrant.STATUS, "GRANTED");
-        grant.put(ProfessionRewardGrant.GRANTED_AT, context.now());
-        grant.put(ProfessionRewardGrant.UPDATED_AT, context.now());
+    /** 超额只保留首次达成荣誉，不生成零元流水，也不在下月重发。 */
+    private void complete(final JSONObject grant, final String reference, final long now) throws RepositoryException {
+        grant.put(ProfessionRewardGrant.EXTERNAL_REFERENCE_ID, reference);
+        grant.put(ProfessionRewardGrant.STATUS, reference.isEmpty() ? "HONOR" : "GRANTED");
+        grant.put(ProfessionRewardGrant.GRANTED_AT, now);
+        grant.put(ProfessionRewardGrant.UPDATED_AT, now);
         grantRepository.update(grant.getString(Keys.OBJECT_ID), grant);
     }
 
     private void requireCompletedGrant(final JSONObject grant) throws RepositoryException {
         final JSONObject existing = grantRepository.getByIdentity(grant);
-        if (null == existing || !List.of("GRANTED", "REVOKED").contains(
+        if (null == existing || !List.of("GRANTED", "REVOKED", "HONOR").contains(
                 existing.optString(ProfessionRewardGrant.STATUS))) {
             throw new IllegalStateException("职业奖励存在未完成的幂等记录");
         }
@@ -107,15 +133,18 @@ public class ProfessionRewardGrantService {
         return grant;
     }
 
-    private String grantPoint(final GrantContext context, final JSONObject grant) {
-        final JSONObject config = new JSONObject(context.reward().getString("rewardConfigJson"));
+    private String grantPoint(final GrantContext context, final JSONObject grant, final JSONObject config,
+                              final int paid) throws RepositoryException {
         final String memo = config.optString("memo", "职业升级奖励");
         final String transferId = pointtransferMgmtService.transferInCurrentTransaction(Pointtransfer.ID_C_SYS,
                 context.effect().getString(ProfessionEventEffect.USER_ID),
-                Pointtransfer.TRANSFER_TYPE_C_PROFESSION_LEVEL_REWARD, config.getInt("amount"),
-                grant.getString(Keys.OBJECT_ID), context.now(), memo);
+                Pointtransfer.TRANSFER_TYPE_C_PROFESSION_LEVEL_REWARD, paid,
+                grant.getString(Keys.OBJECT_ID), context.now(), memo, PointtransferSource.EMPTY, false);
         if (StringUtils.isBlank(transferId)) {
             throw new IllegalStateException("职业积分奖励发放失败");
+        }
+        for (final String account : List.of(Pointtransfer.ID_C_SYS, grant.getString(ProfessionRewardGrant.USER_ID))) {
+            indexes.add(new JSONObject().put("userId", account).put("rawId", transferId));
         }
         return transferId;
     }

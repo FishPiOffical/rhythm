@@ -83,6 +83,23 @@ public class ApiV3ArticleRewardServiceTest {
             expect(404, () -> f.rewardApi.apply(viewer, "10", REWARD, "now-unreadable"));
         }
         System.out.println("PASS article thanks and purchase commit exact fees/counter/reward/notification once, preserve reward activity category, isolate kinds and never cache paid bodies in receipts");
+        for (final int point : List.of(5, 10, 20, 50)) {
+            try (var f = new Rewards()) {
+                final var viewer = f.viewer("outsider");
+                final int other = point == 5 ? 50 : 5;
+                final var first = f.rewardApi.apply(viewer, "10", THANK, "selected", point);
+                Assert.assertEquals(first.getJSONObject("interaction").getInt("thankPoint"), 20);
+                f.rewardApi.apply(viewer, "10", THANK, "selected", point);
+                expect(409, () -> f.rewardApi.apply(viewer, "10", THANK, "selected", other));
+                expect(409, () -> f.rewardApi.apply(viewer, "10", THANK, "selected"));
+                f.rewardApi.apply(viewer, "10", THANK, "another-key", other);
+                Assert.assertEquals(f.scalar("SELECT COUNT(*) FROM ledger"), 1L);
+                Assert.assertEquals(f.scalar("SELECT amount FROM ledger"), (long) point);
+                Assert.assertEquals(f.scalar("SELECT articleThankCnt FROM article WHERE oId='10'"), 1L);
+                Assert.assertEquals(f.activityFields, List.of(Liveness.LIVENESS_REWARD));
+            }
+        }
+        System.out.println("PASS 文章四档按所选金额结算，同键改价冲突，换键换档不重复付费或增加活跃");
         try (var f = new Rewards()) {
             final var viewer = f.viewer("outsider");
             f.failInteractionRead = true;
@@ -144,6 +161,7 @@ public class ApiV3ArticleRewardServiceTest {
             f.exec("UPDATE article SET articleAnonymous=1 WHERE oId='10'");
             f.exec("UPDATE user SET userPoint=0 WHERE oId='outsider'");
             Assert.assertEquals(f.rewardApi.read(f.viewer("outsider"), "10", THANK).getInt("thankPoint"), 0);
+            expect(422, () -> f.rewardApi.apply(f.viewer("outsider"), "10", THANK, "anonymous-selection", 5));
             for (var kind : List.of(THANK, REWARD)) f.rewardApi.apply(f.viewer("outsider"), "10", kind, "anonymous");
             Assert.assertEquals(f.scalar("SELECT COUNT(*) FROM ledger"), 0L);
             Assert.assertEquals(f.scalar("SELECT COUNT(*) FROM reward"), 2L);

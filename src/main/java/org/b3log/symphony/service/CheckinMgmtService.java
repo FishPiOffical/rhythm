@@ -43,9 +43,9 @@ public class CheckinMgmtService {
     public record DailyResult(int amount, List<String> transferIds) { }
     protected long now() { return System.currentTimeMillis(); }
     protected int dailyAmount() {
-        return new Random().nextInt(Pointtransfer.TRANSFER_SUM_C_ACTIVITY_CHECKIN_MAX)
-                % (Pointtransfer.TRANSFER_SUM_C_ACTIVITY_CHECKIN_MAX - Pointtransfer.TRANSFER_SUM_C_ACTIVITY_CHECKIN_MIN + 1)
-                + Pointtransfer.TRANSFER_SUM_C_ACTIVITY_CHECKIN_MIN;
+        final int min = Pointtransfer.TRANSFER_SUM_C_ACTIVITY_CHECKIN_MIN;
+        final int max = Pointtransfer.TRANSFER_SUM_C_ACTIVITY_CHECKIN_MAX;
+        return (int) java.util.concurrent.ThreadLocalRandom.current().nextLong(min, (long) max + 1);
     }
     public <T> T withLock(final String actor, final Callable<T> operation) throws Exception {
         return points.executeWithTransferLock(Pointtransfer.ID_C_SYS, actor, () -> {

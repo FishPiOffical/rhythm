@@ -74,6 +74,9 @@ public final class ApiV3ChatAppearance {
         final String id = value.optString("bubbleId");
         final JSONObject result = new JSONObject().put("bubbleId", BUBBLES.contains(id) ? id : "classic")
                 .put("frameId", FRAMES.contains(value.optString("frameId")) ? value.getString("frameId") : "none").put("version", 1);
+        // 只转发发送时服务端确定的布尔标记，不从消息正文或旧设置恢复限定权益。
+        if (Boolean.TRUE.equals(value.opt("nightVoyage"))) result.put("nightVoyage", true);
+        if (Boolean.TRUE.equals(value.opt("moonrise"))) result.put("moonrise", true);
         if (ApiV3BubbleStyle.customId(id) && value.has("bubbleStyle")) {
             try {
                 final int revision = ApiV3BubbleStyle.integer(value, "bubbleRevision", 1, Integer.MAX_VALUE);

@@ -24,6 +24,9 @@
         <a href="${servePath}/hot"<#if 'hot' == type> class="item--current"</#if>>热门</a>
         <a href="${servePath}/column"<#if 'column' == type> class="item--current"</#if>>专栏</a>
         <a href="${servePath}/cr"<#if 'cr' == type> class="item--current"</#if>>聊天室</a>
+        <#if isLoggedIn>
+            <a href="https://new.fishpi.cn/garden" target="_blank" rel="noopener noreferrer">新版游园中心 ↗</a>
+        </#if>
         <a href="${servePath}/qna"<#if 'qna' == type> class="item--current"</#if>>问答</a>
         <#if isLoggedIn && "" != currentUser.userCity>
             <a href="${servePath}/city/my"<#if 'city' == type> class="item--current"</#if>>${currentUser.userCity}</a>

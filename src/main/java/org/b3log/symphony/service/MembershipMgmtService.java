@@ -44,6 +44,7 @@ import org.b3log.symphony.model.MembershipActivation;
 import org.b3log.symphony.model.MembershipLevel;
 import org.b3log.symphony.model.Notification;
 import org.b3log.symphony.model.Pointtransfer;
+import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.model.Coupon;
 import org.b3log.symphony.repository.MembershipActivationRepository;
 import org.b3log.symphony.repository.MembershipLevelRepository;
@@ -278,7 +279,7 @@ public class MembershipMgmtService {
                     finalPrice,
                     memo,
                     now,
-                    "");
+                    "", PointtransferSource.internal("membership.open"), true);
             if (null == transferId) {
                 throw new ServiceException("当前积分不足, 少年需要继续努力");
             }
@@ -718,7 +719,7 @@ public class MembershipMgmtService {
                     refundPoints,
                     membership.optString(Keys.OBJECT_ID),
                     now,
-                    memo
+                    memo, "membership.refund"
             );
             if (null == transferId) {
                 throw new ServiceException("退款失败，积分转账未完成");

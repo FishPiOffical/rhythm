@@ -1028,7 +1028,7 @@ public class ApiV3AdminAssetService {
                         final long now = System.currentTimeMillis();
                         final String transferId = pointtransferMgmtService.transferAdminInCurrentTransaction(
                                 Pointtransfer.ID_C_SYS, userId, Pointtransfer.TRANSFER_TYPE_C_CHARGE,
-                                credited, sponsor ? String.valueOf(amount) : memo, now, "");
+                                credited, sponsor ? String.valueOf(amount) : memo, now, "", sponsor ? "sponsor" : "admin.point.charge");
                         if (StringUtils.isBlank(transferId)) throw new IllegalStateException("积分充值流水生成失败");
                         transfer.set(transferId);
                         if (sponsor) {
@@ -1141,7 +1141,7 @@ public class ApiV3AdminAssetService {
                         final String fromId = sysToUser ? Pointtransfer.ID_C_SYS : userId;
                         final String toId = sysToUser ? userId : Pointtransfer.ID_C_SYS;
                         final String transferId = pointtransferMgmtService.transferAdminInCurrentTransaction(
-                                fromId, toId, transferType, point, memo, System.currentTimeMillis(), "");
+                                fromId, toId, transferType, point, memo, System.currentTimeMillis(), "", opName);
                         if (StringUtils.isBlank(transferId)) {
                             throw new ApiV3Exception(422, "point_transfer_failed", "积分划转失败，请确认用户余额与状态");
                         }

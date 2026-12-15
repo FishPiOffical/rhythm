@@ -27,12 +27,9 @@ import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.ApiV3MembershipOpeningService;
-import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3MembershipOpeningInputs;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3WriteInputs;
-
-import java.util.Set;
 
 @Singleton
 public class ApiV3MembershipOpeningProcessor {
@@ -49,10 +46,8 @@ public class ApiV3MembershipOpeningProcessor {
 
     public void open(final RequestContext context) {
         ApiV3Requests.respond(context, () -> {
-            final byte[] bytes = context.getRequest().getBytes();
-            if (bytes != null && bytes.length > 4096) throw new ApiV3Exception(413, "body_too_large", "请求体过大");
             return service.open(ApiV3Requests.viewer(context).getString(Keys.OBJECT_ID),
-                    ApiV3MembershipOpeningInputs.parse(ApiV3WriteInputs.body(context, Set.of("levelId", "couponCode"), false)),
+                    ApiV3MembershipOpeningInputs.parse(ApiV3WriteInputs.body(context, ApiV3MembershipOpeningInputs.FIELDS, false, 4096)),
                     ApiV3WriteInputs.idempotencyKey(context));
         });
     }

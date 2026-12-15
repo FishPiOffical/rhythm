@@ -212,6 +212,7 @@ public class ApiV3PetTest {
                 public void update(final String id, final JSONObject row, final String... fields) throws RepositoryException { modify("pet_job_progress", id, row, fields); }
             });
             inject(pets, "wallet", wallet);
+            GameActivitySettlementTest.observe(this, pets);
             inject(wallet, "wallets", new GameWalletRepository() {
                 public String getName() { return "game_wallet"; }
                 public boolean hasTransactionBegun() { return active(); }

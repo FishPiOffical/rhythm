@@ -30,17 +30,25 @@ var Gobang = {
             return;
         }
 
+        var button = $(".side button.green").prop("disabled", true);
         $.ajax({
             url: Label.servePath + "/activity/gobang/start",
             type: "POST",
             cache: false,
+            headers: {csrfToken: Label.gobangCSRF},
+            data: JSON.stringify({currency: "garden", fee: Label.gobangFee}),
+            error: function () {
+                button.prop("disabled", false);
+                $(".side ul").prepend($("<li>").text("暂时无法加入匹配，请稍后再试"));
+            },
             success: function (result) {
-                if (0 === result.code) {
-                    GobangChannel.init(wsurl + "/gobang-game-channel?player=" + Label.currentUserName);
+                if (result && result.code === 0 && result.match) {
+                    GobangChannel.init(wsurl + "/gobang-game-channel", result.match);
                     $(".side button.green").hide();
                     $(".side button.red, #chatInput").show();
                 } else {
-                    $(".side ul").prepend('<li>' + result.msg + '</ul>');
+                    button.prop("disabled", false);
+                    $(".side ul").prepend($("<li>").text(result && result.msg || "请刷新页面后重新匹配"));
                 }
             }
         });
@@ -150,7 +158,7 @@ var Gobang = {
             player: $("#gobangCanvas").data('player'),
             message: $("#chatInput").val()
         }
-        $(".side ul").prepend('<li>' + Label.currentUserName + ": " + $("#chatInput").val() + '</li>');
+        $(".side ul").prepend($("<li>").text(Label.currentUserName + ": " + $("#chatInput").val()));
         GobangChannel.ws.send(JSON.stringify(message));
         $("#chatInput").val('');
     },
@@ -193,14 +201,16 @@ var GobangChannel = {
     /**
      * @description Initializes message channel
      */
-    init: function (channelServer) {
+    init: function (channelServer, match) {
         GobangChannel.ws = new ReconnectingWebSocket(channelServer);
 
+        var heartbeat;
         GobangChannel.ws.onopen = function () {
-            console.log("Connected to gobang channel websocket.")
-            setInterval(function () {
-                GobangChannel.ws.send('zephyr test')
-            }, 1000 * 30)
+            GobangChannel.ws.send(JSON.stringify({type: 0, match: match}));
+            clearInterval(heartbeat);
+            heartbeat = setInterval(function () {
+                GobangChannel.ws.send('zephyr test');
+            }, 1000 * 30);
         };
 
         GobangChannel.ws.onmessage = function (evt) {
@@ -208,7 +218,7 @@ var GobangChannel = {
             // 1：聊天，2：下子，3：创建游戏，等待加入，4：加入游戏，游戏开始，5：断线重连，恢复棋盘，6：系统通知
             switch(resp.type){
                 case 1:
-                    $(".side ul").prepend('<li>' + resp.player + ": " + resp.message + '</li>');
+                    $(".side ul").prepend($("<li>").text(resp.player + ": " + resp.message));
                     break;
                 case 2:
                     Gobang.drawChess(resp.chess);
@@ -225,19 +235,25 @@ var GobangChannel = {
                     }
                     break;
                 case 3:
-                    $(".side ul").prepend('<li>' + resp.message + '</li>');
+                    $(".side ul").prepend($("<li>").text(resp.message));
                     break;
                 case 4:
-                    $(".side ul").prepend('<li>' + resp.message + '</li>');
+                    $(".side ul").prepend($("<li>").text(resp.message));
                     $("#gobangCanvas").data('player', resp.player);
                     break;
                 case 5:
-                    $(".side ul").prepend('<li>' + resp.message + '</li>');
+                    $(".side ul").prepend($("<li>").text(resp.message));
                     $("#gobangCanvas").data('player', resp.player);
                     Gobang.drawChess(resp.chess);
                     break;
                 case 6:
-                    $(".side ul").prepend('<li>' + resp.message + '</li>');
+                    $(".side ul").prepend($("<li>").text(resp.message));
+                    if (resp.ended) {
+                        clearInterval(heartbeat);
+                        GobangChannel.ws.close();
+                        window.alert(resp.message);
+                        window.location.reload();
+                    }
                     break;
                 case 7:
                     var message = {
@@ -256,7 +272,7 @@ var GobangChannel = {
         };
 
         GobangChannel.ws.onclose = function () {
-            console.log("Disconnected to gobang channel websocket.")
+            clearInterval(heartbeat);
         };
 
         GobangChannel.ws.onerror = function (err) {

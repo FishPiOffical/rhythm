@@ -6,18 +6,22 @@
 
 ## 积分锁与转账
 
+- [手续费、社区基金与小额消费](../point-circulation.md)记录新旧转账、红包归集、灯塔赞助、凭证和迁移。[深海鎏金](../api-v3-appearance-shop-work.md)的限时佩戴、永久章、全站单席与旧短租外观分开，购买沿用 57 号流水。职业升级按北京时间自然月全账号合计 5000，超出仅留 HONOR。活跃兑换与原计分独立，次日加两天补领，见[积分奖励](../point-rewards.md)和[成长奖励](../growth-rewards.md)。
+
+- [积分收支与对账](../point-economy.md)记录普通扣款、授权罚单、游戏订单及后台统计。[积分奖励迁移与验收](../point-rewards.md)汇总部署顺序、补领和长篇规则。[新人成长](../growth-rewards.md)记录邀请发放及职业周奖。
+
 - V3 会员积分记录走 `/api/v3/users/{userName}/points`，按当前积分公开设置裁剪，隐藏时仅第一方本人或管理员身份可读。按用户名重读隐私后投影该账号的流水概要，禁止返回备注、交易对手及来源详情；`/me/points` 仍提供本人清洗后的说明。
 
 - 新增积分流水类型必须同步中英文 `pointType{type}Label` / `pointType{type}DesLabel` 资源；若业务文案是专用投影，必须在通用语言资源读取前分支处理，避免历史流水把缺失资源升级为 500。
 
-- v3转账`ApiV3PointTransferService`完整账户对先于严格根、用户按ID锁；主款/费/通知revision/回执同提交，精确有效VIP4及实际费收款者免。重放从本人回执取得锁提示，仅当前actor必须有效；私有fee账本元数据投影后返回，后置主账验证去重修索引。旧转账未整体改造。
+- v3转账`ApiV3PointTransferService`完整账户对先于严格根、用户按ID锁；主款/费/通知revision/回执同提交，2～99 免收，精确有效 VIP4 及原免收账号继续免收。重放从本人回执取得锁提示，仅当前actor必须有效；私有fee账本元数据投影后返回，后置主账验证去重修索引。旧转账未整体改造。
 - 积分锁统一在 `AccountPairLocks`；旧直接转账与外层事务必须共用该池。多收款方通过 `ArticleMgmtService#withPublicationLocks`→`PointtransferMgmtService#executeWithTransferLocks`，在事务前按确定顺序取得完整账户对集合；持锁期间只允许重入原集合的子集，禁止临时扩展。`CommentPublishPoints`共用旧评论预留/扣费规则：普通支付作者、自评支付sys、私密额外付sys；任一匿名不实际扣费，但仍检查原余额门槛。
 - 积分变更统一走 `PointtransferMgmtService`：独立流程用 `transfer(...)`（方法内自带事务）；若外层已有事务，必须用 `transferInCurrentTransaction(...)` 避免事务冲突。
 - credit 应用积分链路：`POST /user/edit/points` 携带完整 `sourceAppId/sourceAppName/sourceScene/requestId` 时走 `ExternalPointAdjustMgmtService`，使用 `Pointtransfer` 类型 55、通知类型 42 与 `external_point_request` 保证幂等；账户方向仍为 `sys` 与用户，应用来源只作为可信快照和展示信息，内部请求编号不得通过积分记录接口公开。
 - 发积分/扣积分约定：发积分用 `fromId=Pointtransfer.ID_C_SYS`、`toId=userId`；扣积分用 `fromId=userId`、`toId=Pointtransfer.ID_C_SYS`（常用类型 `Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT`）。
 - 需要给用户发“系统转账通知”时：在转账成功拿到 `transferId` 后，调用 `NotificationMgmtService#addPointTransferNotification`，并设置 `Notification.NOTIFICATION_USER_ID` 与 `Notification.NOTIFICATION_DATA_ID=transferId`。
 
-- 新旧后台工资复用 `AdminSalaryService`。先取账户对锁，流水、余额和积分通知同根，V3 再加幂等回执。索引、缓存刷新和实时提醒在提交后处理。违规图片通过同一后台积分原语允许旧罚单扣成负数；老转账调用的默认余额规则保持。
+- 新旧后台工资复用 `AdminSalaryService`。先取账户对锁，流水、余额和积分通知同根，V3 再加幂等回执。索引、缓存刷新和实时提醒在提交后处理。违规图片通过同一后台积分原语允许旧罚单扣成负数；普通扣款在账户行锁内检查余额，不能透支。
 
 ## 购买、改名与导出
 
@@ -36,6 +40,8 @@
 - 定制系统通知渲染：`Notification.DATA_TYPE_C_CUSTOM_SYS` 在 `NotificationQueryService#getSysAnnounceNotifications` 处理；`dataId=1` 为固定“水贴提醒”模板，水贴检测新增通知需调用 `NotificationMgmtService#addSysAnnounceShuiTieNotification`，不要把 `"1"` 作为正文传给 `addSysAnnounceCustomNotification`；`content` 支持 Markdown 链接 `[文本](http/https://...)` 与换行，原始 HTML 会被转义后再清洗。
 
 ## 签到、活跃奖励与背包
+
+- [每日活跃结算与发布验证](../daily-liveness.md)记录社区计分、跨站阅读去重、六种游园首次结算和满活免签卡。升级前先执行 [日活跃迁移](../../sql/20261215_daily_liveness.sql)，两站按接口返回的当天分数和上限展示。
 
 - 系统背包存在 `cloud` 的 `gameId=sys-bag`；增减物品统一经 `BagMgmtService` 锁用户再锁背包记录，`CloudService` 仅保留兼容包装。免签卡的新旧入口共用一次事务扣卡和增加天数，v3 加入幂等事务；`putBag` 正数参数是增量、`maxTake` 是最终数量上限，不要把旧累加代码误判为翻倍。
 - 签到/补签统一走`CheckinMgmtService`：先账户对锁，再同事务锁用户并写积分、连续记录和背包提示，提交后刷新缓存/积分索引。自然日规则为`DailyCheckinMutation`/`CheckinPatchMutation`；v3补签经幂等事务，旧补签共用核心，失败保留卡/提示且不额外发签到奖励；关闭的手动签到入口不得恢复。

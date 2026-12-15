@@ -988,6 +988,7 @@
 <script src="${staticServePath}/js/long-article${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/long-article-paragraph${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/long-article-image-choice${miniPostfix}.js?${staticResourceVersion}"></script>
+<#if isLoggedIn && !article.isMyArticle><script defer src="${staticServePath}/js/long-article-progress${miniPostfix}.js?${staticResourceVersion}"></script></#if>
 </#if>
 <script>
     Label.commentErrorLabel = "${commentErrorLabel}";

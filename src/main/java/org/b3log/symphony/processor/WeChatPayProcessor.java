@@ -41,6 +41,7 @@ import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.ServiceException;
 import org.b3log.symphony.model.Notification;
 import org.b3log.symphony.model.Pointtransfer;
+import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.processor.middleware.LoginCheckMidware;
 import org.b3log.symphony.repository.SponsorRepository;
@@ -152,7 +153,7 @@ public class WeChatPayProcessor {
 
         // 打积分
         final String transferId = pointtransferMgmtService.transfer(Pointtransfer.ID_C_SYS, userId,
-                Pointtransfer.TRANSFER_TYPE_C_CHARGE, point, total_amount, System.currentTimeMillis(), "");
+                Pointtransfer.TRANSFER_TYPE_C_CHARGE, point, total_amount, System.currentTimeMillis(), "", PointtransferSource.internal("sponsor"));
 
         // 通知
         try {

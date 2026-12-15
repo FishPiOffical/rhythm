@@ -20,7 +20,7 @@
 | 文章、长篇、专栏、历史、草稿、阅读、RSS | [文章与专栏](articles.md) | 当前SQL授权、写入事务、锁、内容、阅读结算 |
 | 评论、段评、表态、文章实时事件 | [评论与实时](comments-realtime.md) | 可见性、回复/渲染、互动、删除、段落定位 |
 | 聊天、红包、弹幕、话题、撤回、Socket、在线 | [聊天室与在线](chat-online.md) | 消息准入、幂等、持久事件、票据、隐私、连接并集 |
-| 积分、转账、通知、购买、改名、导出、签到、背包 | [积分与通知](points-notifications.md) | 账户对锁、事务、通知引用、费用、幂等回放 |
+| 积分、转账、通知、购买、改名、导出、签到、[每日活跃](../daily-liveness.md)、背包 | [积分与通知](points-notifications.md) | 账户对锁、事务、通知引用、费用、幂等回放、[限定外观与灯塔](../api-v3-appearance-shop-work.md) |
 | 职业、会员、昵称样式、勋章、VIP管理 | [职业与会员](professions-membership.md) | 职业来源、隐私、全量昵称快照、管理页面 |
 | 资料、年报、头像、QQ、标签、关注、表情、复读机、鱼游、大事记、官方评选 | [个人资料与社区](profile-community.md)、[年报预约与生成](../yearbook-queue.md)、[官方评选](../official-contests.md) | 输入/公开边界、本人年报、共享写入、投稿审核、固定选票与结算 |
 | SCSS/JS、页面、皮肤、首页、上传、CDN、Evolve、云存档 | [前端与游戏](frontend-games.md) | PC/移动、构建产物、CDN完整目录、字段名、存档协议 |
@@ -35,4 +35,5 @@
 - 先检索原约定再修改同一处。移除重复前核对限制、例外、兼容、迁移、安全边界和未验证项，不能只留下摘要；过期结论标明替代依据，历史事实保留到 [历史专题](history.md) 或对应记录。
 - 根文件、专题索引、Claude/Gemini入口和迁移记录是不同职责。`migration-map.md` 只追溯本次整理，不为后续每个提交追加流水账；任务过程放 `.codex-tasks/`。
 
+- 游园中心、分档周奖励、材料交易、红包、宗门建设和车库外观见 [游戏专题](frontend-games.md#游园中心)。
 - 宠物乱斗见 [V3 免费乱斗](../api-v3-pet-brawl.md)。宠物家园与后台日志见 [宠物账号保护](../api-v3-pet-risk.md) 及 [养成](../api-v3-pets-phase-one.md)、[外出与课程](../api-v3-pets-phase-two.md)、[兼职](../api-v3-pets-phase-three.md)、[探索](../api-v3-pets-phase-four.md)、[进阶](../api-v3-pets-phase-five.md)、[成长](../api-v3-pets-phase-six.md)；游戏钱包见 [游园币钱包](../../API.md#游园币钱包宠物目录-v4)。其他游戏接入时，在本人鉴权、用户行锁与业务幂等事务内调用 `GameWalletService.open` 开户，停车接入见 [抢车位](../../API.md#抢车位第一方本人游戏)，搭子的按位置营业及三方转手见[抢搭子](../../API.md#抢搭子)。停车结算调用 `change`，单次只向车主入账。宠物兼职等受宠物额度约束的收入调用 `creditEarned`，消费调用 `change`。每日补给的兼容接口保留领取状态与零发放审计。余额与流水以 `game_wallet`、`game_wallet_ledger` 为准，领取日额度继续复用账号级 `pet_income_account`。宠物写入使用用户行锁与原键回执，活动按冻结快照结算，账号资产与历史日志不随重新领养删除。

@@ -23,10 +23,11 @@ function run(binary, args) {
 try{
  for(const name of ['User','Comment','Reward'])shim('org/b3log/symphony/repository/'+name+'Repository','package org.b3log.symphony.repository;import org.b3log.latke.repository.AbstractRepository;public class '+name+'Repository extends AbstractRepository{public '+name+'Repository(){super("'+name.toLowerCase()+'");}}');
  shim('org/b3log/symphony/model/UserExt','package org.b3log.symphony.model;public class UserExt{public static final int USER_STATUS_C_VALID=0,USER_XXX_STATUS_C_ENABLED=0;public static final String USER_NICKNAME="userNickname",USER_AVATAR_URL="userAvatarURL";}');
- shim('org/b3log/symphony/util/Symphonys','package org.b3log.symphony.util;public class Symphonys{public static final int POINT_THANK_COMMENT=15;}');
+ shim('org/b3log/symphony/util/Symphonys','package org.b3log.symphony.util;public class Symphonys{public static final int POINT_THANK_COMMENT=15,POINT_THANK_ARTICLE=20;}');
  shim('org/b3log/symphony/service/ApiV3ContentQueryService','package org.b3log.symphony.service;public class ApiV3ContentQueryService{public org.json.JSONObject viewableArticle(String id,org.json.JSONObject viewer){throw new AssertionError();}}');
  shim('org/b3log/symphony/processor/ApiV3Processor','package org.b3log.symphony.processor;public class ApiV3Processor{public static final String IDENTITY="apiV3Identity";public static String requestId(org.b3log.latke.http.RequestContext c){return "comment-reward-read";}public static void success(org.b3log.latke.http.RequestContext c,Object data){c.attr("status",200);c.attr("data",data);}public static void error(org.b3log.latke.http.RequestContext c,int status,String code,String msg){c.attr("status",status);}}');
- shim('org/b3log/symphony/service/ApiV3TokenMgmtService','package org.b3log.symphony.service;public class ApiV3TokenMgmtService{public org.json.JSONObject authenticate(String token){return null;}public static boolean hasScope(String scope,String required){return java.util.Arrays.asList(scope.split(" ")).contains(required);}}');
+ shim('org/b3log/symphony/util/SecurityMonitor','package org.b3log.symphony.util;public class SecurityMonitor{public static void markAuthenticated(org.json.JSONObject user){if (user == null) throw new AssertionError();}}');
+ shim('org/b3log/symphony/service/ApiV3TokenMgmtService','package org.b3log.symphony.service;public class ApiV3TokenMgmtService{public org.json.JSONObject authenticate(String token){return null;}public org.json.JSONObject authenticatePartner(String token){throw new AssertionError();}public static boolean hasScope(String scope,String required){return java.util.Arrays.asList(scope.split(" ")).contains(required);}}');
  let test='src/test/java/org/b3log/symphony/service/ApiV3CommentRewardQueryTest.java';
  if (mysql) {
   const f = path.join(dir, 'ApiV3CommentRewardQueryTest.java');
@@ -41,6 +42,10 @@ try{
   'model/Reward',
   'model/Role',
   'util/ApiV3Exception',
+  '../latke/http/ApiV3GameSaveRawBody',
+  'util/ApiV3Json',
+  'util/ApiV3WriteInputs',
+  'util/ThankPoints',
   'util/ApiV3Requests',
   'util/ApiV3ContentUtil',
   'service/ApiV3CommentRewardQueryService',

@@ -2266,20 +2266,21 @@ ${result.info.msg}
         let userName = data.userName;
         let newContent = data.content;
         let newMd = data.md ? data.md : '';
+        const gardenCard = window.ChatGardenEnvelope?.card(newMd);
         let robotAvatar = data.userAvatarURL;
         // 看看是否有备注
         let remark = ChatRoom.remarkList[data.userOId];
-        if ((!more) && catchUsers.includes(userName) && newContent.indexOf("\"msgType\":\"redPacket\"") == -1 && newContent.indexOf("\"msgType\":\"music\"") == -1 && newContent.indexOf("\"msgType\":\"weather\"") == -1) {
+        if (!gardenCard && (!more) && catchUsers.includes(userName) && newContent.indexOf("\"msgType\":\"redPacket\"") == -1 && newContent.indexOf("\"msgType\":\"music\"") == -1 && newContent.indexOf("\"msgType\":\"weather\"") == -1) {
             let robotDom = '<div class="robot-msg-item"><div class="avatar" style="background-image: url(' + robotAvatar + ')"></div><div class="robot-msg-content"><div class="robot-username"><p>' + userName + '</p></div> ' + newContent + Util.renderChatTail(data) + ' <div class="fn__right" style="margin-top: 5px; font-size: 10px;">' + data.time + '</div></div></div>';
             ChatRoom.addRobotMsg(robotDom);
-        } else if ((!more) && $('#catch-word').prop('checked') && newContent.indexOf("\"msgType\":\"redPacket\"") == -1 && catchKeys.some(key => newMd.startsWith(key))) {
+        } else if (!gardenCard && (!more) && $('#catch-word').prop('checked') && newContent.indexOf("\"msgType\":\"redPacket\"") == -1 && catchKeys.some(key => newMd.startsWith(key))) {
             let robotDom = '<div class="robot-msg-item"><div class="avatar" style="background-image: url(' + robotAvatar + ')"></div><div class="robot-msg-content"><div class="robot-username"><p>' + userName + '</p></div> ' + newContent + Util.renderChatTail(data) + ' <div class="fn__right" style="margin-top: 5px; font-size: 10px;">' + data.time + '</div></div></div>';
             ChatRoom.addRobotMsg(robotDom);
         } else {
             let isRedPacket = false;
             let isWeather = false;
             let isMusic = false;
-            let isPlusOne = Label.latestMessage === data.md;
+            let isPlusOne = !gardenCard && Label.latestMessage === data.md;
             try {
                 let msgJSON = $.parseJSON(data.md || data.content.replace("<p>", "").replace("</p>", ""));
                 if (msgJSON.msgType === "redPacket") {
@@ -2429,19 +2430,22 @@ ${result.info.msg}
             } catch (err) {
             }
             let isAdmin = [""].includes(data.userOId.toString());
+            // 红包卡片本身就是消息主体，保留头像、昵称和时间，不再叠加气泡。
+            const isPacket = isRedPacket || !!gardenCard;
+            if (isPacket) isPlusOne = false;
             let newHTML = '<div class="fn-none">';
             newHTML += '<div id="chatroom' + data.oId + '" class="fn__flex chats__item' + meTag1 + '">\n' +
                 '    <a href="/member/' + data.userName + '" style="height: 38px">\n' +
                 '        <div class="avatar tooltipped__user" aria-label="' + data.userName + '" style="background-image: url(\'' + data.userAvatarURL + '\');"></div>\n' +
                 '    </a>\n' +
-                '    <div class="chats__content">\n' +
-                '        <div class="chats__arrow"></div>\n';
+                '    <div class="chats__content' + (isPacket ? ' chats__content--packet' : '') + '">\n' +
+                (isPacket ? '' : '        <div class="chats__arrow"></div>\n');
 
             // let display = Label.currentUser === data.userName && !isPlusOne ? 'display: none;' : ''
-            let display = '';
-            newHTML += '<div id="userName" class="ft__fade ft__smaller" style="' + display + 'padding-bottom: 3px;border-bottom: 1px solid #eee">\n' +
+            const display = isPacket ? '' : 'padding-bottom: 3px;border-bottom: 1px solid #eee';
+            newHTML += '<div id="userName" class="ft__fade ft__smaller" style="' + display + '">\n' +
                 ChatRoom.setVipUserName(data, remark) +
-                ((!isRedPacket && !isWeather && !isMusic) ? Util.renderChatPetStatus(data) : '') + Util.renderChatGameAnchor(data);
+                ((!isPacket && !isWeather && !isMusic) ? Util.renderChatPetStatus(data) : '') + Util.renderChatGameAnchor(data);
             if (data.sysMetal !== undefined && data.sysMetal !== "") {
                 let list = JSON.parse(data.sysMetal).list;
                 if (list !== undefined) {
@@ -2458,9 +2462,9 @@ ${result.info.msg}
             newHTML += '</div>';
 
             newHTML += '        <div class="vditor-reset ft__smaller ' + Label.chatRoomPictureStatus + '" style="margin-top: 6px">\n' +
-                '            ' + ChatRoom.filterContent(data.content, isAdmin) + '\n' +
+                '            ' + (gardenCard || ChatRoom.filterContent(data.content, isAdmin)) + '\n' +
                 '        </div>\n' +
-                ((!isRedPacket && !isWeather && !isMusic) ? Util.renderChatTail(data) : '') +
+                ((!isPacket && !isWeather && !isMusic) ? Util.renderChatTail(data) : '') +
                 (data.reactionDisabled ? '' : ChatRoom.renderReactionBar(data.oId, data.reactionSummary, data.currentUserReaction)) +
                 '\n' +
                 '        <div class="ft__smaller ft__fade fn__right date-bar">\n' +
@@ -2636,7 +2640,7 @@ ${result.info.msg}
                 }
             }
             // === 客户端标识
-            if (!isRedPacket && !isWeather && !isMusic) {
+            if (!isPacket && !isWeather && !isMusic) {
                 newHTML += '                <details class="details action__item fn__flex-center">\n' +
                     '                    <summary>\n' +
                     '                        ···\n' +

@@ -705,9 +705,9 @@ public class NotificationQueryService {
      */
     private String buildAppPointDescription(final JSONObject transfer, final boolean income) {
         final String sceneKey = switch (transfer.optString(Pointtransfer.SOURCE_SCENE)) {
-            case "payment" -> "Payment";
-            case "point_issue" -> "PointIssue";
-            case "refund" -> "Refund";
+            case "payment", "game_payment" -> "Payment";
+            case "point_issue", "game_reward" -> "PointIssue";
+            case "refund", "game_refund" -> "Refund";
             case "transfer" -> "Transfer";
             default -> "Transfer";
         };

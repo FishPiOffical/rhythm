@@ -2,6 +2,12 @@
 
 内部工程交接，不能整体复制到公开 API 文章。用户已确认显示配置白名单/服务器默认值、无效券422不扣费，以及有效/永久会员禁止重复购买、自然日期限与礼包原子化。
 
+## VIP1 体验卡（2026-12-15）
+
+仅真实 `VIP1_MONTH` 档位附带 `trialOptions`。开通时用该档位的 `levelId` 和可选整数 `trialDays` 请求 1 天（128 积分）或 7 天（896 积分），从开通时计满 24 或 168 小时。非空券和不支持的档位或天数均拒绝。有效及永久会员不能重复开通。体验卡复用 VIP1 月卡配置和等级代码，开通记录按实际日数、周期名称和扣款落库，无年卡礼包。未传体验时长时，原摘要、自然日算法和优惠券规则保持不变。无需新增表或种子。若未配置 VIP1 月卡，目录不会出现体验选项。
+
+使用 Java 25，在 `API_V3_TEST_CLASSPATH` 中提供工程编译输出与依赖（含 SQLite、TestNG），运行 `node tools/api-v3-membership-opening-test.mjs`。当前专项在隔离 SQLite 中执行会员、积分和幂等事务，验证精确时长、续购边界、回滚和重放。人工验收时分别从新版会员页购买日卡和周卡，核对余额、流水、有效期和两个站点的 VIP1 状态。普通月卡仍按自然日开通。下面的 2026-10-22 记录保留当时的测试范围和接口示例。
+
 ## 实际文件与接线
 
 - `src/main/java/org/b3log/symphony/processor/ApiV3MembershipOpeningProcessor.java`：POST `/api/v3/me/membership`，Bearer activity.write、共享写门禁、Idempotency-Key，解析前4096字节边界与字段白名单。

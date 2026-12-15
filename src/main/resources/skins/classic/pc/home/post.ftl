@@ -183,7 +183,7 @@
                             <span class="article-good-post">
                                 <label class="article-good-post__label" for="articleGoodPost">
                                     <input type="checkbox" id="articleGoodPost">
-                                    <span>这是好帖（获取优质奖励）</span>
+                                    <span>这是好帖（每日首篇非匿名好帖计入活跃度）</span>
                                 </label>
                                 <button type="button" class="article-good-post__help" aria-label="查看好帖奖励说明"
                                         title="查看好帖奖励说明" onclick="AddArticle.showGoodArticleInfo()">?</button>
@@ -240,7 +240,7 @@
         <#if 3 == articleType>
         <script src="${staticServePath}/js/lib/diff2html/diff.min.js"></script>
         </#if>
-        <script src="${staticServePath}/js/add-article${miniPostfix}.js?${staticResourceVersion}"></script>
+        <script src="${staticServePath}/js/add-article${miniPostfix}.js?${staticResourceVersion}-liveness"></script>
         <script src="${staticServePath}/js/lib/sweetalert2.all.min.js"></script>
     </body>
 </html>

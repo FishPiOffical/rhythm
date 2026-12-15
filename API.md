@@ -2425,6 +2425,55 @@ curl --request POST 'https://fishpi.cn/api/v3/me/drafts/schedule' \
 
 #### API v3 段落与评论详情
 
+##### 确认长篇有效阅读
+
+`POST /api/v3/articles/{articleId}/reading-progress`
+
+需要 `content.read` 和 `activity.write`。先登记长篇阅读，正文可见时累计前台阅读时间，有实际阅读进度后再提交一次。作者本人、未登录或当前无权阅读的用户不计奖。每篇每名登录读者按北京时间每日首次有效阅读为作者增加 20 分，当日再次有效阅读至少间隔 6 小时，每次增加 5 分。按窗口统一结算。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| visibleSeconds | 必填，整数，前台阅读秒数，15 至 86400 | 16 |
+| progress | 必填，整数，正文阅读百分比，20 至 100 | 42 |
+
+返回 `data.articleId` 和 `data.counted`。已计入或未满足条件时返回 false，不会重复计奖。
+
+##### 本人积分奖励
+
+`GET /api/v3/me/point-rewards`
+
+限第一方用户站，需 `activity.read`。返回最近三个完整自然日的 `days`，每项提供日期 date（yyyyMMdd）、积分 amount、是否已领 claimed 和当前能否领取 claimable。可领取时还提供原活跃分 score 和兑换百分比 percent，amount 为实际积分。新人进度 newcomer 和职业本周有效贡献 professionWeek 由服务端计算并自动发放。professionMonth 返回 month（yyyy-MM）、本月已发升级积分 earned 及上限 limit（5000），上限不影响每周奖励。
+
+新活跃日按截至当日的近 30 个北京时间自然日收盘余额均值兑换，注册不足 30 天按已有天数。均值低于 1000、达到 1000、5000、10000、50000、100000 时，分别兑换 100%、90%、75%、50%、30%、15%。正奖励向下取整且最低 1 分。此前日期仍按原规则领取。
+
+##### 补领活跃奖励
+
+`POST /api/v3/me/point-rewards/claim`
+
+限第一方用户站，需 `activity.write`。请求头 `Idempotency-Key` 必填，JSON 的 date 为八位日期字符串。请使用奖励列表返回的日期。成功返回 date、amount、claimed，刷新列表及余额获取当前状态。未确认时用同一标识与原日期恢复。已领、无奖励或日期过期返回 409。与昨日活跃奖励共用领取记录。
+
+##### 查看社区基金
+
+`GET /api/v3/admin/community-fund`
+
+仅限有管理菜单权限的第一方管理员，需 `profile.read`。返回累计实收 received（转账及积分红包手续费、灯塔赞助全额）、回收 burned、待分配尾数 pending、任务可用 taskAvailable 和已发 taskPaid、新人及优质内容共用的可用 rewardAvailable 和已发 rewardPaid，均为整数积分。
+
+##### 发放社区基金奖励
+
+`POST /api/v3/admin/community-fund/pay`
+
+仅限有管理菜单权限的第一方管理员，需 `settings.write` 和请求头 `Idempotency-Key`。请核实贡献与收款人后提交。JSON 传 kind、凭证编号 referenceId、收款用户编号 userId 和正整数积分 amount，编号均为数字字符串。task 适用他人问答下的公开有效回答，填评论编号。quality 适用署名好帖，填文章编号。newcomer 适用已完成至少一项进阶新人奖励的账号，填该用户编号。
+
+成功返回上述字段及 transferId。每个凭证只能使用一次。结果未确认时用原请求和原键恢复。余额不足、凭证已发放或归属不符返回 409。发放后重新查询余额。
+
+##### 管理员积分收支
+
+`GET /api/v3/admin/point-economy`
+
+限有管理菜单权限的第一方管理员，需 `profile.read`。查询参数 days 可取 7、30 或 90。返回日期范围、生成时间、总计 totals、按来源归类的 sources 和异常摘要 alerts。统计只读，不修改流水和余额。
+
 ##### 登记长篇阅读
 
 `POST /api/v3/articles/{articleId}/reads`
@@ -2456,9 +2505,9 @@ curl --request POST 'https://fishpi.cn/api/v3/articles/1645002736006/reads' \
 | msg | 提示信息 |  |
 | data | 登记结果 | {} |
 | - articleId | 本次文章ID | 1645002736006 |
-| - recorded | 本次是否新增计数；同窗口已登记返回false | true |
+| - recorded | 本次是否新增登记，同日同窗口已登记返回 false | true |
 
-> 不使用Idempotency-Key，服务端按当前用户、文章及6小时窗口去重；超时后在同一窗口内重试不会重复计数。跨窗口调用可新增一次。登记不直接发放奖励，也不接受读者身份、窗口、计数或奖励参数；奖励沿后台结算，结算失败后由后台重试，不由客户端重复发奖。本人阅读返回409，目标不符合条件或不可读返回404，非法JSON返回400、非JSON请求体返回415，参数错误422，暂不可用503。旧Markdown接口及经典浏览量链路的长篇奖励登记采用相同资格和窗口；旧响应及页面浏览量保持。
+> 不使用Idempotency-Key，服务端按当前用户、文章及 6 小时窗口去重。同日同窗口内重试不会重复计数。跨窗口调用可新增一次。同一窗口跨北京时间零点时，前一天已完成有效阅读的用户可为新一天重新登记。登记不直接发放奖励，也不接受读者身份、窗口、计数或奖励参数；奖励沿后台结算，结算失败后由后台重试，不由客户端重复发奖。本人阅读返回409，目标不符合条件或不可读返回404，非法JSON返回400、非JSON请求体返回415，参数错误422，暂不可用503。旧Markdown接口及经典浏览量链路的长篇奖励登记采用相同资格和窗口；旧响应及页面浏览量保持。
 
 ##### 长篇段落列表
 
@@ -2787,7 +2836,8 @@ curl 'https://fishpi.cn/api/v3/comments/1770000000003/thanks' \
 | - thanked | 本人是否已感谢 | 布尔值 |
 | - canThank | 是否为他人评论且本人尚未感谢 | 布尔值 |
 | - thankCount | 当前感谢次数 | 整数 |
-| - thankPoint | 当前感谢费用；匿名评论为 0 | 整数 |
+| - thankPoint | 默认感谢积分，匿名为 0 | 15 |
+| - thankPointOptions | 可选积分数组，匿名为空数组 | [3,5,15] |
 
 > canThank 为当前基本资格提示；权限、余额及最终费用在提交时重新校验。目标不存在、失效、作者不可用或正文不可阅读时返回 HTTP 404；缺少权限返回 HTTP 403，编号不合法返回 HTTP 422。
 
@@ -2795,7 +2845,7 @@ curl 'https://fishpi.cn/api/v3/comments/1770000000003/thanks' \
 
 `POST /api/v3/comments/{commentId}/thanks`
 
-感谢可阅读的他人评论或段评，费用沿用平台规则；同一用户对同一评论仅感谢一次。
+感谢可阅读的他人评论或段评，默认 15 积分。同一用户对同一评论仅感谢一次。
 
 请求：
 
@@ -2803,6 +2853,7 @@ curl 'https://fishpi.cn/api/v3/comments/1770000000003/thanks' \
 | --- | --- | --- |
 | Authorization | Bearer 访问令牌；需要 comments.write | Bearer TOKEN |
 | Idempotency-Key | 本次感谢的唯一请求键 | comment-thank-20261018-001 |
+| thankPoint | 可选整数，可选 3、5、15。省略按默认金额，匿名请省略。同键更改金额会冲突 | 15 |
 | commentId | 评论 ID，路径参数 | 1770000000003 |
 
 请求示例：
@@ -2824,7 +2875,7 @@ curl --request POST 'https://fishpi.cn/api/v3/comments/1770000000003/thanks' \
 | - id | 评论 ID | 字符串 |
 | - thanked | 是否已感谢，成功时为 true | 布尔值 |
 
-> 请求体可省略或为 `{}`，不接受其他字段。相同请求键重试返回原结果；换用新键重复感谢也不重复扣费。匿名评论保留原有免转账规则。
+> 请求体可省略、传 `{}` 或仅传 thankPoint。同键重试返回原结果，换键重复感谢也不重复扣费。匿名评论保留原有免转账规则。
 >
 > 评论不存在、不可阅读或作者不可用时返回 HTTP 404；缺少权限返回 HTTP 403；感谢自己、积分不足或参数不合法返回 HTTP 422，评论归属变化时返回 HTTP 409，操作过于频繁返回 HTTP 429。保存失败不扣款。
 
@@ -3073,7 +3124,8 @@ curl 'https://fishpi.cn/api/v3/articles/1770000000003/thanks' \
 | - id | 文章 ID | 字符串 |
 | - thanked | 本人是否已感谢 | 布尔值 |
 | - thankCount | 当前感谢次数 | 整数 |
-| - thankPoint | 当前一次感谢所需积分，匿名文章为 0；已感谢不会再次扣除 | 整数 |
+| - thankPoint | 默认感谢积分，匿名为 0 | 20 |
+| - thankPointOptions | 可选积分数组，匿名为空数组 | [5,10,20,50] |
 
 > 文章不存在、作者不可用或不可阅读时返回 HTTP 404。锁定但仍可阅读的文章沿用原感谢规则。
 
@@ -3081,7 +3133,7 @@ curl 'https://fishpi.cn/api/v3/articles/1770000000003/thanks' \
 
 `POST /api/v3/articles/{articleId}/thanks`
 
-感谢可阅读的他人文章，费用沿用平台当前感谢规则；匿名文章保留免转账规则。
+感谢可阅读的他人文章，默认 20 积分。匿名文章免转账。
 
 请求：
 
@@ -3089,6 +3141,7 @@ curl 'https://fishpi.cn/api/v3/articles/1770000000003/thanks' \
 | --- | --- | --- |
 | Authorization | Bearer 访问令牌；需要 content.write | Bearer TOKEN |
 | Idempotency-Key | 本次感谢的唯一请求键 | article-thank-20261018-001 |
+| thankPoint | 可选整数，可选 5、10、20、50。省略按默认金额，匿名请省略。同键更改金额会冲突 | 20 |
 | articleId | 文章 ID，路径参数 | 1770000000003 |
 
 请求示例：
@@ -3110,7 +3163,7 @@ curl --request POST 'https://fishpi.cn/api/v3/articles/1770000000003/thanks' \
 | - id | 文章 ID | 字符串 |
 | - thanked | 成功时为 true | 布尔值 |
 
-> 请求体可省略或为 `{}`，不接受自定义费用等字段。同键重试返回原结果，换新键重复感谢也不再次扣款、计数或提醒；保存失败不扣款。
+> 请求体可省略、传 `{}` 或仅传 thankPoint。同键重试返回原结果，换新键重复感谢也不再次扣款、计数或提醒；保存失败不扣款。
 >
 > 感谢本人文章、余额或参数条件不满足时返回 HTTP 422；目标不可用或不可阅读返回 HTTP 404，缺少权限返回 HTTP 403，文章归属变化返回 HTTP 409，操作过于频繁返回 HTTP 429。
 
@@ -5132,6 +5185,105 @@ curl --request POST 'https://fishpi.cn/api/v3/chat/red-packets/1782119519493/cla
 
 > 每人对同一红包只能领取一次，重复操作返回原领取结果，不重复入账。同键换红包或换出拳返回409；猜拳本人已经领取后，换新键也不能改变出拳，返回409；红包领完返回409，非专属接收人领取返回403。领取金额、领取状态及消息更新一起提交，失败不消费份额或部分入账。旧领取接口兼容省略 riskAccepted，并可传 viewOnly=true 只看详情。v3 领取接口仍要求心跳与猜拳显式传 riskAccepted=true。猜拳发送者停用但账号仍存在时继续结算返还；账号已删除返回409，不扣领取者积分或占份额。旧历史红包的原领取规则保持。
 
+#### 深海鎏金限定外观
+
+##### 查询本人限定外观与报价
+
+`GET /api/v3/me/limited-shop`
+
+第一方网站使用本人 Bearer 访问令牌和 `profile.read`。限定商品单独报价，原外观商城调用方式保持不变。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 本人 Bearer 令牌 | Bearer TOKEN |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/limited-shop' -H 'Authorization: Bearer TOKEN'
+```
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 限定目录和本人的权益 | 对象 |
+| - balance | 当前积分余额 | 100000 |
+| - serverNow | 当前服务器时间，Unix 毫秒 | 1800000000000 |
+| - list | 全部限定商品 | 数组 |
+| -- productId / name | 商品编号和名称 | night-voyage / 夜航 |
+| -- price / revision | 积分价格、报价版本 | 10000 / 1 |
+| -- days | 本次时长，0 表示永久 | 90 |
+| -- owned / equipped | 当前有权使用、当前展示 | true / false |
+| -- expiresAt | 到期时间，Unix 毫秒。未拥有过及永久商品为 0 | 1807776000000 |
+| - lighthouse | 本期赞助，结构见下，无赞助返回 null | null |
+
+> 夜航 `night-voyage` 每 90 天 10,000 积分，海底藏馆 `aquarium` 每 90 天 20,000 积分。首次购买或过期后重购需手动佩戴，未过期续期从到期时刻累加并保留选择。月下鲸跃 `moonrise` 为永久纪念章，50,000 积分，每人限购一次，初始展示，可隐藏。灯塔 `lighthouse` 每期 100,000 积分，立即展示七天。所有商品均不自动续费。
+
+##### 查询灯塔互助专场
+
+`GET /api/v3/community/lighthouse`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | Bearer 令牌，需要 profile.read | Bearer TOKEN |
+
+```bash
+curl 'https://fishpi.cn/api/v3/community/lighthouse' -H 'Authorization: Bearer TOKEN'
+```
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 本期赞助信息 | 对象 |
+| - serverNow | 服务器当前时间，Unix 毫秒 | 1800000000000 |
+| - lighthouse | 当前占用席位，空席为 null | 对象 |
+| -- userId / userName / userNickname | 赞助人编号、用户名及昵称。账号不可用时均为空字符串，仍占用至到期 | 123 / Alice / 小鱼 |
+| -- expiresAt | 展示到期时间，Unix 毫秒 | 1800604800000 |
+
+> 全站仅一席。每期回收 50,000 分，30,000 分用于社区任务，20,000 分用于新人和优质内容。
+
+##### 购买限定外观或赞助灯塔
+
+`POST /api/v3/me/limited-purchases`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 第一方网站本人 Bearer 令牌，需要 settings.write | Bearer TOKEN |
+| Idempotency-Key | 每次确认生成一个请求头，结果未知时使用原键、原内容核对 | demo-limited-buy-001 |
+| productId | 商品编号 | moonrise |
+| revision | 购买前确认的报价版本，正整数 | 1 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/limited-purchases' -H 'Authorization: Bearer TOKEN' -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-limited-buy-001' -d '{"productId":"moonrise","revision":1}'
+```
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 原交易回执，重读本人库存获取当前状态 | 对象 |
+| - id / productId | 购买编号、商品编号 | 123 / moonrise |
+| - paidPoints | 实扣积分 | 50000 |
+| - expiresAt | 本次购买确定的到期时间，Unix 毫秒，永久为 0 | 0 |
+
+> 报价已更新、积分不足、已拥有永久章、灯塔已占用均返回 HTTP 409，分别为 quote_changed、insufficient_points、already_owned、lighthouse_occupied。仅在用户重新确认新交易后生成新键。
+
+##### 调整限定外观展示
+
+`PUT /api/v3/me/limited-equipment`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 第一方网站本人 Bearer 令牌，需要 settings.write | Bearer TOKEN |
+| Idempotency-Key | 同一次操作重试使用原键及原内容 | demo-limited-wear-001 |
+| productId | night-voyage、aquarium 或 moonrise | moonrise |
+| equipped | 布尔值，true 展示，false 隐藏 | false |
+
+```bash
+curl -X PUT 'https://fishpi.cn/api/v3/me/limited-equipment' -H 'Authorization: Bearer TOKEN' -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-limited-wear-001' -d '{"productId":"moonrise","equipped":false}'
+```
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 本次展示设置回执 | 对象 |
+| - productId / equipped | 商品编号和本次设定 | moonrise / false |
+
+> 未购买或已过期返回 HTTP 403（appearance_required）。夜航优先于普通框，卸下后恢复普通框。聊天消息 appearance 可含 nightVoyage 和 moonrise 两个布尔标记，仅展示时为 true。只影响新消息，历史消息保留发送时的外观。
+
 #### API v3 个人聊天外观
 
 `GET /api/v3/me/chat-appearance` 读取本人有效气泡、头像框与红包封面 `redPacketSkinId`（默认 `classic`），需要第一方网页身份与 profile.read。
@@ -5148,7 +5300,7 @@ curl --request POST 'https://fishpi.cn/api/v3/chat/red-packets/1782119519493/cla
 
 气泡和头像框各支持 `sakura-letter`（花瓣折笺）和 `sakura-moon`（月弧夜樱）。旧 `night-sakura` 装备在当前读取和新发消息时映射为花瓣折笺，旧消息快照维持旧标识。装备该项需当前有效 VIP 或该项有效周租，否则返回 HTTP 403（appearance_required）。两种资格都到期后，仅有效外观读取和之后发送的消息回退默认样式。历史快照保持原样。
 
-外观商城 `GET /api/v3/appearance-shop?includeVipWeekly=1` 返回 `bubble-night-sakura` 和 `frame-night-sakura`（沿用旧商品 ID 和租期），以及 `bubble-sakura-moon` 和 `frame-sakura-moon`。四件商品带 `vipIncluded:true`，`price30:0` 表示仅提供 7 天。未携带参数的目录请求省略四件商品。使用既有 `POST /api/v3/me/appearance-purchases` 购买。有效 VIP 可直接装备，发起新购买返回 HTTP 409（appearance_included_in_vip），同键成功回放仍返回原回执。
+外观商城 `GET /api/v3/appearance-shop?includeVipWeekly=1` 返回 `bubble-night-sakura` 和 `frame-night-sakura`（沿用旧商品 ID 和租期），以及 `bubble-sakura-moon` 和 `frame-sakura-moon`。四件商品带 `vipIncluded:true`，`price30:0` 表示不提供 30 天。头像框另有 `price1:50`，可传 `days:1` 购买一天，其他种类不支持一天。未携带参数的目录请求省略四件商品。使用既有 `POST /api/v3/me/appearance-purchases` 购买。有效 VIP 可直接装备，发起新购买返回 HTTP 409（appearance_included_in_vip），同键成功回放仍返回原回执。
 
 `GET /api/v3/appearance-shop?includeRedPacketSkins=1` 额外返回五款 `kind=redPacket` 的红包封面，可以同时传 `includeVipWeekly=1` 查看既有周租商品。两项参数各自只在值为 `1` 时生效。红包商品编号为 `red-packet-` 加样式 ID；三款宠物封面每款 128 积分 / 7 天，花瓣折笺与月弧夜樱每款 256 积分 / 7 天，均无月档。两款樱花带 `vipIncluded:true`，有效会员可直接装备。每款封面权益与同主题气泡、头像框分别计算。
 
@@ -6629,7 +6781,7 @@ curl 'https://fishpi.cn/api/v3/domains/20261016002/articles'
 | --- | --- | --- |
 | Authorization | Bearer 访问令牌（可选），使用令牌时需要 profile.read | Bearer TOKEN |
 | userName | 用户名，最多 64 字符 | Vanessa |
-| includeLoginTime | 可选，值为 true 时包含有效最后登录时间 | true |
+| includeLoginTime | 可选，值为 true 时包含有效最后登录时间和当前公开的限定外观 | true |
 
 请求示例：
 
@@ -6650,6 +6802,7 @@ curl 'https://fishpi.cn/api/v3/users/Vanessa'
 | - cardBg | 个性卡片背景图片 URL，未设置或无有效图片地址时为空字符串 | 字符串 |
 | - userPoint | 当前积分余额，整数 | 整数 |
 | - onlineMinute | 累计在线时长，单位分钟，非负整数 | 整数 |
+| - limited | 可选，主页当前展示。serverNow 是服务器当前时间，aquariumUntil、nightVoyageUntil 是生效中的藏馆、夜航的到期时间，均为 Unix 毫秒。moonrise 仅展示时为 true。无展示项时省略整个对象 | 对象 |
 | - userLatestLoginTime | 可选，被查看用户的最后登录时间，Unix 毫秒时间戳。显式请求且有有效记录时返回 | 整数 |
 
 > 用户不存在或不可用时返回 HTTP 404。 资料及相关列表按当前账号状态和隐私范围读取；收回公开权限后，无权读者的相关列表返回 HTTP 403，本人和符合既有权限的管理员例外保持。
@@ -8377,6 +8530,11 @@ curl 'https://fishpi.cn/api/v3/me/checkin' --header 'Authorization: Bearer TOKEN
 | data | 签到状态 |  |
 | - checkedIn | 今日是否已签到 | 布尔值 |
 | - liveness | 当前活跃度百分比 | 12.5 |
+| - date | 当前站点日期，yyyyMMdd | 20261215 |
+| - points | 今日活跃分，已计入游戏贡献 | 111 |
+| - maxPoints | 每日活跃分上限 | 888 |
+| - gamePoints | 今日游园活跃分 | 15 |
+| - gameLimit | 全部游戏共用的每日活跃分上限 | 60 |
 | - threshold | 自动签到活跃度门槛 | 整数 |
 | - streak | 连续签到天数 | 整数 |
 
@@ -10170,13 +10328,45 @@ curl -X POST 'https://fishpi.cn/api/v3/me/point-transfers' \
 | - feePoints | 手续费积分 | 1 |
 | - memo | 处理后的备注 | 谢谢 |
 
-> 普通手续费为总额的1%向下取整，至少1积分；有效的VIP4_YEAR/VIP4_MONTH及手续费收款账号本人发起时免手续费。总额包含手续费。余额不足或接收者积分超过上限时返回409，不扣款。
+> 转账 2～99 积分免手续费，100 积分起按总额的 1% 向下取整，有效 VIP4 及原免手续费账户仍免收。总额包含手续费。余额不足或接收者积分超过上限时返回409，不扣款。
 >
-> 同键同请求返回原转账结果，接收者后续改名或停用不改变该历史结果；同键不同请求返回409。旧转账接口保持原规则。
+> 同键同请求返回原转账结果，接收者后续改名或停用不改变该历史结果；同键不同请求返回409。旧版普通转账同样适用小额免手续费。
 
-> 接收者同时是手续费收款账号时，会分别收到主款和手续费；receivedPoints仅表示主款。备注处理后过长或格式不合法返回422。
+> 新收的转账及积分红包手续费按累计实收的 50% 回收、30% 用于社区任务、20% 用于新人和优质内容。备注处理后过长或格式不合法返回422。
 
 #### API v3 活动奖励
+
+##### 登记已阅读文章
+
+`POST /api/v3/me/activity/article-views`
+
+需要 content.read 和 activity.write。登录后首次看到可读正文时提交，预加载和服务端渲染不提交。经典站和新版每个账号每天合计最多五篇，同日同篇只计算一次。接口回执仅确认登记请求已处理，今日进度以重新读取签到状态为准。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | Bearer 访问令牌 | Bearer TOKEN |
+| Idempotency-Key | 必填，同次操作重试使用原值 | VIEW_KEY |
+| articleId | 必填，文章 ID 字符串 | `"1683775497629"` |
+
+请求示例：
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/activity/article-views' \
+  -H 'Authorization: Bearer TOKEN' -H 'Idempotency-Key: VIEW_KEY' \
+  -H 'Content-Type: application/json' -d '{"articleId":"1683775497629"}'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功为 0 | 0 |
+| data | 阅读登记回执 | {} |
+| - articleId | 文章 ID | `"1683775497629"` |
+
+> 文章不存在或当前账号不可见时返回 404。请勿将请求失败当作文章读取失败。
 
 ##### 查询昨日活跃度奖励
 
@@ -10825,12 +11015,12 @@ curl 'https://fishpi.cn/api/v3/users/Alice/professions'
 | -- lastOccurredAt | 最后发生时间，毫秒 | 1792636800000 |
 | -- experienceSum | 经验可见时提供的合计变化 | 50 |
 | - contributionStats | 可选，按职业汇总；含professionId、eventCount、lastOccurredAt及可见时的experienceSum | 数组 |
-| - activityFeed | 可选，近90天最多30条当前可读公开来源动态 | 数组 |
+| - activityFeed | 可选，仅收录经验有增减且来源公开可读的动态，返回近 90 天内最近 30 条 | 数组 |
 | -- professionId | 职业ID | 10 |
 | -- actionCode | 动作编码 | article.publish |
 | -- sourceDescription | 当前公开可见的来源类型说明 | 发布帖子 |
 | -- occurredAt | 发生时间，毫秒 | 1792636800000 |
-| -- experienceDelta | 经验可见时提供的变化，可为负 | 5 |
+| -- experienceDelta | 仅在经验可见时提供，正数表示增加，负数表示减少 | 5 |
 | - levelHistory | 可选，近90天最多30条当前可读公开来源等级变化 | 数组 |
 | -- professionId | 职业ID | 10 |
 | -- beforeLevelCode | 变化前等级编码 | L1 |
@@ -11099,6 +11289,7 @@ curl 'https://fishpi.cn/api/v3/membership/levels?p=1&size=20' \
 | -- price | 积分价格 | 1000 |
 | -- durationType | 时长类型 | month |
 | -- durationValue | 周期值，单位天 | 30 |
+| -- trialOptions | 可选，仅 VIP1 月卡提供体验时长 days 和积分 price | [{"days":1,"price":128},{"days":7,"price":896}] |
 | -- benefits | 已知权益，字段同本人会员 config | `{...}` |
 | - pagination | 分页信息，含 p、size、total、pageCount | `{...}` |
 
@@ -11257,6 +11448,7 @@ curl --request PUT 'https://fishpi.cn/api/v3/me/membership/config' \
 | Authorization | 请求头，Bearer accessToken | Bearer YOUR_ACCESS_TOKEN |
 | Idempotency-Key | 请求头，本次开通的幂等键 | membership-open-001 |
 | levelId | 会员档位列表中的id，1–19位数字字符串 | 1700000000001 |
+| trialDays | 可选整数，VIP1 月卡可传 1 或 7，分别为 24 或 168 小时，不可用券，无年卡礼包，有效会员不可重复开通 | 1 |
 | couponCode | 可选优惠券，去除首尾普通空白后8–32个UTF-16单位；省略或空白表示不用券 | COUPON1234 |
 
 请求示例：
@@ -13148,6 +13340,51 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
   -H 'Idempotency-Key: {requestKey}' -H 'Content-Type: application/json' \
   -d '{"guildId":"301","theme":1,"realm":0,"date":"2026-12-12"}'
 ```
+
+#### 游园中心（第一方本人游戏）
+
+##### 读取游园页面
+
+`GET /api/v3/me/garden/{section}`
+
+需要网站第一方 Bearer 和 `profile.read`。金额均为整数游园币，时间戳为毫秒，日期按北京时间。未开户的账号可浏览钱包。查询不会自动领取或结算其他游戏的收益。
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| section | 页面类型，可选 wallet、commission、market、envelope、sect、garage | wallet |
+| p | 可选整数，范围 1 至 100000，钱包和交易页默认 1 | 1 |
+| id | 仅红包页可选，分享链接中的红包编号 | 0123456789abcdef0123456789abcdef |
+
+- `wallet` 返回 balance、serverNow、days（含今天的七天日期 date、收入 income、支出 expense）、sources（近七天入账 operation 与 amount）、ledger（每页 20 笔，id、operation、带正负号的 amount、createdAt）、page、pageCount、petRemaining（今日宠物兼职剩余额度）、weekStart、weekIncome、bonusPaid、bonusAvailable。本周宠物兼职、停车、搭子营业的实收合计前 500 额外 30%，接下来 1000 额外 10%，按累计值向下取整，每周最多 250。手动领取差额，每周一零点重新计算。交易、退款和奖励不参与本周基础收入。
+- `commission`、`market` 返回 hasPet、materials（id、name、quantity、采集点 place、委托价 fee、集市单价 min/max）、orders、mine、page、pageCount。公开单每页 12 笔，本人单含未结束和最近十笔历史。订单有 id、itemId、quantity、总价 price、实收 payout、mine、assigned、ready、expiresAt、state（open、accepted、done、cancelled）。委托另有 doneToday、earnedWeek。过去七个完整自然日三项基础收入不足 1200 的账号可优先接取新委托五分钟。
+- `envelope` 返回 serverNow、hasSect、claimedToday、本人最近发出和领取的 list（至多 20，待结清优先）、detail（未指定 id 为 null）。红包有 id、kind、amount、count、fee、remainingCount、remainingAmount、mine、本人已领金额 received、expiresAt 和 returned。
+- `sect` 返回宗门 guild（无宗门为 null）、累计建设金额 total、个人贡献 mine、称号 title、顺序工程 projects（id、name、price）。
+- `garage` 返回 joined、catalog（id、name、price、slot）、owned、按位置记录的 equipped 和自定义车牌 plate。外观不影响停车收益。
+
+##### 提交游园操作
+
+`POST /api/v3/me/garden/{action}`
+
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。提交 JSON，金额与数量使用整数。成功返回 data.action 和 data.id（订单、红包、工程所属宗门、商品编号或奖励周起始日期）。收到回执后重新查询当前状态。未确认时保留原动作、完整请求和原键恢复，报价或状态变化返回 409 时先刷新。
+
+| action | JSON 字段 | 规则 |
+| --- | --- | --- |
+| wallet-claim | weekStart、amount | 确认页面的周起始日期和当前可领差额 |
+| commission-post | itemId、price | 按材料目录价托管两件材料的悬赏，每人最多五个在途委托 |
+| commission-accept | id、price | 不可自接，一次一单。接单后两小时内开始对应宠物探索并领取 |
+| commission-deliver | id | 扣交两件材料，接单者实收 80%。每天三笔、每周实收最多 1200，同一对玩家每日一次 |
+| commission-cancel | id | 接单人可放弃，发布者在未接或过期后可取消，悬赏退给发布者 |
+| market-post | itemId、quantity、unitPrice | 托管芦苇、森林种子或海贝 1 至 10 件，限价取目录，每人最多五笔在售 |
+| market-buy | id、price | 按总价整单买入，卖方承担向上取整的 10% 手续费 |
+| market-cancel | id | 卖方下架取回材料 |
+| envelope-send | kind、amount、count、fee | 总额 10 至 2000，1 至 20 份，每份至少 1，另付 10% 手续费向上取整。normal 均分须整除，lucky 拼手气、festival 节日、sect 宗门随机分配，最多同时五个未结清 |
+| envelope-claim | id | 首次成功领取时自动开通空钱包，只入账本次份额。每天三个，不可自领或重复领取，宗门红包仅限指定宗门成员 |
+| envelope-refund | id | 24 小时后发送人手动取回未领部分，手续费不退 |
+| sect-donate | guildId、project、amount | 限当前宗门的当前工程，至少 1，不得超过剩余金额 |
+| garage-buy | item、price | 领车后按目录价永久解锁，未自动装备 |
+| garage-equip | item、enabled、按需 plate | 免费切换已拥有外观。启用 custom 时传 3 至 6 位大写字母或数字车牌 |
 
 #### 抢车位（第一方本人游戏）
 
@@ -15886,7 +16123,13 @@ curl --location --request GET 'https://fishpi.cn/api/checkin/status?apiKey=YOUR_
 | msg          | 错误信息                               |          |
 | data         | 响应数据                               | `{ ... }`|
 | - checkedIn  | 今日是否已签到                         | true     |
-| - liveness   | 活跃度百分比                           | 80.20    |
+| - liveness   | 活跃度百分比                           | 12.50    |
+| - userId     | 当前用户 ID 字符串                     | `"123"`   |
+| - date       | 站点日期，yyyyMMdd                      | 20261215 |
+| - points     | 今日活跃分，包含游戏贡献                | 111      |
+| - maxPoints  | 每日活跃分上限                          | 888      |
+| - gamePoints | 今日游园活跃分                          | 15       |
+| - gameLimit  | 游戏共用每日上限                        | 60       |
 | - threshold  | 活跃度达标自动签到门槛（百分比）       | 10       |
 | - streak     | 当前连续签到天数                       | 12       |
 
@@ -18921,6 +19164,85 @@ curl -X POST -H "Content-Type: application/json" \
 
 ### 用户与社区
 
+#### 经典站游园红包
+
+仅供经典站聊天室在当前页面查看和领取分享的游园币红包。两个请求均须从本站同源页面发出，使用本人登录 Cookie 和页面提供的账号编号。遇到 `401` 或 `403 garden_session_changed` 时清除当前红包信息并刷新页面。红包金额单位为游园币，时间戳为 Unix 毫秒，按北京时间计算每日领取次数。
+
+##### 查看单个游园红包
+
+`GET /api/garden/envelopes/{envelopeId}`
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| envelopeId | 路径参数，分享的红包编号，32 位小写十六进制字符串 | 0123456789abcdef0123456789abcdef |
+| X-Garden-Actor | 必填请求头，页面当前登录账号的编号 | `"123"` |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功为 0 | 0 |
+| msg | 提示信息 | `""` |
+| data | 仅此红包的信息 | {} |
+| - serverNow | 服务器时间 | 1797332400000 |
+| - claimedToday | 本人今天已领取的红包数 | 1 |
+| - detail | 红包详情 | {} |
+| -- id | 红包编号 | 0123456789abcdef0123456789abcdef |
+| -- kind | 均分 normal、拼手气 lucky、节日 festival、宗门 sect | normal |
+| -- amount | 红包总额 | 100 |
+| -- fee | 发送人另付手续费 | 10 |
+| -- count | 总份数 | 5 |
+| -- remainingAmount | 剩余金额 | 80 |
+| -- remainingCount | 剩余份数 | 4 |
+| -- mine | 是否由本人发出 | false |
+| -- received | 本人已领金额，未领为 0 | 0 |
+| -- expiresAt | 过期时间 | 1797418800000 |
+| -- returned | 余款是否已退还 | false |
+
+请求示例：
+
+```bash
+curl 'https://fishpi.cn/api/garden/envelopes/0123456789abcdef0123456789abcdef' \
+  --cookie 'SESSION_COOKIE' -H 'Referer: https://fishpi.cn/cr' -H 'X-Garden-Actor: 123'
+```
+
+##### 在聊天室领取游园红包
+
+`POST /api/garden/envelopes/{envelopeId}/claim`
+
+每天至多领取三个，与新版共用额度。不可自领或重复领取，宗门红包仅限指定宗门成员。首次成功领取会自动开通空钱包，只入账本次份额。请求结果未确认时使用同一幂等键和原请求重试。成功后重新读取详情，以 `data.detail.received` 为准。
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| envelopeId | 路径参数，红包编号 | 0123456789abcdef0123456789abcdef |
+| X-Garden-Actor | 必填请求头，页面当前登录账号的编号 | `"123"` |
+| csrfToken | 必填请求头，页面提供的令牌 | CSRF_TOKEN |
+| Idempotency-Key | 必填请求头，本次操作的幂等键 | GARDEN_CLAIM_KEY |
+| id | 必填，JSON 请求体仅含此字段，须与路径中的红包编号一致 | 0123456789abcdef0123456789abcdef |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功为 0 | 0 |
+| msg | 提示信息 | `""` |
+| data | 领取回执 | {} |
+| - action | 操作名称 | envelope-claim |
+| - id | 红包编号 | 0123456789abcdef0123456789abcdef |
+
+请求示例：
+
+```bash
+curl 'https://fishpi.cn/api/garden/envelopes/0123456789abcdef0123456789abcdef/claim' \
+  --cookie 'SESSION_COOKIE' -H 'Origin: https://fishpi.cn' -H 'X-Garden-Actor: 123' \
+  -H 'csrfToken: CSRF_TOKEN' -H 'Idempotency-Key: GARDEN_CLAIM_KEY' -H 'Content-Type: application/json' \
+  -d '{"id":"0123456789abcdef0123456789abcdef"}'
+```
+
 #### 经典站官方评选
 
 仅供经典站登录页面使用。读取需要本人网页会话，写入还需同源并携带页面提供的 `csrfToken`。管理操作要求 `adminRole` 且具有 `menuAdmin`。时间均为 Unix 毫秒时间戳。写入需发送不超过 64 KiB 的 JSON 对象及 `Idempotency-Key`，网络重试应保留原键和原请求体。更换操作或修改内容时使用新键。遇到版本冲突请先重新读取数据，再让用户确认。
@@ -20477,6 +20799,31 @@ curl --location --request POST 'https://fishpi.cn/api/medal/admin/grant-batch' \
 
 `https://fishpi.cn/gen?name=Operator`
 
+#### 经典站文章和游戏
+
+##### 经典站阅读进度
+
+`POST /article/{articleId}/reading-start`
+
+`POST /article/{articleId}/reading-progress`
+
+仅在已登录的经典站长篇正文使用。两个请求均发送 JSON 和当前页面的 csrfToken 请求头。登记时提交空对象。登记返回文章编号与 recorded，重复登记也可以开始计时。达标后提交 visibleSeconds 与 progress，条件与 v3 长篇阅读一致，返回文章编号与 counted。
+
+##### 经典站小游戏结算
+
+`POST /activity/eating-snake/start`
+
+`POST /activity/eating-snake/collect`
+
+`POST /activity/gobang/start`
+
+`POST /api/games/emojiPair/score`
+
+`POST /api/games/adarkroom/share`
+
+使用经典站登录会话和 csrfToken 请求头。新局使用游园币。贪吃蛇开局发送 currency 值 garden、已确认费用 fee 和 32 位小写十六进制 roundId。领取时提交同一个 roundId 和本局 score。结果未知时保留原局号和原参数。五子棋提交 currency 值 garden、已确认费用 fee，使用返回的 match 参加匹配，匹配成功才扣费。表情配对提交 founds，A Dark Room 提交 score，结算返回的 coins 单位为游园币。
+
+
 #### 金手指
 
 ##### 注意注意注意注意注意:warning:️️️️️️️️️️️️️️️️️️️️️️️️
@@ -20485,9 +20832,13 @@ curl --location --request POST 'https://fishpi.cn/api/medal/admin/grant-batch' \
 
 这些接口**普通用户**无法使用！**必须有专用的密钥才可以使用**！如没有金手指使用权限，请跳过阅读此部分内容（申请金手指密钥请联系 @adlered ）。
 
-##### 上传摸鱼大闯关关卡数据
+##### 上传摸鱼大闯关与小闯关关卡数据
 
 `POST /api/games/mofish/score`
+
+`POST /api/games/smallmofish/score`
+
+两种玩法继续使用积分。stage 和 time 必须为正整数。同一账号、同一玩法、同一通关时间戳只发一次奖励。结果未知时原样重复提交，已登记的通关时间不能改成绩。
 
 请求：
 
@@ -20592,7 +20943,7 @@ POST /user/edit/give-metal
 
 `POST /user/edit/points`
 
-由可信积分平台调整指定用户积分。
+由可信积分平台调整指定用户积分。普通扣款不得超过当前可用余额。新游戏结算需同时提供 sourceAppId、sourceAppName、sourceScene、requestId 四个非空字符串。game_reward 为正数奖励，game_payment 为负数扣款，game_refund 为正数退款。退款使用独立订单号。同一应用内同一订单只执行一次，结果未知时沿用原订单和参数。旧版未传来源的请求仍可使用，无法按订单重放，请先核对流水。
 
 请求：
 
@@ -20604,7 +20955,7 @@ POST /user/edit/give-metal
 | memo          | 交易备注，1～255 字                                                                  | 新手任务奖励                      |
 | sourceAppId   | 来源应用编号，1～64 字；应用来源字段必须同时提供                                     | app_0123456789abcdef0123456789abcd |
 | sourceAppName | 来源应用名称，1～40 字；由可信积分平台从应用资料中读取                               | 小冰游戏                          |
-| sourceScene   | 来源场景：`payment`、`point_issue`、`refund`、`transfer`                             | point_issue                       |
+| sourceScene   | 来源场景可选 `payment`、`point_issue`、`refund`、`transfer`、`game_reward`、`game_payment`、`game_refund`| point_issue                       |
 | requestId     | 幂等请求编号，1～128 字；相同请求重复提交不会再次操作积分                            | order:123:point_issue_credit      |
 
 请求示例：

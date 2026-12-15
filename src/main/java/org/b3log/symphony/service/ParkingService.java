@@ -25,6 +25,7 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.model.Liveness;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.ParkingGarageRepository;
 import org.b3log.symphony.repository.ParkingSessionRepository;
@@ -70,6 +71,7 @@ public class ParkingService {
     @Inject private ApiV3SecurityProofService proofs;
     @Inject private ApiV3PetRiskService risk;
     @Inject private GameWalletService wallet;
+    @Inject private GameLivenessService gameLiveness;
 
     @Inject private UserPetRepository pets;
     @Inject private ParkingPassengerRepository passengers;
@@ -398,6 +400,8 @@ public class ParkingService {
         sessions.update(id, row.put("endedAt", now).put("ending", action).put("paid", amount), "endedAt", "ending", "paid");
         garages.update(driver, own.put("driving", ""), "driving");
         garages.update(host, space.put("occupant", ""), "occupant");
+        // 车位主贴条也会给车主入账，只为本人主动收车且有实际收益的停放计分。
+        if ("collect".equals(action) && amount > 0) gameLiveness.record(actor, Liveness.GameKind.PARKING, now);
         return receipt.put("sessionId", id).put("amount", amount);
     }
 

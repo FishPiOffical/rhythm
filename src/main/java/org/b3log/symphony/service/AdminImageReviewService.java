@@ -207,7 +207,7 @@ public class AdminImageReviewService {
             final long now = System.currentTimeMillis();
             final String reward = points.transferAdminInCurrentTransaction(Pointtransfer.ID_C_SYS, actorId,
                     Pointtransfer.TRANSFER_TYPE_C_ACCOUNT2ACCOUNT, illegal ? 128 : 2, id, now,
-                    illegal ? "参与图片审核奖励：违规图片" : "参与图片审核奖励：正常图片");
+                    illegal ? "参与图片审核奖励：违规图片" : "参与图片审核奖励：正常图片", "admin.image-review");
             final String uploaderId = data.optString("uploaderId");
             String penalty = "";
             if (illegal) {

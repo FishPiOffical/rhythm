@@ -78,7 +78,7 @@ public class LivenessRewardClaimTest {
             f.begin(); f.lockOwner(); Assert.assertFalse(f.alreadyClaimed(period)); f.rollback();
             f.exec("INSERT INTO ledger VALUES ('start','sys','owner',18,?,50)", period.start());
             f.begin(); f.lockOwner(); Assert.assertTrue(f.alreadyClaimed(period)); f.rollback();
-            f.exec("INSERT INTO liveness VALUES ('owner','20261016',40),('owner','20261015',30),('someone','20261016',90)");
+            f.exec("INSERT INTO liveness VALUES ('a','owner','20261016',40),('b','owner','20261015',30),('c','someone','20261016',90),('d','owner','20261016',80)");
             final var rows = f.rows(LivenessRewardClaim.livenessSql("liveness", false), "owner", period.date());
             Assert.assertEquals(rows.size(), 1); Assert.assertEquals(rows.getFirst().getInt("livenessPoint"), 40);
             Assert.assertTrue(f.rows(LivenessRewardClaim.livenessSql("liveness", false), "owner' OR '1'='1", period.date()).isEmpty());
@@ -91,7 +91,7 @@ public class LivenessRewardClaimTest {
         Fixture() throws Exception {
             exec("CREATE TABLE ledger(oId TEXT PRIMARY KEY,fromId TEXT,toId TEXT,type INT,time BIGINT,sum INT)");
             exec("CREATE TABLE account(balance INT)"); exec("INSERT INTO account VALUES (100)");
-            exec("CREATE TABLE liveness(livenessUserId TEXT,livenessDate TEXT,livenessPoint INT)");
+            exec("CREATE TABLE liveness(oId TEXT PRIMARY KEY,livenessUserId TEXT,livenessDate TEXT,livenessPoint INT)");
         }
         void begin() throws Exception { db.setAutoCommit(false); locked = false; }
         void commit() throws Exception { db.commit(); db.setAutoCommit(true); locked = false; }

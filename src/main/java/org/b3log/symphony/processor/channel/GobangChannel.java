@@ -23,17 +23,20 @@ import org.apache.logging.log4j.Logger;
 import org.b3log.latke.Keys;
 import org.b3log.latke.http.WebSocketChannel;
 import org.b3log.latke.http.WebSocketSession;
-import org.b3log.latke.ioc.BeanManager;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.ioc.Singleton;
 import org.b3log.latke.model.User;
-import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.processor.AdminProcessor;
-import org.b3log.symphony.service.ActivityMgmtService;
-import org.b3log.symphony.service.UserQueryService;
-import org.json.JSONException;
+import org.b3log.latke.repository.RepositoryException;
+import org.b3log.symphony.service.ClassicGameService;
+import org.b3log.symphony.service.ClassicGameService.Result;
+import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ApiV3Transactions;
+import org.b3log.symphony.util.Sessions;
 import org.json.JSONObject;
 
+import java.util.List;
+import java.util.UUID;
 import java.util.Map;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
@@ -83,332 +86,238 @@ public class GobangChannel implements WebSocketChannel {
      */
     public static final Queue<ChessGame> chessRandomWait = new ConcurrentLinkedQueue<>();
 
-    /**
-     * Activity management service.
-     */
-    @Inject
-    private ActivityMgmtService activityMgmtService;
+    @Inject private ClassicGameService games;
 
-    // 等待指定用户的棋局（暂不实现）
-
-    /**
-     * Called when the socket connection with the browser is established.
-     *
-     * @param session session
-     */
     @Override
     public void onConnect(final WebSocketSession session) {
-        final JSONObject credentialUser=org.b3log.symphony.util.Sessions.currentSocketUser(session);
-        final String userStr=credentialUser==null?null:credentialUser.toString();
-        if (null == userStr) {
-            session.close();
-            return;
-        }
-
-        final JSONObject user = new JSONObject(userStr);
-        final String userId = user.optString(Keys.OBJECT_ID);
-        final String userName = user.optString(User.USER_NAME);
-        boolean playing = false;
-        LOGGER.debug("new connection from " + userName);
-        if (SESSIONS.containsKey(userId)) {
-            JSONObject sendText = new JSONObject();
-            sendText.put("type", 6);
-            sendText.put("message", "【系统】：您已在匹配队列中，请勿开始多个游戏，如需打开新的窗口，请先关闭原窗口再开始");
-            session.sendText(sendText.toString());
-            AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-            return;
-        } else {
-            SESSIONS.put(userId, session);
-        }
-        for (String temp : chessPlaying.keySet()) {
-            ChessGame chessGame = chessPlaying.get(temp);
-            if (userId.equals(chessGame.getPlayer1())) { //玩家1返回战局
-                recoverGame(userId, userName, chessGame.getPlayer2(), chessGame);
-                chessGame.setPlayState1(true);
-                playing = true;
-            } else if (userId.equals(chessGame.getPlayer2())) { //玩家2返回战局
-                recoverGame(userId, userName, chessGame.getPlayer1(), chessGame);
-                chessGame.setPlayState2(true);
-                playing = true;
-            }
-        }
-        if (playing) {
-            return;
-        } else {
-            ChessGame chessGame = null;
-            JSONObject sendText = new JSONObject();
-
-            do {
-                chessGame = chessRandomWait.poll();
-            } while (chessRandomWait.size() > 0 && SESSIONS.get(chessGame.getPlayer1()) == null);
-
-            if (chessGame == null) {
-                chessGame = new ChessGame(userId, userName);
-                chessRandomWait.add(chessGame);
-                sendText.put("type", 3);
-                sendText.put("playerName", userName);
-                sendText.put("message", "【系统】：请等待另一名玩家加入游戏");
-                session.sendText(sendText.toString());
-                AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-            } else if (userId.equals(chessGame.getPlayer1())) { //仍然在匹配队列中
-                chessRandomWait.add(chessGame);//重新入队
-                sendText.put("type", 3);
-                sendText.put("playerName", userName);
-                sendText.put("message", "【系统】：请等待另一名玩家加入游戏");
-                session.sendText(sendText.toString());
-                AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-            } else {
-                final BeanManager beanManager = BeanManager.getInstance();
-                chessGame.setPlayer2(userId);
-                chessGame.setName2(userName);
-                chessGame.setPlayState2(true);
-                chessGame.setStep(1);
-                chessPlaying.put(chessGame.getPlayer1(), chessGame);
-                antiPlayer.put(chessGame.getPlayer1(), chessGame.getPlayer2());
-
-                final ActivityMgmtService activityMgmtService = beanManager.getReference(ActivityMgmtService.class);
-
-
-                sendText.put("type", 4);
-
-                //针对开局玩家的消息
-                sendText.put("message", "【系统】：玩家 [" + userName + "] 已加入，游戏开始，请落子");
-                sendText.put("player", chessGame.getPlayer1());
-
-                SESSIONS.get(chessGame.getPlayer1()).sendText(sendText.toString());
-                AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                //针对参与玩家的消息
-                sendText.put("message", "游戏开始~！您正在与 [" + chessGame.getName1() + "] 对战");
-                sendText.put("player", chessGame.getPlayer2());
-                session.sendText(sendText.toString());
-                AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-
-                JSONObject r1 = activityMgmtService.startGobang(chessGame.getPlayer1());
-                JSONObject r2 = activityMgmtService.startGobang(chessGame.getPlayer2());
-            }
+        try {
+            if (Sessions.currentSocketUser(session) == null) session.close();
+        } finally {
+            ApiV3Transactions.releaseThreadResources();
         }
     }
 
-    /**
-     * Called when the connection closed.
-     *
-     * @param session session
-     */
+    private static void send(final WebSocketSession session, final JSONObject data) {
+        if (session == null) return;
+        try {
+            final String payload = data.toString();
+            session.sendText(payload);
+            AdminProcessor.manager.onMessageSent(5, payload.length());
+        } catch (final RuntimeException error) {
+            LOGGER.warn("五子棋提醒暂未送达，错误类型 {}", error.getClass().getSimpleName());
+        }
+    }
+
+    private static void notice(final WebSocketSession session, final String message, final boolean ended) {
+        send(session, new JSONObject().put("type", 6).put("message", message).put("ended", ended));
+    }
+
+    /** 匹配、落子、离线处理按本节点棋盘串行。第一帧须带已明确同意游园币扣款的匹配号。 */
+    @Override
+    public synchronized void onMessage(final Message message) {
+        final WebSocketSession socket = message.session;
+        try {
+            final JSONObject user = Sessions.currentSocketUser(socket);
+            if (user == null) {
+                socket.close();
+                return;
+            }
+            if ("zephyr test".equals(message.text)) return;
+            final String actor = user.getString(Keys.OBJECT_ID);
+            final JSONObject input = new JSONObject(message.text);
+            final int type = input.optInt("type", -1);
+            if (type == 0) {
+                join(actor, user.getString(User.USER_NAME), socket, input.getString("match"));
+                return;
+            }
+            if (SESSIONS.get(actor) != socket || !actor.equals(input.optString("player"))) return;
+            final ChessGame game = gameFor(actor);
+            if (game == null) return;
+            if (game.pending != null) {
+                settle(game, game.pending);
+                return;
+            }
+            final String other = opponent(game, actor);
+            if (!SESSIONS.containsKey(other)) {
+                notice(socket, "请等待对手返回棋局", false);
+                return;
+            }
+            switch (type) {
+                case 1 -> send(SESSIONS.get(other), new JSONObject().put("type", 1)
+                        .put("player", user.getString(User.USER_NAME)).put("message", input.optString("message")));
+                case 2 -> move(game, actor, input);
+                case 7 -> draw(game, actor, other, input.optString("drawType"));
+                default -> { }
+            }
+        } catch (final ApiV3Exception error) {
+            notice(socket, error.getMessage(), true);
+        } catch (final Exception failure) {
+            LOGGER.error("五子棋处理失败，错误类型 {}", failure.getClass().getSimpleName());
+            notice(socket, "未确认棋局状态，请重新连接核对", true);
+        } finally {
+            ApiV3Transactions.releaseThreadResources();
+        }
+    }
+
+    private static ChessGame gameFor(final String actor) {
+        if (chessPlaying.containsKey(actor)) return chessPlaying.get(actor);
+        for (final ChessGame game : chessPlaying.values()) {
+            if (actor.equals(game.getPlayer2())) return game;
+        }
+        return null;
+    }
+
+    private static String opponent(final ChessGame game, final String actor) {
+        return actor.equals(game.getPlayer1()) ? game.getPlayer2() : game.getPlayer1();
+    }
+
+    private void join(final String actor, final String name, final WebSocketSession session, final String match)
+            throws RepositoryException {
+        if (SESSIONS.containsKey(actor)) {
+            if (SESSIONS.get(actor) != session) notice(session, "您已在匹配队列或棋局中，请勿重复开始", true);
+            return;
+        }
+        final ChessGame playing = gameFor(actor);
+        if (playing != null) {
+            SESSIONS.put(actor, session);
+            if (playing.pending != null) {
+                settle(playing, playing.pending);
+                return;
+            }
+            final String next = playing.getStep() == 1 ? playing.getName1() : playing.getName2();
+            send(session, new JSONObject().put("type", 5).put("player", actor).put("playerName", name)
+                    .put("message", "已恢复棋局，轮到 " + next + " 落子").put("chess", playing.getChess()));
+            notice(SESSIONS.get(opponent(playing, actor)), "对手已返回，轮到 " + next + " 落子", false);
+            return;
+        }
+        games.validateMatch(actor, match);
+        ChessGame waiting;
+        do {
+            waiting = chessRandomWait.poll();
+        } while (waiting != null && !SESSIONS.containsKey(waiting.getPlayer1()));
+        if (waiting == null) {
+            SESSIONS.put(actor, session);
+            final ChessGame game = new ChessGame(actor, name);
+            game.firstMatch = match;
+            chessRandomWait.add(game);
+            send(session, new JSONObject().put("type", 3).put("playerName", name).put("message", "请等待另一名玩家加入游戏"));
+            return;
+        }
+        final String first = waiting.getPlayer1();
+        final WebSocketSession owner = SESSIONS.get(first);
+        try {
+            final JSONObject current = Sessions.currentSocketUser(owner);
+            if (current == null || !first.equals(current.optString(Keys.OBJECT_ID)))
+                throw new ApiV3Exception(409, "player_left", "对方已离线，请重新匹配");
+            try {
+                games.startGobang(first, actor, waiting.roundKey, waiting.firstMatch, match);
+            } catch (final IllegalStateException uncertain) {
+                if (!games.gobangStarted(first, actor, waiting.roundKey)) throw uncertain;
+            }
+        } catch (final Exception failure) {
+            SESSIONS.remove(first);
+            final String explanation = failure instanceof ApiV3Exception error
+                    ? error.getMessage() : "未确认开局，请核对游园币流水";
+            notice(owner, explanation, true);
+            notice(session, explanation, true);
+            return;
+        }
+        SESSIONS.put(actor, session);
+        waiting.setPlayer2(actor);
+        waiting.setName2(name);
+        waiting.setStep(1);
+        chessPlaying.put(first, waiting);
+        antiPlayer.put(first, actor);
+        send(owner, new JSONObject().put("type", 4).put("player", first).put("message", name + " 已加入，游戏开始，请落子"));
+        send(session, new JSONObject().put("type", 4).put("player", actor).put("message", "游戏开始，正在与 " + waiting.getName1() + " 对战"));
+    }
+
+    private void move(final ChessGame game, final String actor, final JSONObject input) {
+        final int x = input.optInt("x"), y = input.optInt("y"), size = 30;
+        if (input.optInt("size") != size || x <= 0 || y <= 0 || x >= 600 || y >= 600 || x % size != 0 || y % size != 0) return;
+        final int color = actor.equals(game.getPlayer1()) ? 1 : 2;
+        if (game.getStep() != color || game.getChess()[x / size][y / size] != 0) return;
+        game.getChess()[x / size][y / size] = color;
+        game.setStep(3 - color);
+        game.requester = "";
+        final JSONObject event = new JSONObject().put("type", 2).put("player", actor)
+                .put("color", color == 1 ? "black" : "white").put("posX", x).put("posY", y)
+                .put("chess", game.getChess()).put("step", game.getStep());
+        send(SESSIONS.get(game.getPlayer1()), event);
+        send(SESSIONS.get(game.getPlayer2()), event);
+        if (game.chessCheck(color)) settle(game, color == 1 ? Result.FIRST_WINS : Result.SECOND_WINS);
+    }
+
+    private void draw(final ChessGame game, final String actor, final String other, final String response) {
+        if ("request".equals(response)) {
+            game.requester = actor;
+            send(SESSIONS.get(other), new JSONObject().put("type", 7));
+        } else if (other.equals(game.requester)) {
+            game.requester = "";
+            if ("yes".equals(response)) settle(game, Result.DRAW);
+            else notice(SESSIONS.get(other), "对手拒绝和棋，请继续下棋", false);
+        }
+    }
+
+    /** 有结算结果时冻结棋盘。只有同一局的同一结果可以重试，先提交再通知客户端。 */
+    private void settle(final ChessGame game, final Result result) {
+        final String first = game.getPlayer1(), second = game.getPlayer2();
+        game.pending = result;
+        final int award;
+        try {
+            award = games.finishGobang(first, second, game.roundKey, result);
+        } catch (final Exception failure) {
+            LOGGER.error("五子棋结算未确认，错误类型 {}", failure.getClass().getSimpleName());
+            for (final String actor : List.of(first, second))
+                notice(SESSIONS.get(actor), "结算未确认，请重新连接核对原棋局", true);
+            return;
+        }
+        chessPlaying.remove(first);
+        antiPlayer.remove(first);
+        for (final String actor : List.of(first, second)) {
+            final boolean won = result == Result.FIRST_WINS && actor.equals(first)
+                    || result == Result.SECOND_WINS && actor.equals(second);
+            final String message = result == Result.DRAW ? "双方和棋，已返还 " + award + " 游园币"
+                    : result == Result.FIRST_LEFT || result == Result.SECOND_LEFT ? "棋局已结束，请核对游园币流水"
+                    : won ? "恭喜你胜利啦！获得 " + award + " 游园币" : "你输啦！再接再厉吧～";
+            notice(SESSIONS.remove(actor), message, true);
+        }
+    }
+
     @Override
     public void onClose(final WebSocketSession session) {
         removeSession(session);
     }
 
-    /**
-     * Called when a message received from the browser.
-     *
-     * @param message message
-     */
-    @Override
-    public void onMessage(final Message message) throws JSONException {
-        if(org.b3log.symphony.util.Sessions.currentSocketUser(message.session)==null){message.session.close();return;}
-        JSONObject jsonObject = new JSONObject(message.text);
-        final String player = jsonObject.optString("player");
-        final String anti = getAntiPlayer(player);
-        JSONObject sendText = new JSONObject();
-        final BeanManager beanManager = BeanManager.getInstance();
-        switch (jsonObject.optInt("type")) {
-            case 1: //聊天
-                LOGGER.debug(jsonObject.optString("message"));
-                final UserQueryService userQueryService = beanManager.getReference(UserQueryService.class);
-                sendText.put("type", 1);
-                sendText.put("player", userQueryService.getUser(player).optString(User.USER_NAME));
-                sendText.put("message", jsonObject.optString("message"));
-                SESSIONS.get(anti).sendText(sendText.toString());
-                AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                break;
-            case 2: //落子
-                ChessGame chessGame = chessPlaying.containsKey(player) ? chessPlaying.get(player) : chessPlaying.get(anti);
-                int x = jsonObject.optInt("x");
-                int y = jsonObject.optInt("y");
-                int size = jsonObject.optInt("size");
-                if (chessGame != null) {
-                    if (chessGame.getChess()[x / size][y / size] != 0) {
-                        return;
-                    }
-                    boolean flag = false;
-                    if (player.equals(chessGame.getPlayer1())) {
-                        if (chessGame.getStep() != 1) {
-                            return;
-                        } else {
-                            sendText.put("color", "black");
-                            chessGame.getChess()[x / size][y / size] = 1;
-                            flag = chessGame.chessCheck(1);
-                            chessGame.setStep(2);
-                        }
-                    } else {
-                        if (chessGame.getStep() != 2) {
-                            return;
-                        } else {
-                            sendText.put("color", "white");
-                            chessGame.getChess()[x / size][y / size] = 2;
-                            flag = chessGame.chessCheck(2);
-                            chessGame.setStep(1);
-                        }
-                    }
-                    sendText.put("type", 2);
-                    sendText.put("player", player);
-                    sendText.put("posX", x);
-                    sendText.put("posY", y);
-                    sendText.put("chess", chessGame.getChess());
-                    sendText.put("step", chessGame.getStep());
-                    //chessPlaying是一个以玩家1为key的正在游戏的Map
-                    //按道理，两个玩家不会出现在多个棋局（卧槽？好像一个人想跟多个人下也不是不讲道理啊……whatever）
-                    //故当游戏结束时，可以按照player和anti移除两次（因为不知道哪个才是玩家1）
-                    //总有一次能正确移除，分开写只是为了好看，没有逻辑原因
-                    if (flag) {
-                        sendText.put("result", "恭喜你胜利啦！获得奖励 " + Pointtransfer.TRANSFER_SUM_C_ACTIVITY_GOBANG_START * 2 + " 积分。<br>三秒后自动刷新...");
-                        chessPlaying.remove(player);
-                    }
-                    SESSIONS.get(player).sendText(sendText.toString());
-                    AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                    if (flag) {
-                        sendText.put("result", "你输啦！再接再厉吧～<br>三秒后自动刷新...");
-                        chessPlaying.remove(anti);
-                    }
-                    SESSIONS.get(anti).sendText(sendText.toString());
-                    AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                    if (flag) {
-                        final ActivityMgmtService activityMgmtService = beanManager.getReference(ActivityMgmtService.class);
-                        activityMgmtService.collectGobang(player, Pointtransfer.TRANSFER_SUM_C_ACTIVITY_GOBANG_START * 2);
-                        SESSIONS.remove(player);
-                        SESSIONS.remove(anti);
-                    }
-                }
-                break;
-            case 7://和棋
-                if ("request".equals(jsonObject.optString("drawType"))) {
-                    sendText.put("type", 7);
-                    SESSIONS.get(anti).sendText(sendText.toString());
-                    AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                } else if ("yes".equals(jsonObject.optString("drawType"))) {
-                    sendText.put("type", 6);
-                    sendText.put("message", "【系统】：双方和棋，积分返还，游戏结束");
-                    chessPlaying.remove(player);
-                    chessPlaying.remove(anti);
-                    antiPlayer.remove(player);
-                    antiPlayer.remove(anti);
-                    final ActivityMgmtService activityMgmtService = beanManager.getReference(ActivityMgmtService.class);
-                    activityMgmtService.collectGobang(player, Pointtransfer.TRANSFER_SUM_C_ACTIVITY_GOBANG_START);
-                    activityMgmtService.collectGobang(anti, Pointtransfer.TRANSFER_SUM_C_ACTIVITY_GOBANG_START);
-                    SESSIONS.get(player).sendText(sendText.toString());
-                    AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                    SESSIONS.get(anti).sendText(sendText.toString());
-                    AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                    SESSIONS.remove(player);
-                    SESSIONS.remove(anti);
-                } else if ("no".equals(jsonObject.optString("drawType"))) {
-                    sendText.put("type", 6);
-                    sendText.put("message", "【系统】：对手拒绝和棋，请继续下棋");
-                    SESSIONS.get(player).sendText(sendText.toString());
-                    AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                }
-                break;
-        }
-    }
-
-    /**
-     * Called when a error received.
-     *
-     * @param error error
-     */
     @Override
     public void onError(final Error error) {
         removeSession(error.session);
     }
 
-    /**
-     * Removes the specified session.
-     *
-     * @param session the specified session
-     */
-    private void removeSession(final WebSocketSession session) {
-        for (String player : SESSIONS.keySet()) {
-            if (session.equals(SESSIONS.get(player))) {
-                if (getAntiPlayer(player) == null) {
-                    for (ChessGame chessGame : chessRandomWait) {
-                        if (player.equals(chessGame.getPlayer1())) {
-                            chessRandomWait.remove(chessGame);
-                        }
-                    }
-                } else {
-                    if (chessPlaying.get(player) != null) { //说明玩家1断开了链接
-                        ChessGame chessGame = chessPlaying.get(player);
-                        chessGame.setPlayState1(false);
-                        if (!chessGame.isPlayState2()) {
-                            chessPlaying.remove(player);
-                            antiPlayer.remove(player);
-                            //由于玩家2先退出，补偿玩家1的积分
-                            final BeanManager beanManager = BeanManager.getInstance();
-                            final ActivityMgmtService activityMgmtService = beanManager.getReference(ActivityMgmtService.class);
-                            activityMgmtService.collectGobang(chessGame.getPlayer1(), Pointtransfer.TRANSFER_SUM_C_ACTIVITY_GOBANG_START);
-                        } else {
-                            JSONObject sendText = new JSONObject();
-                            sendText.put("type", 6);
-                            sendText.put("message", "【系统】：对手离开了棋局");
-                            SESSIONS.get(chessGame.getPlayer2()).sendText(sendText.toString());
-                            AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                        }
-                    } else if (chessPlaying.get(getAntiPlayer(player)) != null) { //说明玩家2断开了链接
-                        String player1 = getAntiPlayer(player);
-                        ChessGame chessGame = chessPlaying.get(player1);
-                        chessGame.setPlayState2(false);
-                        if (!chessGame.isPlayState1()) {
-                            chessPlaying.remove(player1);
-                            antiPlayer.remove(player1);
-                            //由于玩家1先退出，补偿玩家2的积分
-                            final BeanManager beanManager = BeanManager.getInstance();
-                            final ActivityMgmtService activityMgmtService = beanManager.getReference(ActivityMgmtService.class);
-                            activityMgmtService.collectGobang(chessGame.getPlayer2(), Pointtransfer.TRANSFER_SUM_C_ACTIVITY_GOBANG_START);
-                        } else {
-                            JSONObject sendText = new JSONObject();
-                            sendText.put("type", 6);
-                            sendText.put("message", "【系统】：对手离开了棋局");
-                            SESSIONS.get(chessGame.getPlayer1()).sendText(sendText.toString());
-                            AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-                        }
-                    }
-                }
-                SESSIONS.remove(player);
+    private synchronized void removeSession(final WebSocketSession session) {
+        try {
+            for (final String actor : SESSIONS.keySet()) {
+                if (!SESSIONS.remove(actor, session)) continue;
+                chessRandomWait.removeIf(waiting -> actor.equals(waiting.getPlayer1()));
+                final ChessGame game = gameFor(actor);
+                if (game == null) return;
+                final String other = opponent(game, actor);
+                if (game.pending != null) settle(game, game.pending);
+                else if (SESSIONS.containsKey(other)) notice(SESSIONS.get(other), "对手离开了棋局", false);
+                else settle(game, actor.equals(game.getPlayer1()) ? Result.SECOND_LEFT : Result.FIRST_LEFT);
+                return;
             }
+        } finally {
+            ApiV3Transactions.releaseThreadResources();
         }
-    }
-
-    private String getAntiPlayer(String player) {
-        String anti = antiPlayer.get(player);
-        if (null == anti || anti.equals("")) {
-            for (String temp : antiPlayer.keySet()) {
-                if (player.equals(antiPlayer.get(temp))) {
-                    anti = temp;
-                }
-            }
-        }
-        return anti;
-    }
-
-    private void recoverGame(String userId, String userName, String antiUserId, ChessGame chessGame) {
-        JSONObject sendText = new JSONObject();
-        sendText.put("type", 5);
-        sendText.put("chess", chessGame.getChess());
-        sendText.put("message", "【系统】：恢复棋盘，当前轮到玩家 [" + (chessGame.getStep() == 1 ? chessGame.getName1() : chessGame.getName2()) + "] 落子");
-        sendText.put("playerName", userName);
-        sendText.put("player", userId);
-        SESSIONS.get(userId).sendText(sendText.toString());
-        AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
-        sendText = new JSONObject();
-        sendText.put("type", 6);
-        sendText.put("message", "【系统】：对手返回了棋局，当前轮到玩家 [" + (chessGame.getStep() == 1 ? chessGame.getName1() : chessGame.getName2()) + "] 落子");
-        SESSIONS.get(antiUserId).sendText(sendText.toString());
-        AdminProcessor.manager.onMessageSent(5, sendText.toString().length());
     }
 }
 
 class ChessGame {
+    final String roundKey = UUID.randomUUID().toString().replace("-", "");
+    String firstMatch;
+    String requester = "";
+    Result pending;
     private long chessId;
     private String player1;
     private String player2;

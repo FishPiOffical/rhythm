@@ -27,6 +27,7 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
+import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.Profession;
 import org.b3log.symphony.model.ProfessionEventEffect;
 import org.b3log.symphony.model.ProfessionLevelScheme;
@@ -35,6 +36,9 @@ import org.b3log.symphony.repository.ProfessionEventEffectRepository;
 import org.b3log.symphony.repository.ProfessionLevelSchemeRepository;
 import org.b3log.symphony.repository.ProfessionRepository;
 import org.b3log.symphony.repository.UserProfessionRepository;
+import org.b3log.symphony.util.AccountPairLocks;
+import org.b3log.symphony.util.ApiV3Transactions;
+import org.b3log.symphony.util.ArticlePublicationCaches;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -81,18 +85,33 @@ public class ProfessionLevelMigrationService {
                 scheme.optString(ProfessionLevelScheme.MIGRATION_POLICY))) {
             return;
         }
-        migrateBatch(new MigrationTarget(profession, scheme, System.currentTimeMillis()));
+        final String professionId = profession.getString(Keys.OBJECT_ID);
+        final var actors = userProfessionRepository.getMigrationBatch(professionId, schemeId, MIGRATION_BATCH_SIZE)
+                .stream().map(row -> row.getString(UserProfession.USER_ID)).distinct().sorted().toList();
+        if (actors.isEmpty()) return;
+        final var pairs = actors.stream().map(id -> new AccountPairLocks.Pair(Pointtransfer.ID_C_SYS, id)).toList();
+        try {
+            AccountPairLocks.execute(pairs, () -> {
+                try (var cache = ArticlePublicationCaches.open(userProfessionRepository::hasTransactionBegun)) {
+                    migrateBatch(new MigrationTarget(profession, scheme, System.currentTimeMillis()), actors);
+                    return null;
+                }
+            });
+        } catch (final Exception e) {
+            throw repositoryException(e);
+        }
     }
 
-    private void migrateBatch(final MigrationTarget target) throws RepositoryException {
-        final Transaction transaction = userProfessionRepository.beginTransaction();
+    private void migrateBatch(final MigrationTarget target, final List<String> actors) throws RepositoryException {
+        final Transaction transaction = ApiV3Transactions.strict(userProfessionRepository.beginTransaction());
         try {
-            final List<JSONObject> summaries = userProfessionRepository.getMigrationBatch(
-                    target.profession().getString(Keys.OBJECT_ID), target.scheme().getString(Keys.OBJECT_ID),
-                    MIGRATION_BATCH_SIZE);
+            final String professionId = target.profession().getString(Keys.OBJECT_ID);
+            final String schemeId = target.scheme().getString(Keys.OBJECT_ID);
             final MigrationContext context = context(target);
-            for (final JSONObject summary : summaries) {
-                migrateSummary(summary, context);
+            for (final String actor : actors) {
+                final var summary = userProfessionRepository.getForUpdate(actor, professionId);
+                if (summary != null && !schemeId.equals(summary.getString(UserProfession.LEVEL_SCHEME_ID)))
+                    migrateSummary(summary, context);
             }
             transaction.commit();
         } catch (final Exception e) {

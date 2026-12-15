@@ -385,7 +385,7 @@ public class ApiV3ProfessionPublicQueryService {
     }
 
     private void appendRewards(final JSONObject result, final String owner) throws RepositoryException {
-        final var rows = bounded(rewards.select("SELECT professionId,levelCode,rewardCode,rewardType,status,grantedAt FROM `" + rewards.getName() + "` WHERE userId=? ORDER BY grantedAt DESC,oId DESC LIMIT ?", owner, LIMIT + 1));
+        final var rows = bounded(rewards.select("SELECT professionId,levelCode,rewardCode,rewardType,status,grantedAt FROM `" + rewards.getName() + "` WHERE userId=? AND status<>'HONOR' ORDER BY grantedAt DESC,oId DESC LIMIT ?", owner, LIMIT + 1));
         final JSONArray list = new JSONArray();
         for (JSONObject row : rows) {
             final String type = ApiV3ProfessionPublicDto.text(row, "rewardType", 16, false), status = ApiV3ProfessionPublicDto.text(row, "status", 16, false);
@@ -423,15 +423,18 @@ public class ApiV3ProfessionPublicQueryService {
                 final long occurredAt = ApiV3ProfessionPublicDto.number(row, "occurredAt", false);
                 final String before = ApiV3ProfessionPublicDto.text(row, "beforeLevelCode", 64, true);
                 final String after = ApiV3ProfessionPublicDto.text(row, "afterLevelCode", 64, true);
-                if ((!showFeed || feed.length() >= 30) && before.equals(after)) continue;
+                // 同一次发言的升级通知也会记为已处理，但不占用经验动态的名额。等级历史独立判断。
+                final long delta = ApiV3ProfessionPublicDto.number(row, "actualExperienceDelta", true);
+                final boolean includeInFeed = showFeed && feed.length() < 30 && delta != 0;
+                final boolean includeInHistory = showHistory && history.length() < 30 && !before.equals(after);
+                if (!includeInFeed && !includeInHistory) continue;
                 final String action = ApiV3ProfessionPublicDto.action(row);
                 final String sourceEventId = ApiV3ProfessionPublicDto.text(row, "sourceEventId", 19, true);
                 if ("level.migration".equals(action) && sourceEventId.isEmpty()) continue;
                 final String source = visibleSource(ApiV3ProfessionPublicDto.id(row, "sourceEventId"), owner, actor, bodyBudget, checks);
                 if (source == null) continue;
                 final String professionId = ApiV3ProfessionPublicDto.id(row, "professionId");
-                final long delta = ApiV3ProfessionPublicDto.number(row, "actualExperienceDelta", true);
-                if (showFeed && feed.length() < 30) {
+                if (includeInFeed) {
                     final JSONObject dto = new JSONObject().put("professionId", professionId)
                             .put("actionCode", action).put("occurredAt", occurredAt)
                             .put("sourceDescription", source);
@@ -439,10 +442,9 @@ public class ApiV3ProfessionPublicQueryService {
                         dto.put("experienceDelta", delta);
                     feed.put(dto);
                 }
-                if (showHistory && history.length() < 30) {
-                    if (!before.equals(after))
-                        history.put(new JSONObject().put("professionId", professionId).put("beforeLevelCode", before)
-                                .put("afterLevelCode", after).put("occurredAt", occurredAt));
+                if (includeInHistory) {
+                    history.put(new JSONObject().put("professionId", professionId).put("beforeLevelCode", before)
+                            .put("afterLevelCode", after).put("occurredAt", occurredAt));
                 }
             }
             if (!rows.isEmpty()) {

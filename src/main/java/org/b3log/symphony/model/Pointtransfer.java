@@ -530,6 +530,13 @@ public final class Pointtransfer {
     /** 修仙积分坊市永久权益 */
     public static final int TRANSFER_TYPE_C_CULTIVATION_PURCHASE = 60;
 
+    public static final int TRANSFER_TYPE_C_NEWCOMER_REWARD = 61;
+    public static final int TRANSFER_TYPE_C_PROFESSION_WEEKLY = 62;
+    /** 原领取日之后的补领，与当天可领的昨日奖励分账。 */
+    public static final int TRANSFER_TYPE_C_LIVENESS_CATCHUP = 63;
+    public static final int TRANSFER_TYPE_C_TRANSFER_FEE = 64;
+    public static final int TRANSFER_TYPE_C_FUND_AWARD = 65;
+
 
     /**
      * Private constructor.
