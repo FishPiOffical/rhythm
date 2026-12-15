@@ -37,6 +37,7 @@
 - `ApiV3TransactionSavepoint`嵌套primitive须检测原owner仍active且TX未换；内层回滚保存点失败已中止根时，外层不可再次碰已关闭连接或覆盖原错。
 - 当前Latke JDBC `commit()`会吞掉提交异常；v3幂等/Token/Socket根事务用`ApiV3Transactions.strict`提交，primitive不能绕回原提交。旧注解事务未全局替换，不能仅凭事务结束判定成功；升级jar需重跑提交故障专项。WS回调和后台worker必须显式释放JDBC线程资源，不能依赖HTTP收尾。
 - Latke IoC 会通过 Javassist 为每个 `@Singleton` Bean 生成子类代理，因此 `@Singleton` 类不能声明为 `final`；新增或修改 Bean 后需检查这一点，否则生产启动可能只显示 `Latke init failed`。
+- 直接以方法引用注册到 `Dispatcher` 的路由处理方法必须是 `public`，因为 Latke 从框架类反射调用它们；普通内部辅助方法不需要公开。新增或修改路由时，核对注册引用与接收单个 `RequestContext` 参数的方法签名，并实际请求入口验证，不能只看编译通过。
 - 项目内 Latke 的 `Cookie#setSameSite` 接收字符串（如 `"Strict"`），不是 Netty 枚举；v3 刷新 Cookie 统一经 `ApiV3RefreshCookies` 构造，真实框架类型检查在 token 专项脚本中。
 
 ## 原始请求与响应 Cookie

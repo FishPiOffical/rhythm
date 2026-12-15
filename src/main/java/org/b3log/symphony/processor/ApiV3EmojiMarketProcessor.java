@@ -83,33 +83,33 @@ public class ApiV3EmojiMarketProcessor {
         return ApiV3Requests.viewer(context).getString(Keys.OBJECT_ID);
     }
 
-    private void list(final RequestContext c) {
+    public void list(final RequestContext c) {
         ApiV3Requests.read(c, () -> market.list(ApiV3Requests.page(c), ApiV3Requests.size(c), "approved", null));
     }
 
-    private void detail(final RequestContext c) {
+    public void detail(final RequestContext c) {
         ApiV3Requests.read(c, () -> market.detail(ApiV3Requests.id(c, "packId"), false));
     }
 
-    private void owned(final RequestContext c) {
+    public void owned(final RequestContext c) {
         ApiV3Requests.read(c, () -> market.list(ApiV3Requests.page(c), ApiV3Requests.size(c), "", owner(c)));
     }
 
-    private void submit(final RequestContext c) {
+    public void submit(final RequestContext c) {
         ApiV3Requests.respond(c, () -> {
             ApiV3WriteInputs.body(c, Set.of(), true, 16);
             return transfer.submitMarket(owner(c), ApiV3Requests.id(c, "groupId"), ApiV3WriteInputs.idempotencyKey(c));
         });
     }
 
-    private void install(final RequestContext c) {
+    public void install(final RequestContext c) {
         ApiV3Requests.respond(c, () -> {
             ApiV3WriteInputs.body(c, Set.of(), true, 16);
             return transfer.importMarket(owner(c), ApiV3Requests.id(c, "packId"), ApiV3WriteInputs.idempotencyKey(c));
         });
     }
 
-    private void withdraw(final RequestContext c) {
+    public void withdraw(final RequestContext c) {
         ApiV3Requests.respond(c, () -> market.withdraw(owner(c), ApiV3Requests.id(c, "packId")));
     }
 
@@ -119,7 +119,7 @@ public class ApiV3EmojiMarketProcessor {
         return owner;
     }
 
-    private void adminPage(final RequestContext c) {
+    public void adminPage(final RequestContext c) {
         c.setHeader("Cache-Control", "no-store");
         c.setHeader("X-Frame-Options", "DENY");
         try {
@@ -161,7 +161,7 @@ public class ApiV3EmojiMarketProcessor {
         return result;
     }
 
-    private void review(final RequestContext c) {
+    public void review(final RequestContext c) {
         c.setHeader("Cache-Control", "no-store");
         try {
             final JSONObject owner = classicOwner(c);
