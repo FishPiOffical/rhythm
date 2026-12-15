@@ -95,13 +95,23 @@ public class GardenEnvelopeService {
         for (final var row : rows) list.put(view(row, actor, row.getInt("received")));
         final JSONObject result = new JSONObject().put("serverNow", now).put("hasSect", !guild.isEmpty())
                 .put("claimedToday", today(actor, now)).put("list", list).put("detail", JSONObject.NULL);
-        if (id != null) {
-            final var row = find(id, false);
-            final var claim = claims.select("SELECT amount FROM `" + claims.getName() + "` WHERE userId=? AND envelopeId=?", actor, id);
-            if (!actor.equals(row.getString("ownerId")) && claim.isEmpty()) checkGuild(row, guild);
-            result.put("detail", view(row, actor, claim.isEmpty() ? 0 : claim.getFirst().getInt("amount")));
-        }
+        if (id != null) result.put("detail", detail(actor, id, guild));
         return result;
+    }
+
+    // 经典聊天室只核对当前这一个红包，不读取收发列表，也不提前开户。
+    JSONObject single(final String actor, final String id, final long now) throws RepositoryException {
+        final var packet = detail(actor, id, null);
+        return new JSONObject().put("serverNow", now).put("claimedToday", today(actor, now)).put("detail", packet);
+    }
+
+    private JSONObject detail(final String actor, final String id, final String knownGuild) throws RepositoryException {
+        final var row = find(id, false);
+        final var claim = claims.select("SELECT amount FROM `" + claims.getName() + "` WHERE userId=? AND envelopeId=?", actor, id);
+        if ("sect".equals(row.getString("kind")) && !actor.equals(row.getString("ownerId")) && claim.isEmpty()) {
+            checkGuild(row, knownGuild == null ? guild(actor, false) : knownGuild);
+        }
+        return view(row, actor, claim.isEmpty() ? 0 : claim.getFirst().getInt("amount"));
     }
 
     private String send(final String actor, final JSONObject input, final long now) throws RepositoryException {
@@ -135,7 +145,7 @@ public class GardenEnvelopeService {
 
     JSONObject apply(final String actor, final String action, final JSONObject input, final long now) throws RepositoryException {
         if (!packets.hasTransactionBegun()) throw new IllegalStateException("红包操作需要游园事务");
-        if (wallet.balance(actor) == null) throw conflict("请先领取初始车或参与其他游园玩法");
+        if (!"envelope-claim".equals(action) && wallet.balance(actor) == null) throw conflict("请先领取初始车或参与其他游园玩法");
         if ("envelope-send".equals(action)) return new JSONObject().put("id", send(actor, input, now));
         if (!input.keySet().equals(Set.of("id"))) throw ApiV3WriteInputs.invalid();
         final String id = validId(ApiV3WriteInputs.string(input, "id", 32, false));
@@ -158,6 +168,8 @@ public class GardenEnvelopeService {
             if (!claims.select("SELECT oId FROM `" + claims.getName()
                     + "` WHERE envelopeId=? AND userId=?", id, actor).isEmpty()) throw conflict("已领取过这个红包");
             if (today(actor, now) >= 3) throw conflict("今天已领取三个游园红包");
+            // 两站首次领取都只创建空钱包。份额、开户、账本和回执由同一个事务提交。
+            wallet.open(actor);
             value = share(row.getString("kind"), amount, count);
             claims.add(new JSONObject().put("oId", identifier()).put("envelopeId", id).put("userId", actor)
                     .put("amount", value).put("createdAt", now));

@@ -89,6 +89,17 @@ public class ApiV3DiscoveryQueryServiceTest {
             }
         });
 
+        final var display = new ApiV3LimitedDisplayService();
+        final var worn = new java.util.ArrayList<JSONObject>();
+        ApiV3SecurityTest.inject(display, "items", new org.b3log.symphony.repository.LimitedAppearanceRepository() {
+            @Override
+            public List<JSONObject> select(String sql, Object... args) {
+                Assert.assertFalse(sql.contains("FOR UPDATE"));
+                Assert.assertEquals(args[0], "123");
+                return worn;
+            }
+        });
+        ApiV3SecurityTest.inject(query, "limitedDisplay", display);
         final var account = query.targetUser("Alice");
         final var summary = query.profile(account, false);
         final var member = query.profile(account, true);
@@ -103,6 +114,16 @@ public class ApiV3DiscoveryQueryServiceTest {
         }
         target.remove(UserExt.USER_LATEST_LOGIN_TIME);
         Assert.assertFalse(query.profile(account, true).has(UserExt.USER_LATEST_LOGIN_TIME));
+        final long expiry = System.currentTimeMillis() + 86400000;
+        worn.add(new JSONObject().put("productId", "aquarium").put("expiresAt", expiry));
+        worn.add(new JSONObject().put("productId", "night-voyage").put("expiresAt", expiry));
+        worn.add(new JSONObject().put("productId", "moonrise"));
+        Assert.assertFalse(query.profile(account, false).has("limited"));
+        final var limited = query.profile(account, true).getJSONObject("limited");
+        Assert.assertEquals(limited.keySet(), Set.of("nightVoyageUntil", "moonrise", "aquariumUntil", "serverNow"));
+        Assert.assertEquals(limited.getLong("nightVoyageUntil"), expiry);
+        Assert.assertEquals(limited.getLong("aquariumUntil"), expiry);
+        Assert.assertTrue(limited.getBoolean("moonrise"));
         target.put(UserExt.USER_STATUS, UserExt.USER_STATUS_C_DEACTIVATED);
         Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class, () -> query.targetUser("Alice")).status, 404);
     }

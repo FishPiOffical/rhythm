@@ -58,5 +58,6 @@ try{
  if (process.env.API_V3_TEST_CLASSPATH) {
    // 事务测试使用工程真实类，不能将上面的路由编译替身放入运行时类路径。
    run(path.join(home, 'bin', 'java'), ['-cp', process.env.API_V3_TEST_CLASSPATH, 'org.b3log.symphony.service.CommunityFundTest']);
+   run(path.join(home, 'bin', 'java'), ['-cp', process.env.API_V3_TEST_CLASSPATH, 'org.b3log.symphony.service.ApiV3LimitedShopTest']);
  }
 }finally{fs.rmSync(dir,{recursive:true,force:true});}

@@ -90,6 +90,8 @@ public class ApiV3DiscoveryQueryService {
     private ApiV3ContentDtoService contentDtoService;
     @Inject
     private RoleQueryService roleQueryService;
+    @Inject
+    private ApiV3LimitedDisplayService limitedDisplay;
 
     public record Following(String ownerId, String source) {
     }
@@ -307,6 +309,8 @@ public class ApiV3DiscoveryQueryService {
                 .put("userPoint", points).put("onlineMinute", onlineMinutes);
         // 会员页沿用旧站的最后登录记录，默认公开摘要及位置隐私字段保持原有范围。
         if (includeLoginTime) {
+            final var display = limitedDisplay.display(user.getString(Keys.OBJECT_ID), System.currentTimeMillis(), false);
+            if (!display.isEmpty()) result.put("limited", display);
             final long time = user.optLong(UserExt.USER_LATEST_LOGIN_TIME);
             if (time >= 1_000_000_000_000L && time < 10_000_000_000_000L)
                 result.put(UserExt.USER_LATEST_LOGIN_TIME, time);

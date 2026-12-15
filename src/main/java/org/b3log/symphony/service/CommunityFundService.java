@@ -26,6 +26,7 @@ import org.b3log.latke.util.Ids;
 import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.CommunityFund;
 import org.b3log.symphony.model.GrowthReward;
+import org.b3log.symphony.model.LimitedAppearance;
 import org.b3log.symphony.model.Permission;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.Role;
@@ -89,6 +90,14 @@ public class CommunityFundService {
         if (amount <= 0 || !transferId.matches("[1-9][0-9]{0,18}")) throw new IllegalArgumentException();
         record(balance(true).collect(amount), "fee:" + transferId, packet ? "packet" : "transfer",
                 transferId, transferId, actor, actor, amount, time);
+    }
+
+    /** 赞助与手续费共同进入累计分配，同一笔赞助只收取一次全款。 */
+    void sponsor(final String purchaseId, final String transferId, final String actor, final long time)
+            throws RepositoryException {
+        final int amount = LimitedAppearance.LIGHTHOUSE.price;
+        record(balance(true).collect(amount), "lighthouse:" + purchaseId, "lighthouse",
+                purchaseId, transferId, actor, actor, amount, time);
     }
 
     public JSONObject report(final JSONObject identity) {

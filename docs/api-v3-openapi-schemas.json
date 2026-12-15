@@ -3144,6 +3144,27 @@
       "type": "string",
       "enum": ["classic", "pet-momota", "pet-hexiaotun", "pet-yubingmiao", "sakura-letter", "sakura-moon"]
     },
+    "LimitedProductId": {
+      "type": "string", "enum": ["night-voyage", "aquarium", "moonrise", "lighthouse"],
+      "description": "夜航、海底藏馆、月下鲸跃或灯塔互助专场的商品编号"
+    },
+    "LimitedEquipment": {
+      "type": "object", "additionalProperties": false, "required": ["productId", "equipped"],
+      "properties": {
+        "productId": {"type": "string", "enum": ["night-voyage", "aquarium", "moonrise"], "description": "可切换展示的商品编号"},
+        "equipped": {"type": "boolean", "description": "是否展示"}
+      }
+    },
+    "LimitedSponsor": {
+      "type": ["object", "null"], "description": "本期赞助，空席为 null。账号不可用时隐藏个人信息。",
+      "required": ["userId", "userName", "userNickname", "expiresAt"],
+      "properties": {
+        "userId": {"type": "string", "description": "赞助人编号"},
+        "userName": {"type": "string", "description": "赞助人用户名"},
+        "userNickname": {"type": "string", "description": "赞助人昵称"},
+        "expiresAt": {"type": "integer", "format": "int64", "description": "专场结束时间，Unix 毫秒"}
+      }
+    },
     "ChatAppearance": {
       "type": "object",
       "properties": {
@@ -3240,6 +3261,8 @@
         "appearance": {
           "type": "object",
           "properties": {
+            "nightVoyage": {"type": "boolean", "const": true, "description": "发送时佩戴夜航"},
+            "moonrise": {"type": "boolean", "const": true, "description": "发送时展示月下鲸跃"},
             "bubbleId": {
               "type": "string"
             },
@@ -6307,7 +6330,7 @@
         "properties": {
           "received": {
             "type": "integer",
-            "description": "累计实收",
+            "description": "累计实收，含手续费与灯塔赞助",
             "minimum": 0
           },
           "burned": {
@@ -8939,6 +8962,81 @@
           },
           "pagination": {
             "$ref": "#/components/schemas/AdminPagination"
+          }
+        }
+      }
+    },
+    "GET /api/v3/community/lighthouse": {
+      "data": {
+        "type": "object", "required": ["serverNow", "lighthouse"],
+        "properties": {
+          "serverNow": {"type": "integer", "format": "int64", "description": "当前服务器时间，Unix 毫秒"},
+          "lighthouse": {"$ref": "#/components/schemas/LimitedSponsor"}
+        }
+      }
+    },
+    "GET /api/v3/me/limited-shop": {
+      "data": {
+        "type": "object", "required": ["serverNow", "balance", "list", "lighthouse"],
+        "properties": {
+          "serverNow": {"type": "integer", "format": "int64", "description": "当前服务器时间，Unix 毫秒"},
+          "balance": {"type": "integer", "format": "int64", "description": "本人积分余额"},
+          "lighthouse": {"$ref": "#/components/schemas/LimitedSponsor"},
+          "list": {
+            "type": "array", "description": "商品报价及本人权益",
+            "items": {
+              "type": "object",
+              "required": ["productId", "name", "price", "revision", "days", "owned", "equipped", "expiresAt"],
+              "properties": {
+                "productId": {"$ref": "#/components/schemas/LimitedProductId"},
+                "name": {"type": "string", "description": "商品名称"},
+                "price": {"type": "integer", "minimum": 1, "description": "本次价格，整数积分"},
+                "revision": {"type": "integer", "minimum": 1, "description": "当前报价版本"},
+                "days": {"type": "integer", "minimum": 0, "description": "购买天数，0 代表永久"},
+                "owned": {"type": "boolean", "description": "当前是否拥有有效权益"},
+                "equipped": {"type": "boolean", "description": "当前是否展示"},
+                "expiresAt": {"type": "integer", "format": "int64", "description": "到期时间，Unix 毫秒，未购买或永久为 0"}
+              }
+            }
+          }
+        }
+      }
+    },
+    "POST /api/v3/me/limited-purchases": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object", "additionalProperties": false, "required": ["productId", "revision"],
+        "properties": {
+          "productId": {"$ref": "#/components/schemas/LimitedProductId"},
+          "revision": {"type": "integer", "minimum": 1, "description": "已确认的报价版本"}
+        }
+      },
+      "data": {
+        "type": "object", "required": ["id", "productId", "paidPoints", "expiresAt"],
+        "properties": {
+          "id": {"type": "string", "description": "购买编号"},
+          "productId": {"$ref": "#/components/schemas/LimitedProductId"},
+          "paidPoints": {"type": "integer", "minimum": 1, "description": "实际扣除的积分"},
+          "expiresAt": {"type": "integer", "format": "int64", "description": "交易后到期时间，Unix 毫秒，永久为 0"}
+        }
+      }
+    },
+    "PUT /api/v3/me/limited-equipment": {
+      "idempotencyKey": true,
+      "request": {"$ref": "#/components/schemas/LimitedEquipment"},
+      "data": {"$ref": "#/components/schemas/LimitedEquipment"}
+    },
+    "GET /api/v3/users/{userName}": {
+      "fields": {
+        "response": {
+          "data.limited": {
+            "type": "object", "required": ["serverNow"],
+            "properties": {
+              "serverNow": {"type": "integer", "format": "int64", "description": "当前服务器时间，Unix 毫秒"},
+              "nightVoyageUntil": {"type": "integer", "format": "int64", "description": "夜航有效期末，Unix 毫秒"},
+              "aquariumUntil": {"type": "integer", "format": "int64", "description": "海底藏馆有效期末，Unix 毫秒"},
+              "moonrise": {"type": "boolean", "const": true, "description": "当前公开展示月下鲸跃"}
+            }
           }
         }
       }

@@ -39,7 +39,7 @@ import static org.b3log.symphony.service.ApiV3SecurityTest.*;
 
 /** 仅使用临时 SQLite。身份、通知和仓库适配，真实转账、回执、基金及事务边界。 */
 public class CommunityFundTest {
-    private static class Fixture extends ApiV3IdentityApplicationTest.Fixture {
+    static class Fixture extends ApiV3IdentityApplicationTest.Fixture {
         final ApiV3PointTransferService transfers = new ApiV3PointTransferService();
         final CommunityFundService fund = new CommunityFundService();
         final JSONObject identity = new JSONObject().put("user", new JSONObject().put("oId", "1"));
@@ -50,7 +50,8 @@ public class CommunityFundTest {
             sql(db, "ALTER TABLE u ADD COLUMN userUsedPoint INT DEFAULT 0");
             sql(db, "ALTER TABLE u ADD COLUMN userName TEXT DEFAULT 'sender'");
             sql(db, "UPDATE u SET userName='receiver' WHERE oId='2'");
-            sql(db, "CREATE TABLE ledger(oId TEXT PRIMARY KEY,fromId TEXT,toId TEXT,type INT,sum INT,sourceScene TEXT,sourceRequestId TEXT)");
+            sql(db, "CREATE TABLE ledger(oId TEXT PRIMARY KEY,fromId TEXT,toId TEXT,type INT,sum INT,"
+                    + "sourceScene TEXT,sourceRequestId TEXT,dataId TEXT,time BIGINT,fromBalance INT,toBalance INT)");
             sql(db, "CREATE TABLE ix(oId TEXT PRIMARY KEY,userId TEXT,rawId TEXT)");
             sql(db, "CREATE TABLE funds(oId TEXT PRIMARY KEY,received INT,taskPaid INT,rewardPaid INT)");
             sql(db, "CREATE TABLE entries(oId TEXT PRIMARY KEY,kind TEXT,referenceId TEXT,transferId TEXT,actorId TEXT,userId TEXT,amount INT,createdAt INT)");
@@ -85,8 +86,9 @@ public class CommunityFundTest {
                 public List<JSONObject> select(String q, Object... args) throws RepositoryException { return selectSQL(q, args); }
                 public String add(JSONObject row) throws RepositoryException {
                     final String id = Ids.genTimeMillisId();
-                    sql(writer, "INSERT INTO ledger VALUES(?,?,?,?,?,?,?)", id, row.get("fromId"), row.get("toId"),
-                            row.get("type"), row.get("sum"), row.optString("sourceScene"), row.optString("sourceRequestId"));
+                    sql(writer, "INSERT INTO ledger VALUES(?,?,?,?,?,?,?,?,?,?,?)", id, row.get("fromId"), row.get("toId"),
+                            row.get("type"), row.get("sum"), row.optString("sourceScene"), row.optString("sourceRequestId"),
+                            row.optString("dataId"), row.getLong("time"), row.getInt("fromBalance"), row.getInt("toBalance"));
                     return id;
                 }
             };

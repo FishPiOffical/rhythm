@@ -2458,7 +2458,7 @@ curl --request POST 'https://fishpi.cn/api/v3/me/drafts/schedule' \
 
 `GET /api/v3/admin/community-fund`
 
-仅限有管理菜单权限的第一方管理员，需 `profile.read`。返回累计实收 received、回收 burned、待分配尾数 pending、任务可用 taskAvailable 和已发 taskPaid、新人及优质内容共用的可用 rewardAvailable 和已发 rewardPaid，均为整数积分。
+仅限有管理菜单权限的第一方管理员，需 `profile.read`。返回累计实收 received（转账及积分红包手续费、灯塔赞助全额）、回收 burned、待分配尾数 pending、任务可用 taskAvailable 和已发 taskPaid、新人及优质内容共用的可用 rewardAvailable 和已发 rewardPaid，均为整数积分。
 
 ##### 发放社区基金奖励
 
@@ -5185,6 +5185,105 @@ curl --request POST 'https://fishpi.cn/api/v3/chat/red-packets/1782119519493/cla
 
 > 每人对同一红包只能领取一次，重复操作返回原领取结果，不重复入账。同键换红包或换出拳返回409；猜拳本人已经领取后，换新键也不能改变出拳，返回409；红包领完返回409，非专属接收人领取返回403。领取金额、领取状态及消息更新一起提交，失败不消费份额或部分入账。旧领取接口兼容省略 riskAccepted，并可传 viewOnly=true 只看详情。v3 领取接口仍要求心跳与猜拳显式传 riskAccepted=true。猜拳发送者停用但账号仍存在时继续结算返还；账号已删除返回409，不扣领取者积分或占份额。旧历史红包的原领取规则保持。
 
+#### 深海鎏金限定外观
+
+##### 查询本人限定外观与报价
+
+`GET /api/v3/me/limited-shop`
+
+第一方网站使用本人 Bearer 访问令牌和 `profile.read`。限定商品单独报价，原外观商城调用方式保持不变。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 本人 Bearer 令牌 | Bearer TOKEN |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/limited-shop' -H 'Authorization: Bearer TOKEN'
+```
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 限定目录和本人的权益 | 对象 |
+| - balance | 当前积分余额 | 100000 |
+| - serverNow | 当前服务器时间，Unix 毫秒 | 1800000000000 |
+| - list | 全部限定商品 | 数组 |
+| -- productId / name | 商品编号和名称 | night-voyage / 夜航 |
+| -- price / revision | 积分价格、报价版本 | 10000 / 1 |
+| -- days | 本次时长，0 表示永久 | 90 |
+| -- owned / equipped | 当前有权使用、当前展示 | true / false |
+| -- expiresAt | 到期时间，Unix 毫秒。未拥有过及永久商品为 0 | 1807776000000 |
+| - lighthouse | 本期赞助，结构见下，无赞助返回 null | null |
+
+> 夜航 `night-voyage` 每 90 天 10,000 积分，海底藏馆 `aquarium` 每 90 天 20,000 积分。首次购买或过期后重购需手动佩戴，未过期续期从到期时刻累加并保留选择。月下鲸跃 `moonrise` 为永久纪念章，50,000 积分，每人限购一次，初始展示，可隐藏。灯塔 `lighthouse` 每期 100,000 积分，立即展示七天。所有商品均不自动续费。
+
+##### 查询灯塔互助专场
+
+`GET /api/v3/community/lighthouse`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | Bearer 令牌，需要 profile.read | Bearer TOKEN |
+
+```bash
+curl 'https://fishpi.cn/api/v3/community/lighthouse' -H 'Authorization: Bearer TOKEN'
+```
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 本期赞助信息 | 对象 |
+| - serverNow | 服务器当前时间，Unix 毫秒 | 1800000000000 |
+| - lighthouse | 当前占用席位，空席为 null | 对象 |
+| -- userId / userName / userNickname | 赞助人编号、用户名及昵称。账号不可用时均为空字符串，仍占用至到期 | 123 / Alice / 小鱼 |
+| -- expiresAt | 展示到期时间，Unix 毫秒 | 1800604800000 |
+
+> 全站仅一席。每期回收 50,000 分，30,000 分用于社区任务，20,000 分用于新人和优质内容。
+
+##### 购买限定外观或赞助灯塔
+
+`POST /api/v3/me/limited-purchases`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 第一方网站本人 Bearer 令牌，需要 settings.write | Bearer TOKEN |
+| Idempotency-Key | 每次确认生成一个请求头，结果未知时使用原键、原内容核对 | demo-limited-buy-001 |
+| productId | 商品编号 | moonrise |
+| revision | 购买前确认的报价版本，正整数 | 1 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/limited-purchases' -H 'Authorization: Bearer TOKEN' -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-limited-buy-001' -d '{"productId":"moonrise","revision":1}'
+```
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 原交易回执，重读本人库存获取当前状态 | 对象 |
+| - id / productId | 购买编号、商品编号 | 123 / moonrise |
+| - paidPoints | 实扣积分 | 50000 |
+| - expiresAt | 本次购买确定的到期时间，Unix 毫秒，永久为 0 | 0 |
+
+> 报价已更新、积分不足、已拥有永久章、灯塔已占用均返回 HTTP 409，分别为 quote_changed、insufficient_points、already_owned、lighthouse_occupied。仅在用户重新确认新交易后生成新键。
+
+##### 调整限定外观展示
+
+`PUT /api/v3/me/limited-equipment`
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 第一方网站本人 Bearer 令牌，需要 settings.write | Bearer TOKEN |
+| Idempotency-Key | 同一次操作重试使用原键及原内容 | demo-limited-wear-001 |
+| productId | night-voyage、aquarium 或 moonrise | moonrise |
+| equipped | 布尔值，true 展示，false 隐藏 | false |
+
+```bash
+curl -X PUT 'https://fishpi.cn/api/v3/me/limited-equipment' -H 'Authorization: Bearer TOKEN' -H 'Content-Type: application/json' -H 'Idempotency-Key: demo-limited-wear-001' -d '{"productId":"moonrise","equipped":false}'
+```
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data | 本次展示设置回执 | 对象 |
+| - productId / equipped | 商品编号和本次设定 | moonrise / false |
+
+> 未购买或已过期返回 HTTP 403（appearance_required）。夜航优先于普通框，卸下后恢复普通框。聊天消息 appearance 可含 nightVoyage 和 moonrise 两个布尔标记，仅展示时为 true。只影响新消息，历史消息保留发送时的外观。
+
 #### API v3 个人聊天外观
 
 `GET /api/v3/me/chat-appearance` 读取本人有效气泡、头像框与红包封面 `redPacketSkinId`（默认 `classic`），需要第一方网页身份与 profile.read。
@@ -6682,7 +6781,7 @@ curl 'https://fishpi.cn/api/v3/domains/20261016002/articles'
 | --- | --- | --- |
 | Authorization | Bearer 访问令牌（可选），使用令牌时需要 profile.read | Bearer TOKEN |
 | userName | 用户名，最多 64 字符 | Vanessa |
-| includeLoginTime | 可选，值为 true 时包含有效最后登录时间 | true |
+| includeLoginTime | 可选，值为 true 时包含有效最后登录时间和当前公开的限定外观 | true |
 
 请求示例：
 
@@ -6703,6 +6802,7 @@ curl 'https://fishpi.cn/api/v3/users/Vanessa'
 | - cardBg | 个性卡片背景图片 URL，未设置或无有效图片地址时为空字符串 | 字符串 |
 | - userPoint | 当前积分余额，整数 | 整数 |
 | - onlineMinute | 累计在线时长，单位分钟，非负整数 | 整数 |
+| - limited | 可选，主页当前展示。serverNow 是服务器当前时间，aquariumUntil、nightVoyageUntil 是生效中的藏馆、夜航的到期时间，均为 Unix 毫秒。moonrise 仅展示时为 true。无展示项时省略整个对象 | 对象 |
 | - userLatestLoginTime | 可选，被查看用户的最后登录时间，Unix 毫秒时间戳。显式请求且有有效记录时返回 | 整数 |
 
 > 用户不存在或不可用时返回 HTTP 404。 资料及相关列表按当前账号状态和隐私范围读取；收回公开权限后，无权读者的相关列表返回 HTTP 403，本人和符合既有权限的管理员例外保持。
@@ -13065,7 +13165,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | market-buy | id、price | 按总价整单买入，卖方承担向上取整的 10% 手续费 |
 | market-cancel | id | 卖方下架取回材料 |
 | envelope-send | kind、amount、count、fee | 总额 10 至 2000，1 至 20 份，每份至少 1，另付 10% 手续费向上取整。normal 均分须整除，lucky 拼手气、festival 节日、sect 宗门随机分配，最多同时五个未结清 |
-| envelope-claim | id | 已有钱包可领取，每天三个，不可自领或重复领取，宗门红包仅限指定宗门成员 |
+| envelope-claim | id | 首次成功领取时自动开通空钱包，只入账本次份额。每天三个，不可自领或重复领取，宗门红包仅限指定宗门成员 |
 | envelope-refund | id | 24 小时后发送人手动取回未领部分，手续费不退 |
 | sect-donate | guildId、project、amount | 限当前宗门的当前工程，至少 1，不得超过剩余金额 |
 | garage-buy | item、price | 领车后按目录价永久解锁，未自动装备 |
@@ -18848,6 +18948,85 @@ curl -X POST -H "Content-Type: application/json" \
 ```
 
 ### 用户与社区
+
+#### 经典站游园红包
+
+仅供经典站聊天室在当前页面查看和领取分享的游园币红包。两个请求均须从本站同源页面发出，使用本人登录 Cookie 和页面提供的账号编号。遇到 `401` 或 `403 garden_session_changed` 时清除当前红包信息并刷新页面。红包金额单位为游园币，时间戳为 Unix 毫秒，按北京时间计算每日领取次数。
+
+##### 查看单个游园红包
+
+`GET /api/garden/envelopes/{envelopeId}`
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| envelopeId | 路径参数，分享的红包编号，32 位小写十六进制字符串 | 0123456789abcdef0123456789abcdef |
+| X-Garden-Actor | 必填请求头，页面当前登录账号的编号 | `"123"` |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功为 0 | 0 |
+| msg | 提示信息 | `""` |
+| data | 仅此红包的信息 | {} |
+| - serverNow | 服务器时间 | 1797332400000 |
+| - claimedToday | 本人今天已领取的红包数 | 1 |
+| - detail | 红包详情 | {} |
+| -- id | 红包编号 | 0123456789abcdef0123456789abcdef |
+| -- kind | 均分 normal、拼手气 lucky、节日 festival、宗门 sect | normal |
+| -- amount | 红包总额 | 100 |
+| -- fee | 发送人另付手续费 | 10 |
+| -- count | 总份数 | 5 |
+| -- remainingAmount | 剩余金额 | 80 |
+| -- remainingCount | 剩余份数 | 4 |
+| -- mine | 是否由本人发出 | false |
+| -- received | 本人已领金额，未领为 0 | 0 |
+| -- expiresAt | 过期时间 | 1797418800000 |
+| -- returned | 余款是否已退还 | false |
+
+请求示例：
+
+```bash
+curl 'https://fishpi.cn/api/garden/envelopes/0123456789abcdef0123456789abcdef' \
+  --cookie 'SESSION_COOKIE' -H 'Referer: https://fishpi.cn/cr' -H 'X-Garden-Actor: 123'
+```
+
+##### 在聊天室领取游园红包
+
+`POST /api/garden/envelopes/{envelopeId}/claim`
+
+每天至多领取三个，与新版共用额度。不可自领或重复领取，宗门红包仅限指定宗门成员。首次成功领取会自动开通空钱包，只入账本次份额。请求结果未确认时使用同一幂等键和原请求重试。成功后重新读取详情，以 `data.detail.received` 为准。
+
+请求参数：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| envelopeId | 路径参数，红包编号 | 0123456789abcdef0123456789abcdef |
+| X-Garden-Actor | 必填请求头，页面当前登录账号的编号 | `"123"` |
+| csrfToken | 必填请求头，页面提供的令牌 | CSRF_TOKEN |
+| Idempotency-Key | 必填请求头，本次操作的幂等键 | GARDEN_CLAIM_KEY |
+| id | 必填，JSON 请求体仅含此字段，须与路径中的红包编号一致 | 0123456789abcdef0123456789abcdef |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功为 0 | 0 |
+| msg | 提示信息 | `""` |
+| data | 领取回执 | {} |
+| - action | 操作名称 | envelope-claim |
+| - id | 红包编号 | 0123456789abcdef0123456789abcdef |
+
+请求示例：
+
+```bash
+curl 'https://fishpi.cn/api/garden/envelopes/0123456789abcdef0123456789abcdef/claim' \
+  --cookie 'SESSION_COOKIE' -H 'Origin: https://fishpi.cn' -H 'X-Garden-Actor: 123' \
+  -H 'csrfToken: CSRF_TOKEN' -H 'Idempotency-Key: GARDEN_CLAIM_KEY' -H 'Content-Type: application/json' \
+  -d '{"id":"0123456789abcdef0123456789abcdef"}'
+```
 
 #### 经典站官方评选
 

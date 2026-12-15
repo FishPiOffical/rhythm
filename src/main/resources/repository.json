@@ -1828,6 +1828,39 @@
       ]
     },
     {
+      "name": "limited_appearance",
+      "description": "限定外观权益与全站灯塔赞助位",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 43
+        },
+        {
+          "name": "userId",
+          "type": "String",
+          "length": 19
+        },
+        {
+          "name": "productId",
+          "type": "String",
+          "length": 20
+        },
+        {
+          "name": "expiresAt",
+          "type": "long"
+        },
+        {
+          "name": "equipped",
+          "type": "int"
+        },
+        {
+          "name": "updatedAt",
+          "type": "long"
+        }
+      ]
+    },
+    {
       "name": "appearance_entitlement",
       "description": "积分外观商城",
       "keys": [
