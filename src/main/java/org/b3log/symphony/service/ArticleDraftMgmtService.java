@@ -29,6 +29,8 @@ import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.ArticleDraft;
 import org.b3log.symphony.model.LongArticleColumn;
 import org.b3log.symphony.repository.ArticleDraftRepository;
+import org.b3log.symphony.util.ApiV3DraftScheduleInputs;
+import org.b3log.symphony.util.ApiV3Exception;
 import org.json.JSONObject;
 
 import java.util.List;
@@ -100,10 +102,21 @@ public class ArticleDraftMgmtService {
     /** Used by atomic v3 requests; the caller owns commit/rollback. No external events are emitted. */
     public JSONObject saveDraftInCurrentTransaction(final String userId, final JSONObject request)
             throws ServiceException, RepositoryException {
+        return saveInCurrentTransaction(userId, request, false);
+    }
+
+    JSONObject saveScheduledDraftInCurrentTransaction(final String userId, final JSONObject request)
+            throws ServiceException, RepositoryException {
+        return saveInCurrentTransaction(userId, request, true);
+    }
+
+    private JSONObject saveInCurrentTransaction(final String userId, final JSONObject request, final boolean scheduled)
+            throws ServiceException, RepositoryException {
         requireTransaction();
-        final JSONObject values = buildDraft(userId, request);
+        final JSONObject values = buildDraft(userId, request, scheduled);
         final String draftId = StringUtils.trimToEmpty(request.optString(ArticleDraft.ARTICLE_DRAFT_ID));
         final JSONObject draft = loadWritableDraft(userId, draftId, values);
+        if (scheduled) ApiV3DraftScheduleInputs.requireFuture(draft.getLong(ArticleDraft.SCHEDULED_AT), System.currentTimeMillis());
         final String id = draft.optString(Keys.OBJECT_ID);
         if (StringUtils.isBlank(id)) {
             draft.put(Keys.OBJECT_ID, articleDraftRepository.add(draft));
@@ -119,6 +132,14 @@ public class ArticleDraftMgmtService {
         final JSONObject draft = articleDraftRepository.getOwnedDraftForUpdate(userId, draftId);
         if (null == draft) throw new ServiceException("草稿不存在");
         articleDraftRepository.remove(draft.optString(Keys.OBJECT_ID));
+    }
+
+    void requireScheduleInCurrentTransaction(final String userId, final JSONObject expected) throws RepositoryException {
+        requireTransaction();
+        final JSONObject current = articleDraftRepository.getOwnedDraftForUpdate(userId, expected.getString(Keys.OBJECT_ID));
+        if (!ApiV3DraftScheduleInputs.sameSchedule(expected, current)) {
+            throw new ApiV3Exception(409, "schedule_changed", "草稿预约已变更");
+        }
     }
 
     private void requireTransaction() {
@@ -139,7 +160,7 @@ public class ArticleDraftMgmtService {
         return values;
     }
 
-    private JSONObject buildDraft(final String userId, final JSONObject request) throws ServiceException {
+    private JSONObject buildDraft(final String userId, final JSONObject request, final boolean scheduled) throws ServiceException {
         final long now = System.currentTimeMillis();
         final JSONObject draft = new JSONObject();
         draft.put(ArticleDraft.USER_ID, userId);
@@ -169,12 +190,10 @@ public class ArticleDraftMgmtService {
         draft.put(ArticleDraft.UPDATED_TIME, now);
         // Ordinary draft saves clear the schedule; schedule API sets SCHEDULED_AT explicitly.
         // Use 0 (not JSONObject.NULL): Latke update + MySQL Connector/J cannot bind JSONObject$Null.
-        if (request.has(ArticleDraft.SCHEDULED_AT) && !request.isNull(ArticleDraft.SCHEDULED_AT)
-                && request.optLong(ArticleDraft.SCHEDULED_AT) > 0) {
-            draft.put(ArticleDraft.SCHEDULED_AT, request.optLong(ArticleDraft.SCHEDULED_AT));
-        } else {
-            draft.put(ArticleDraft.SCHEDULED_AT, 0L);
-        }
+        draft.put(ArticleDraft.SCHEDULED_AT, scheduled ? request.getLong(ArticleDraft.SCHEDULED_AT) : 0L);
+        draft.put(ArticleDraft.SCHEDULE_RETRY_AT, 0L);
+        draft.put(ArticleDraft.GOOD_POST, scheduled && request.optBoolean(ArticleDraft.GOOD_POST));
+        draft.put(ArticleDraft.COLUMN_COVER_URL, scheduled ? request.optString(ArticleDraft.COLUMN_COVER_URL) : "");
         return draft;
     }
 

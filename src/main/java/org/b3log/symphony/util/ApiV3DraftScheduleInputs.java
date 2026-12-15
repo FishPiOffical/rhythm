@@ -42,8 +42,6 @@ public final class ApiV3DraftScheduleInputs {
         if (!FIELDS.containsAll(body.keySet()) || !body.has("scheduledAt"))
             throw ApiV3WriteInputs.invalid();
         final long scheduledAt = ApiV3WriteInputs.longInteger(body, "scheduledAt", 0, 1L, Long.MAX_VALUE);
-        if (scheduledAt <= System.currentTimeMillis())
-            throw new ApiV3Exception(422, "invalid_scheduled_at", "定时时间必须晚于当前时间");
         final JSONObject article = new JSONObject(body.toString());
         article.remove("scheduledAt");
         final JSONObject normalized = ApiV3ArticleInputs.normalize(article);
@@ -51,19 +49,29 @@ public final class ApiV3DraftScheduleInputs {
         return normalized;
     }
 
+    public static void requireFuture(final long scheduledAt, final long now) {
+        if (scheduledAt <= now) throw new ApiV3Exception(422, "invalid_scheduled_at", "定时时间必须晚于当前时间");
+    }
+
+    public static boolean sameSchedule(final JSONObject expected, final JSONObject current) {
+        return current != null && expected.optLong(ArticleDraft.SCHEDULED_AT) > 0
+                && expected.optString(ArticleDraft.USER_ID).equals(current.optString(ArticleDraft.USER_ID))
+                && expected.optLong(ArticleDraft.SCHEDULED_AT) == current.optLong(ArticleDraft.SCHEDULED_AT)
+                && expected.optLong(ArticleDraft.UPDATED_TIME) == current.optLong(ArticleDraft.UPDATED_TIME)
+                && expected.optLong(ArticleDraft.SCHEDULE_RETRY_AT) == current.optLong(ArticleDraft.SCHEDULE_RETRY_AT)
+                && publishBodyFromDraft(expected).similar(publishBodyFromDraft(current));
+    }
+
     /** Map a stored draft row into an API create body (field names expected by ApiV3ArticleInputs). */
     public static JSONObject publishBodyFromDraft(final JSONObject draft) {
-        final int rewardPoint = Math.max(0, draft.optInt(ArticleDraft.REWARD_POINT));
-        final String rewardContent = draft.optString(ArticleDraft.REWARD_CONTENT);
         return new JSONObject()
                 .put("title", draft.optString(ArticleDraft.TITLE))
                 .put("content", draft.optString(ArticleDraft.CONTENT))
                 .put("tags", draft.optString(ArticleDraft.TAGS))
                 .put("type", draft.optInt(ArticleDraft.ARTICLE_TYPE))
-                // Keep reward pair consistent for ApiV3ArticleInputs.normalize.
-                .put("rewardContent", rewardPoint > 0 ? rewardContent : "")
-                .put("rewardPoint", rewardPoint > 0 && rewardContent.trim().length() >= 4 ? rewardPoint : 0)
-                .put("qnaOfferPoint", Math.max(0, draft.optInt(ArticleDraft.QNA_OFFER_POINT)))
+                .put("rewardContent", draft.optString(ArticleDraft.REWARD_CONTENT))
+                .put("rewardPoint", draft.optInt(ArticleDraft.REWARD_POINT))
+                .put("qnaOfferPoint", draft.optInt(ArticleDraft.QNA_OFFER_POINT))
                 .put("anonymous", flag(draft, ArticleDraft.ANONYMOUS, false))
                 .put("notifyFollowers", flag(draft, ArticleDraft.NOTIFY_FOLLOWERS, false))
                 .put("showInList", draft.optInt(ArticleDraft.SHOW_IN_LIST, Article.ARTICLE_SHOW_IN_LIST_C_YES))
@@ -72,9 +80,9 @@ public final class ApiV3DraftScheduleInputs {
                 .put("columnId", draft.optString(ArticleDraft.COLUMN_ID))
                 .put("columnTitle", draft.optString(ArticleDraft.COLUMN_TITLE))
                 .put("chapterNo", draft.optString(ArticleDraft.CHAPTER_NO))
-                .put("columnCoverURL", "")
+                .put("columnCoverURL", draft.optString(ArticleDraft.COLUMN_COVER_URL))
                 .put("draftId", draft.optString(org.b3log.latke.Keys.OBJECT_ID))
-                .put("goodPost", false);
+                .put("goodPost", flag(draft, ArticleDraft.GOOD_POST, false));
     }
 
     /** Latke may expose char(1) flags as Boolean, Number, or "0"/"1" strings. */

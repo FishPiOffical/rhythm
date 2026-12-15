@@ -2380,7 +2380,7 @@ curl --request DELETE 'https://fishpi.cn/api/v3/me/drafts/20261016003' \
 
 `POST /api/v3/me/drafts/schedule`
 
-按发帖字段校验并审核后，保存为带定时时间的草稿。服务端到期后会自动按普通发帖流程发布；成功或失败都会发送系统通知。可传 `draftId` 覆盖已有草稿并重新定时。
+按发帖字段校验并审核后，保存为带定时时间的草稿。到期按普通发帖流程发布；临时失败会保留预约并重试，发布成功或确定不能发布时发送系统通知。可传 `draftId` 覆盖已有草稿并重新定时。
 
 请求：
 
@@ -2398,7 +2398,7 @@ curl --request DELETE 'https://fishpi.cn/api/v3/me/drafts/20261016003' \
 | anonymous / notifyFollowers / commentable | 与发布文章相同 | false |
 | showInList / statement | 与发布文章相同 | 1 |
 | columnId / columnTitle / chapterNo / columnCoverURL | 长篇相关字段，与发布文章相同 |  |
-| goodPost | 是否申请优选，默认 false | false |
+| goodPost | 是否标记为奖励帖，布尔值，默认 false；新人报道帖不可开启 | false |
 
 请求示例：
 
@@ -2415,13 +2415,13 @@ curl --request POST 'https://fishpi.cn/api/v3/me/drafts/schedule' \
 | Key | 说明 | 示例 |
 | --- | --- | --- |
 | code / msg | 结果码 / 提示 |  |
-| data | 草稿摘要，字段与草稿详情一致 | {} |
+| data | 草稿摘要；正文请通过草稿详情接口读取 | {} |
 | - id / title / summary | 草稿 ID / 标题 / 文本摘要 |  |
 | - tags / type | 标签 / 文章类型 |  |
 | - scheduledAt | 定时发布时间，Unix 毫秒时间戳；未定时为 null | 整数 |
 | - createdAt / updatedAt | 创建 / 更新时间，毫秒时间戳 |  |
 
-> 使用 JSON 请求体，仅接受表中列出的字段。定时时间不晚于当前时间返回 HTTP 422。内容审核或发帖规则不通过时返回对应业务错误，不会写入定时。成功请求使用相同幂等键重试返回原结果；同一操作使用相同键提交不同内容返回 HTTP 409。取消定时可在发帖页删除该草稿，或再次定时覆盖。宵禁等间隔规则在真正发布时按当时条件处理。
+> 使用 JSON 请求体，仅接受表中列出的字段。新预约的定时时间不晚于当前时间时返回 HTTP 422。内容审核或发帖规则不通过时返回对应业务错误，不会写入定时。成功请求使用相同幂等键重试返回原结果，即使已超过预约时间；同一操作使用相同键提交不同内容返回 HTTP 409。普通保存或删除该草稿可取消预约，也可重新定时覆盖。宵禁等间隔规则在真正发布时按当时条件处理。
 
 #### API v3 段落与评论详情
 

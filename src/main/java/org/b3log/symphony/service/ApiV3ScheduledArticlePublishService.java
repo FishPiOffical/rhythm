@@ -34,11 +34,13 @@ import org.b3log.symphony.repository.ArticleDraftRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3DraftScheduleInputs;
 import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ApiV3Transactions;
 import org.b3log.symphony.util.ArticleSubmissionPolicy;
 import org.b3log.symphony.util.ArticleValidation;
 import org.json.JSONObject;
 
 import java.util.List;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Claim due scheduled drafts and publish through the normal v3 create path.
@@ -47,6 +49,7 @@ import java.util.List;
 public class ApiV3ScheduledArticlePublishService {
     private static final Logger LOGGER = LogManager.getLogger(ApiV3ScheduledArticlePublishService.class);
     private static final int BATCH = 20;
+    private static final long RETRY_DELAY = TimeUnit.MINUTES.toMillis(5);
 
     @Inject private ArticleDraftRepository drafts;
     @Inject private UserRepository users;
@@ -60,10 +63,8 @@ public class ApiV3ScheduledArticlePublishService {
             due = drafts.listDueScheduled(now, BATCH);
         } catch (final Exception e) {
             LOGGER.log(Level.ERROR, "List due scheduled drafts failed", e);
-            tick("list-failed now=" + now + " err=" + e.getMessage());
             return;
         }
-        tick("ok now=" + now + " due=" + due.size());
         if (due.isEmpty()) return;
         LOGGER.log(Level.INFO, "Found {} due scheduled draft(s)", due.size());
         for (final JSONObject row : due) {
@@ -71,88 +72,54 @@ public class ApiV3ScheduledArticlePublishService {
             try {
                 publishOne(draftId, now);
             } catch (final Exception e) {
-                tick("publish-crashed draftId=" + draftId + " err=" + e.getMessage());
                 LOGGER.log(Level.ERROR, "Publish scheduled draft failed draftId={}", draftId, e);
             }
         }
     }
 
     private void publishOne(final String draftId, final long now) throws Exception {
-        final Claim claim = claim(draftId, now);
-        if (null == claim) {
-            tick("claim-skip draftId=" + draftId);
-            return;
-        }
-        final JSONObject viewer = users.get(claim.userId);
-        if (null == viewer) {
-            notifyFailure(claim.userId, claim.title, "账号不存在");
-            return;
-        }
-        final String key = "scheduled:" + draftId + ":" + claim.scheduledAt;
+        final JSONObject draft = drafts.get(draftId);
+        if (draft == null) return;
+        final long scheduledAt = draft.optLong(ArticleDraft.SCHEDULED_AT);
+        if (scheduledAt <= 0 || scheduledAt > now || draft.optLong(ArticleDraft.SCHEDULE_RETRY_AT) > now) return;
+        final String userId = draft.getString(ArticleDraft.USER_ID);
+        final String title = draft.optString(ArticleDraft.TITLE);
+        final String key = "scheduled:" + draftId + ":" + scheduledAt + ":" + draft.optLong(ArticleDraft.UPDATED_TIME);
+        final JSONObject receipt;
         try {
-            final JSONObject body = ApiV3DraftScheduleInputs.publishBodyFromDraft(claim.draft);
-            final JSONObject receipt = articles.create(viewer, body, key, "", "scheduled-publish");
-            final String articleId = receipt.optString("id");
-            // Custom sys notices only keep markdown links (HTML is escaped); title is the visible anchor text.
-            notifications.addSysAnnounceCustomNotification(
-                    "你的定时帖《" + markdownArticleLink(claim.title, articleId) + "》已发布。",
-                    claim.userId);
-            tick("published draftId=" + draftId + " articleId=" + articleId);
-            LOGGER.log(Level.INFO, "Scheduled draft published draftId={} articleId={}", draftId, articleId);
+            final JSONObject viewer = users.get(userId);
+            if (viewer == null) throw new ApiV3Exception(404, "not_found", "账号不存在");
+            receipt = articles.createScheduled(viewer, draft, key);
         } catch (final Exception e) {
-            final String reason = failureReason(e);
-            notifyFailure(claim.userId, claim.title, reason);
-            tick("publish-failed draftId=" + draftId + " type=" + e.getClass().getName()
-                    + " userReason=" + reason + " detail=" + StringUtils.abbreviate(StringUtils.trimToEmpty(e.getMessage()), 200));
-            LOGGER.log(Level.WARN, "Scheduled publish failed draftId={} userReason={}", draftId, reason, e);
+            if (e instanceof ApiV3Exception api && "schedule_changed".equals(api.code)) return;
+            final boolean terminal = e instanceof ApiV3Exception api && api.status >= 400 && api.status < 500
+                    && api.status != 429 && api.status != 409;
+            LOGGER.log(Level.WARN, "定时发帖失败 draftId={} retry={}", draftId, !terminal, e);
+            if (recordFailure(draft, terminal) && terminal) notifyFailure(userId, title, failureReason(e));
+            return;
+        }
+        if (receipt == null) return;
+        final String articleId = receipt.getString("id");
+        try {
+            notifications.addSysAnnounceCustomNotification("你的定时帖《" + markdownArticleLink(title, articleId) + "》已发布。", userId);
+        } catch (final Exception e) {
+            LOGGER.log(Level.WARN, "定时帖已发布，通知发送失败 draftId={} articleId={}", draftId, articleId, e);
         }
     }
 
-    private Claim claim(final String draftId, final long now) throws RepositoryException {
-        final Transaction tx = drafts.beginTransaction();
+    private boolean recordFailure(final JSONObject expected, final boolean terminal) throws RepositoryException {
+        final String draftId = expected.getString(Keys.OBJECT_ID);
+        final Transaction tx = ApiV3Transactions.strict(drafts.beginTransaction());
         try {
-            final JSONObject draft = drafts.getDraftForUpdate(draftId);
-            if (null == draft) {
-                tx.commit();
-                return null;
-            }
-            final long scheduledAt = epoch(draft, ArticleDraft.SCHEDULED_AT);
-            if (scheduledAt <= 0 || scheduledAt > now) {
-                tick("claim-not-due draftId=" + draftId + " scheduledAt=" + scheduledAt + " raw=" + draft.opt(ArticleDraft.SCHEDULED_AT) + " now=" + now);
-                tx.commit();
-                return null;
-            }
-            // Latke + MySQL Connector/J reject JSONObject.NULL in setObject(); use 0 = not scheduled.
-            drafts.update(draftId, new JSONObject()
-                    .put(ArticleDraft.SCHEDULED_AT, 0L)
-                    .put(ArticleDraft.UPDATED_TIME, now), ArticleDraft.SCHEDULED_AT, ArticleDraft.UPDATED_TIME);
+            if (!ApiV3DraftScheduleInputs.sameSchedule(expected, drafts.getDraftForUpdate(draftId))) return false;
+            if (terminal) drafts.update(draftId, new JSONObject().put(ArticleDraft.SCHEDULED_AT, 0L), ArticleDraft.SCHEDULED_AT);
+            else drafts.update(draftId, new JSONObject().put(ArticleDraft.SCHEDULE_RETRY_AT,
+                    System.currentTimeMillis() + RETRY_DELAY), ArticleDraft.SCHEDULE_RETRY_AT);
             tx.commit();
-            return new Claim(draft.optString(ArticleDraft.USER_ID), draft.optString(ArticleDraft.TITLE), scheduledAt, draft);
+            return true;
         } finally {
             if (tx.isActive()) tx.rollback();
         }
-    }
-
-    private static long epoch(final JSONObject row, final String key) {
-        final Object raw = row.opt(key);
-        if (null == raw || JSONObject.NULL.equals(raw)) return 0L;
-        if (raw instanceof Number number) return number.longValue();
-        try {
-            return new java.math.BigDecimal(raw.toString().trim()).longValueExact();
-        } catch (final Exception ignored) {
-            return 0L;
-        }
-    }
-
-    private static void tick(final String line) {
-        try {
-            final var path = java.nio.file.Path.of(System.getProperty("user.dir"), "scheduled-publish-tick.txt");
-            java.nio.file.Files.writeString(path, System.currentTimeMillis() + " " + line + System.lineSeparator(),
-                    java.nio.charset.StandardCharsets.UTF_8,
-                    java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-        } catch (final Exception ignored) {
-        }
-        System.out.println("[scheduled-publish] " + line);
     }
 
     private void notifyFailure(final String userId, final String title, final String reason) {
@@ -219,6 +186,4 @@ public class ApiV3ScheduledArticlePublishService {
         return "[" + label + "](" + Latkes.getServePath() + "/article/" + articleId + ")";
     }
 
-    private record Claim(String userId, String title, long scheduledAt, JSONObject draft) {
-    }
 }

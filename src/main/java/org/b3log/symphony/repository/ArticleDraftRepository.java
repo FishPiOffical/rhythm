@@ -65,14 +65,15 @@ public class ArticleDraftRepository extends AbstractRepository {
         return getList(query);
     }
 
-    /** Due scheduled drafts, oldest first. Caller must run inside a transaction before FOR UPDATE claim. */
+    /** Due scheduled drafts, oldest first. Publication locks and rechecks the selected draft separately. */
     public List<JSONObject> listDueScheduled(final long now, final int limit) throws RepositoryException {
         final int fetch = Math.max(1, Math.min(limit, 100));
         // scheduledAt > 0 means scheduled; 0 means clear. Without >0, unscheduled rows fill the batch.
         final Query query = new Query()
                 .setFilter(CompositeFilterOperator.and(
                         new PropertyFilter(ArticleDraft.SCHEDULED_AT, FilterOperator.GREATER_THAN, 0L),
-                        new PropertyFilter(ArticleDraft.SCHEDULED_AT, FilterOperator.LESS_THAN_OR_EQUAL, now)))
+                        new PropertyFilter(ArticleDraft.SCHEDULED_AT, FilterOperator.LESS_THAN_OR_EQUAL, now),
+                        new PropertyFilter(ArticleDraft.SCHEDULE_RETRY_AT, FilterOperator.LESS_THAN_OR_EQUAL, now)))
                 .addSort(ArticleDraft.SCHEDULED_AT, SortDirection.ASCENDING)
                 .select(Keys.OBJECT_ID, ArticleDraft.SCHEDULED_AT)
                 .setPage(1, fetch)

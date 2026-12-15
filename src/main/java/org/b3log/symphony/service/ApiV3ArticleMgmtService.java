@@ -29,6 +29,7 @@ import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.Option;
 import org.b3log.symphony.model.Permission;
+import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.model.Role;
 import org.b3log.symphony.repository.ArticleRepository;
 import org.b3log.symphony.repository.LongArticleChapterRepository;
@@ -38,6 +39,7 @@ import org.b3log.symphony.util.ApiV3ArticleCreation;
 import org.b3log.symphony.util.ApiV3ArticleInputs;
 import org.b3log.symphony.util.ApiV3ArticleEditInputs;
 import org.b3log.symphony.util.ApiV3ArticleEditing;
+import org.b3log.symphony.util.ApiV3DraftScheduleInputs;
 import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ArticleSubmissionPolicy;
@@ -71,11 +73,21 @@ public class ApiV3ArticleMgmtService {
     private LongArticleChapterRepository chapters;
 
     public JSONObject create(final JSONObject viewer, final JSONObject body, final String key, final String ip, final String ua) throws Exception {
+        return create(viewer, body, key, ip, ua, null);
+    }
+
+    JSONObject createScheduled(final JSONObject viewer, final JSONObject draft, final String key) throws Exception {
+        return create(viewer, ApiV3DraftScheduleInputs.publishBodyFromDraft(draft), key, "", "scheduled-publish", draft);
+    }
+
+    private JSONObject create(final JSONObject viewer, final JSONObject body, final String key, final String ip,
+                              final String ua, final JSONObject scheduledDraft) throws Exception {
         permission(viewer);
         final String actor = viewer.optString(Keys.OBJECT_ID);
         final JSONObject normalized = ApiV3ArticleInputs.normalize(body);
         final var publication = new AtomicReference<ArticleMgmtService.Publication>();
-        final var execution = articles.withPublicationLock(actor, () -> idempotency.executeWithOutcome(actor, "articles.create", key, normalized, () -> {
+        final String operation = scheduledDraft == null ? "articles.create" : "articles.create.scheduled";
+        final var execution = articles.withPublicationLock(actor, () -> idempotency.executeWithOutcome(actor, operation, key, normalized, () -> {
             try {
                 return ApiV3ArticleCreation.apply(new ApiV3ArticleCreation.Store() {
                     private JSONObject author;
@@ -90,6 +102,11 @@ public class ApiV3ArticleMgmtService {
                         author = users.getForUpdate(actor);
                         if (null == author) throw ApiV3Requests.forbidden();
                         permission(author);
+                        if (scheduledDraft != null) {
+                            if (author.optInt(UserExt.USER_STATUS, -1) != UserExt.USER_STATUS_C_VALID)
+                                throw ApiV3Requests.forbidden();
+                            drafts.requireScheduleInCurrentTransaction(actor, scheduledDraft);
+                        }
                     }
 
                     public void validate(final JSONObject request) {
@@ -132,7 +149,7 @@ public class ApiV3ArticleMgmtService {
             // 幂等回放只返回已提交的回执，不再次执行发布后的操作。
             if (outcome.applied()) articles.afterArticlePublished(publication.get());
         });
-        return execution.result();
+        return scheduledDraft != null && !execution.applied() ? null : execution.result();
     }
 
     private void permission(final JSONObject actor) throws Exception {

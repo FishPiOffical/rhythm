@@ -5084,6 +5084,23 @@
           "name": "articleDraftUpdatedTime",
           "type": "long",
           "description": "草稿更新时间"
+        },
+        {
+          "name": "articleDraftScheduledAt",
+          "type": "long"
+        },
+        {
+          "name": "articleDraftScheduleRetryAt",
+          "type": "long"
+        },
+        {
+          "name": "articleDraftGoodPost",
+          "type": "boolean"
+        },
+        {
+          "name": "articleDraftColumnCoverURL",
+          "type": "String",
+          "length": 1024
         }
       ]
     },

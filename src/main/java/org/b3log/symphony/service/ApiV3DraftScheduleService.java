@@ -28,7 +28,9 @@ import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.ArticleDraft;
+import org.b3log.symphony.model.LongArticleColumn;
 import org.b3log.symphony.model.Permission;
+import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3DraftDto;
 import org.b3log.symphony.util.ApiV3DraftScheduleInputs;
@@ -56,13 +58,15 @@ public class ApiV3DraftScheduleService {
         final String actor = viewer.optString(Keys.OBJECT_ID);
         final JSONObject normalized = ApiV3DraftScheduleInputs.normalize(body);
         return idempotency.execute(actor, "drafts.schedule", key, normalized, () -> {
-            final JSONObject author = users.get(actor);
+            ApiV3DraftScheduleInputs.requireFuture(normalized.optLong(ArticleDraft.SCHEDULED_AT), System.currentTimeMillis());
+            final JSONObject author = users.getForUpdate(actor);
             if (null == author) throw ApiV3Requests.forbidden();
             permission(author);
             try {
-                validation.validate(normalized, author, true, ignored -> LogManager.getLogger(ApiV3DraftScheduleService.class)
+                final JSONObject preview = new JSONObject(normalized.toString());
+                validation.validate(preview, author, true, ignored -> LogManager.getLogger(ApiV3DraftScheduleService.class)
                         .info("v3 scheduled draft rejected by moderation userId={}", actor));
-                ApiV3ArticleInputs.validateGoodPost(normalized);
+                ApiV3ArticleInputs.validateGoodPost(preview);
                 final String reward = normalized.optString(Article.ARTICLE_REWARD_CONTENT);
                 if (!reward.isBlank() && CensorFactory.getTextCensor().censor(reward).isBlocked())
                     throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
@@ -71,7 +75,7 @@ public class ApiV3DraftScheduleService {
             }
             final JSONObject draftRequest = toDraftRequest(normalized);
             try {
-                return ApiV3DraftDto.from(drafts.saveDraftInCurrentTransaction(actor, draftRequest), true);
+                return ApiV3DraftDto.from(drafts.saveScheduledDraftInCurrentTransaction(actor, draftRequest), true);
             } catch (final ServiceException e) {
                 if ("草稿不存在".equals(e.getMessage())) throw new ApiV3Exception(404, "not_found", "草稿不存在或不可访问");
                 throw new ApiV3Exception(422, "invalid_draft", e.getMessage());
@@ -88,9 +92,9 @@ public class ApiV3DraftScheduleService {
         request.put(ArticleDraft.THOUGHT_CONTENT, "");
         request.put(Article.ARTICLE_TAGS, normalized.optString(Article.ARTICLE_TAGS));
         request.put(Article.ARTICLE_TYPE, normalized.optInt(Article.ARTICLE_TYPE));
-        request.put(org.b3log.symphony.model.LongArticleColumn.COLUMN_ID, normalized.optString(org.b3log.symphony.model.LongArticleColumn.COLUMN_ID));
-        request.put(org.b3log.symphony.model.LongArticleColumn.COLUMN_TITLE, normalized.optString(org.b3log.symphony.model.LongArticleColumn.COLUMN_TITLE));
-        request.put(org.b3log.symphony.model.LongArticleColumn.CHAPTER_NO, normalized.optString(org.b3log.symphony.model.LongArticleColumn.CHAPTER_NO));
+        request.put(LongArticleColumn.COLUMN_ID, normalized.optString(LongArticleColumn.COLUMN_ID));
+        request.put(LongArticleColumn.COLUMN_TITLE, normalized.optString(LongArticleColumn.COLUMN_TITLE));
+        request.put(LongArticleColumn.CHAPTER_NO, normalized.optString(LongArticleColumn.CHAPTER_NO));
         request.put(Article.ARTICLE_REWARD_CONTENT, normalized.optString(Article.ARTICLE_REWARD_CONTENT));
         request.put(Article.ARTICLE_REWARD_POINT, normalized.optInt(Article.ARTICLE_REWARD_POINT));
         request.put(Article.ARTICLE_QNA_OFFER_POINT, normalized.optInt(Article.ARTICLE_QNA_OFFER_POINT));
@@ -101,13 +105,16 @@ public class ApiV3DraftScheduleService {
         request.put(Article.ARTICLE_SHOW_IN_LIST, normalized.optInt(Article.ARTICLE_SHOW_IN_LIST, Article.ARTICLE_SHOW_IN_LIST_C_YES));
         request.put(Article.ARTICLE_STATEMENT, normalized.optInt(Article.ARTICLE_STATEMENT));
         request.put(ArticleDraft.SCHEDULED_AT, normalized.optLong(ArticleDraft.SCHEDULED_AT));
+        request.put(ArticleDraft.GOOD_POST, "yes".equals(normalized.optString(Article.ARTICLE_GOOD_POST)));
+        request.put(ArticleDraft.COLUMN_COVER_URL, normalized.optString(LongArticleColumn.COLUMN_COVER_URL));
         final String draftId = normalized.optString(ArticleDraft.ARTICLE_DRAFT_ID);
         if (!draftId.isBlank()) request.put(ArticleDraft.ARTICLE_DRAFT_ID, draftId);
         return request;
     }
 
     private void permission(final JSONObject actor) throws Exception {
-        if (!Permission.hasPermission(Set.of(Permission.PERMISSION_ID_C_COMMON_ADD_ARTICLE),
+        if (actor.optInt(UserExt.USER_STATUS, -1) != UserExt.USER_STATUS_C_VALID
+                || !Permission.hasPermission(Set.of(Permission.PERMISSION_ID_C_COMMON_ADD_ARTICLE),
                 roles.getPermissions(actor.optString(User.USER_ROLE)))) {
             throw ApiV3Requests.forbidden();
         }

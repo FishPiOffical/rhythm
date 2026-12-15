@@ -44,6 +44,8 @@
 
 ## 历史、草稿与文章导航
 
+- V3 定时草稿保留奖励帖标记和专栏封面；后台发帖前在发布事务中重新锁定并校验本人预约，发帖成功才一并移除草稿。临时故障延后重试，明确的业务拒绝保留草稿并通知，普通草稿保存仍取消预约。升级前执行 `sql/20261215_article_draft_schedule_recovery.sql` 及其前置迁移，避免新旧定时节点混跑。修复前已被清除的预约或未保存的选项不能自动恢复。
+
 - v3历史读取在`ApiV3RevisionQueryService`：本人或当前精确历史权限的合法读者，私密仍限双方；只投影清洗正文，不返编辑者ID，current仅已有历史且原文忽略空白不同，评论current.time=null。
 - RSS 订阅链路在 `FeedProcessor` + `model/feed/RSS*` 手写 XML；输出前必须保证 XML 1.0 字符合法并处理 CDATA 结束符，思绪正文不要作为普通 `articleContent` 放进 RSS description。
 - 文章历史版本链路：前端通过 `/article/{id}/revisions/list` 获取轻量版本列表，再按需调用 `/article/{id}/revisions/{revisionId}` 获取单个版本正文；旧 `/article/{id}/revisions` 已删除；两个新接口都挂 `loginCheck` + `permissionMidware` 并兼容 `apiKey`。

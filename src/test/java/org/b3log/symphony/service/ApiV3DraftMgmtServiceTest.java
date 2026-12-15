@@ -26,12 +26,16 @@ import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.ArticleDraft;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.ArticleDraftRepository;
+import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3Exception;
+import org.b3log.symphony.util.ApiV3ArticleInputs;
+import org.b3log.symphony.util.ApiV3DraftScheduleInputs;
 import org.json.JSONObject;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -105,6 +109,92 @@ public class ApiV3DraftMgmtServiceTest {
         }
     }
 
+    @Test
+    public void scheduledOptionsPersistAndOrdinarySaveInvalidatesTheSnapshot() throws Exception {
+        final var fixture = fixture();
+        final String actor = "123";
+        final long scheduledAt = System.currentTimeMillis() + 60_000;
+        final var request = new JSONObject().put(ArticleDraft.SCHEDULED_AT, scheduledAt)
+                .put(Article.ARTICLE_TITLE, "预约测试").put(Article.ARTICLE_CONTENT, "定时发布测试正文")
+                .put(Article.ARTICLE_TYPE, Article.ARTICLE_TYPE_C_QNA).put(Article.ARTICLE_QNA_OFFER_POINT, 20)
+                .put(Article.ARTICLE_REWARD_CONTENT, "正文  ").put(Article.ARTICLE_REWARD_POINT, 2)
+                .put(Article.ARTICLE_ANONYMOUS, true).put(Article.ARTICLE_COMMENTABLE, false)
+                .put(ArticleDraft.GOOD_POST, true).put(ArticleDraft.COLUMN_COVER_URL, "/images/logo.png");
+        final var tx = fixture.begin();
+        final String id = fixture.legacy.saveScheduledDraftInCurrentTransaction(actor, request).getString(Keys.OBJECT_ID);
+        tx.commit();
+        final JSONObject snapshot = new JSONObject(fixture.drafts.get(id).toString());
+        final var publish = ApiV3DraftScheduleInputs.publishBodyFromDraft(snapshot);
+        Assert.assertTrue(publish.getBoolean("goodPost"));
+        Assert.assertEquals(publish.getString("columnCoverURL"), "/images/logo.png");
+        Assert.assertTrue(publish.getBoolean("anonymous"));
+        Assert.assertFalse(publish.getBoolean("commentable"));
+        final var normalized = ApiV3ArticleInputs.normalize(publish);
+        Assert.assertEquals(normalized.getInt(Article.ARTICLE_REWARD_POINT), 2);
+        Assert.assertEquals(normalized.getString(Article.ARTICLE_REWARD_CONTENT), "正文  ");
+        Assert.assertEquals(normalized.getInt(Article.ARTICLE_QNA_OFFER_POINT), 20);
+        ApiV3ArticleInputs.validateGoodPost(normalized);
+        normalized.put(Article.ARTICLE_TAGS, "新人报道");
+        failure(422, () -> ApiV3ArticleInputs.validateGoodPost(normalized));
+        final var publishTx = fixture.begin();
+        fixture.legacy.requireScheduleInCurrentTransaction(actor, snapshot);
+        failure(409, () -> fixture.legacy.requireScheduleInCurrentTransaction("456", snapshot));
+        publishTx.rollback();
+        fixture.legacy.saveDraft(actor, request.put(ArticleDraft.ARTICLE_DRAFT_ID, id));
+        final var retryTx = fixture.begin();
+        failure(409, () -> fixture.legacy.requireScheduleInCurrentTransaction(actor, snapshot));
+        retryTx.rollback();
+        Assert.assertEquals(fixture.drafts.get(id).getLong(ArticleDraft.SCHEDULED_AT), 0L);
+    }
+
+    @Test
+    public void expiredScheduleCannotBeCreatedButPreviouslyCommittedReceiptCanReplay() throws Exception {
+        final var fixture = fixture();
+        final var payload = ApiV3DraftScheduleInputs.normalize(new JSONObject().put("scheduledAt", 1L)
+                .put("title", "定时帖").put("content", "定时发布正文"));
+        final long scheduledAt = payload.getLong(ArticleDraft.SCHEDULED_AT);
+        final var receipt = fixture.replay.execute("123", "drafts.schedule", "existing", payload, () -> {
+            ApiV3DraftScheduleInputs.requireFuture(scheduledAt, 0L);
+            return new JSONObject().put("id", "1234");
+        });
+        Assert.assertTrue(fixture.replay.execute("123", "drafts.schedule", "existing", payload, () -> {
+            throw new AssertionError("Replay must not revalidate an expired schedule");
+        }).similar(receipt));
+        failure(422, () -> fixture.replay.execute("123", "drafts.schedule", "new", payload, () -> {
+            ApiV3DraftScheduleInputs.requireFuture(scheduledAt, 1L);
+            return new JSONObject();
+        }));
+        Assert.assertEquals(fixture.requests.size(), 1);
+    }
+
+    @Test
+    public void scheduledWorkerPreservesFailedDraftAndRetriesOnlyWhenDue() throws Exception {
+        final var fixture = fixture();
+        final long due = System.currentTimeMillis() - 1;
+        fixture.drafts.put("1001", new JSONObject().put(Keys.OBJECT_ID, "1001")
+                .put(ArticleDraft.USER_ID, "123").put(ArticleDraft.SCHEDULED_AT, due));
+        fixture.worker.publishDue();
+        final JSONObject retry = fixture.drafts.get("1001");
+        Assert.assertEquals(retry.getLong(ArticleDraft.SCHEDULED_AT), due);
+        Assert.assertTrue(retry.getLong(ArticleDraft.SCHEDULE_RETRY_AT) > due);
+        fixture.worker.publishDue();
+        Assert.assertEquals(fixture.attempts, 1);
+        retry.put(ArticleDraft.SCHEDULE_RETRY_AT, 0L);
+        final var latkeProps = Latkes.class.getDeclaredField("latkeProps");
+        latkeProps.setAccessible(true);
+        final var previous = (Properties) latkeProps.get(null);
+        Latkes.setLatkeProps(new Properties());
+        try {
+            fixture.worker.publishDue();
+            fixture.worker.publishDue();
+        } finally {
+            Latkes.setLatkeProps(previous);
+        }
+        Assert.assertEquals(fixture.attempts, 2);
+        Assert.assertTrue(fixture.drafts.isEmpty());
+        Assert.assertEquals(fixture.notices, 1);
+    }
+
     private Fixture fixture() throws Exception {
         // 使用 NONE，确保实际 Repository 父类构造函数也无法连接数据库。
         final var field = Latkes.class.getDeclaredField("localProps");
@@ -156,12 +246,34 @@ public class ApiV3DraftMgmtServiceTest {
         private final ArticleDraftMgmtService legacy = new ArticleDraftMgmtService();
         private final ApiV3IdempotencyMgmtService replay = new ApiV3IdempotencyMgmtService();
         private final ApiV3DraftMgmtService api = new ApiV3DraftMgmtService();
+        private final ApiV3ScheduledArticlePublishService worker = new ApiV3ScheduledArticlePublishService();
+        private int attempts;
+        private int notices;
 
         private Fixture() throws Exception {
-            inject(legacy, "articleDraftRepository", new Drafts());
+            final var repository = new Drafts();
+            inject(legacy, "articleDraftRepository", repository);
             inject(replay, "requestRepository", new Requests());
             inject(api, "draftMgmtService", legacy);
             inject(api, "idempotencyMgmtService", replay);
+            inject(worker, "drafts", repository);
+            inject(worker, "users", new UserRepository() {
+                @Override public JSONObject get(final String id) { return new JSONObject().put(Keys.OBJECT_ID, id); }
+            });
+            inject(worker, "articles", new ApiV3ArticleMgmtService() {
+                @Override JSONObject createScheduled(final JSONObject viewer, final JSONObject draft, final String key) throws Exception {
+                    return replay.execute(viewer.getString(Keys.OBJECT_ID), "articles.create.scheduled", key, new JSONObject(), () -> {
+                        final String actor = viewer.getString(Keys.OBJECT_ID);
+                        legacy.requireScheduleInCurrentTransaction(actor, draft);
+                        legacy.removeDraftInCurrentTransaction(actor, draft.getString(Keys.OBJECT_ID));
+                        if (++attempts == 1) throw new IllegalStateException("simulated publication failure");
+                        return new JSONObject().put("id", "2001");
+                    });
+                }
+            });
+            inject(worker, "notifications", new NotificationMgmtService() {
+                @Override public void addSysAnnounceCustomNotification(final String notification, final String userId) { notices++; }
+            });
         }
 
         private Transaction begin() {
@@ -227,6 +339,24 @@ public class ApiV3DraftMgmtServiceTest {
 
         private final class Drafts extends ArticleDraftRepository {
             @Override
+            public JSONObject get(final String id) {
+                final JSONObject row = drafts.get(id);
+                return row == null ? null : new JSONObject(row.toString());
+            }
+
+            @Override
+            public List<JSONObject> listDueScheduled(final long now, final int limit) {
+                return drafts.values().stream().filter(row -> row.optLong(ArticleDraft.SCHEDULED_AT) > 0
+                        && row.optLong(ArticleDraft.SCHEDULED_AT) <= now && row.optLong(ArticleDraft.SCHEDULE_RETRY_AT) <= now)
+                        .limit(limit).toList();
+            }
+
+            @Override
+            public JSONObject getDraftForUpdate(final String id) {
+                return current.draftRows.get(id);
+            }
+
+            @Override
             public Transaction beginTransaction() {
                 return begin();
             }
@@ -252,7 +382,8 @@ public class ApiV3DraftMgmtServiceTest {
 
             @Override
             public void update(final String id, final JSONObject row, final String... names) {
-                current.draftRows.put(id, row);
+                if (names.length == 0) current.draftRows.put(id, row);
+                else for (final String name : names) current.draftRows.get(id).put(name, row.get(name));
             }
 
             @Override
@@ -268,6 +399,9 @@ public class ApiV3DraftMgmtServiceTest {
         test.conflictAndOtherUserCannotOverwriteOrDeleteDraft();
         test.failedReplayResultWriteCannotLeaveOrphanDraft();
         test.legacySaveStillCommitsAndJoinedMethodsRequireTransaction();
-        System.out.println("PASS: 4 real draft service chain tests (transactional test adapter; no SQL/HTTP)");
+        test.scheduledOptionsPersistAndOrdinarySaveInvalidatesTheSnapshot();
+        test.expiredScheduleCannotBeCreatedButPreviouslyCommittedReceiptCanReplay();
+        test.scheduledWorkerPreservesFailedDraftAndRetriesOnlyWhenDue();
+        System.out.println("PASS: 7 draft service chain tests (transactional test adapter; no SQL/HTTP)");
     }
 }

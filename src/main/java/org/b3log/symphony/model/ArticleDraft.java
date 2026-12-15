@@ -51,6 +51,9 @@ public final class ArticleDraft {
     public static final String UPDATED_TIME = "articleDraftUpdatedTime";
     /** Epoch millis; null/absent means not scheduled. */
     public static final String SCHEDULED_AT = "articleDraftScheduledAt";
+    public static final String SCHEDULE_RETRY_AT = "articleDraftScheduleRetryAt";
+    public static final String GOOD_POST = "articleDraftGoodPost";
+    public static final String COLUMN_COVER_URL = "articleDraftColumnCoverURL";
 
     public static final int MAX_TITLE_LENGTH = 255;
     public static final int MAX_SUMMARY_LENGTH = 160;
