@@ -5603,6 +5603,20 @@
         "properties": {
           "contest": {"$ref": "#/components/schemas/Contest"},
           "eligible": {"type": "boolean", "description": "本人是否具备投票资格"},
+          "showcase": {
+            "type": "array",
+            "description": "文字、图片、图文征集在投稿和审核期间匿名展示当前过审作品，其他阶段或普通选项投票不返回。",
+            "maxItems": 200,
+            "items": {
+              "type": "object",
+              "properties": {
+                "title": {"type": "string", "description": "作品标题", "minLength": 1, "maxLength": 80},
+                "content": {"type": "string", "description": "纯文本正文或作品说明", "maxLength": 12000},
+                "imageUrl": {"type": "string", "description": "站内图床图片地址，无图时为空字符串", "maxLength": 512}
+              },
+              "required": ["title", "content", "imageUrl"]
+            }
+          },
           "myEntry": {"oneOf": [{"$ref": "#/components/schemas/ContestEntry"}, {"type": "null"}]},
           "ballot": {"oneOf": [{"$ref": "#/components/schemas/ContestBallot"}, {"type": "null"}]},
           "results": {"oneOf": [{"$ref": "#/components/schemas/ContestResults"}, {"type": "null"}]}

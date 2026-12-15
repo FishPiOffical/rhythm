@@ -29,6 +29,6 @@
 <#include "../header.ftl">
 <#include "/classic/shared/contest.ftl">
 <#include "../footer.ftl">
-<script src="${staticServePath}/js/contest${miniPostfix}.js?${staticResourceVersion}"></script>
+<script src="${staticServePath}/js/contest${miniPostfix}.js?${staticResourceVersion}&amp;rev=f21b6d8ee863"></script>
 </body>
 </html>

@@ -77,12 +77,22 @@ final class ContestViews {
         final String id = contest.getString("oId");
         final JSONObject submission = repository.myEntry(id, actor, false);
         final JSONObject ballot = repository.ballot(id, actor, false);
-        final JSONObject detail = new JSONObject().put("contest", summary(contest, now))
+        final JSONObject info = summary(contest, now);
+        final String phase = info.getString("phase");
+        final JSONObject detail = new JSONObject().put("contest", info)
                 .put("eligible", ballot != null).put("myEntry", submission == null ? JSONObject.NULL : entry(submission))
                 .put("ballot", JSONObject.NULL).put("results", JSONObject.NULL);
+        // 展示与领票独立。开票后只能通过本人选票查看该组作品，直到揭榜。
+        if (!"OPTION".equals(info.getString("format")) && ("SUBMIT".equals(phase) || "REVIEW".equals(phase))) {
+            final JSONArray showcase = new JSONArray();
+            for (final JSONObject row : repository.showcase(id)) {
+                showcase.put(work(row));
+            }
+            detail.put("showcase", showcase);
+        }
         if (ballot != null && !"READY".equals(ballot.getString("status"))) {
             final JSONObject vote = state(ballot);
-            if ("VOTING".equals(phase(contest, now)) && !"VOID".equals(ballot.getString("status"))) {
+            if ("VOTING".equals(phase) && !"VOID".equals(ballot.getString("status"))) {
                 final List<String> ids = entryIds(ballot);
                 final Map<String, JSONObject> entries = entries(id, ids, false);
                 final JSONArray items = new JSONArray();
@@ -92,7 +102,7 @@ final class ContestViews {
             }
             detail.put("ballot", vote);
         }
-        if ("PUBLISHED".equals(phase(contest, now))) detail.put("results", results(contest));
+        if ("PUBLISHED".equals(phase)) detail.put("results", results(contest));
         return detail;
     }
 

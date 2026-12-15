@@ -274,7 +274,7 @@
     const prompt = {TEXT: '正文', IMAGE: '作品介绍（可选）', MIXED: '正文与创作说明'}
     return `<form id="ct-entry" class="ct-form">
       <h2>${entry ? '修改投稿' : '提交作品'}</h2>
-      <p>每人一件。请勿留下署名或联系方式。修改后需重新审核，揭榜后展示作者。</p>
+      <p>每人一件。审核通过后会在开票前匿名展示，修改后需重新审核，揭榜后展示作者。请去掉署名、水印和联系方式。</p>
       <label>作品名称<input name="title" maxlength="80" value="${safe(entry?.title)}" required></label>
       ${c.format === 'TEXT' ? '' : `<div class="ct-file">
         <label class="ct-file-label">${icon('upload')}上传作品图片<input type="file" accept="image/jpeg,image/png,image/gif" name="file"></label>
@@ -331,9 +331,9 @@
   }
 
   function showEntry (index) {
-    const entry = (admin ? data.list : data.results?.items || data.ballot.items)[index]
+    const entry = (admin ? data.list : data.results?.items || data.ballot?.items || data.showcase)[index]
     modal(entry.title, `${gallery(entry)}<div class="ct-content">${safe(entry.content)}</div>`)
-    if (admin || data.results || !entry.content) return
+    if (admin || !data.ballot?.items || !entry.content) return
     // 只在本机记阅读位置，不保存作品内容和投票选择。
     const bookmark = ['contest', Label.currentUserName, id, index].join(':')
     try {
@@ -410,7 +410,19 @@
       </article>`).join('')}</div>`
   }
 
-  function renderDetail ({contest: c, myEntry, ballot, results}) {
+  function showcase (c, items) {
+    if (c.format === 'OPTION' || !['SUBMIT', 'REVIEW'].includes(c.phase) || !Array.isArray(items)) return ''
+    const note = items.length ? `${items.length} 件 · 匿名展示` : '作品审核通过后会显示在这里。'
+    const submit = items.length && c.phase === 'SUBMIT'
+      ? `<a class="ct-button" href="#ct-entry">${data.myEntry ? '我的投稿' : '我要投稿'} ↓</a>` : ''
+    return `<section aria-label="作品展示">
+      <div class="ct-row ct-section"><h2>作品展示</h2><span>${note}</span>${submit}</div>
+      <div class="ct-grid ct-grid-${safe(c.format)}">${items.map((item, index) =>
+        `<article class="ct-entry">${snippet(item, index)}</article>`).join('')}</div>
+    </section>`
+  }
+
+  function renderDetail ({contest: c, myEntry, ballot, results, showcase: items}) {
     const entryState = {PENDING: '待审核', APPROVED: '审核通过', REJECTED: '未通过'}
     const status = myEntry ? `<div class="ct-message"><h3>我的投稿 · ${safe(myEntry.title)}</h3>
       <p>${entryState[myEntry.status]} ${safe(myEntry.reason)}</p></div>` : ''
@@ -418,7 +430,7 @@
       ? `<p>${data.eligible ? '你已获得本期投票资格。' : '本期投票资格已确定，你未满足公告时的要求。'}</p>` : ''
     const restored = ballot?.status !== 'VOID' && ballot?.appealResolved
       ? `<p class="ct-message">申诉已处理，选票已恢复。${safe(ballot.reason)}</p>` : ''
-    return overview(c) + eligibility + status + restored + (c.phase === 'SUBMIT' && c.format !== 'OPTION' ? entryForm(c, myEntry) : '') +
+    return overview(c) + eligibility + showcase(c, items) + status + restored + (c.phase === 'SUBMIT' && c.format !== 'OPTION' ? entryForm(c, myEntry) : '') +
       (c.phase === 'REVIEW' ? `<p class="ct-message">等待开票 · 将于 ${date(c.voteFrom)} 开始投票。</p>` : '') +
       ballotPanel(c, ballot) + (results ? standings(results) : '')
   }
