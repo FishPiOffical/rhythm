@@ -5804,6 +5804,13 @@
     "POST /api/admin/contests/{contestId}/settle": "POST /api/v3/admin/contests/{contestId}/settle"
   },
   "operations": {
+    "GET /api/v3/me/security/authorizations": {
+      "fields": {
+        "response": {
+          "data.list[].scopes": {"type": "array", "items": {"type": "string"}}
+        }
+      }
+    },
     "POST /api/v3/me/settings/notification-email/verify": {
       "fields": {
         "response": {

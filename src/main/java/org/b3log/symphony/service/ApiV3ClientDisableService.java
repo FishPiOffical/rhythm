@@ -93,10 +93,8 @@ public class ApiV3ClientDisableService {
         }
     }
 
-    /**
-     * 仅在调用方根事务复核当前管理员后调用，由调用方统一提交。
-     */
-    private JSONObject disableInCurrentTransaction(final String clientId) throws Exception {
+    /** 仅限已复核管理员或已锁定专属应用绑定关系的根事务。 */
+    JSONObject disableInCurrentTransaction(final String clientId) throws Exception {
         if (!requests.hasTransactionBegun()) throw new IllegalStateException("client disable transaction required");
         return ApiV3TransactionSavepoint.run(() -> {
             final var rows = clients.select("SELECT oId,clientId,status FROM `" + clients.getName()

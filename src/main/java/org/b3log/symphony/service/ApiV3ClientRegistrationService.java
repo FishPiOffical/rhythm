@@ -130,7 +130,7 @@ public class ApiV3ClientRegistrationService {
     private static String permissions(String value) {
         if (value == null || value.isEmpty() || value.length() > 255)
             throw new IllegalArgumentException("client scope required");
-        final Set<String> available = Set.copyOf(Arrays.asList(ApiV3TokenMgmtService.DEFAULT_SCOPES.split(" ")));
+        final Set<String> available = Set.copyOf(Arrays.asList(ApiV3TokenMgmtService.REGISTRABLE_SCOPES.split(" ")));
         final TreeSet<String> scopes = new TreeSet<>();
         for (String item : value.split(" ", -1)) {
             if (!available.contains(item))

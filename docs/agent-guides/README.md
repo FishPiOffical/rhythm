@@ -16,7 +16,7 @@
 | 验证码盾、黑名单、爬虫、来源统计 | [验证码盾与爬虫](captcha-crawlers.md) | 受保护边界、策略归属、监控、缓存、官方网段 |
 | 验证码验收工具、压力测试、截图报告 | [验证码盾验收](captcha-acceptance.md) | 账号/IP安排、PRODUCTION、真实极验与ipset边界 |
 | 接口契约、API文档、更新记录、幂等、覆盖审计 | [接口文档与幂等](api-contracts.md) | Markdown格式、旧apiKey/V3 Bearer、幂等与运行证据 |
-| 登录、退出、Session、OAuth、账号、MFA、手机邮箱 | [登录与账号凭据](auth-account.md) | Cookie家族、凭据epoch、PKCE、应用管理、验证码 |
+| 登录、退出、Session、OAuth、账号、MFA、手机邮箱 | [登录与账号凭据](auth-account.md) | Cookie家族、凭据epoch、PKCE、应用登记与同步、授权资料与解除授权、验证码 |
 | 文章、长篇、专栏、历史、草稿、阅读、RSS | [文章与专栏](articles.md) | 当前SQL授权、写入事务、锁、内容、阅读结算 |
 | 评论、段评、表态、文章实时事件 | [评论与实时](comments-realtime.md) | 可见性、回复/渲染、互动、删除、段落定位 |
 | 聊天、红包、弹幕、话题、撤回、Socket、在线 | [聊天室与在线](chat-online.md) | 消息准入、幂等、持久事件、票据、隐私、连接并集 |

@@ -74,6 +74,7 @@ public class ApiV3ChatProcessor {
         Dispatcher.post("/api/v3/chat/music", p::sendMusic, auth::contentWrite, writes::handle);
         Dispatcher.post("/api/v3/chat/weather", p::sendWeather, auth::contentWrite, writes::handle);
         Dispatcher.delete("/api/v3/chat/messages/{messageId}", p::withdraw, auth::contentWrite, writes::handle);
+        Dispatcher.get("/api/v3/open/chat/messages", p::list, auth::chatRead);
         Dispatcher.get("/api/v3/chat/messages", p::list, auth::contentRead);
         Dispatcher.get("/api/v3/chat/online-users", p::online, auth::contentRead);
         Dispatcher.get("/api/v3/me/settings/chat-game-display", p::readGameDisplay, auth::profileRead);

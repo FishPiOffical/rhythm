@@ -65,6 +65,8 @@ public class ApiV3TokenMgmtService {
             .toArray(ReentrantLock[]::new);
     public static final String WEBSITE_CLIENT = "website_v3";
     public static final String DEFAULT_SCOPES = "profile.read content.read activity.read content.write comments.write reactions.write follows.write notifications.read notifications.write activity.write settings.write uploads.write messages.read messages.write";
+    // 仅扩充可登记权限，网页登录和官方应用的默认权限保持不变。
+    public static final String REGISTRABLE_SCOPES = DEFAULT_SCOPES + " profile.basic membership.read points.balance.read articles.read comments.read chat.read checkin.read points.history.read";
 
     @Inject
     private ApiV3TokenRepository apiV3TokenRepository;

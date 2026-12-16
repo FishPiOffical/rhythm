@@ -26,20 +26,38 @@ import org.b3log.latke.ioc.Singleton;
 import org.b3log.symphony.processor.middleware.ApiV3AuthMidware;
 import org.b3log.symphony.processor.middleware.ApiV3WriteMidware;
 import org.b3log.symphony.service.ApiV3DeviceSessionService;
+import org.b3log.symphony.service.ApiV3OAuthAccessService;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.json.JSONObject;
 
 @Singleton
 public class ApiV3DeviceSessionProcessor {
     @Inject private ApiV3DeviceSessionService devices;
+    @Inject private ApiV3OAuthAccessService applications;
 
     public static void register() {
+        ApiV3CreditProcessor.register();
         final var beans = BeanManager.getInstance();
         final var processor = beans.getReference(ApiV3DeviceSessionProcessor.class);
         final var auth = beans.getReference(ApiV3AuthMidware.class);
         final var writes = beans.getReference(ApiV3WriteMidware.class);
+        Dispatcher.get("/api/v3/open/me", processor::openProfile, auth::handle);
+        Dispatcher.get("/api/v3/me/security/authorizations", processor::authorizations, auth::profileRead);
+        Dispatcher.delete("/api/v3/me/security/authorizations/{id}", processor::revokeAuthorization, auth::settingsWrite, writes::handle);
         Dispatcher.get("/api/v3/me/security/devices", processor::list, auth::profileRead);
         Dispatcher.delete("/api/v3/me/security/devices/{deviceId}", processor::revoke, auth::settingsWrite, writes::handle);
+    }
+
+    public void openProfile(final RequestContext c) {
+        ApiV3Requests.read(c, () -> applications.profile((JSONObject) c.attr(ApiV3Processor.IDENTITY)));
+    }
+
+    public void authorizations(final RequestContext c) {
+        ApiV3Requests.read(c, () -> applications.list((JSONObject) c.attr(ApiV3Processor.IDENTITY)));
+    }
+
+    public void revokeAuthorization(final RequestContext c) {
+        ApiV3Requests.respond(c, () -> applications.revoke((JSONObject) c.attr(ApiV3Processor.IDENTITY), c.pathVar("id")));
     }
 
     public void list(final RequestContext c) {

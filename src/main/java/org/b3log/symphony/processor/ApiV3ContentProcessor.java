@@ -62,8 +62,11 @@ public class ApiV3ContentProcessor {
         final ApiV3ContentProcessor processor = beans.getReference(ApiV3ContentProcessor.class);
         final ApiV3AuthMidware auth = beans.getReference(ApiV3AuthMidware.class);
         final AnonymousViewCheckMidware anonymous = beans.getReference(AnonymousViewCheckMidware.class);
+        Dispatcher.get("/api/v3/open/articles", processor::articles, auth::articlesRead, anonymous::handle);
         Dispatcher.get("/api/v3/articles", processor::articles, auth::optionalContent, anonymous::handle);
+        Dispatcher.get("/api/v3/open/articles/{articleId}/comments", processor::comments, auth::commentsRead, anonymous::handle);
         Dispatcher.get("/api/v3/articles/{articleId}/comments", processor::comments, auth::optionalContent, anonymous::handle);
+        Dispatcher.get("/api/v3/open/articles/{articleId}", processor::article, auth::articlesRead, anonymous::handle);
         Dispatcher.get("/api/v3/articles/{articleId}", processor::article, auth::optionalContent, anonymous::handle);
     }
 
