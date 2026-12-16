@@ -19,6 +19,7 @@
 package org.b3log.symphony.service;
 
 import org.b3log.latke.ioc.Inject;
+import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.model.ApiV3AuthorizationRequest;
 import org.b3log.symphony.model.ApiV3Client;
@@ -152,10 +153,10 @@ public class ApiV3OAuthAccessService {
             final String actor = proofs.authorizeWebsiteDeviceInCurrentTransaction(identity).getString("oId");
             final long now = System.currentTimeMillis();
             final Grant grant = grants(actor, now).get(client);
+            if (grant == null ? hasPendingConsent(actor, client, now) : !handle.equals(grant.handle(actor))) {
+                throw new ApiV3Exception(409, "authorization_changed", "授权已更新，请刷新");
+            }
             if (grant != null) {
-                if (!handle.equals(grant.handle(actor))) {
-                    throw new ApiV3Exception(409, "authorization_changed", "授权已更新，请刷新");
-                }
                 ApiV3TransactionStatements.execute("UPDATE `" + tokens.getName()
                                 + "` SET state=?,updatedAt=? WHERE userId=? AND clientId=? AND state=?",
                         ApiV3Token.STATE_REVOKED, now, actor, client, ApiV3Token.STATE_ACTIVE);
@@ -169,5 +170,11 @@ public class ApiV3OAuthAccessService {
         } finally {
             if (tx.isActive()) tx.rollback();
         }
+    }
+
+    private boolean hasPendingConsent(final String actor, final String client, final long now) throws RepositoryException {
+        return !consents.select("SELECT oId FROM `" + consents.getName()
+                + "` WHERE userId=? AND clientId=? AND decision=? AND expiresAt>? LIMIT 1",
+                actor, client, ApiV3AuthorizationRequest.PENDING, now).isEmpty();
     }
 }

@@ -328,7 +328,7 @@ curl 'https://fishpi.cn/api/v3/me/security/authorizations' --header 'Authorizati
 
 `DELETE /api/v3/me/security/authorizations/{id}`
 
-第一方网站使用本人 `settings.write` 权限解除该应用的所有当前授权。无请求体。授权已变更时返回 409，请重新获取列表并确认。重复撤销已解除的授权返回成功。
+第一方网站使用本人 `settings.write` 权限解除该应用的所有当前授权。无请求体。授权已变更时返回 409，请重新获取列表；如有尚未确认的授权申请，请勿继续确认。应用没有有效授权或待确认申请时，重复解除返回成功。
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
@@ -703,7 +703,7 @@ curl 'https://fishpi.cn/api/v3/open/chat/messages' --header 'Authorization: Bear
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| data.date | 日期 | 2026-12-16 |
+| data.date | 当日日期，格式为 `yyyyMMdd` | `"20261216"` |
 | data.checkedIn | 当日是否签到 | true |
 | data.streak | 连续签到天数 | 5 |
 
