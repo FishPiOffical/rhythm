@@ -159,8 +159,8 @@ public class SearchQueryService {
                 final HttpResponse response = HttpRequest.post("https://" + host + "/1/indexes/" + index + "/query").
                         header("X-Algolia-API-Key", key).
                         header("X-Algolia-Application-Id", appId).bodyText(params.toString()).contentTypeJson().
-                        connectionTimeout(5000).timeout(5000).send();
-                response.charset("UTF-8");
+                        acceptEncoding("gzip").connectionTimeout(5000).timeout(5000).send();
+                response.unzip().charset("UTF-8");
                 final JSONObject ret = new JSONObject(response.bodyText());
                 if (200 != response.statusCode()) {
                     LOGGER.warn(ret.toString(4));

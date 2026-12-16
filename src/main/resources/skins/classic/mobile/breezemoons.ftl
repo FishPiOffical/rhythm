@@ -22,7 +22,6 @@
 <#include "macro-list.ftl">
 <#include "macro-pagination.ftl">
 <#include "common/title-icon.ftl">
-<#include "common/index-nav.ftl">
 <!DOCTYPE html>
 <html>
 <head>

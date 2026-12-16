@@ -20,7 +20,6 @@
 -->
 <#include "macro-head.ftl">
 <#include "macro-list.ftl">
-<#include "common/index-nav.ftl">
 <!DOCTYPE html>
 <html>
     <head>
@@ -31,14 +30,12 @@
     <body>
     <div class="mobile-head">
         <#include "header.ftl">
-<#--        <@indexNav "domains"/>-->
-        <div class="index-top__nav">
-            <a href="${servePath}/domains">${domainCnt} Domains</a>
-            <a href="${servePath}/tags">${tagCnt} Tags</a>
-        </div>
-
     </div>
     <div style="height: 74px;width: 1px;" ></div>
+    <div class="index-top__nav">
+        <a href="${servePath}/domains">${domainCnt} Domains</a>
+        <a href="${servePath}/tags">${tagCnt} Tags</a>
+    </div>
         <div class="main" style="padding: 0;margin: 0px;">
                 <div class="content fn-clear">
                     <#list allDomains as domain>

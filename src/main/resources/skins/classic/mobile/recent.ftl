@@ -21,7 +21,6 @@
 <#include "macro-head.ftl">
 <#include "macro-list.ftl">
 <#include "common/sub-nav.ftl">
-<#include "common/index-nav.ftl">
 <#include "macro-pagination.ftl">
 <!DOCTYPE html>
 <html>
@@ -33,7 +32,6 @@
     <body>
         <div class="mobile-head">
             <#include "header.ftl">
-            <@indexNav "recent"/>
 
         </div>
         <div style="height: 74px;width: 1px;" ></div>

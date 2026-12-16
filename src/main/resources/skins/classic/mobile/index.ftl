@@ -19,19 +19,16 @@
 
 -->
 <#include "macro-head.ftl">
-<#include "common/index-nav.ftl">
 <!DOCTYPE html>
 <html>
 <head>
     <@head title="${symphonyLabel}">
         <meta name="description" content="${symDescriptionLabel}"/>
     </@head>
-    <link rel="stylesheet" href="${staticServePath}/css/home-v3-promo.css?${staticResourceVersion}"/>
 </head>
 <body class="index" style="background-color: #f6f6f6;">
 <div class="mobile-head">
     <#include "header.ftl">
-    <@indexNav ''/>
 </div>
 <div style="height: 74px;width: 1px;" ></div>
 <#if showTopAd>
@@ -363,17 +360,6 @@
         <svg>
             <use xlink:href="#github"></use>
         </svg>
-    </a>
-    <a class="v3-home-promo v3-home-promo--mobile" href="https://new.fishpi.cn/" target="_blank" rel="noopener noreferrer" aria-label="去看看摸鱼派新版，新标签页打开">
-        <img class="v3-home-promo__logo" src="https://file.fishpi.cn/logo_app.png" width="34" height="34" alt=""/>
-        <span class="v3-home-promo__copy">
-            <span class="v3-home-promo__heading"><strong>摸鱼派V3</strong><span class="v3-home-promo__edition">NEW</span></span>
-            <span class="v3-home-promo__description">全新界面，宠物、装扮功能上线</span>
-            <span class="v3-home-promo__domain">请访问 new.fishpi.cn</span>
-        </span>
-        <span class="v3-home-promo__action" aria-hidden="true">
-            <svg viewBox="0 0 16 16"><path d="M3 8h9M8 4l4 4-4 4"/></svg>
-        </span>
     </a>
 </div>
 <#include "footer.ftl">

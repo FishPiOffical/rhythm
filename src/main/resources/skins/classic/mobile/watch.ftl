@@ -20,7 +20,6 @@
 -->
 <#include "macro-head.ftl">
 <#include "macro-list.ftl">
-<#include "common/index-nav.ftl">
 <!DOCTYPE html>
 <html lang="zh-cmn-Hans">
     <head>
@@ -31,7 +30,6 @@
     <body>
     <div class="mobile-head">
         <#include "header.ftl">
-        <@indexNav "watch"/>
 
     </div>
     <div style="height: 74px;width: 1px;" ></div>

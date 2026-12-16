@@ -19,7 +19,6 @@
 
 -->
 <#include "macro-head.ftl">
-<#include "common/index-nav.ftl">
 <!DOCTYPE html>
 <html>
 <head>
@@ -77,7 +76,6 @@
 <body class="index">
 <div class="mobile-head">
     <#include "header.ftl">
-    <@indexNav ''/>
 </div>
 <div style="height: 120px;width: 1px;" ></div>
 <div class="main" style="margin-bottom: 30px">

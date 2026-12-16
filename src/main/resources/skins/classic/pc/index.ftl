@@ -28,7 +28,6 @@
     </@head>
     <link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}-liveness"/>
     <link rel="canonical" href="${servePath}">
-    <link rel="stylesheet" href="${staticServePath}/css/home-v3-promo.css?${staticResourceVersion}"/>
 </head>
 <body class="index">
 
@@ -161,19 +160,7 @@
                             今天还没有人写摸鱼周报哦，抢在第一名写摸鱼周报，获得 <b style="color:orange">1000 积分</b> 奖励！
                         </div>
                     </div>
-                <#elseif TGIF == '-1'>
-                    <a class="v3-home-promo v3-home-promo--pc" href="https://new.fishpi.cn/" target="_blank" rel="noopener noreferrer" aria-label="去看看摸鱼派新版，新标签页打开">
-                        <img class="v3-home-promo__logo" src="https://file.fishpi.cn/logo_app.png" width="34" height="34" alt=""/>
-                        <span class="v3-home-promo__copy">
-                            <span class="v3-home-promo__heading"><strong>摸鱼派V3</strong><span class="v3-home-promo__edition">NEW</span></span>
-                            <span class="v3-home-promo__description">全新界面，宠物、装扮功能上线</span>
-                            <span class="v3-home-promo__domain">请访问 new.fishpi.cn</span>
-                        </span>
-                        <span class="v3-home-promo__action" aria-hidden="true">
-                            <svg viewBox="0 0 16 16"><path d="M3 8h9M8 4l4 4-4 4"/></svg>
-                        </span>
-                    </a>
-                <#else>
+                <#elseif TGIF != '-1'>
                     <div class="TGIF__item" style="margin-bottom: 32px; margin-top: 5px">
                         <div style="float: left">
                             <svg style="width: 30px; height: 30px;"><use xlink:href="#tadaIcon"></use></svg>
