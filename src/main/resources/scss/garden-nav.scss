@@ -1,0 +1,46 @@
+.garden-nav {
+  margin: 16px 0 0;
+  padding: clamp(14px, 2vw, 24px);
+  border: 1px solid rgba(148, 163, 184, .28);
+  border-radius: 18px;
+  background: var(--layer-background-color, #fff);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, .06);
+  color: var(--text-color, #243146);
+
+  h2 {
+    margin: 0 0 12px;
+    font-size: 17px;
+    line-height: 1.4;
+  }
+
+  h2 span {
+    color: var(--text-gray-color, #696969);
+  }
+
+  &__links {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
+    gap: 8px;
+  }
+
+  &__links a {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    padding: 4px 8px;
+    box-sizing: border-box;
+    border: 1px solid var(--layer-border-color, #e5e7eb);
+    border-radius: 10px;
+    background: var(--background-secondary-color, #f6f8fa);
+    color: inherit;
+    font-weight: 600;
+    text-align: center;
+    text-decoration: none;
+
+    &:hover, &:focus-visible {
+      border-color: currentColor;
+      color: var(--layer-hover-background-color, #2862ae);
+      text-decoration: none;
+    }
+  }
+}

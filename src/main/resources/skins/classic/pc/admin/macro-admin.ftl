@@ -84,6 +84,7 @@
         </#if>
         <#if type == "emoji-market">
             <@head title="表情包目录审核 - ${symphonyLabel}"></@head>
+            <link rel="stylesheet" href="${staticServePath}/css/emoji-market-admin.css?${staticResourceVersion}" />
         </#if>
         <#if type == "auditlog">
             <@head title="${auditlogLabel} - ${symphonyLabel}"></@head>

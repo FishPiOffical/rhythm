@@ -48,7 +48,7 @@
 - 图片成员`ApiV3EmojiItemService`以内部namespace先于actor锁串行，完整URL按BINARY精确身份，自定义添加镜像全部、移除全部级联本人组，历史损坏不自动清理。
 - 图片分享/导入/迁移在`ApiV3EmojiTransferService`，严格校验每个原始项后去重，坏项整批422；快照独立于源组，迁移仅本人emojis云数据，不开放任意cloud键。
 - 常用表情PUT在`ApiV3EmotionSettingsService`：仅目录别名/有序数组，空数组恢复默认，严格根与settings.emotions回执仅替换本人type0；旧setEmotionList仍删全部类型且不共用actor锁，不宣称新旧整体串行。
-- 表情包目录复用表情分享快照与分组导入事务。只有韵图公开地址可投稿，只有已上架且投稿账号有效的快照可对外读取或添加。审核在经典站的 `/admin/emoji-market`，撤回不影响已添加副本。先执行 `sql/20261215_emoji_market.sql`。
+- 表情包目录复用表情分享快照与分组导入事务。只有韵图公开地址可投稿，只有已上架且投稿账号有效的快照可对外读取或添加。经典站 `/admin/emoji-market` 的 PC/移动端共用 `shared/emoji-market-admin.ftl` 和页面专用 `emoji-market-admin.scss`。撤回不影响已添加副本。先执行 `sql/20261215_emoji_market.sql`。
 - v3表情四个GET由`ApiV3EmotionProcessor`提供本人常用/目录/图片分组与条目，均profile.read；不调用会创建默认组的旧GET，items查询重复绑定owner。PC/mobile旧目录与v3共用`ApiV3EmotionOptions`，保持EOF分隔但对外去除；
 - 新版表情面板的入口与工具条统一由 `src/main/resources/js/emoji-groups.js` 渲染；文章页/聊天室 FTL 里旧的 `#uploadEmoji` 尾栏大多已注释，恢复“本地上传”优先改这里，不要分别恢复多套模板。
 - 表情集分享链路使用新表 `emoji_share` 保存“分组快照 + 永久分享码”；分享内容是静态快照，后续源分组变更不会实时同步，导入会在目标用户下新建自定义分组并同步补入其“全部”分组。

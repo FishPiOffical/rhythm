@@ -19,17 +19,15 @@
 
 -->
 <#if isLoggedIn>
-<nav aria-label="新版游园" style="margin:16px 0">
-    <div style="margin-bottom:6px"><strong>新版游园中心 ↗</strong>　<small>在新标签页打开</small></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(80px,25vw,112px),1fr));line-height:2.6">
+<nav class="garden-nav" aria-labelledby="garden-nav-title">
+    <h2 id="garden-nav-title">新版游园中心 <span aria-hidden="true">↗</span></h2>
+    <div class="garden-nav__links">
         <a href="https://new.fishpi.cn/garden" target="_blank" rel="noopener noreferrer">收支中心</a>
         <a href="https://new.fishpi.cn/garden?tab=commission" target="_blank" rel="noopener noreferrer">委托大厅</a>
         <a href="https://new.fishpi.cn/garden?tab=market" target="_blank" rel="noopener noreferrer">游园集市</a>
         <a href="https://new.fishpi.cn/garden?tab=envelope" target="_blank" rel="noopener noreferrer">游园红包</a>
         <a href="https://new.fishpi.cn/garden?tab=sect" target="_blank" rel="noopener noreferrer">宗门建设</a>
         <a href="https://new.fishpi.cn/garden?tab=garage" target="_blank" rel="noopener noreferrer">豪华车库</a>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(clamp(80px,25vw,112px),1fr));line-height:2.6">
         <a href="https://new.fishpi.cn/parking" target="_blank" rel="noopener noreferrer">抢车位</a>
         <a href="https://new.fishpi.cn/partners" target="_blank" rel="noopener noreferrer">抢搭子</a>
         <a href="https://new.fishpi.cn/pets" target="_blank" rel="noopener noreferrer">宠物家园</a>

@@ -83,6 +83,7 @@
         </#if>
         <#if type == "emoji-market">
             <@head title="表情包目录审核 - ${symphonyLabel}"></@head>
+            <link rel="stylesheet" href="${staticServePath}/css/emoji-market-admin.css?${staticResourceVersion}" />
         </#if>
         <#if type == "auditlog">
             <@head title="${auditlogLabel} - ${symphonyLabel}"></@head>
@@ -147,6 +148,7 @@
                     ${miscAdminLabel}
                     </#if>
                     <#if type == "petLogs">宠物日志</#if>
+                    <#if type == "emoji-market">表情包目录审核</#if>
                     <#if type == "auditlog"  && permissions["menuAdmin"].permissionGrant>
                         ${auditlogLabel}
                     </#if>
