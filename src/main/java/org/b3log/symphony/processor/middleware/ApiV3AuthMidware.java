@@ -75,6 +75,26 @@ public class ApiV3AuthMidware {
     }
     // [验证码链路指纹结束：handle]
 
+    public void articlesRead(final RequestContext context) {
+        required(context, "articles.read");
+    }
+
+    public void commentsRead(final RequestContext context) {
+        required(context, "comments.read");
+    }
+
+    public void chatRead(final RequestContext context) {
+        required(context, "chat.read");
+    }
+
+    public void checkinRead(final RequestContext context) {
+        required(context, "checkin.read");
+    }
+
+    public void pointHistoryRead(final RequestContext context) {
+        required(context, "points.history.read");
+    }
+
     public void messagesRead(final RequestContext context) {
         required(context, "messages.read");
     }

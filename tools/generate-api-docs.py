@@ -13,6 +13,12 @@ ROUTE = re.compile(r'Dispatcher\.(get|post|put|patch|delete|head|options|webSock
 CHINESE = re.compile(r'[\u3400-\u9fff]')
 KEY = r'[A-Za-z_][A-Za-z0-9_.-]*'
 SCOPES = {
+    'articlesRead': 'articles.read',
+    'commentsRead': 'comments.read',
+    'chatRead': 'chat.read',
+    'checkinRead': 'checkin.read',
+    'pointHistoryRead': 'points.history.read',
+
     'contentRead': 'content.read', 'profileRead': 'profile.read',
     'optionalContent': 'content.read', 'optionalProfile': 'profile.read',
     'settingsWrite': 'settings.write', 'activityRead': 'activity.read',
@@ -525,6 +531,18 @@ def compile_spec(rhythm, version):
         paths.setdefault(url, {})[method.lower()] = operation
     if contracts:
         raise ValueError(f'OpenAPI 补充引用了未注册的操作：{", ".join(sorted(contracts))}')
+    # 精简权限入口复用原读取处理器，参数和响应同步，鉴权保持独立。
+    if version == 'v3':
+        for resource in ('articles', 'articles/{articleId}', 'articles/{articleId}/comments',
+                         'chat/messages'):
+            alias = paths.get('/api/v3/open/' + resource, {}).get('get')
+            if alias is None:
+                continue
+            source = paths['/api/v3/' + resource]['get']
+            if 'parameters' in source:
+                alias['parameters'] = source['parameters']
+            alias['responses'] = source['responses']
+            stats['response'] += 1
     count = sum(len(methods) for methods in paths.values())
     groups = GROUPS if version == 'v3' else {
         name: f'旧版{name}接口。' for name in dict.fromkeys(op['tags'][0] for methods in paths.values() for op in methods.values())

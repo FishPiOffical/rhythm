@@ -35,6 +35,7 @@ import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3UserCapabilities;
 import org.b3log.symphony.util.ApiV3WebsiteOAuth;
 import org.b3log.symphony.util.ApiV3WriteInputs;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -59,8 +60,10 @@ public class ApiV3PersonalProcessor {
         registerYearbook(processor, auth, writes);
         Dispatcher.put("/api/v3/me/frontend-usage", processor::recordFrontendUsage, auth::profileRead, writes::handle);
         Dispatcher.get("/api/v3/me/settings", processor::settings, auth::profileRead);
+        Dispatcher.get("/api/v3/open/me/checkin", processor::openCheckin, auth::checkinRead);
         Dispatcher.get("/api/v3/me/checkin", processor::checkin, auth::activityRead);
         Dispatcher.get("/api/v3/me/bag", processor::bag, auth::activityRead);
+        Dispatcher.get("/api/v3/open/me/points", processor::openPoints, auth::pointHistoryRead);
         Dispatcher.get("/api/v3/me/points", processor::points, auth::activityRead);
         Dispatcher.get("/api/v3/me/drafts", processor::drafts, auth::contentRead);
         Dispatcher.get("/api/v3/me/drafts/{draftId}", processor::draft, auth::contentRead);
@@ -112,6 +115,23 @@ public class ApiV3PersonalProcessor {
                 throw ApiV3Requests.forbidden();
             }
             return new JSONObject().put("date", frontendUsage.record(userId(context), FrontendUsageService.Frontend.MODERN).toString());
+        });
+    }
+
+    public void openCheckin(final RequestContext context) {
+        ApiV3Requests.read(context, () -> new JSONObject(personal.checkin(ApiV3Requests.viewer(context)),
+                new String[]{"date", "checkedIn", "streak"}));
+    }
+
+    public void openPoints(final RequestContext context) {
+        ApiV3Requests.read(context, () -> {
+            final var page = personal.points(userId(context), ApiV3Requests.page(context), ApiV3Requests.size(context));
+            final var items = new JSONArray();
+            for (final Object row : page.getJSONArray("list")) {
+                // 余额需要单独授权，备注及交易对方不对第三方返回。
+                items.put(new JSONObject((JSONObject) row, new String[]{"time", "amount", "type", "operation", "displayType"}));
+            }
+            return new JSONObject().put("list", items).put("pagination", page.getJSONObject("pagination"));
         });
     }
 

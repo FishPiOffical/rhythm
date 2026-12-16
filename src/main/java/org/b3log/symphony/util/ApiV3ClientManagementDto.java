@@ -34,7 +34,7 @@ public final class ApiV3ClientManagementDto {
     public static JSONObject client(final JSONObject row) {
         final String id = string(row, "clientId", 64), name = string(row, "name", 128), scope = string(row, "scope", 255);
         if (!id.matches("[A-Za-z0-9_-]{1,64}") || name.isBlank()) throw unavailable();
-        final Set<String> available = Set.copyOf(Arrays.asList(ApiV3TokenMgmtService.DEFAULT_SCOPES.split(" ")));
+        final Set<String> available = Set.copyOf(Arrays.asList(ApiV3TokenMgmtService.REGISTRABLE_SCOPES.split(" ")));
         for (final String item : scope.split(" ", -1)) if (!available.contains(item)) throw unavailable();
         return new JSONObject().put("clientId", id).put("name", name).put("scope", scope).put("status", status(row));
     }

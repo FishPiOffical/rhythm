@@ -120,10 +120,8 @@ public class ApiV3ClientUpdateService {
         }
     }
 
-    /**
-     * 仅在根事务按固定顺序锁定客户端命名空间和当前管理身份、用户、令牌、请求后调用。
-     */
-    private JSONObject updateInCurrentTransaction(final String clientId,
+    /** 仅限已复核管理员或已锁定专属应用绑定关系的根事务。 */
+    JSONObject updateInCurrentTransaction(final String clientId,
                                                   final ApiV3ClientRegistrationService.Definition desired,
                                                   final List<String> callbacks) throws Exception {
         if (!requests.hasTransactionBegun()) throw new IllegalStateException("client update transaction required");

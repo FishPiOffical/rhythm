@@ -2776,6 +2776,17 @@
       ]
     },
     {
+      "name": "api_v3_credit_binding",
+      "description": "Credit managed OAuth registrations",
+      "keys": [
+        {"name": "oId", "type": "String", "length": 36, "description": "Binding UUID"},
+        {"name": "generation", "type": "long", "description": "Last accepted revision"},
+        {"name": "digest", "type": "String", "length": 64, "description": "Command digest"},
+        {"name": "clientId", "type": "String", "length": 64, "description": "Assigned client"},
+        {"name": "mode", "type": "String", "length": 16, "description": "Registration state"}
+      ]
+    },
+    {
       "name": "api_v3_client",
       "description": "API v3 client registrations",
       "keys": [

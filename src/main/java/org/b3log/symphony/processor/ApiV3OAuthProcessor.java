@@ -443,6 +443,14 @@ public class ApiV3OAuthProcessor {
         final List<Map<String, String>> result = new ArrayList<>();
         for (String key : scope.split(" ")) {
             String label = switch (key) {
+                case "articles.read" -> "读取你可见的文章";
+                case "comments.read" -> "读取你可见的评论";
+                case "chat.read" -> "读取聊天室消息";
+                case "checkin.read" -> "读取你的签到情况";
+                case "points.history.read" -> "读取你的积分记录";
+                case "profile.basic" -> "读取你的用户编号、昵称和头像";
+                case "membership.read" -> "读取你的会员状态和等级";
+                case "points.balance.read" -> "读取你的当前积分余额";
                 case "profile.read" -> "读取你的基本账号资料";
                 case "content.read" -> "读取你有权访问的文章、评论和聊天室内容";
                 case "content.write" -> "管理你的文章并使用聊天室发言及互动功能";

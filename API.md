@@ -302,6 +302,50 @@ curl --request POST 'https://fishpi.cn/api/v3/auth/login' \
 
 > 请求体最多4096字节，使用标准UTF-8 JSON对象，仅接受表中的字符串字段；非法JSON返回400，未知字段或非字符串值返回422，超限413，错误媒体类型415。
 
+##### 查看已授权应用
+
+`GET /api/v3/me/security/authorizations`
+
+第一方网站使用本人的 `profile.read` 权限查看第三方应用。相同应用的多次授权合并展示。
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/security/authorizations' --header 'Authorization: Bearer <access_token>'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功状态 | 0 |
+| data | 授权信息 | `{...}` |
+| - list | 已授权应用列表 | `[]` |
+| -- id | 本次授权编号，撤销时原样传入 | `application.snapshot` |
+| -- name | 应用名称 | 示例应用 |
+| -- scopes | 仍然有效的权限 | `["profile.basic"]` |
+| -- lastActiveAt | 最近授权、访问或续期时间，毫秒时间戳 | 1795000000000 |
+
+##### 解除应用授权
+
+`DELETE /api/v3/me/security/authorizations/{id}`
+
+第一方网站使用本人 `settings.write` 权限解除该应用的所有当前授权。无请求体。授权已变更时返回 409，请重新获取列表并确认。重复撤销已解除的授权返回成功。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| id | 授权列表返回的操作编号 | `application.snapshot` |
+
+```bash
+curl -X DELETE 'https://fishpi.cn/api/v3/me/security/authorizations/{id}' --header 'Authorization: Bearer <access_token>'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功状态 | 0 |
+| data | 操作结果 | `{...}` |
+| - revoked | 已解除授权 | true |
+
 ##### 查看网页登录设备
 
 `GET /api/v3/me/security/devices`
@@ -578,6 +622,126 @@ curl --request PUT 'https://fishpi.cn/api/v3/me/yearbook/2026/reservation' \
 本模块采用授权码与 PKCE S256，不接收 apiKey。授权页返回 HTML，授权决定返回 HTTP 303，令牌及撤销响应为直接 JSON，不使用 code/msg/data 信封。错误 JSON 包含 error、error_description；参数错误为 HTTP 400，凭据或来源不受支持为 401/403，媒体类型错误为 415，请求过频为 429，暂时不可用为 503。
 
 旧 OpenID 授权使用已登记的回调地址，用户资源接口需要有效 Bearer 令牌及对应 scope。
+
+##### 读取本人授权资料
+
+`GET /api/v3/open/me`
+
+第三方应用使用本次授权的访问令牌。仅返回已授权的字段，不包含联系方式、积分流水或会员设置。以下权限可以独立申请，缺少全部三项权限时返回 403。
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| Authorization | 已获用户授权的 Bearer 令牌 | Bearer YOUR_ACCESS_TOKEN |
+
+```bash
+curl 'https://fishpi.cn/api/v3/open/me' --header 'Authorization: Bearer <access_token>'
+```
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 成功状态 | 0 |
+| data | 已授权字段 | `{...}` |
+| - id | profile.basic，用户编号，按字符串处理 | `"1234567890123"` |
+| - nickname | profile.basic，昵称 | 示例用户 |
+| - avatarUrl | profile.basic，头像地址 | https://example.com/avatar.png |
+| - balance | points.balance.read，当前积分余额 | 100 |
+| - membership | membership.read，会员状态 | `{...}` |
+| -- active | 会员是否有效 | true |
+| -- levelCode | 会员等级，无有效会员时为空字符串 | VIP |
+
+> 文章、评论、聊天记录、签到情况和积分记录的授权互相独立。通知沿用 `notifications.read` 权限和 `/api/v3/me/notifications`。各项读取均需用户同意，资料权限不会自动包含其他权限。
+
+##### 授权读取文章列表
+
+`GET /api/v3/open/articles`
+
+申请 `articles.read` 后使用用户的访问令牌。参数、响应字段和可见范围同下文的 `/api/v3/articles`。
+
+```bash
+curl 'https://fishpi.cn/api/v3/open/articles' --header 'Authorization: Bearer <access_token>'
+```
+
+##### 授权读取文章评论
+
+`GET /api/v3/open/articles/{articleId}/comments`
+
+申请 `comments.read` 后使用用户的访问令牌。参数、响应字段和可见范围同下文的 `/api/v3/articles/{articleId}/comments`。
+
+```bash
+curl 'https://fishpi.cn/api/v3/open/articles/1234567890/comments' --header 'Authorization: Bearer <access_token>'
+```
+
+##### 授权读取文章详情
+
+`GET /api/v3/open/articles/{articleId}`
+
+申请 `articles.read` 后使用用户的访问令牌。参数、响应字段和可见范围同下文的 `/api/v3/articles/{articleId}`。
+
+```bash
+curl 'https://fishpi.cn/api/v3/open/articles/1234567890' --header 'Authorization: Bearer <access_token>'
+```
+
+##### 授权读取聊天记录
+
+`GET /api/v3/open/chat/messages`
+
+申请 `chat.read` 后使用用户的访问令牌。参数、响应字段和可见范围同下文的 `/api/v3/chat/messages`。
+
+```bash
+curl 'https://fishpi.cn/api/v3/open/chat/messages' --header 'Authorization: Bearer <access_token>'
+```
+
+##### 授权读取签到情况
+
+`GET /api/v3/open/me/checkin`
+
+使用用户的 `checkin.read` 访问令牌，无查询参数。
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.date | 日期 | 2026-12-16 |
+| data.checkedIn | 当日是否签到 | true |
+| data.streak | 连续签到天数 | 5 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/open/me/checkin' --header 'Authorization: Bearer <access_token>'
+```
+
+##### 授权读取积分记录
+
+`GET /api/v3/open/me/points`
+
+使用用户的 `points.history.read` 访问令牌。仅返回变动记录，不含余额或备注。
+
+请求：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 页码，从 1 开始 | 1 |
+| size | 每页数量，最多 50 | 20 |
+
+响应：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| data.list | 变动记录 | 数组 |
+| - time | 毫秒时间戳 | 1795000000000 |
+| - amount | 积分数量 | 10 |
+| - type | 类型编号 | 1 |
+| - operation | 变动方向 | 字符串 |
+| - displayType | 类型名称 | 字符串 |
+| data.pagination.p | 当前页 | 1 |
+| data.pagination.size | 每页数量 | 20 |
+| data.pagination.total | 总条数 | 1 |
+| data.pagination.pageCount | 总页数 | 1 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/open/me/points' --header 'Authorization: Bearer <access_token>'
+```
 
 ##### 打开授权页面
 
