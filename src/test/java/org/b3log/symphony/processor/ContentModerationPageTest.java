@@ -109,6 +109,17 @@ public class ContentModerationPageTest {
         assertTrue(document.selectFirst("#audit-detail a[href$='/article/123#45']") != null);
         assertTrue(document.select("nav[aria-label=日志分页] a[href*=1700000000000]").size() == 1);
         assertFalse(document.select("form[action$='/review']").size() > 0);
+        final var article = new java.util.HashMap<String, Object>(pass);
+        article.put("submitter", "tester（42）");
+        article.put("summary", "标题：测试 · 标签：社区");
+        article.put("reviewId", "");
+        article.put("policyRevision", 0);
+        article.put("fields", List.of(Map.of("label", "标题", "value", "<b>测试</b>"), Map.of("label", "标签", "value", "社区")));
+        model.put("auditEntries", List.of(article));
+        model.put("auditDetail", article);
+        final var articlePage = Jsoup.parse(render(template(skin), model));
+        assertTrue(articlePage.selectFirst(".moderation-center__queue").text().contains("提交人：tester（42）"));
+        assertEquals(articlePage.select("#audit-detail .moderation-center__audit-summary dd").eachText(), List.of("<b>测试</b>", "社区"));
         model.put("auditDetail", Map.of("oId", "4".repeat(32), "scene", "REPEATER", "suggestion", "PASS", "category", "NORMAL",
                 "failure", "NONE", "decision", "PASS", "createdAt", 1700000000000L, "reviewId", "", "policyRevision", 0));
         assertTrue(Jsoup.parse(render(template(skin), model)).selectFirst("#audit-detail").text().contains("未留存摘要"));

@@ -92,7 +92,7 @@ public class CommentAddValidationMidware {
                     return;
                 }
             }
-            validation.moderate(requestJSONObject, paragraph, result -> {
+            validation.moderate(requestJSONObject, currentUser.getString(Keys.OBJECT_ID), paragraph, result -> {
                 final String content = StringUtils.trim(requestJSONObject.optString(Comment.COMMENT_CONTENT));
                 LogsService.censorLog(context, currentUser.optString(Keys.OBJECT_ID), "用户：" + currentUser.optString(User.USER_NAME)
                         + " 违规评论：" + content + " 违规判定：" + result);

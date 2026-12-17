@@ -30,14 +30,14 @@ import org.b3log.symphony.censor.TextModeration;
 public class RepeaterContentModerationService {
     private static final Logger LOGGER = LogManager.getLogger(RepeaterContentModerationService.class);
 
-    protected CensorResult censor(final String content) {
-        return TextModeration.review(TextModeration.Scene.REPEATER, content);
+    protected CensorResult censor(final String actor, final String content) {
+        return TextModeration.review(TextModeration.Scene.REPEATER, actor, content);
     }
 
-    public void requireApproved(final String content) {
+    public void requireApproved(final String actor, final String content) {
         final CensorResult result;
         try {
-            result = censor(content);
+            result = censor(actor, content);
         } catch (final Exception e) {
             LOGGER.warn("Repeater moderation request failed", e);
             throw unavailable();

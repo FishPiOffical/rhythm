@@ -18,6 +18,7 @@
  */
 package org.b3log.symphony.service;
 
+import org.b3log.latke.Keys;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.service.LangPropsService;
 import org.b3log.latke.service.annotation.Service;
@@ -42,7 +43,7 @@ public class ArticleValidationService {
     @Inject private LangPropsService labels;
     @Inject private TagQueryService tags;
     public void validate(final JSONObject request, final JSONObject actor, final boolean adding, final Consumer<String> rejectedLog) {
-        final var moderation = new PublicationModeration();
+        final var moderation = new PublicationModeration(actor.getString(Keys.OBJECT_ID));
         ArticleValidation.validate(request, actor, adding, new ArticleValidation.Rules() {
             public String label(final String key) { return labels.get(key); }
             public String reservedWords(final String text) { return ReservedWords.processReservedWord(text); }
@@ -56,6 +57,9 @@ public class ArticleValidationService {
             public boolean allowWrite(final String id) { return ArticleWriteQuota.access(id); }
             public CensorResult censor(final String text, final boolean titleAndTags) {
                 return moderation.check(titleAndTags ? Part.TITLE_TAGS : Part.BODY, text);
+            }
+            public CensorResult censorTitleAndTags(final String title, final String tags) {
+                return moderation.checkTitleAndTags(title, tags);
             }
         }, rejectedLog);
         final String reward = request.optString(Article.ARTICLE_REWARD_CONTENT);

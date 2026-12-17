@@ -36,28 +36,28 @@ public class RepeaterContentModerationServiceTest {
     @Test(timeOut = 60000)
     public void approvalRequiresExplicitPass() {
         final RepeaterContentModerationService service = service(new TextModerationSignal(Suggestion.PASS, Category.NORMAL, List.of()));
-        service.requireApproved("plain text");
+        service.requireApproved("10", "plain text");
 
         final RepeaterContentModerationService review = service(new TextModerationSignal(Suggestion.REVIEW, Category.ABUSE, List.of()));
-        final ApiV3Exception rejected = Assert.expectThrows(ApiV3Exception.class, () -> review.requireApproved("plain text"));
+        final ApiV3Exception rejected = Assert.expectThrows(ApiV3Exception.class, () -> review.requireApproved("10", "plain text"));
         Assert.assertEquals(rejected.status, 422);
     }
 
     @Test(timeOut = 60000)
     public void reviewAndMalformedResultsFailClosed() {
         final RepeaterContentModerationService unknown = service(new TextModerationSignal(Suggestion.REVIEW, Category.UNKNOWN, List.of()));
-        Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class, () -> unknown.requireApproved("text")).status, 503);
+        Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class, () -> unknown.requireApproved("10", "text")).status, 503);
 
         final RepeaterContentModerationService malformed = service(TextModerationSignal.unavailable());
-        Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class, () -> malformed.requireApproved("text")).status, 503);
+        Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class, () -> malformed.requireApproved("10", "text")).status, 503);
 
         final RepeaterContentModerationService failed = new RepeaterContentModerationService() {
             @Override
-            protected CensorResult censor(final String content) {
+            protected CensorResult censor(final String actor, final String content) {
                 throw new IllegalStateException("provider unavailable");
             }
         };
-        Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class, () -> failed.requireApproved("text")).status, 503);
+        Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class, () -> failed.requireApproved("10", "text")).status, 503);
     }
 
     @Test(timeOut = 60000)
@@ -83,7 +83,7 @@ public class RepeaterContentModerationServiceTest {
     private RepeaterContentModerationService service(final TextModerationSignal signal) {
         return new RepeaterContentModerationService() {
             @Override
-            protected CensorResult censor(final String content) {
+            protected CensorResult censor(final String actor, final String content) {
                 return TextModeration.evaluate(TextModeration.Scene.REPEATER, signal);
             }
         };

@@ -162,7 +162,7 @@ public class ApiV3UserNameMysqlTest {
                 return true;
             }
 
-            protected void inspect(String name) {
+            protected void inspect(String actor, String name) {
                 Assert.assertFalse(active());
             }
         };

@@ -67,9 +67,8 @@ public class ApiV3ProfileTagsService {
     }
 
     protected void validateContent(String actor, JSONObject user, String value) {
-        if (TextModeration.review(TextModeration.Scene.PROFILE,
-                user.optString("userNickname") + "\n" + user.optString("userIntro") + "\n" + value).isBlocked()
-                || TextModeration.review(TextModeration.Scene.PROFILE, user.optString("userURL")).isBlocked())
+        if (TextModeration.reviewProfile(actor, user.optString("userNickname"), user.optString("userIntro"), value).isBlocked()
+                || TextModeration.reviewProfileUrl(actor, user.optString("userURL")).isBlocked())
             throw new ApiV3Exception(422, "content_rejected", "个人信息中含违规内容");
     }
 

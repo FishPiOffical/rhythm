@@ -523,7 +523,7 @@ public class SettingsProcessor {
             }
 
             // 敏感词检测
-            CensorResult censorResult = TextModeration.review(TextModeration.Scene.USER_NAME, newName);
+            CensorResult censorResult = TextModeration.review(TextModeration.Scene.USER_NAME, userId, newName);
             if (censorResult.isBlocked()) {
                 context.renderMsg("用户名含违规信息，请修改后重试。");
                 context.renderJSONValue(Keys.CODE, StatusCodes.ERR);
@@ -1116,9 +1116,9 @@ public class SettingsProcessor {
         }
 
         // 敏感词检测
-        String content = userNickname + "\n" + userIntro + "\n" + userTags;
-        CensorResult censorResult = TextModeration.review(TextModeration.Scene.PROFILE, content);
-        CensorResult censor2Result = TextModeration.review(TextModeration.Scene.PROFILE, userURL);
+        final String submitterId = user.getString(Keys.OBJECT_ID);
+        CensorResult censorResult = TextModeration.reviewProfile(submitterId, userNickname, userIntro, userTags);
+        CensorResult censor2Result = TextModeration.reviewProfileUrl(submitterId, userURL);
         if (censorResult.isBlocked() || censor2Result.isBlocked()) {
             context.renderMsg("个人信息中含违规信息，请修改后重试。");
             context.renderJSONValue(Keys.CODE, StatusCodes.ERR);

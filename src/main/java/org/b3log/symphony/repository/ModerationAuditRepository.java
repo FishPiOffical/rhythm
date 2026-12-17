@@ -19,8 +19,8 @@ import org.json.JSONObject;
 
 @Repository
 public class ModerationAuditRepository extends AbstractRepository {
-    private static final String LIST_FIELDS = "oId,scene,suggestion,category,failure,decision,createdAt,summary";
-    private static final String DETAILS = LIST_FIELDS + ",policyRevision,targetId,articleId,paragraphId,reviewId";
+    private static final String LIST_FIELDS = "oId,scene,suggestion,category,failure,decision,createdAt,summary,submitterId";
+    private static final String DETAILS = LIST_FIELDS + ",policyRevision,targetId,articleId,paragraphId,reviewId,summaryFields";
 
     public ModerationAuditRepository() { super("moderation_audit"); }
 
@@ -39,10 +39,12 @@ public class ModerationAuditRepository extends AbstractRepository {
     }
 
     public void record(final String id, final Scene scene, final TextModerationSignal signal, final Action decision,
-                       final long policyRevision, final long now, final String summary) throws RepositoryException {
+                       final long policyRevision, final long now, final String submitterId, final String summary,
+                       final String summaryFields) throws RepositoryException {
         try (final var connection = auditConnection()) {
             try (final var statement = connection.prepareStatement("INSERT INTO " + getName()
-                    + " (oId,scene,suggestion,category,failure,decision,policyRevision,createdAt,summary) VALUES (?,?,?,?,?,?,?,?,?)")) {
+                    + " (oId,scene,suggestion,category,failure,decision,policyRevision,createdAt,summary,submitterId,summaryFields)"
+                    + " VALUES (?,?,?,?,?,?,?,?,?,?,?)")) {
                 statement.setString(1, id);
                 statement.setString(2, scene.name());
                 statement.setString(3, signal.suggestion().name());
@@ -52,6 +54,8 @@ public class ModerationAuditRepository extends AbstractRepository {
                 statement.setLong(7, policyRevision);
                 statement.setLong(8, now);
                 statement.setString(9, summary);
+                statement.setString(10, submitterId);
+                statement.setString(11, summaryFields.isEmpty() ? null : summaryFields);
                 if (statement.executeUpdate() != 1) throw new SQLException("审核日志未写入");
                 connection.commit();
             } catch (final SQLException | RuntimeException failure) {

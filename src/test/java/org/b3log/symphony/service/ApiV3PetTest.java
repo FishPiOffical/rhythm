@@ -107,7 +107,7 @@ public class ApiV3PetTest {
                 if (rejectActivityCatalog) throw new ApiV3Exception(503, "temporarily_unavailable", "测试目录已变更");
                 return super.activityEntry(kind, id);
             }
-            protected CensorResult censorName(final String name) {
+            protected CensorResult censorName(final String actor, final String name) {
                 if (checkReviewLock) Assert.assertFalse(active());
                 moderationCalls++;
                 final var signal = moderationUnavailable ? TextModerationSignal.unavailable()

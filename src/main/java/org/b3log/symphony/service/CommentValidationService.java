@@ -44,8 +44,9 @@ public class CommentValidationService {
     public void prepare(final JSONObject request, final JSONObject actor, final boolean adding) {
         CommentValidation.prepare(request, actor, adding, rules(null, false));
     }
-    public void moderate(final JSONObject request, final boolean paragraph, final Consumer<CensorResult> rejectedLog) {
-        final var moderation = new PublicationModeration();
+    public void moderate(final JSONObject request, final String submitterId, final boolean paragraph,
+                         final Consumer<CensorResult> rejectedLog) {
+        final var moderation = new PublicationModeration(submitterId);
         CommentValidation.moderate(request, rules(moderation, paragraph), rejectedLog);
         moderation.attach(request);
     }

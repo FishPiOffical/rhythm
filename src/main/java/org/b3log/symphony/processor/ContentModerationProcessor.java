@@ -7,8 +7,10 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -102,6 +104,14 @@ public class ContentModerationProcessor {
         final String id = ApiV3Requests.text(context.param("entry"), 32, false);
         final var rows = audit.list(scene, suggestion, "FAILED".equals(suggestion), decision, start, end,
                 beforeTime, boundary[1], PAGE_SIZE + 1);
+        final var page = rows.stream().limit(PAGE_SIZE).toList();
+        JSONObject detail = null;
+        if (!id.isEmpty()) {
+            if (!validAuditId(id)) throw ApiV3Requests.invalid();
+            detail = audit.find(id);
+            if (detail == null) throw ApiV3Requests.notFound();
+        }
+        final var submitters = auditSubmitters(page, detail);
         final var model = new SkinRenderer(context, "admin/content-moderation.ftl").getDataModel();
         dataModel.fillHeaderAndFooter(context, model);
         model.put("auditPage", true);
@@ -109,22 +119,46 @@ public class ContentModerationProcessor {
                 .map(source -> Map.of("id", source.name(), "label", source.label())).toList());
         model.put("auditFilters", Map.of("scene", scene, "suggestion", suggestion, "decision", decision, "from", from, "to", to));
         model.put("auditCursor", cursor);
-        model.put("auditEntries", rows.stream().limit(PAGE_SIZE).map(JSONObject::toMap).toList());
+        model.put("auditEntries", page.stream().map(row -> auditRow(row, submitters)).toList());
         if (rows.size() > PAGE_SIZE) {
             final var last = rows.get(PAGE_SIZE - 1);
             model.put("auditNext", last.getLong("createdAt") + ":" + last.getString("oId"));
         }
-        if (!id.isEmpty()) {
-            if (!validAuditId(id)) throw ApiV3Requests.invalid();
-            final var row = audit.find(id);
-            if (row == null) throw ApiV3Requests.notFound();
+        if (detail != null) {
+            final var row = detail;
             final var source = ModerationPolicy.Scene.valueOf(row.getString("scene"));
             final var binding = policies.binding(row.getLong("policyRevision"), source);
-            model.put("auditDetail", row.toMap());
+            final var auditDetail = auditRow(row, submitters);
+            final String fields = row.optString("summaryFields");
+            auditDetail.put("fields", fields.isEmpty() ? List.of() : new JSONArray(fields).toList());
+            model.put("auditDetail", auditDetail);
             model.put("auditPreset", binding.name());
             model.put("auditPresetRevision", binding.revision());
             model.put("auditContentPath", auditContentPath(source, row));
         }
+    }
+
+    private Map<String, String> auditSubmitters(final List<JSONObject> page, final JSONObject detail) throws Exception {
+        final var ids = new LinkedHashSet<String>();
+        for (final var row : page) ids.add(row.optString("submitterId"));
+        if (detail != null) ids.add(detail.optString("submitterId"));
+        ids.remove("");
+        if (ids.isEmpty()) return Map.of();
+        final String slots = String.join(",", Collections.nCopies(ids.size(), "?"));
+        final var names = new HashMap<String, String>();
+        for (final var user : users.select("SELECT oId,userName FROM " + users.getName() + " WHERE oId IN (" + slots + ")", ids.toArray())) {
+            names.put(user.getString(Keys.OBJECT_ID), user.optString(User.USER_NAME));
+        }
+        return names;
+    }
+
+    private static Map<String, Object> auditRow(final JSONObject row, final Map<String, String> submitters) {
+        final var model = row.toMap();
+        final String id = row.optString("submitterId");
+        final String name = submitters.getOrDefault(id, "");
+        model.put("submitter", row.isNull("submitterId") ? "未记录" : id.isEmpty() ? "未注册" :
+                name.isEmpty() ? id : name + "（" + id + "）");
+        return model;
     }
 
     private String auditContentPath(final ModerationPolicy.Scene scene, final JSONObject row) throws Exception {

@@ -58,7 +58,7 @@ public class ApiV3CommunityDirectoryTest {
             inject(repeater, "admin", admin);
             inject(repeater, "requests", requests);
             inject(repeater, "moderationService", new RepeaterContentModerationService() {
-                public void requireApproved(String content) {
+                public void requireApproved(String actor, String content) {
                     if (reject) throw new ApiV3Exception(422, "content_rejected", "审核未通过");
                 }
             });

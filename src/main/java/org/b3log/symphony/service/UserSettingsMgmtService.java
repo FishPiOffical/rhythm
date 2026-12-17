@@ -62,9 +62,9 @@ public class UserSettingsMgmtService {
             }
             public void validateProfile(final String id, final JSONObject merged, final boolean quota) {
                 if (quota && !ProfileWriteQuota.access(id)) throw new ApiV3Exception(429, "too_many_requests", "操作过于频繁，请稍后再试");
-                if (TextModeration.review(TextModeration.Scene.PROFILE,
-                        merged.optString("userNickname") + "\n" + merged.optString("userIntro") + "\n" + merged.optString("userTags")).isBlocked()
-                        || TextModeration.review(TextModeration.Scene.PROFILE, merged.optString("userURL")).isBlocked()) {
+                if (TextModeration.reviewProfile(id, merged.optString("userNickname"), merged.optString("userIntro"),
+                        merged.optString("userTags")).isBlocked()
+                        || TextModeration.reviewProfileUrl(id, merged.optString("userURL")).isBlocked()) {
                     throw new ApiV3Exception(422, "content_rejected", "个人信息中含违规内容");
                 }
             }

@@ -63,7 +63,7 @@ public class ApiV3BreezemoonMgmtService {
             if (!BreezemoonWriteQuota.access(actor))
                 throw new ApiV3Exception(429, "too_many_requests", "操作过于频繁，请稍后再试");
             final String content = ApiV3BreezemoonInputs.publishable(ReservedWords.processReservedWord(raw));
-            final var moderation = new PublicationModeration();
+            final var moderation = new PublicationModeration(actor);
             if (moderation.check(PublicationModeration.Part.BREEZEMOON, content).isBlocked())
                 throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
             final var request = new JSONObject().put(Breezemoon.BREEZEMOON_CONTENT, content)
@@ -86,7 +86,7 @@ public class ApiV3BreezemoonMgmtService {
             final JSONObject row = management.updateOwnedInCurrentTransaction(viewer.optString(Keys.OBJECT_ID), id, request, () -> {
                 if (!BreezemoonWriteQuota.access(viewer.optString(Keys.OBJECT_ID)))
                     throw new ApiV3Exception(429, "too_many_requests", "操作过于频繁，请稍后再试");
-                final var moderation = new PublicationModeration();
+                final var moderation = new PublicationModeration(viewer.getString(Keys.OBJECT_ID));
                 if (moderation.check(PublicationModeration.Part.BREEZEMOON, content).isBlocked())
                     throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
                 moderation.attach(request);

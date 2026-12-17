@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
+import org.b3log.symphony.censor.ModerationAuditSummary.Field;
+import org.b3log.symphony.censor.ModerationAuditSummary.Snapshot;
 import org.b3log.symphony.service.ModerationPolicyService.Version;
 import org.json.JSONObject;
 
@@ -19,11 +21,12 @@ public final class PublicationModeration {
     private final Function<String, TextModerationSignal> provider;
     private final ModerationPolicy policy;
     private final long revision;
+    private final String submitterId;
 
-    public PublicationModeration() { this(TextModeration.currentVersion()); }
+    public PublicationModeration(final String submitterId) { this(TextModeration.currentVersion(), submitterId); }
 
-    private PublicationModeration(final Version version) {
-        this(TextModeration::signal, version.policy(), version.revision());
+    private PublicationModeration(final Version version, final String submitterId) {
+        this(TextModeration::signal, version.policy(), version.revision(), submitterId);
     }
 
     public PublicationModeration(final Function<String, TextModerationSignal> provider) {
@@ -31,13 +34,15 @@ public final class PublicationModeration {
     }
 
     public PublicationModeration(final Function<String, TextModerationSignal> provider, final ModerationPolicy policy) {
-        this(provider, policy, -1);
+        this(provider, policy, -1, "");
     }
 
-    private PublicationModeration(final Function<String, TextModerationSignal> provider, final ModerationPolicy policy, final long revision) {
+    private PublicationModeration(final Function<String, TextModerationSignal> provider, final ModerationPolicy policy,
+                                  final long revision, final String submitterId) {
         this.provider = Objects.requireNonNull(provider);
         this.policy = Objects.requireNonNull(policy);
         this.revision = revision;
+        this.submitterId = submitterId;
     }
 
     public static Decision decide(final TextModerationSignal signal) {
@@ -58,6 +63,15 @@ public final class PublicationModeration {
     }
 
     public CensorResult check(final Part part, final boolean paragraph, final String text) {
+        return check(part, paragraph, text, null);
+    }
+
+    public CensorResult checkTitleAndTags(final String title, final String tags) {
+        return check(Part.TITLE_TAGS, false, title + " 标签：" + tags, revision < 0 ? null :
+                ModerationAuditSummary.fields(new Field("标题", title), new Field("标签", tags)));
+    }
+
+    private CensorResult check(final Part part, final boolean paragraph, final String text, final Snapshot snapshot) {
         final TextModerationSignal signal = provider.apply(text);
         final var scene = switch (part) {
             case TITLE_TAGS -> ModerationPolicy.Scene.ARTICLE_TITLE;
@@ -68,7 +82,8 @@ public final class PublicationModeration {
         };
         final var action = policy.decide(scene, signal);
         final Decision decision = decision(action, signal);
-        final String auditId = revision < 0 ? "" : TextModeration.audit(scene, signal, action, revision, text);
+        final String auditId = revision < 0 ? "" : TextModeration.audit(scene, signal, action, revision, submitterId,
+                snapshot == null ? new Snapshot(ModerationAuditSummary.create(scene, text), "") : snapshot);
         evidence.add(new Evidence(part, signal.suggestion(), signal.category(), decision, auditId));
         return new CensorResult(signal, decision == Decision.REJECT, false);
     }

@@ -8653,6 +8653,8 @@
         {"name": "decision", "type": "String", "length": 16},
         {"name": "policyRevision", "type": "long"},
         {"name": "summary", "type": "String", "length": 128},
+        {"name": "submitterId", "type": "String", "length": 19},
+        {"name": "summaryFields", "type": "String", "length": 65535},
         {"name": "createdAt", "type": "long"},
         {"name": "targetId", "type": "String", "length": 19},
         {"name": "articleId", "type": "String", "length": 19},

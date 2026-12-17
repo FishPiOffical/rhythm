@@ -195,22 +195,22 @@ public class ContentModerationTest {
         } finally { config.set(null, previous); }
         try (final var connection = DriverManager.getConnection(url)) {
             try (final var statement = connection.createStatement()) {
-                statement.execute("CREATE TABLE audit (oId TEXT PRIMARY KEY,scene TEXT,suggestion TEXT,category TEXT,failure TEXT,decision TEXT,policyRevision INTEGER,createdAt INTEGER,summary TEXT NOT NULL,targetId TEXT DEFAULT '',articleId TEXT DEFAULT '',paragraphId TEXT DEFAULT '',reviewId TEXT DEFAULT '')");
+                statement.execute("CREATE TABLE audit (oId TEXT PRIMARY KEY,scene TEXT,suggestion TEXT,category TEXT,failure TEXT,decision TEXT,policyRevision INTEGER,createdAt INTEGER,summary TEXT NOT NULL,submitterId TEXT,summaryFields TEXT,targetId TEXT DEFAULT '',articleId TEXT DEFAULT '',paragraphId TEXT DEFAULT '',reviewId TEXT DEFAULT '')");
             }
             connection.setAutoCommit(false);
             final var tx = ApiV3Transactions.strict(ApiV3CommitFailureTest.transaction(connection));
             try {
                 final var source = org.b3log.symphony.censor.ModerationPolicy.Scene.COMMENT;
-                audit.record("41", source, signal(Suggestion.PASS, Category.NORMAL), Action.PASS, 3, 1700000000000L, "通过示例");
-                audit.record("42", source, signal(Suggestion.BLOCK, Category.PORNOGRAPHY), Action.REJECT, 3, 1700000000000L, "拒绝示例");
+                audit.record("41", source, signal(Suggestion.PASS, Category.NORMAL), Action.PASS, 3, 1700000000000L, "20", "通过示例", "");
+                audit.record("42", source, signal(Suggestion.BLOCK, Category.PORNOGRAPHY), Action.REJECT, 3, 1700000000000L, "21", "拒绝示例", "[{\"label\":\"标题\",\"value\":\"示例\"}]");
                 audit.record("43", source, TextModerationSignal.unavailable(TextModerationSignal.Failure.TIMEOUT), Action.REVIEW,
-                        3, 1700000000000L, "超时示例");
+                        3, 1700000000000L, "22", "超时示例", "");
                 audit.link("41", "10", "11", "", "");
                 connection.commit();
                 audit.link("43", "12", "11", "", "13");
                 connection.rollback();
-                assertEquals(count(connection, "SELECT COUNT(*) FROM audit WHERE targetId='10' AND decision='PASS'"), 1);
-                assertEquals(count(connection, "SELECT COUNT(*) FROM audit WHERE targetId='' AND decision='REJECT' AND summary='拒绝示例'"), 1);
+                assertEquals(count(connection, "SELECT COUNT(*) FROM audit WHERE targetId='10' AND decision='PASS' AND submitterId='20'"), 1);
+                assertEquals(count(connection, "SELECT COUNT(*) FROM audit WHERE targetId='' AND decision='REJECT' AND summary='拒绝示例' AND submitterId='21' AND summaryFields IS NOT NULL"), 1);
                 assertEquals(count(connection, "SELECT COUNT(*) FROM audit WHERE targetId='' AND reviewId='' AND failure='TIMEOUT' AND decision='REVIEW'"), 1);
             } finally { if (tx.isActive()) tx.rollback(); }
         } finally { Files.deleteIfExists(path); }

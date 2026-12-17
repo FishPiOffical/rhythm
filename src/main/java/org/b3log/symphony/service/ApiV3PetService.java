@@ -92,14 +92,14 @@ public class ApiV3PetService {
         return System.currentTimeMillis();
     }
 
-    protected CensorResult censorName(final String name) {
-        return TextModeration.review(TextModeration.Scene.PET_NAME, name);
+    protected CensorResult censorName(final String actor, final String name) {
+        return TextModeration.review(TextModeration.Scene.PET_NAME, actor, name);
     }
 
-    private void checkName(final String name) {
+    private void checkName(final String actor, final String name) {
         final CensorResult decision;
         try {
-            decision = censorName(name);
+            decision = censorName(actor, name);
         } catch (RuntimeException error) {
             throw nameReviewUnavailable();
         }
@@ -1395,16 +1395,16 @@ public class ApiV3PetService {
         final var admission = risk.before(identity, operation, key, input);
         if (admission.receipt() != null) return admission.receipt();
         // 外部审核不占用业务行锁；并发同键提交时，已确认回执仍可优先返回。
+        final String actor = actor(identity);
         ApiV3Exception rejected = null;
         if (name != null) {
             try {
-                checkName(name);
+                checkName(actor, name);
             } catch (ApiV3Exception failure) {
                 rejected = failure;
             }
         }
         final ApiV3Exception nameFailure = rejected;
-        final String actor = actor(identity);
         try {
             return ApiV3IdempotencyMgmtService.runAtomic(petStore(identity, "settings.write"), actor, "pet." + operation, key, input, () -> {
                 risk.authorizeMutation(actor, operation, key, input);

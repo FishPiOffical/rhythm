@@ -295,7 +295,7 @@ public class BreezemoonProcessor {
             return;
         }
         // 敏感词检测
-        final var moderation = new PublicationModeration();
+        final var moderation = new PublicationModeration(authorId);
         final CensorResult censorResult = moderation.check(PublicationModeration.Part.BREEZEMOON, breezemoonContent);
         if (censorResult.isBlocked()) {
             // 违规内容，不予显示
@@ -389,7 +389,7 @@ public class BreezemoonProcessor {
                 return;
             }
             // 敏感词检测
-            final var moderation = new PublicationModeration();
+            final var moderation = new PublicationModeration(authorId);
             final CensorResult censorResult = moderation.check(PublicationModeration.Part.BREEZEMOON, breezemoonContent);
             if (censorResult.isBlocked()) {
                 // 违规内容，不予显示

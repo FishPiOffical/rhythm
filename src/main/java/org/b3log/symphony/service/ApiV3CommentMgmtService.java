@@ -257,7 +257,7 @@ public class ApiV3CommentMgmtService {
                     });
                     try {
                         validation.prepare(request, author, true);
-                        validation.moderate(request, request.optInt(Comment.COMMENT_TYPE) == Comment.COMMENT_TYPE_C_PARAGRAPH,
+                        validation.moderate(request, actor, request.optInt(Comment.COMMENT_TYPE) == Comment.COMMENT_TYPE_C_PARAGRAPH,
                                 ignored -> LogManager.getLogger(ApiV3CommentMgmtService.class)
                                 .info("v3 comment publish rejected by moderation userId={}", actor));
                         request.put(Comment.COMMENT_AUTHOR_ID, actor).put(Comment.COMMENT_ON_ARTICLE_ID, articleId)
@@ -319,7 +319,7 @@ public class ApiV3CommentMgmtService {
             final var request = new JSONObject(normalized.toString());
             try {
                 validation.prepare(request, author, false);
-                validation.moderate(request, current.optInt(Comment.COMMENT_TYPE) == Comment.COMMENT_TYPE_C_PARAGRAPH,
+                validation.moderate(request, actor, current.optInt(Comment.COMMENT_TYPE) == Comment.COMMENT_TYPE_C_PARAGRAPH,
                         ignored -> LogManager.getLogger(ApiV3CommentMgmtService.class)
                         .info("v3 comment edit rejected by moderation userId={}", actor));
                 request.put(Comment.COMMENT_AUTHOR_ID, actor).put(Comment.COMMENT_IP, ip).put(Comment.COMMENT_UA, ua);

@@ -40,7 +40,8 @@
                 <li><a href="${(pageUrl + '&entry=' + row.oId?url('UTF-8'))?html}#audit-detail">
                     <span class="moderation-center__row-meta"><strong>${auditSceneLabels[row.scene]?html}</strong>
                         <time>${row.createdAt?number_to_datetime?string("yyyy-MM-dd HH:mm:ss")}</time></span>
-                    <#if (row.summary!"")?has_content><span class="moderation-center__summary">${row.summary?html}</span></#if>
+                    <span class="moderation-center__meta">提交人：${(row.submitter!"未记录")?html}</span>
+                    <span class="moderation-center__summary"><#if (row.summary!"")?has_content>${row.summary?html}<#else>未留存摘要</#if></span>
                     <span class="moderation-center__row-meta moderation-center__audit-outcomes"><span>机审：<@machine row=row/></span>
                         <span>站内：${auditActions[row.decision]?html}</span></span>
                 </a></li>
@@ -63,10 +64,15 @@
             </header>
             <div class="moderation-center__audit-summary">
                 <h3>送审摘要</h3>
-                <#if (auditDetail.summary!"")?has_content><p>${auditDetail.summary?html}</p>
+                <#if (auditDetail.fields![])?has_content>
+                    <dl class="moderation-center__comparison">
+                        <#list auditDetail.fields as field><div><dt>${field.label?html}</dt><dd>${field.value?html}</dd></div></#list>
+                    </dl>
+                <#elseif (auditDetail.summary!"")?has_content><p>${auditDetail.summary?html}</p>
                 <#else><p class="moderation-center__meta">未留存摘要</p></#if>
             </div>
             <dl class="moderation-center__comparison">
+                <div><dt>提交人</dt><dd>${(auditDetail.submitter!"未记录")?html}</dd></div>
                 <div><dt>时间</dt><dd>${auditDetail.createdAt?number_to_datetime?string("yyyy-MM-dd HH:mm:ss")}</dd></div>
                 <div><dt>机审</dt><dd><@machine row=auditDetail/></dd></div>
                 <div><dt>站内处置</dt><dd>${auditActions[auditDetail.decision]?html}</dd></div>
