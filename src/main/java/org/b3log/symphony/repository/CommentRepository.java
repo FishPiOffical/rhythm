@@ -210,9 +210,7 @@ public class CommentRepository extends AbstractRepository {
     @Override
     public JSONObject get(final String id) throws RepositoryException {
         if (ArticlePublicationCaches.active()) {
-            if (!hasTransactionBegun()) throw new IllegalStateException("comment transaction required");
-            final var rows = select("SELECT * FROM `" + getName() + "` WHERE oId=? FOR UPDATE", id);
-            return rows.isEmpty() ? null : rows.getFirst();
+            return getForUpdate(id);
         }
         JSONObject ret = commentCache.getComment(id);
         if (null != ret) {
@@ -227,6 +225,12 @@ public class CommentRepository extends AbstractRepository {
         commentCache.putComment(ret);
 
         return ret;
+    }
+
+    public JSONObject getForUpdate(final String id) throws RepositoryException {
+        if (!hasTransactionBegun()) throw new IllegalStateException("comment transaction required");
+        final var rows = select("SELECT * FROM `" + getName() + "` WHERE oId=? FOR UPDATE", id);
+        return rows.isEmpty() ? null : rows.getFirst();
     }
 
     public JSONObject getOwnedEditTarget(final String id, final String actor) throws RepositoryException {

@@ -39,6 +39,7 @@ import org.b3log.latke.util.Ids;
 import org.b3log.latke.util.URLs;
 import org.b3log.symphony.event.ArticleBaiduSender;
 import org.b3log.symphony.event.EventTypes;
+import org.b3log.symphony.censor.PublicationModeration;
 import org.b3log.symphony.model.*;
 import org.b3log.symphony.repository.*;
 import org.b3log.symphony.util.*;
@@ -62,6 +63,7 @@ import java.util.*;
  */
 @Service
 public class ArticleMgmtService {
+    @Inject private ContentModerationQueue moderationQueue;
     @Inject private GrowthRewardRepository growthRewards;
 
     /**
@@ -845,6 +847,8 @@ public class ArticleMgmtService {
                 UserExt.USER_LATEST_ARTICLE_TIME, UserExt.USER_TAG_COUNT);
 
         final String articleId = articleRepository.add(article);
+        if (PublicationModeration.from(requestJSONObject) != null)
+            moderationQueue.capture(ContentModerationQueue.Scene.ARTICLE, articleId, article, requestJSONObject, false);
 
         longArticleColumnMgmtService.syncChapterInCurrentTransaction(article.put(Keys.OBJECT_ID, articleId), requestJSONObject);
 
@@ -872,8 +876,9 @@ public class ArticleMgmtService {
         }, pointPlan);
         professionSourceEventCaptureService.articlePublished(article);
         if (GrowthReward.goodArticle(article)) growthRewards.complete(authorId, GrowthReward.Step.ARTICLE);
-        return new Publication(article, userRepository.getForUpdate(authorId),
-                new JSONObject(requestJSONObject.toString()), transfers);
+        final JSONObject requestSnapshot = new JSONObject(requestJSONObject.toString());
+        PublicationModeration.clear(requestSnapshot);
+        return new Publication(article, userRepository.getForUpdate(authorId), requestSnapshot, transfers);
 
     }
 
@@ -928,7 +933,7 @@ public class ArticleMgmtService {
     public void updateArticle(final JSONObject requestJSONObject) throws ServiceException {
         try {
             withPublicationLock(requestJSONObject.optString(Article.ARTICLE_AUTHOR_ID), () -> {
-                final Transaction tx = articleRepository.beginTransaction();
+                final Transaction tx = ApiV3Transactions.strict(articleRepository.beginTransaction());
                 try {
                     final var edit = updateArticleInCurrentTransaction(requestJSONObject);
                     tx.commit();
@@ -1091,6 +1096,8 @@ public class ArticleMgmtService {
         articleToUpdate.put(Article.ARTICLE_AUDIO_URL, ""); // 小薇语音预览更新 https://github.com/b3log/symphony/issues/791
 
         articleRepository.update(articleId, articleToUpdate);
+        if (PublicationModeration.from(requestJSONObject) != null)
+            moderationQueue.capture(ContentModerationQueue.Scene.ARTICLE, articleId, articleToUpdate, requestJSONObject, true);
         longArticleColumnMgmtService.syncChapterInCurrentTransaction(articleToUpdate, requestJSONObject);
 
         final boolean titleChanged = !oldTitle.replaceAll("\\s+", "").equals(articleTitle.replaceAll("\\s+", ""));
@@ -1942,6 +1949,7 @@ public class ArticleMgmtService {
 
             userRepository.update(authorId, author, UserExt.USER_TAG_COUNT);
             articleRepository.update(articleId, nextArticle);
+            moderationQueue.invalidateChanged(ContentModerationQueue.Scene.ARTICLE, articleId, oldArticle, nextArticle);
 
             final String finalContent = nextArticle.optString(Article.ARTICLE_CONTENT);
             final boolean paragraphStructureChanged = !StringUtils.equals(oldContent, finalContent);

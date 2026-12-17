@@ -36,6 +36,8 @@ import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ReservedWords;
 import org.b3log.symphony.util.ApiV3Requests;
 import org.b3log.symphony.util.ApiV3BreezemoonEdit;
+import org.b3log.symphony.util.ApiV3Transactions;
+import org.b3log.symphony.censor.PublicationModeration;
 import org.json.JSONObject;
 
 /**
@@ -47,6 +49,7 @@ import org.json.JSONObject;
  */
 @Service
 public class BreezemoonMgmtService {
+    @Inject private ContentModerationQueue moderationQueue;
 
     /**
      * Logger.
@@ -91,9 +94,15 @@ public class BreezemoonMgmtService {
      *                          "breezemoonCity": ""
      * @throws ServiceException service exception
      */
-    @Transactional
     public String addBreezemoon(final JSONObject requestJSONObject) throws ServiceException {
-        return addBreezemoonInCurrentTransaction(requestJSONObject).optString(Keys.OBJECT_ID);
+        final var tx = ApiV3Transactions.strict(breezemoonRepository.beginTransaction());
+        try {
+            final String id = addBreezemoonInCurrentTransaction(requestJSONObject).getString(Keys.OBJECT_ID);
+            tx.commit();
+            return id;
+        } finally {
+            if (tx.isActive()) tx.rollback();
+        }
     }
 
     public JSONObject addBreezemoonInCurrentTransaction(final JSONObject requestJSONObject) throws ServiceException {
@@ -118,6 +127,8 @@ public class BreezemoonMgmtService {
         try {
             final String id = breezemoonRepository.add(bm);
             bm.put(Keys.OBJECT_ID, id);
+            if (PublicationModeration.from(requestJSONObject) != null)
+                moderationQueue.capture(ContentModerationQueue.Scene.BREEZEMOON, id, bm, requestJSONObject, false);
             professionSourceEventCaptureService.breezemoonPublished(bm);
             return bm;
         } catch (final Exception e) {
@@ -139,15 +150,21 @@ public class BreezemoonMgmtService {
      *                          "breezemoonStatus": "" // optional, 0 as default
      * @throws ServiceException service exception
      */
-    @Transactional
     public void updateBreezemoon(final JSONObject requestJSONObject) throws ServiceException {
+        final var tx = ApiV3Transactions.strict(breezemoonRepository.beginTransaction());
         try {
             final JSONObject old = breezemoonRepository.getForUpdate(requestJSONObject.optString(Keys.OBJECT_ID));
             if (null == old) throw new ServiceException(langPropsService.get("queryFailedLabel"));
+            if (PublicationModeration.from(requestJSONObject) != null
+                    && old.optInt(Breezemoon.BREEZEMOON_STATUS) != Breezemoon.BREEZEMOON_STATUS_C_VALID)
+                throw new ServiceException("该清风明月已下架，不能编辑");
             updateLocked(old, requestJSONObject);
+            tx.commit();
         } catch (final RepositoryException e) {
             LOGGER.log(Level.ERROR, "Updates a breezemoon failed", e);
             throw new ServiceException(langPropsService.get("systemErrLabel"));
+        } finally {
+            if (tx.isActive()) tx.rollback();
         }
     }
 
@@ -160,6 +177,8 @@ public class BreezemoonMgmtService {
                 ReservedWords.processReservedWord(request.optString(Breezemoon.BREEZEMOON_CONTENT)), request.optString(Breezemoon.BREEZEMOON_IP),
                 request.optString(Breezemoon.BREEZEMOON_UA), System.currentTimeMillis(), Common.MAX_LENGTH_UA);
         breezemoonRepository.update(id, updated);
+        if (PublicationModeration.from(request) != null)
+            moderationQueue.capture(ContentModerationQueue.Scene.BREEZEMOON, id, updated, request, true);
         return updated;
     }
 
@@ -204,6 +223,7 @@ public class BreezemoonMgmtService {
 
     private void updateLocked(final JSONObject old, final JSONObject request, final boolean applyLegacyDefaults)
             throws RepositoryException {
+        final JSONObject previous = new JSONObject(old.toString());
         if (applyLegacyDefaults || request.has(Breezemoon.BREEZEMOON_CONTENT)) {
             final String content = ReservedWords.processReservedWord(request.optString(Breezemoon.BREEZEMOON_CONTENT));
             old.put(Breezemoon.BREEZEMOON_CONTENT, content);
@@ -225,6 +245,9 @@ public class BreezemoonMgmtService {
         }
         old.put(Breezemoon.BREEZEMOON_UPDATED, System.currentTimeMillis());
         breezemoonRepository.update(old.optString(Keys.OBJECT_ID), old);
+        if (PublicationModeration.from(request) != null)
+            moderationQueue.capture(ContentModerationQueue.Scene.BREEZEMOON, old.optString(Keys.OBJECT_ID), old, request, true);
+        else moderationQueue.invalidateChanged(ContentModerationQueue.Scene.BREEZEMOON, old.optString(Keys.OBJECT_ID), previous, old);
     }
 
     /**

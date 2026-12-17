@@ -42,7 +42,7 @@ public class RepeaterContentModerationService {
             LOGGER.warn("Repeater moderation request failed", e);
             throw unavailable();
         }
-        if (result == null || !result.isVerified()) {
+        if (result == null || result.retry()) {
             LOGGER.warn("Repeater moderation returned an unavailable result");
             throw unavailable();
         }

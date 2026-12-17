@@ -41,6 +41,8 @@ import org.b3log.symphony.util.Emotions;
 import org.b3log.symphony.util.CommentEditing;
 import org.b3log.symphony.util.CommentPublishPoints;
 import org.b3log.symphony.util.ArticlePublicationCaches;
+import org.b3log.symphony.util.ApiV3Transactions;
+import org.b3log.symphony.censor.PublicationModeration;
 import org.b3log.symphony.util.Runes;
 import org.b3log.symphony.util.ShuiTieDetector;
 import org.b3log.symphony.util.Symphonys;
@@ -58,6 +60,7 @@ import java.util.Locale;
  */
 @Service
 public class CommentMgmtService {
+    @Inject private ContentModerationQueue moderationQueue;
     @Inject private GrowthRewardRepository growthRewards;
 
     /**
@@ -314,7 +317,7 @@ public class CommentMgmtService {
             final String actor = request.optString(Comment.COMMENT_AUTHOR_ID);
             final String expectedAuthor = target.optString(Article.ARTICLE_AUTHOR_ID);
             final var publication = articleMgmtService.withPublicationLocks(actor, List.of(Pointtransfer.ID_C_SYS, expectedAuthor), () -> {
-                final Transaction tx = commentRepository.beginTransaction();
+                final Transaction tx = ApiV3Transactions.strict(commentRepository.beginTransaction());
                 try {
                     final var result = addCommentInCurrentTransaction(request, expectedAuthor);
                     tx.commit();
@@ -433,6 +436,8 @@ public class CommentMgmtService {
         commenter.put(UserExt.USER_LATEST_CMT_TIME, now);
         userRepository.update(actor, commenter, UserExt.USER_COMMENT_COUNT, UserExt.USER_LATEST_CMT_TIME);
         commentRepository.add(comment);
+        if (PublicationModeration.from(input) != null)
+            moderationQueue.capture(ContentModerationQueue.Scene.comment(comment), id, comment, input, false);
         final var relations = tagArticleRepository.select("SELECT * FROM `" + tagArticleRepository.getName() + "` WHERE article_oId=? FOR UPDATE", articleId);
         for (final var relation : relations) {
             relation.put(Article.ARTICLE_LATEST_CMT_TIME, now).put(Article.ARTICLE_COMMENT_CNT, article.optInt(Article.ARTICLE_COMMENT_CNT));
@@ -492,7 +497,7 @@ public class CommentMgmtService {
     public void updateComment(final String commentId, final JSONObject comment) throws ServiceException {
         try {
             final var result = articleMgmtService.withPublicationLock(comment.optString(Comment.COMMENT_AUTHOR_ID), () -> {
-                final Transaction tx = commentRepository.beginTransaction();
+                final Transaction tx = ApiV3Transactions.strict(commentRepository.beginTransaction());
                 try {
                     final var edit = updateCommentInCurrentTransaction(commentId, comment);
                     tx.commit();
@@ -530,6 +535,8 @@ public class CommentMgmtService {
                 public int balance() throws Exception { return userRepository.getForUpdate(actor).optInt(UserExt.USER_POINT); }
                 public void save(final String id, final JSONObject comment) throws Exception {
                     commentRepository.update(id, comment, Comment.COMMENT_CONTENT, Comment.COMMENT_VISIBLE, Comment.COMMENT_IP, Comment.COMMENT_UA);
+                    if (PublicationModeration.from(request) != null)
+                        moderationQueue.capture(ContentModerationQueue.Scene.comment(comment), id, comment, request, true);
                 }
                 public void revision(final String id, final String owner, final String content) throws Exception {
                     revisionRepository.add(new JSONObject().put(Revision.REVISION_AUTHOR_ID, owner)
@@ -579,7 +586,9 @@ public class CommentMgmtService {
 
             comment.put(Comment.COMMENT_CONTENT, normalizeAdminCommentContent(comment.optString(Comment.COMMENT_CONTENT)));
 
+            final JSONObject previous = commentRepository.getForUpdate(commentId);
             commentRepository.update(commentId, comment);
+            if (previous != null) moderationQueue.invalidateChanged(ContentModerationQueue.Scene.comment(previous), commentId, previous, comment);
 
             transaction.commit();
         } catch (final RepositoryException e) {
@@ -601,10 +610,11 @@ public class CommentMgmtService {
      */
     public boolean updateCommentByAdminInCurrentTransaction(final String commentId, final JSONObject patch)
             throws RepositoryException {
-        final JSONObject existing = commentRepository.get(commentId);
+        final JSONObject existing = commentRepository.getForUpdate(commentId);
         if (null == existing) {
             return false;
         }
+        final JSONObject previous = new JSONObject(existing.toString());
         for (final String key : patch.keySet()) {
             existing.put(key, patch.opt(key));
         }
@@ -612,6 +622,7 @@ public class CommentMgmtService {
             existing.put(Comment.COMMENT_CONTENT, normalizeAdminCommentContent(existing.optString(Comment.COMMENT_CONTENT)));
         }
         commentRepository.update(commentId, existing);
+        moderationQueue.invalidateChanged(ContentModerationQueue.Scene.comment(previous), commentId, previous, existing);
         return true;
     }
 

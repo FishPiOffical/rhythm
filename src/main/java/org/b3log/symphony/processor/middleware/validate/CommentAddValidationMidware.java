@@ -40,6 +40,14 @@ import org.json.JSONObject;
 public class CommentAddValidationMidware {
     @Inject private CommentValidationService validation;
     public void handle(final RequestContext context) {
+        handle(context, false);
+    }
+
+    public void handleParagraph(final RequestContext context) {
+        handle(context, true);
+    }
+
+    private void handle(final RequestContext context, final boolean paragraph) {
         final JSONObject requestJSONObject = context.requestJSON();
         context.getRequest().setAttribute(Keys.REQUEST, requestJSONObject);
         final JSONObject currentUser = (JSONObject) context.attr(User.USER);
@@ -84,7 +92,7 @@ public class CommentAddValidationMidware {
                     return;
                 }
             }
-            validation.moderate(requestJSONObject, result -> {
+            validation.moderate(requestJSONObject, paragraph, result -> {
                 final String content = StringUtils.trim(requestJSONObject.optString(Comment.COMMENT_CONTENT));
                 LogsService.censorLog(context, currentUser.optString(Keys.OBJECT_ID), "用户：" + currentUser.optString(User.USER_NAME)
                         + " 违规评论：" + content + " 违规判定：" + result);

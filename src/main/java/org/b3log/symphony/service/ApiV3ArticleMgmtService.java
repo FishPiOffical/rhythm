@@ -25,7 +25,6 @@ import org.b3log.latke.model.User;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.ServiceException;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.Option;
 import org.b3log.symphony.model.Permission;
@@ -113,10 +112,6 @@ public class ApiV3ArticleMgmtService {
                         validation.validate(request, author, true, ignored -> LogManager.getLogger(ApiV3ArticleMgmtService.class)
                                 .info("v3 article rejected by moderation userId={}", actor));
                         ApiV3ArticleInputs.validateGoodPost(request);
-                        final String reward = request.optString(Article.ARTICLE_REWARD_CONTENT);
-                        if (!reward.isBlank() && TextModeration.review(TextModeration.Scene.ARTICLE_REWARD, reward).isBlocked()) {
-                            throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
-                        }
                     }
 
                     public ApiV3ArticleCreation.Created publish(final JSONObject request) throws Exception {
@@ -185,9 +180,6 @@ public class ApiV3ArticleMgmtService {
                     public void validate(final JSONObject request) {
                         validation.validate(request, author, false, ignored -> LogManager.getLogger(ApiV3ArticleMgmtService.class)
                                 .info("v3 article edit rejected by moderation userId={}", actor));
-                        final String reward = request.optString(Article.ARTICLE_REWARD_CONTENT);
-                        if (!reward.isBlank() && TextModeration.review(TextModeration.Scene.ARTICLE_REWARD, reward).isBlocked())
-                            throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
                         String tags = request.optString(Article.ARTICLE_TAGS);
                         if (!Role.ROLE_ID_C_ADMIN.equals(author.optString(User.USER_ROLE)))
                             tags = articles.filterReservedTags(tags);

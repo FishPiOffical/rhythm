@@ -1,9 +1,13 @@
 package org.b3log.symphony.censor.impl;
 
+import com.qiniu.common.QiniuException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
 import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.censor.TextModeration.Scene;
 import org.b3log.symphony.censor.TextModerationSignal;
 import org.b3log.symphony.censor.TextModerationSignal.Category;
+import org.b3log.symphony.censor.TextModerationSignal.Failure;
 import org.b3log.symphony.censor.TextModerationSignal.Suggestion;
 import org.json.JSONException;
 import org.testng.Assert;
@@ -45,10 +49,10 @@ public class QiniuTextModerationTest {
             Assert.assertEquals(text, "sample input");
             return signal;
         });
-        final var article = moderation.inspect(Scene.ARTICLE, "sample input");
-        Assert.assertFalse(article.isBlocked());
-        Assert.assertEquals(article.showBannedWords(), "违规：sample-one、sample-two");
-        Assert.assertFalse(article.toString().contains("sample-one"));
+        final var profile = moderation.inspect(Scene.PROFILE, "sample input");
+        Assert.assertFalse(profile.isBlocked());
+        Assert.assertEquals(profile.showBannedWords(), "违规：sample-one、sample-two");
+        Assert.assertFalse(profile.toString().contains("sample-one"));
         Assert.assertTrue(moderation.inspect(Scene.REPEATER, "sample input").isBlocked());
     }
 
@@ -64,6 +68,14 @@ public class QiniuTextModerationTest {
         Assert.assertEquals(signal.suggestion(), Suggestion.REVIEW);
         Assert.assertEquals(signal.category(), Category.UNKNOWN);
         Assert.assertFalse(signal.isVerified());
-        Assert.assertEquals(new QiniuTextCensorAdapter().censor(""), TextModerationSignal.unavailable());
+        Assert.assertEquals(signal.failure(), Failure.INVALID_RESPONSE);
+        Assert.assertEquals(new QiniuTextCensorAdapter().censor("").failure(), Failure.EMPTY_INPUT);
+    }
+
+    @Test
+    public void classifiesOnlyKnownTransportFailures() {
+        Assert.assertEquals(QiniuTextCensorAdapter.classifyFailure(new QiniuException(new SocketTimeoutException())), Failure.TIMEOUT);
+        Assert.assertEquals(QiniuTextCensorAdapter.classifyFailure(new QiniuException(new UnknownHostException())), Failure.NETWORK);
+        Assert.assertEquals(QiniuTextCensorAdapter.classifyFailure(new IllegalArgumentException()), Failure.UNKNOWN);
     }
 }

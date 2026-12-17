@@ -30,4 +30,8 @@ public interface TextCensor {
      * @return 审核结果
      */
     TextModerationSignal censor(String text);
+
+    default TextModerationSignal censorFresh(final String text) {
+        return censor(text);
+    }
 }

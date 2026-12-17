@@ -45,6 +45,7 @@ import org.b3log.latke.service.ServiceException;
 import org.b3log.latke.util.*;
 import org.b3log.latke.util.Strings;
 import org.b3log.symphony.cache.DomainCache;
+import org.b3log.symphony.censor.PublicationModeration;
 import org.b3log.symphony.model.*;
 import org.b3log.symphony.processor.channel.ArticleChannel;
 import org.b3log.symphony.processor.middleware.AnonymousViewCheckMidware;
@@ -346,7 +347,7 @@ public class ArticleProcessor {
         final Request request = context.getRequest();
 
         final JSONObject article = articleQueryService.getArticleById(articleId);
-        if (null == article) {
+        if (null == article || Article.ARTICLE_STATUS_C_INVALID == article.optInt(Article.ARTICLE_STATUS)) {
             context.renderCodeMsg(404, "帖子不存在!");
             return;
         }
@@ -454,7 +455,7 @@ public class ArticleProcessor {
         final String articleId = context.pathVar("id");
 
         final JSONObject article = articleQueryService.getArticleById(articleId);
-        if (null == article) {
+        if (null == article || Article.ARTICLE_STATUS_C_INVALID == article.optInt(Article.ARTICLE_STATUS)) {
             context.renderCodeMsg(404, "帖子不存在!");
             return;
         }
@@ -1944,6 +1945,7 @@ public class ArticleProcessor {
             article.put(Article.ARTICLE_AUTHOR_ID, currentUser.optString(Keys.OBJECT_ID));
             article.put(Article.ARTICLE_TAGS, articleTags);
             article.put(Article.ARTICLE_GOOD_POST, isGoodArticle);
+            PublicationModeration.carry(requestJSONObject, article);
             final String articleId = articleSubmissionMgmtService.submit(article);
             final String draftRemoveMsg = removePublishedDraft(currentUser.optString(Keys.OBJECT_ID), requestJSONObject);
 
@@ -2145,6 +2147,7 @@ public class ArticleProcessor {
         article.put(Article.ARTICLE_TAGS, articleTags);
 
         try {
+            PublicationModeration.carry(requestJSONObject, article);
             articleMgmtService.updateArticle(article);
 
             context.renderJSONValue(Keys.CODE, StatusCodes.SUCC);

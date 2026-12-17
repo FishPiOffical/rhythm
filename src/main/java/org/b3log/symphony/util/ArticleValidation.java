@@ -51,7 +51,7 @@ public final class ArticleValidation {
         int maxTagLength();
         boolean reservedTag(String tag);
         boolean allowWrite(String actor);
-        CensorResult censor(String text);
+        CensorResult censor(String text, boolean titleAndTags);
     }
     public static final class Rejected extends RuntimeException {
         public final int status;
@@ -219,8 +219,8 @@ public final class ArticleValidation {
 
         if (!bypassCensor) {
             // 敏感词检测
-            CensorResult titleCensorResult = rules.censor(articleTitle + " 标签：" + articleTags);
-            CensorResult articleCensorResult = rules.censor(articleContent);
+            CensorResult titleCensorResult = rules.censor(articleTitle + " 标签：" + articleTags, true);
+            CensorResult articleCensorResult = rules.censor(articleContent, false);
             // 组合标题和文章的bannedWords数组（如果标题或文章没有则不显示额外字符），组成用于显示的字符串
             String titleBannedWords = "标题和标签" + titleCensorResult.showBannedWords() + "；";
             String articleBannedWords = "内容" + articleCensorResult.showBannedWords();

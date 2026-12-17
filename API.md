@@ -2028,6 +2028,8 @@ curl --request DELETE 'https://fishpi.cn/api/v3/columns/20261016001' \
 
 #### 文章读写
 
+文章、评论、段评和清风明月的发布或编辑可能返回 HTTP 422 `content_rejected`，此时本次内容不会保存。发布成功的内容仍可能在后续复核中下架；不增加待审响应字段。
+
 ##### 发布文章
 
 `POST /api/v3/articles`

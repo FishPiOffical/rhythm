@@ -2,6 +2,7 @@ package org.b3log.symphony.censor.impl;
 
 import com.qiniu.http.Client;
 import com.qiniu.http.Response;
+import com.qiniu.common.QiniuException;
 import com.qiniu.util.Auth;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.logging.log4j.LogManager;
@@ -9,6 +10,7 @@ import org.apache.logging.log4j.Logger;
 import org.b3log.symphony.censor.TextCensor;
 import org.b3log.symphony.censor.TextModerationSignal;
 import org.b3log.symphony.censor.TextModerationSignal.Category;
+import org.b3log.symphony.censor.TextModerationSignal.Failure;
 import org.b3log.symphony.censor.TextModerationSignal.Suggestion;
 import org.b3log.symphony.util.Symphonys;
 import org.json.JSONArray;
@@ -16,6 +18,10 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
+import java.net.SocketException;
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import javax.net.ssl.SSLException;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -36,11 +42,19 @@ public final class QiniuTextCensorAdapter implements TextCensor {
 
     @Override
     public TextModerationSignal censor(final String text) {
-        if (text.isEmpty()) return TextModerationSignal.unavailable();
+        if (text.isEmpty()) return TextModerationSignal.unavailable(Failure.EMPTY_INPUT);
         final String cacheKey = DigestUtils.sha256Hex(text);
         final TextModerationSignal cached = cache.get(cacheKey);
         if (cached != null) return cached;
 
+        final TextModerationSignal signal = censorFresh(text);
+        if (signal.isVerified()) cache.put(cacheKey, signal);
+        return signal;
+    }
+
+    @Override
+    public TextModerationSignal censorFresh(final String text) {
+        if (text.isEmpty()) return TextModerationSignal.unavailable(Failure.EMPTY_INPUT);
         try {
             final Auth auth = Auth.create(Symphonys.UPLOAD_QINIU_AK, Symphonys.UPLOAD_QINIU_SK);
             final byte[] body = new JSONObject().put("data", new JSONObject().put("text", text))
@@ -48,16 +62,36 @@ public final class QiniuTextCensorAdapter implements TextCensor {
                     .toString().getBytes(StandardCharsets.UTF_8);
             final Response response = new Client().post(ENDPOINT, body,
                     auth.authorizationV2(ENDPOINT, "POST", body, CONTENT_TYPE), CONTENT_TYPE);
-            final TextModerationSignal signal = parseResponse(response.bodyString());
-            cache.put(cacheKey, signal);
-            return signal;
+            try {
+                final var signal = parseResponse(response.bodyString());
+                return !response.isOK() && !signal.isVerified()
+                        ? new TextModerationSignal(signal.suggestion(), signal.category(), signal.excerpts(), Failure.PROVIDER) : signal;
+            } catch (final JSONException failure) {
+                LOGGER.warn("七牛文本审核返回无法解析的结果");
+                return TextModerationSignal.unavailable(response.isOK() ? Failure.INVALID_RESPONSE : Failure.PROVIDER);
+            } finally {
+                response.close();
+            }
         } catch (final JSONException failure) {
             LOGGER.warn("七牛文本审核返回无法解析的结果");
-            return TextModerationSignal.unavailable();
+            return TextModerationSignal.unavailable(Failure.INVALID_RESPONSE);
         } catch (final Exception failure) {
             LOGGER.warn("七牛文本审核请求失败：{}", failure.getClass().getSimpleName());
-            return TextModerationSignal.unavailable();
+            return TextModerationSignal.unavailable(classifyFailure(failure));
         }
+    }
+
+    static Failure classifyFailure(final Throwable failure) {
+        Failure result = Failure.UNKNOWN;
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SocketTimeoutException) return Failure.TIMEOUT;
+            if (cause instanceof UnknownHostException || cause instanceof SocketException || cause instanceof SSLException) {
+                result = Failure.NETWORK;
+            } else if (cause instanceof QiniuException qiniu && qiniu.code() >= 400 && result == Failure.UNKNOWN) {
+                result = Failure.PROVIDER;
+            }
+        }
+        return result;
     }
 
     static TextModerationSignal parseResponse(final String body) {
@@ -90,6 +124,7 @@ public final class QiniuTextCensorAdapter implements TextCensor {
                 excerpts.add(contexts.getJSONObject(contextIndex).optString("context"));
             }
         }
-        return new TextModerationSignal(suggestion, category, excerpts);
+        return new TextModerationSignal(suggestion, category, excerpts,
+                suggestion == Suggestion.UNKNOWN || category == Category.UNKNOWN ? Failure.INVALID_RESPONSE : Failure.NONE);
     }
 }

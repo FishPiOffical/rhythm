@@ -103,7 +103,7 @@ public class ApiV3PetService {
         } catch (RuntimeException error) {
             throw nameReviewUnavailable();
         }
-        if (decision == null || !decision.isVerified()) throw nameReviewUnavailable();
+        if (decision == null || decision.retry()) throw nameReviewUnavailable();
         if (decision.isBlocked())
             throw new ApiV3Exception(422, "content_rejected", "宠物名字未通过内容审核，请修改后重试");
     }

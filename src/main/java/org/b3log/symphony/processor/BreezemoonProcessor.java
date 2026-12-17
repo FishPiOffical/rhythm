@@ -45,7 +45,7 @@ import org.b3log.symphony.processor.middleware.CSRFMidware;
 import org.b3log.symphony.processor.middleware.LoginCheckMidware;
 import org.b3log.symphony.processor.middleware.PermissionMidware;
 import org.b3log.symphony.censor.CensorResult;
-import org.b3log.symphony.censor.TextModeration;
+import org.b3log.symphony.censor.PublicationModeration;
 import org.b3log.symphony.service.*;
 import org.b3log.symphony.util.*;
 import org.json.JSONArray;
@@ -295,7 +295,8 @@ public class BreezemoonProcessor {
             return;
         }
         // 敏感词检测
-        CensorResult censorResult = TextModeration.review(TextModeration.Scene.BREEZEMOON, breezemoonContent);
+        final var moderation = new PublicationModeration();
+        final CensorResult censorResult = moderation.check(PublicationModeration.Part.BREEZEMOON, breezemoonContent);
         if (censorResult.isBlocked()) {
             // 违规内容，不予显示
             String bannedWords = "内容" + censorResult.showBannedWords();
@@ -318,6 +319,7 @@ public class BreezemoonProcessor {
         }
 
         try {
+            moderation.attach(breezemoon);
             String oId = breezemoonMgmtService.addBreezemoon(breezemoon);
             List<JSONObject> list = new ArrayList<>();
             list.add(breezemoonQueryService.getBreezemoon(oId));
@@ -387,7 +389,8 @@ public class BreezemoonProcessor {
                 return;
             }
             // 敏感词检测
-            CensorResult censorResult = TextModeration.review(TextModeration.Scene.BREEZEMOON, breezemoonContent);
+            final var moderation = new PublicationModeration();
+            final CensorResult censorResult = moderation.check(PublicationModeration.Part.BREEZEMOON, breezemoonContent);
             if (censorResult.isBlocked()) {
                 // 违规内容，不予显示
                 String bannedWords = "内容" + censorResult.showBannedWords();
@@ -403,6 +406,7 @@ public class BreezemoonProcessor {
             final String ua = Headers.getHeader(request, Common.USER_AGENT, "");
             breezemoon.put(Breezemoon.BREEZEMOON_UA, ua);
 
+            moderation.attach(breezemoon);
             breezemoonMgmtService.updateBreezemoon(breezemoon);
             if (UserExt.USER_XXX_STATUS_C_ENABLED == user.optInt(UserExt.USER_BREEZEMOON_STATUS, UserExt.USER_XXX_STATUS_C_DISABLED))
                 realtime.markBreezemoonsChanged();

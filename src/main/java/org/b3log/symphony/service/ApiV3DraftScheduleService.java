@@ -25,7 +25,6 @@ import org.b3log.latke.model.User;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.service.ServiceException;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.ArticleDraft;
 import org.b3log.symphony.model.LongArticleColumn;
@@ -67,9 +66,6 @@ public class ApiV3DraftScheduleService {
                 validation.validate(preview, author, true, ignored -> LogManager.getLogger(ApiV3DraftScheduleService.class)
                         .info("v3 scheduled draft rejected by moderation userId={}", actor));
                 ApiV3ArticleInputs.validateGoodPost(preview);
-                final String reward = normalized.optString(Article.ARTICLE_REWARD_CONTENT);
-                if (!reward.isBlank() && TextModeration.review(TextModeration.Scene.ARTICLE_REWARD, reward).isBlocked())
-                    throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
             } catch (final ArticleValidation.Rejected e) {
                 throw new ApiV3Exception(e.status, e.code, "content_rejected".equals(e.code) ? "内容审核未通过，请修改后重试" : e.getMessage());
             }

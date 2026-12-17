@@ -113,7 +113,7 @@ public class ArticleValidationTest {
         public int maxTagLength() { return 12; }
         public boolean reservedTag(final String tag) { return "reserved".equals(tag); }
         public boolean allowWrite(final String actor) { quotaCalls++; Assert.assertEquals(actor, "owner"); return allow; }
-        public CensorResult censor(final String text) {
+        public CensorResult censor(final String text, final boolean titleAndTags) {
             censored.add(text);
             return text.contains("blocked_text")
                     ? new CensorResult(new TextModerationSignal(Suggestion.BLOCK, Category.CONTRABAND, List.of("blocked_text")), true)

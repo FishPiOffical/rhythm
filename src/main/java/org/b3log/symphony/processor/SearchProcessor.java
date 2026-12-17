@@ -19,7 +19,9 @@
 package org.b3log.symphony.processor;
 
 import org.apache.commons.lang.StringUtils;
+import org.apache.logging.log4j.LogManager;
 import org.b3log.latke.Keys;
+import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.http.Request;
 import org.b3log.latke.http.RequestContext;
 import org.b3log.latke.http.renderer.AbstractFreeMarkerRenderer;
@@ -162,6 +164,13 @@ public class SearchProcessor {
             }
         }
 
+        try {
+            articleQueryService.filterSearchResults(articles);
+        } catch (final RepositoryException failure) {
+            LogManager.getLogger(SearchProcessor.class).error("核对搜索结果状态失败", failure);
+            context.sendError(503);
+            return;
+        }
         articleQueryService.organizeArticles(articles);
         final Integer participantsCnt = Symphonys.ARTICLE_LIST_PARTICIPANTS_CNT;
         articleQueryService.genParticipants(articles, participantsCnt);
@@ -317,7 +326,13 @@ public class SearchProcessor {
                 }
             }
 
-            // 与页面搜索一致：补齐展示字段
+            try {
+                articleQueryService.filterSearchResults(hits);
+            } catch (final RepositoryException failure) {
+                LogManager.getLogger(SearchProcessor.class).error("核对搜索结果状态失败", failure);
+                context.renderJSON(new JSONObject()).renderCode(StatusCodes.ERR).renderMsg("搜索服务不可用");
+                return;
+            }
             articleQueryService.organizeArticles(hits);
             articleQueryService.genParticipants(hits, Symphonys.ARTICLE_LIST_PARTICIPANTS_CNT);
 

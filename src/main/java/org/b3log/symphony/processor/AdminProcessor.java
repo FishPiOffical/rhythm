@@ -397,6 +397,7 @@ public class AdminProcessor {
      * Register request handlers.
      */
     public static void register() {
+        ContentModerationProcessor.register();
         final BeanManager beanManager = BeanManager.getInstance();
         final AdminProcessor adminProcessor = beanManager.getReference(AdminProcessor.class);
         final PermissionMidware permissionMidware = beanManager.getReference(PermissionMidware.class);
