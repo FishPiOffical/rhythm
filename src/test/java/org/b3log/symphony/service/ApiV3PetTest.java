@@ -24,6 +24,10 @@ import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpVersion;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModeration;
+import org.b3log.symphony.censor.TextModerationSignal;
+import org.b3log.symphony.censor.TextModerationSignal.Category;
+import org.b3log.symphony.censor.TextModerationSignal.Suggestion;
 import org.b3log.latke.Latkes;
 import org.b3log.latke.http.Request;
 import org.b3log.latke.http.RequestContext;
@@ -106,10 +110,10 @@ public class ApiV3PetTest {
             protected CensorResult censorName(final String name) {
                 if (checkReviewLock) Assert.assertFalse(active());
                 moderationCalls++;
-                if (moderationUnavailable) return CensorResult.unavailable();
-                if (manualReview) return CensorResult.fromAIResponse("{\"action\":\"review\"}");
-                if (rejectName) return CensorResult.block("测试", List.of());
-                return CensorResult.pass();
+                final var signal = moderationUnavailable ? TextModerationSignal.unavailable()
+                        : new TextModerationSignal(manualReview ? Suggestion.REVIEW : rejectName ? Suggestion.BLOCK : Suggestion.PASS,
+                        Category.NORMAL, List.of());
+                return TextModeration.evaluate(TextModeration.Scene.PET_NAME, signal);
             }
         };
         final GameWalletService wallet = new GameWalletService();
@@ -433,10 +437,6 @@ public class ApiV3PetTest {
     }
 
     static void nameModeration() throws Exception {
-        Assert.assertFalse(CensorResult.fromQiniuResult(
-                new JSONObject().put("type", "未知").put("action", "review").put("do", "pass")).isVerified());
-        Assert.assertTrue(CensorResult.fromQiniuResult(
-                new JSONObject().put("type", "正常").put("action", "pass").put("do", "pass")).isVerified());
         try (var f = new Fixture()) {
             f.checkReviewLock = true;
             f.moderationUnavailable = true;

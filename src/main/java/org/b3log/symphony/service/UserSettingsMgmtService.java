@@ -22,7 +22,7 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.CensorFactory;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.GrowthReward;
 import org.b3log.symphony.repository.GrowthRewardRepository;
 import org.b3log.symphony.repository.UserRepository;
@@ -62,8 +62,11 @@ public class UserSettingsMgmtService {
             }
             public void validateProfile(final String id, final JSONObject merged, final boolean quota) {
                 if (quota && !ProfileWriteQuota.access(id)) throw new ApiV3Exception(429, "too_many_requests", "操作过于频繁，请稍后再试");
-                if (CensorFactory.getTextCensor().censor(merged.optString("userNickname") + "\n" + merged.optString("userIntro") + "\n" + merged.optString("userTags")).isBlocked()
-                        || CensorFactory.getTextCensor().censor(merged.optString("userURL")).isBlocked()) throw new ApiV3Exception(422, "content_rejected", "个人信息中含违规内容");
+                if (TextModeration.review(TextModeration.Scene.PROFILE,
+                        merged.optString("userNickname") + "\n" + merged.optString("userIntro") + "\n" + merged.optString("userTags")).isBlocked()
+                        || TextModeration.review(TextModeration.Scene.PROFILE, merged.optString("userURL")).isBlocked()) {
+                    throw new ApiV3Exception(422, "content_rejected", "个人信息中含违规内容");
+                }
             }
             public void update(final String id, final JSONObject values) throws RepositoryException { users.updateSettingsInCurrentTransaction(id, values); }
         }, actor, group, requested, quota, System.currentTimeMillis());

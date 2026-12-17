@@ -21,8 +21,8 @@ package org.b3log.symphony.service;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.service.LangPropsService;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.util.CommentValidation;
 import org.b3log.symphony.util.CommentWriteQuota;
 import org.b3log.symphony.util.ReservedWords;
@@ -38,7 +38,7 @@ public class CommentValidationService {
             public boolean allowWrite(final String actor, final boolean adding) { return CommentWriteQuota.access(actor, adding); }
             public String reservedWords(final String text) { return ReservedWords.processReservedWord(text); }
             public String label(final String key) { return labels.get(key); }
-            public CensorResult censor(final String text) { return CensorFactory.getTextCensor().censor(text); }
+            public CensorResult censor(final String text) { return TextModeration.review(TextModeration.Scene.COMMENT, text); }
         };
     }
     public void prepare(final JSONObject request, final JSONObject actor, final boolean adding) {

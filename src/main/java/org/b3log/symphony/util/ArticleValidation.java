@@ -227,7 +227,7 @@ public final class ArticleValidation {
             String bannedWords = titleBannedWords + articleBannedWords;
             if (titleCensorResult.isBlocked() || articleCensorResult.isBlocked()) {
                 rejectedLog.accept("用户：" + currentUser.optString(User.USER_NAME) + " 违规上传文章：" + articleTitle + " 内容：" + articleContent + " 标题违规判定：" + titleCensorResult + " 内容违规判定：" + articleCensorResult);
-                throw new Rejected(422, "content_rejected", "您的文章经过AI审核存在违规内容，请修改内容后重试。" + bannedWords);
+                throw new Rejected(422, "content_rejected", "您的文章未通过内容审核，请修改后重试。" + bannedWords);
             }
         }
 

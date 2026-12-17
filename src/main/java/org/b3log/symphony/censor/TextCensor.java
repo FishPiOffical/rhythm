@@ -29,5 +29,5 @@ public interface TextCensor {
      * @param text 待审核的文本
      * @return 审核结果
      */
-    CensorResult censor(String text);
+    TextModerationSignal censor(String text);
 }

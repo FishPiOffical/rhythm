@@ -24,7 +24,7 @@ import org.b3log.latke.Keys;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.model.User;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.CensorFactory;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.Breezemoon;
 import org.b3log.symphony.model.Permission;
 import org.b3log.symphony.model.UserExt;
@@ -63,7 +63,7 @@ public class ApiV3BreezemoonMgmtService {
             if (!BreezemoonWriteQuota.access(actor))
                 throw new ApiV3Exception(429, "too_many_requests", "操作过于频繁，请稍后再试");
             final String content = ApiV3BreezemoonInputs.publishable(ReservedWords.processReservedWord(raw));
-            if (CensorFactory.getTextCensor().censor(content).isBlocked())
+            if (TextModeration.review(TextModeration.Scene.BREEZEMOON, content).isBlocked())
                 throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
             final JSONObject row = management.addBreezemoonInCurrentTransaction(new JSONObject().put(Breezemoon.BREEZEMOON_CONTENT, content)
                     .put(Breezemoon.BREEZEMOON_AUTHOR_ID, actor).put(Breezemoon.BREEZEMOON_IP, ip).put(Breezemoon.BREEZEMOON_UA, ua)
@@ -83,7 +83,7 @@ public class ApiV3BreezemoonMgmtService {
             final JSONObject row = management.updateOwnedInCurrentTransaction(viewer.optString(Keys.OBJECT_ID), id, request, () -> {
                 if (!BreezemoonWriteQuota.access(viewer.optString(Keys.OBJECT_ID)))
                     throw new ApiV3Exception(429, "too_many_requests", "操作过于频繁，请稍后再试");
-                if (CensorFactory.getTextCensor().censor(content).isBlocked())
+                if (TextModeration.review(TextModeration.Scene.BREEZEMOON, content).isBlocked())
                     throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
             });
             return discovery.breezemoonDto(row);

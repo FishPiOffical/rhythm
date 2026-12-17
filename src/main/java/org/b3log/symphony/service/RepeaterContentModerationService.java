@@ -22,33 +22,31 @@ import org.b3log.latke.service.annotation.Service;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.b3log.symphony.util.ApiV3Exception;
-import org.b3log.symphony.util.QiniuTextCensor;
-import org.json.JSONObject;
+import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModeration;
 
 /** 复读投稿使用七牛审核，并对待审核或异常结果默认拒绝。 */
 @Service
 public class RepeaterContentModerationService {
     private static final Logger LOGGER = LogManager.getLogger(RepeaterContentModerationService.class);
 
-    protected JSONObject censor(final String content) {
-        return QiniuTextCensor.censor(content);
+    protected CensorResult censor(final String content) {
+        return TextModeration.review(TextModeration.Scene.REPEATER, content);
     }
 
     public void requireApproved(final String content) {
-        final JSONObject result;
+        final CensorResult result;
         try {
             result = censor(content);
         } catch (final Exception e) {
             LOGGER.warn("Repeater moderation request failed", e);
             throw unavailable();
         }
-        if (result == null || result.optString("type").isBlank() || "未知".equals(result.optString("type"))
-                || !java.util.Set.of("pass", "review", "block").contains(result.optString("action"))
-                || !java.util.Set.of("pass", "block").contains(result.optString("do"))) {
+        if (result == null || !result.isVerified()) {
             LOGGER.warn("Repeater moderation returned an unavailable result");
             throw unavailable();
         }
-        if (!"pass".equals(result.optString("action")) || !"pass".equals(result.optString("do"))) {
+        if (result.isBlocked()) {
             throw new ApiV3Exception(422, "content_rejected", "内容审核未通过，请修改后重试");
         }
     }

@@ -23,8 +23,8 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
-import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.Liveness;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.PetAccountRepository;
@@ -93,7 +93,7 @@ public class ApiV3PetService {
     }
 
     protected CensorResult censorName(final String name) {
-        return CensorFactory.getTextCensor().censor(name);
+        return TextModeration.review(TextModeration.Scene.PET_NAME, name);
     }
 
     private void checkName(final String name) {
@@ -104,7 +104,7 @@ public class ApiV3PetService {
             throw nameReviewUnavailable();
         }
         if (decision == null || !decision.isVerified()) throw nameReviewUnavailable();
-        if (!"pass".equals(decision.getAction()) || decision.isBlocked())
+        if (decision.isBlocked())
             throw new ApiV3Exception(422, "content_rejected", "宠物名字未通过内容审核，请修改后重试");
     }
 

@@ -50,8 +50,8 @@ import org.b3log.symphony.processor.middleware.validate.UpdatePasswordValidation
 import org.b3log.symphony.processor.middleware.validate.UpdateProfilesValidationMidware;
 import org.b3log.symphony.processor.middleware.validate.UserRegisterValidationMidware;
 import org.b3log.symphony.repository.UserRepository;
-import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.service.*;
 import org.b3log.symphony.util.ApiV3EmotionOptions;
 import org.b3log.symphony.util.*;
@@ -523,7 +523,7 @@ public class SettingsProcessor {
             }
 
             // 敏感词检测
-            CensorResult censorResult = CensorFactory.getTextCensor().censor(newName);
+            CensorResult censorResult = TextModeration.review(TextModeration.Scene.USER_NAME, newName);
             if (censorResult.isBlocked()) {
                 context.renderMsg("用户名含违规信息，请修改后重试。");
                 context.renderJSONValue(Keys.CODE, StatusCodes.ERR);
@@ -1117,8 +1117,8 @@ public class SettingsProcessor {
 
         // 敏感词检测
         String content = userNickname + "\n" + userIntro + "\n" + userTags;
-        CensorResult censorResult = CensorFactory.getTextCensor().censor(content);
-        CensorResult censor2Result = CensorFactory.getTextCensor().censor(userURL);
+        CensorResult censorResult = TextModeration.review(TextModeration.Scene.PROFILE, content);
+        CensorResult censor2Result = TextModeration.review(TextModeration.Scene.PROFILE, userURL);
         if (censorResult.isBlocked() || censor2Result.isBlocked()) {
             context.renderMsg("个人信息中含违规信息，请修改后重试。");
             context.renderJSONValue(Keys.CODE, StatusCodes.ERR);

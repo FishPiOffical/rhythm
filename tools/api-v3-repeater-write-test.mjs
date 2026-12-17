@@ -18,15 +18,17 @@ function run(name, args) {
 }
 try {
   const sources = ['model/RepeaterContent', 'repository/RepeaterContentRepository',
+    'censor/CensorResult', 'censor/TextCensor', 'censor/TextModerationSignal', 'censor/TextModeration', 'censor/impl/QiniuTextCensorAdapter',
     'repository/OperationRepository', 'service/RepeaterQueryService', 'service/RepeaterMgmtService',
     'service/RepeaterContentModerationService', 'service/ApiV3RepeaterPublicationService',
     'service/ApiV3IdempotencyMgmtService', 'util/RepeaterWriteSecurity', 'util/ApiV3RepeaterPublicationInputs'];
   const tests = ['RepeaterContentModerationServiceTest', 'RepeaterStationHardeningTest'];
   run('javac', ['--release', '25', '-encoding', 'UTF-8', '-proc:none', '-cp', cp, '-d', dir,
     ...sources.map(s => `src/main/java/org/b3log/symphony/${s}.java`),
-    ...tests.map(s => `src/test/java/org/b3log/symphony/service/${s}.java`)]);
+    ...tests.map(s => `src/test/java/org/b3log/symphony/service/${s}.java`),
+    'src/test/java/org/b3log/symphony/censor/impl/QiniuTextModerationTest.java']);
   run('java', ['-cp', [dir, cp].join(path.delimiter), 'org.testng.TestNG', '-usedefaultlisteners', 'false',
-    '-testclass', tests.map(s => `org.b3log.symphony.service.${s}`).join(',')]);
+    '-testclass', [...tests.map(s => `org.b3log.symphony.service.${s}`), 'org.b3log.symphony.censor.impl.QiniuTextModerationTest'].join(',')]);
 } finally {
   const resolved = path.resolve(dir);
   if (path.dirname(resolved) !== path.resolve(os.tmpdir()) || !path.basename(resolved).startsWith('rhythm-v3-repeater-write-'))

@@ -22,7 +22,7 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.CensorFactory;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.UserChatTailRepository;
@@ -103,7 +103,7 @@ public class ApiV3ChatTailService {
     }
 
     private static void checkContent(final String text) {
-        if (!text.isEmpty() && CensorFactory.getTextCensor().censor(text).isBlocked())
+        if (!text.isEmpty() && TextModeration.review(TextModeration.Scene.CHAT_TAIL, text).isBlocked())
             throw new ApiV3Exception(422, "content_rejected", "小尾巴中含有不适宜的内容");
     }
 

@@ -21,8 +21,8 @@ package org.b3log.symphony.service;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.service.LangPropsService;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.Tag;
 import org.b3log.symphony.util.ArticleValidation;
 import org.b3log.symphony.util.ArticleWriteQuota;
@@ -51,7 +51,7 @@ public class ArticleValidationService {
             public int maxTagLength() { return Tag.MAX_TAG_TITLE_LENGTH; }
             public boolean reservedTag(final String tag) { return Arrays.asList(Symphonys.RESERVED_TAGS).contains(tag); }
             public boolean allowWrite(final String id) { return ArticleWriteQuota.access(id); }
-            public CensorResult censor(final String text) { return CensorFactory.getTextCensor().censor(text); }
+            public CensorResult censor(final String text) { return TextModeration.review(TextModeration.Scene.ARTICLE, text); }
         }, rejectedLog);
     }
 }

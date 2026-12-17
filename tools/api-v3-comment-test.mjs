@@ -18,7 +18,7 @@ const sources = [
  'util/CommentRealtimeVisibility',
  'util/ApiV3ParagraphQueries',
  'util/ApiV3ParagraphDto',
- 'censor/CensorResult',
+ 'censor/CensorResult', 'censor/TextModerationSignal',
  'util/CommentValidation',
  'util/CommentWriteQuota',
  'util/CommentPublishPoints',
