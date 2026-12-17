@@ -505,7 +505,9 @@ public class ApiV3ProfessionPublicQueryService {
             return false;
         final JSONObject article = rows.getFirst();
         final long type = ApiV3ProfessionPublicDto.number(article, "articleType", false), anonymousView = ApiV3ProfessionPublicDto.number(article, "articleAnonymousView", false);
-        if (type > 6 || anonymousView > 1) throw unavailable();
+        if (type > Article.ARTICLE_TYPE_C_LONG || (anonymousView != Article.ARTICLE_ANONYMOUS_VIEW_C_USE_GLOBAL
+                && anonymousView != Article.ARTICLE_ANONYMOUS_VIEW_C_NOT_ALLOW
+                && anonymousView != Article.ARTICLE_ANONYMOUS_VIEW_C_ALLOW)) throw unavailable();
         Set<String> invited = Set.of();
         if (article.optInt("articleType") == Article.ARTICLE_TYPE_C_DISCUSSION) {
             final long bytes = ApiV3ProfessionPublicDto.number(article, "bodyBytes", false);

@@ -7,7 +7,7 @@
 - `src/main/java/org/b3log/symphony/processor/ApiV3ProfessionPublicProcessor.java`：`GET /api/v3/users/{userName}/professions`；可选 `profile.read` Bearer，随后真实 `AnonymousViewCheckMidware`；请求只从 v3 identity 获取读者。
 - `src/main/java/org/b3log/symphony/service/ApiV3ProfessionPublicQueryService.java`：当前目标/读者、十模块隐私、历史版本职业、贡献/奖励/公开动态概要，以及共享 `ApiV3ProfessionRankingQueryService.summary` 组成只读响应。HIDDEN 不对本人或管理员例外放行；所有模块不可见返回404；缺省隐私按 ALL_PUBLIC 解释但不创建记录。仅有 experience/rarity 可见而没有任何可承载响应时也404。
 - `src/main/java/org/b3log/symphony/util/ApiV3ProfessionPublicDto.java`：类型/长度/Unicode/数值严格白名单。真实进度读取其历史 revision/scheme；选择但无进度仅返回定义及 `state=SELECTED`，不造零级/零经验。experience 不可见时，职业门槛/总量、贡献和统计经验、动态经验变更全部省略。
-- `src/test/java/org/b3log/symphony/service/ProfessionEffectHardeningTest.java` 的 `publicActivityCountsOnlyExperienceChangesAndKeepsLevelHistory` 覆盖通知过滤、负数、经验隐藏、动态条数和独立等级历史。
+- `src/test/java/org/b3log/symphony/service/ProfessionEffectHardeningTest.java` 覆盖通知过滤、负数、经验隐藏、动态条数、独立等级历史，以及文章的三个合法匿名阅读设置和非法值拒绝。
 
 ## 关键边界
 
@@ -15,6 +15,7 @@
 - rarity 仅嵌在已允许返回的真实 primary/professions 内；ranking 独立数组。均复用新可见用户榜单 `{rank,totalUsers,surpassedPercent}`；目标不在可见榜单就不返回对应条目/rarity。历史退役职业不进入当前榜单。
 - 贡献计数/分类和奖励概要独立受其模块控制；experience 隐藏时仍可保留次数、时间和等级名。排名本身可按用户已确认规则保留，绝不返回隐藏的数值经验。
 - `activityFeed` 和 `levelHistory` 各取近 90 天最多 30 条当前可见的 APPLIED 记录。动态按实际经验变化非零筛选，保留负数，升级通知等零变化记录不占名额。等级历史按等级是否变化独立判断。仅接受 PUBLIC 来源且其当前目标仍可读，owner也不跳过；`level.migration` 且 sourceEventId 为空的内部迁移效果不作为公开来源动态，跳过后继续读取。文章/评论同时检查当前作者状态、文章匿名浏览开关、讨论邀请（共享精确 UserMentionCandidates）、评论私密性；匿名发帖/匿名评论来源排除。聊天室目标必须仍存在且读者有 Bearer；清风明月/复读目标有效。私密来源的本人完整经验记录仍走已有 `/me/professions/{id}/records`。
+- 文章匿名阅读设置以 `Article` 定义的「跟随全局」「禁止匿名」「允许匿名」为合法值，再走原有可见性判断；校验通过不等于放行。
 - 来源正文只用于讨论邀请判断，从不作为响应、标签或内部 ID 输出。公开动态按最近90天效果以512条一页倒序读取，feed达到30条后后续页面只读取等级实际变化记录，直至填满各可见动态/等级历史列表（各最多30条）或读完；讨论正文累计2MiB预算、整请求所有职业排行首次/重验读取共享8192真实候选行预算仍为硬上限，超预算整请求503，不截断为伪完整结果。SQL只读白名单投影；讨论正文SHA2绑定，源subject与效果owner绑定，清风明月按当前作者公开设置判权，复读机使用真实repeaterContentStatus并检查当前作者；请求内完全相同的来源/目标校验查询只执行一次，末尾对每个唯一查询及owner/reader/privacy/progress快照重验，变化503或404，不宣称多SQL全局原子快照。
 - 无新增公网静态资源、CDN、sourceMappingURL、目录或上传/下载地址。未修改 anonymous.viewSkips、黑名单/验证码解封及 BeforeRequestHandler；生产级整链路仍待根代理验收。
 
