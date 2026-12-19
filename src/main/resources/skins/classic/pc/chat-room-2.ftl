@@ -401,7 +401,7 @@
 <script src="${staticServePath}/js/emoji-groups${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/channel-2${miniPostfix}.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/chat-garden-envelope${miniPostfix}.js?${staticResourceVersion}"></script>
-<script src="${staticServePath}/js/chat-room-2${miniPostfix}.js?${staticResourceVersion}-garden"></script>
+<script src="${staticServePath}/js/chat-room-2${miniPostfix}.js?${staticResourceVersion}-chat-preview"></script>
 <script src="${staticServePath}/js/lib/viewer.min.js?${staticResourceVersion}"></script>
 <script src="${staticServePath}/js/lib/barrager/jquery.barrager.min.js"></script>
 <script>
