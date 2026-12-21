@@ -10525,6 +10525,224 @@
         "required": ["action","message"]
       }
     },
+    "GET /api/v3/me/town": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "description": "小镇版本"},
+          "serverNow": {"type": "integer", "description": "服务器时间"},
+          "nextDay": {"type": "integer", "description": "下一日零点"},
+          "day": {"type": "string", "description": "北京时间日期"},
+          "balance": {
+            "type": ["integer","null"],
+            "description": "游园币，未开户为 null"
+          },
+          "season": {"type": "string", "description": "当季"},
+          "weather": {"type": "string", "description": "天气"},
+          "pinwheel": {"type": "boolean", "description": "已放纸风车"},
+          "tune": {"type": "string", "description": "风铃路线或空串"},
+          "souvenirs": {
+            "description": "已解锁风铃的路线，按首次收藏顺序排列",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "recipes": {
+            "description": "独自完成的夜市练习菜谱",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pet": {
+            "description": "当前宠物与小院布置，尚未领养时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "id": {"type": "string", "description": "宠物编号"},
+              "name": {"type": "string", "description": "宠物名称"},
+              "species": {"type": "string", "description": "物种"},
+              "activity": {"type": "string", "description": "当前活动或空串"},
+              "endsAt": {"type": "integer", "description": "活动结束时间，无活动为 0"},
+              "food": {"type": "integer", "description": "口粮数量"},
+              "forestChime": {"type": "boolean", "description": "已拥有森林风铃"},
+              "rain": {"type": "boolean", "description": "使用雨夜布景"},
+              "placed": {
+                "description": "正在小院展示的收藏",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pose": {
+                "type": ["string","null"],
+                "description": "当前宠物相片姿势"
+              }
+            },
+            "required": ["id","name","species","activity","endsAt","food","forestChime","rain","placed","pose"]
+          },
+          "mountain": {
+            "description": "青竹谷首游与灵圃进度，尚未入门时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "dye": {"type": "boolean", "description": "已掌握青竹霜"},
+              "hasSeed": {"type": "boolean", "description": "持有霜竹种子"},
+              "inValley": {"type": "boolean", "description": "当前在青竹谷"},
+              "plot": {
+                "description": "灵圃中正在培育的染种，空闲时为 null",
+                "type": ["object","null"],
+                "properties": {
+                  "region": {"type": "integer", "description": "染种地区"},
+                  "readyAt": {"type": "integer", "description": "成熟时间"}
+                },
+                "required": ["region","readyAt"]
+              },
+              "pages": {
+                "description": "已收入手记的青竹谷首游画页",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "route": {"type": "string", "description": "路线"},
+                    "story": {"type": "string", "description": "画页文字"},
+                    "completedAt": {"type": ["integer","null"], "description": "首游时间，未记录为 null"},
+                    "petName": {"type": "string", "description": "灵宠名称或空串"},
+                    "carName": {"type": "string", "description": "车型或空串"},
+                    "hostName": {"type": "string", "description": "同行发起人或空串"},
+                    "guestName": {"type": "string", "description": "同行客人或空串"}
+                  },
+                  "required": ["route","story","completedAt","petName","carName","hostName","guestName"]
+                }
+              }
+            },
+            "required": ["dye","hasSeed","inValley","plot","pages"]
+          },
+          "parking": {
+            "description": "最近驾驶或第一辆已拥有的车，未开车库时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "id": {"type": "string", "description": "车型编号"},
+              "name": {"type": "string", "description": "车型"},
+              "paint": {"type": "string", "description": "车漆或空串"},
+              "parkedUntil": {"type": "integer", "description": "停车计费上限时间，空闲为 0"}
+            },
+            "required": ["id","name","paint","parkedUntil"]
+          },
+          "market": {
+            "description": "搭子经营和夜市合伙记录",
+            "type": "object",
+            "properties": {
+              "joined": {"type": "boolean", "description": "已加入搭子社"},
+              "partners": {"type": "integer", "description": "经营的搭子人数"},
+              "order": {"type": "string", "description": "原摊位活动状态或空串"},
+              "lantern": {"type": "boolean", "description": "使用鱼灯摊幌"},
+              "recipes": {
+                "description": "本人参与且已出餐的联名菜谱",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "dish": {"type": "string", "description": "菜名编号"},
+                    "runnerName": {"type": "string", "description": "跑堂署名"},
+                    "cookName": {"type": "string", "description": "掌勺署名"},
+                    "stars": {"type": "integer", "description": "星数"}
+                  },
+                  "required": ["dish","runnerName","cookName","stars"]
+                }
+              }
+            },
+            "required": ["joined","partners","order","lantern","recipes"]
+          },
+          "farm": {
+            "description": "自家农场的成熟时间与装箱报价，尚未开垦时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "revision": {"type": "integer", "description": "农场版本"},
+              "level": {"type": "integer", "description": "等级"},
+              "plots": {"type": "integer", "description": "块数"},
+              "dates": {
+                "description": "所有已播种田地的成熟时间戳，单位为毫秒",
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "space": {"type": "integer", "description": "可用仓容"},
+              "remaining": {"type": "integer", "description": "剩余收购额度"},
+              "bonus": {"type": "integer", "description": "染方和联名菜谱合计加价"},
+              "goods": {
+                "description": "当前开放的作物和每箱报价，包括数量不足时的预览",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "description": "作物编号"},
+                    "name": {"type": "string", "description": "作物名称"},
+                    "stock": {"type": "integer", "description": "本人收获物数量"},
+                    "total": {"type": "integer", "description": "一整箱总价"}
+                  },
+                  "required": ["id","name","stock","total"]
+                }
+              }
+            },
+            "required": ["revision","level","plots","dates","space","remaining","bonus","goods"]
+          },
+          "delivery": {
+            "description": "已装箱且尚未收款或取回的订单，没有时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "crop": {"type": "string", "description": "作物编号"},
+              "name": {"type": "string", "description": "作物名称"},
+              "count": {"type": "integer", "description": "份数"},
+              "total": {"type": "integer", "description": "总价"},
+              "car": {"type": "string", "description": "发货时车型或空串"},
+              "readyAt": {"type": "integer", "description": "送达时间"}
+            },
+            "required": ["crop","name","count","total","car","readyAt"]
+          },
+          "sentToday": {"type": "boolean", "description": "今日已发货"},
+          "exchangedToday": {"type": "boolean", "description": "今日已换口粮"},
+          "searchedToday": {"type": "boolean", "description": "今日已寻种"},
+          "boxSize": {"type": "integer", "description": "装箱份数"},
+          "riceCost": {"type": "integer", "description": "换口粮所需水稻"},
+          "seeds": {"type": "integer", "description": "寻种获得的份数"},
+          "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
+          "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
+        },
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+      }
+    },
+    "POST /api/v3/me/town/{action}": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "description": "小镇版本"},
+          "day": {"type": "string", "description": "当日日期"},
+          "farmRevision": {"type": "integer", "description": "农场版本"},
+          "place": {"type": "boolean", "description": "放置纸风车"},
+          "customer": {"type": "string", "description": "客人"},
+          "first": {"type": "string", "description": "第一种备料"},
+          "second": {"type": "string", "description": "第二种备料"},
+          "route": {"type": "string", "description": "风铃路线或空串"},
+          "crop": {"type": "string", "description": "作物编号"},
+          "count": {"type": "integer", "description": "装箱量"},
+          "total": {"type": "integer", "description": "确认总价"},
+          "car": {"type": "string", "description": "车型或空串"},
+          "petId": {"type": "string", "description": "本人当前宠物编号"}
+        },
+        "required": ["revision"],
+        "additionalProperties": false
+      },
+      "data": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "description": "本次动作"},
+          "message": {"type": "string", "description": "结果提示"}
+        },
+        "required": ["action","message"]
+      }
+    },
     "GET /api/v3/me/garden/{section}": {
       "data": {
         "description": "按路径 section 返回对应的本人游园页面。",

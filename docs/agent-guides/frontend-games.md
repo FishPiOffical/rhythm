@@ -73,6 +73,9 @@
 
 ## 农场与小镇
 
-- [溪畔农场](../../API.md#溪畔农场) 由 ApiV3FarmProcessor 和 FarmService 提供，先完成 [独立迁移](../../sql/20261221_farm.sql)。网站第一方本人权限通过 TownTransactions 在事务内重验，版本校验、钱包、存档与原键回执一起提交。读取仅推演生长和日切，首次开垦才建档。与灵圃分开，收购额度独立，卖菜不计算游园周奖励。
+- [溪畔农场](../../API.md#溪畔农场) 由 ApiV3FarmProcessor 和 FarmService 提供，先完成 [独立迁移](../../sql/20261221_farm.sql)。网站第一方本人权限通过 TownTransactions 在事务内重验，版本校验、钱包、存档与原键回执一起提交。读取仅推演生长和日切，首次开垦才建档。与灵圃分开。系统收购与小镇配送共用农场每天 360 游园币的额度，均不参与原有宠物兼职额度与游园周奖励。
 - 田地、经验、种子和收获物以 FarmRules 为准。每个版本的目录同时核对 website_v3 的 v3-farm 解码、农场图集和页面。照料默认关闭，仅互关且主人允许时展示列表，写时重新确认，不能读取他人仓库和余额。
-- Java 25 运行 FarmServiceTest、GardenEconomyTest、GardenTradeServiceTest 和 GardenShowcaseTest。用测试类路径单独运行 org.b3log.symphony.service.TownRouteTest 验证路由；临时 SQLite 不验证生产 MySQL 行锁。用两个测试账号在电脑和手机验证开垦、跨日降雨、收获和售卖、断线原键恢复、取消互关和关闭照料。切换前先完成迁移，回退保留存档与钱包流水。
+- [摸鱼小镇](../../API.md#摸鱼小镇) 使用 ApiV3TownProcessor、TownService、TownNeighbors 和[小镇存档](../../sql/20261221_town.sql)。迁移顺序为四款游戏及游园币基础表、农场、小镇。两个 Processor 从 ApiV3GardenProcessor.register 注册。小镇只读取本人宠物小院、青竹谷首游、灵圃、最近车辆和本人的联名菜谱。给旧画页保留空日期。打开手记不能代领、结算、创建旧角色或发起邀请。旧玩法改变存档格式时同步核对这些投影与 website_v3 的 v3-town。
+- 纸风车、个人菜谱、风铃音色和在途订单进小镇存档。摊主练习单复用 PartnerStallService 的配方，不能代替本人应邀、计入联名奖或写双人菜谱。原有染方、画页和收藏只作资格条件。换口粮由 ApiV3PetService 在小镇账号事务内更新背包、物品账和活动记录。配送按发货时的报价扣货锁价，车库只影响时长，收款时才计入当日收购额度，取回整箱不退发货次数。跨农场操作还要核对北京时间日期、农场版本和相关物品、宠物或车辆。小镇版本、农场版本与幂等回执各有用途，不能相互替代。
+- Java 25 运行 FarmServiceTest、TownServiceTest、GardenEconomyTest、GardenTradeServiceTest、GardenShowcaseTest、ParkingRulesTest、PartnerTransactionsTest 和 PartnerIncomeTest。用测试类路径单独运行 org.b3log.symphony.service.TownRouteTest、CultivationJourneyTest、PartnerStallTest、ApiV3PetTest 和 ApiV3PetCourtyardTest。SQLite 不能验证 MySQL 行锁，在临时 MySQL 另测重复迁移、并发发货与收款、回执写失败整单回滚、关闭照料后拒绝旧请求。
+- 用两个隔离账号在电脑和手机分别验证免费开垦、跨日降雨、收获售卖、断线原键恢复、取消互关及关闭照料。无车、无宠物或无搭子也能步行完成风铃。已有小院、联名菜谱、画页和染方应能复用。比对换粮、配送前后的仓库、口粮、游园钱包和周奖励。回退前先暂停新发货，处理在途订单，保留存档和钱包流水。

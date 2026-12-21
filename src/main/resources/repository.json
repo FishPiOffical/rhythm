@@ -1525,6 +1525,14 @@
       ]
     },
     {
+      "name": "town",
+      "description": "小镇布置、故事手记与农场配送",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
       "name": "farm",
       "description": "账号农场、田地与仓库",
       "keys": [

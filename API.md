@@ -13507,6 +13507,73 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
   -d '{"guildId":"301","theme":1,"realm":0,"date":"2026-12-12"}'
 ```
 
+#### 摸鱼小镇
+
+##### 读取我的小镇
+
+`GET /api/v3/me/town`
+
+需要网站第一方 Bearer 和 `profile.read`，无请求参数。只读本人的现有成果，不创建角色、收车、收菜、结算经营或代替搭子接单。日期按北京时间计算，时间戳为毫秒。旧玩法仍按各自原接口领取、应邀或切换布置。
+
+响应字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| revision | 小镇存档版本，尚未保存为 0 | 1 |
+| serverNow | 当前时间 | 1797800400000 |
+| day | 当前日期，农场联动原样传回 | 2026-12-21 |
+| nextDay | 下一次日切 | 1797868800000 |
+| season | 季节 | 冬 |
+| weather | 农场天气 | sun |
+| balance | 账号游园币，未开户为 null | 100 |
+| pinwheel | 纸风车是否已摆放 | true |
+| tune | 当前风铃路线，空串表示已收起 | foot |
+| souvenirs | 已收藏音色的路线 | ["foot"] |
+| recipes | 摊主练习单已做过的菜 | ["clear-cup"] |
+| pet | 当前宠物、活动、口粮、摆件和布景，无宠物为 null | null |
+| parking | 最近停过的车或首辆车，含配色和当前停车计费上限时刻，未开车库为 null | null |
+| mountain | 青竹谷画页和灵圃进度，未入门为 null。旧画页未记录首游时间时 completedAt 为 null | null |
+| market | 已加入搭子社、经营人数、最近保存的客单状态、鱼灯和已出餐的联名菜谱 | {} |
+| farm | 农场版本、等级、成熟时间、仓库余量、可装箱品种与收购余量，未开垦为 null | null |
+| delivery | 已取出货物的在途订单，包含发货时确定的总价和送达时间，没有则为 null | null |
+| sentToday | 当天已发货，取回不返还次数 | false |
+| exchangedToday | 当天已换口粮 | false |
+| searchedToday | 当天已寻种 | false |
+| boxSize | 每箱同种作物份数 | 3 |
+| riceCost | 换一份口粮的水稻份数 | 2 |
+| seeds | 寻种得到的萝卜种子份数 | 2 |
+| walkMinutes | 步行分钟数 | 20 |
+| carMinutes | 借用车库配送路线所需分钟数 | 5 |
+
+```bash
+curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 操作我的小镇
+
+`POST /api/v3/me/town/{action}`
+
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision。关联农场的 dispatch、collect、recall、food、search 还要带 day 和 farmRevision，分别取自 day 和 farm.revision。下表列其余必填字段。
+
+| action | 额外字段 | 说明 |
+| --- | --- | --- |
+| pinwheel | place | 布尔值，放置或收起免费纸风车 |
+| cook | customer、first、second | 通勤客 commuter 用 broth 和 cup，乐手 musician 用 chili 和 skewer，渔夫 fisher 用 kelp 和 pot。备料顺序不限，分别收录 clear-cup、pepper-skewer、kelp-pot。选错返回 422，不消耗库存 |
+| chime | route | foot、pet、cart 分别为步行、灵宠、驿车。首次挂铃须有对应青竹谷画页、青竹霜和至少一张单人或联名菜谱。已收藏可反复换，空串收起 |
+| dispatch | crop、count、total、car | 从 farm.goods 选择 id 和 total，count 取 boxSize。步行 car 为空串，空闲车库用 parking.id。每日一箱，立即扣货，不改停车状态 |
+| collect | 无 | 送达后取款，占用收款日的农场收购额度，额度不足时可等次日处理 |
+| recall | 无 | 收款前可取回整箱，仓库不足时保留订单 |
+| food | petId | 当天一次，用 riceCost 份水稻换一份口粮，写入宠物背包与日志 |
+| search | petId | 当天一次，当前空闲宠物寻得 seeds 份萝卜种子 |
+
+配送按整箱普通收购价加 10%（向下取整，至少 1 币），拥有青竹霜、已出餐的联名菜谱各加 1 币。发货后不变价。与普通卖菜合计每日最多 360 游园币，不重复计算停车收入、搭子收入、宠物兼职或每周首赚。交付到期不丢货。返回 action 和 message，成功后重读当前状态，结果未知时使用原请求和原键核对。首次收到 409 时重新读取并确认。
+
+```bash
+curl https://fishpi.cn/api/v3/me/town/dispatch -H 'Authorization: Bearer <访问令牌>' \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <本次操作编号>' \
+  -d '{"revision":1,"farmRevision":3,"day":"2026-12-21","crop":"scallion","count":3,"total":7,"car":""}'
+```
+
 #### 溪畔农场
 
 ##### 读取我的农场

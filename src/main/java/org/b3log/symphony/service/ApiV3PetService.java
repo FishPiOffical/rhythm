@@ -1349,6 +1349,18 @@ public class ApiV3PetService {
                 .put("action", action).put("occurredAt", current).put("eventJson", event.toString()));
     }
 
+    /** 小镇在同一账号事务内已扣除农作物。沿用物品换购和日志校验，不扣游园币、不给成长。 */
+    void receiveFarmFood(final String actor, final String petId, final long current) throws RepositoryException {
+        if (!requests.hasTransactionBegun()) throw new IllegalStateException("口粮换购需要账号事务");
+        final var account = requiredAccount(actor);
+        owned(actor, petId);
+        changeItem(actor, "food", 1, current);
+        accounts.update(actor, account.put("updatedAt", current), "updatedAt");
+        record(actor, petId, "town-food", 0, 1, current);
+        appendJournal(actor, petId, "purchase", "purchase", "农场换购 · 口粮",
+                new JSONArray().put(itemChange("food", 1)), 0, ApiV3PetJournal.zeroEffects(), null, current);
+    }
+
     private JSONObject food(final String actor) throws RepositoryException {
         final var rows = inventory.select("SELECT * FROM `" + inventory.getName() + "` WHERE userId=? AND itemId=? FOR UPDATE", actor, "food");
         if (rows.size() != 1) throw unavailable();

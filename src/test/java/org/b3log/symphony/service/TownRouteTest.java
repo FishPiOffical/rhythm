@@ -31,6 +31,7 @@ import org.b3log.latke.http.handler.RouteHandler;
 import org.b3log.latke.http.handler.RouteResolution;
 import org.b3log.latke.http.renderer.JsonRenderer;
 import org.b3log.symphony.processor.ApiV3FarmProcessor;
+import org.b3log.symphony.processor.ApiV3TownProcessor;
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
@@ -40,13 +41,17 @@ import java.util.Set;
 import static org.testng.Assert.*;
 
 /** 在单独进程里用真实路由、原始 JSON、授权中间件和临时账号库验证接口。 */
-public class TownRouteTest extends TownFixture {
+public class TownRouteTest extends TownStoryFixture {
+    static final String TOWN = "/api/v3/me/town";
+    final ApiV3TownProcessor townProcessor = new ApiV3TownProcessor();
     static final String FARM = "/api/v3/me/farm";
     final ApiV3FarmProcessor processor = new ApiV3FarmProcessor();
 
     TownRouteTest() throws Exception {
         ApiV3SecurityTest.inject(processor, "farm", farm);
         ApiV3FarmProcessor.registerRoutes(processor, auth, writes);
+        ApiV3SecurityTest.inject(townProcessor, "town", town);
+        ApiV3TownProcessor.registerRoutes(townProcessor, auth, writes);
         Dispatcher.mapping();
     }
 
@@ -75,7 +80,7 @@ public class TownRouteTest extends TownFixture {
             context.addHandler(current -> {
                 var match = (RouteResolution) current.attr("MATCH_RESULT");
                 try {
-                    match.getContextHandlerMeta().getInvokeHolder().invoke(processor, current);
+                    match.getContextHandlerMeta().getInvokeHolder().invoke(path.startsWith(TOWN) ? townProcessor : processor, current);
                 } catch (ReflectiveOperationException error) {
                     throw new AssertionError(error);
                 }
@@ -95,6 +100,13 @@ public class TownRouteTest extends TownFixture {
     public static void main(String[] args) throws Exception {
         initialize();
         try (var f = new TownRouteTest()) {
+            f.call(TOWN, null, null, null, Map.of("apiKey", "legacy"), 401);
+            f.call(TOWN, "wrong", null, null, Map.of(), 403);
+            f.call(TOWN, "owner", null, null, Map.of(), 200);
+            f.call(TOWN + "/pinwheel", "owner", "{}", null, Map.of(), 422);
+            f.call(TOWN + "/pinwheel", "owner", "{", "one", Map.of(), 400);
+            f.call(TOWN + "/pinwheel", "owner", "{\"revision\":0,\"place\":true}", "one", Map.of(), 200);
+            assertTrue(f.home().getBoolean("pinwheel"));
             f.call(FARM, null, null, null, Map.of("apiKey", "legacy"), 401);
             f.call(FARM, "wrong", null, null, Map.of(), 403);
             f.call(FARM, "owner", null, null, Map.of(), 200);
@@ -105,6 +117,6 @@ public class TownRouteTest extends TownFixture {
             f.call(FARM + "/sow", "owner", "{\"revision\":1,\"plot\":0,\"crop\":\"rice\"}", "two", Map.of(), 200);
             assertEquals(f.stored().getInt("revision"), 2);
         }
-        System.out.println("农场路由验证通过");
+        System.out.println("小镇和农场路由验证通过");
     }
 }

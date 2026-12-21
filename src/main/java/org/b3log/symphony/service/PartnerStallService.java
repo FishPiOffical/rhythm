@@ -50,7 +50,7 @@ public class PartnerStallService {
     static final long DAY = 86_400_000L;
     static final Set<String> ACTIONS = Set.of("stall-invite", "stall-accept", "stall-decline", "stall-serve",
             "stall-cancel", "stall-decor-buy", "stall-decor-equip");
-    private static final Map<String,List<String>> MENU = Map.of(
+    static final Map<String,List<String>> MENU = Map.of(
             "commuter", List.of("broth","cup","clear-cup"),
             "musician", List.of("chili","skewer","pepper-skewer"),
             "fisher", List.of("kelp","pot","kelp-pot"));

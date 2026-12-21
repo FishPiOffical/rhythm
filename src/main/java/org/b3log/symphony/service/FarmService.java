@@ -160,9 +160,8 @@ public class FarmService {
         if (buy) changeStock(data.getJSONObject("seeds"), crop.id(), count);
         else {
             // 系统收购单独限额，不改变宠物兼职额度，也不进入原来的首赚奖励。
-            if (data.getInt("sales") + total > DAILY_SALES) throw changed("超过今天的收购额度，请减少数量");
+            useSales(data, total);
             changeStock(data.getJSONObject("stock"), crop.id(), -count);
-            data.put("sales", data.getInt("sales") + total);
         }
         wallet.change(farm.owner, buy ? -total : total, "farm-" + action, Ids.genTimeMillisId(), now);
         return buy ? "花费 " + total + " 游园币，买到 " + count + " 份" + crop.name() + "种子"

@@ -150,6 +150,13 @@ final class FarmRules {
         bag.put(id, next);
     }
 
+    /** 自售和小镇配送共用同一份当日收购额度。 */
+    static void useSales(JSONObject farm, int total) {
+        int next = Math.addExact(farm.getInt("sales"), total);
+        if (total <= 0 || next > DAILY_SALES) throw changed("超过今天的收购额度，请减少数量或明天再来");
+        farm.put("sales", next);
+    }
+
     static boolean growing(JSONObject bed, long now) {
         return bed != null && now < bed.getLong("readyAt");
     }
