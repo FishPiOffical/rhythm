@@ -1525,6 +1525,34 @@
       ]
     },
     {
+      "name": "town_pond",
+      "description": "小镇池塘手记、灯船收藏与来访许可",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "visitGate", "type": "int" },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
+      "name": "town_pond_mail",
+      "description": "互关来访的最近一艘纸船与一封灯笺",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 39 },
+        { "name": "senderId", "type": "String", "length": 19 },
+        { "name": "receiverId", "type": "String", "length": 19 },
+        { "name": "lastAt", "type": "long" },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
+      "name": "town_ferry",
+      "description": "渡口每周新增的共建次数",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 10 },
+        { "name": "lights", "type": "int" }
+      ]
+    },
+    {
       "name": "town",
       "description": "小镇布置、故事手记与农场配送",
       "keys": [

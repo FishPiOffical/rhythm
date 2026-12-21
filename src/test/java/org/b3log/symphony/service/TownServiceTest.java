@@ -38,6 +38,26 @@ public class TownServiceTest {
     }
 
     @Test
+    public void yardShowsOnlyTheFirstThreeFarmPlotsInPlace() throws Exception {
+        try (var f = new TownStoryFixture()) {
+            f.stock("rice", 3);
+            f.act("sow", new JSONObject().put("crop", "scallion").put("plot", 2));
+            f.act("sow", new JSONObject().put("crop", "lettuce").put("plot", 4));
+            var before = f.stored();
+            var farm = f.home().getJSONObject("farm");
+            var preview = farm.getJSONArray("preview");
+            assertEquals(preview.length(), 3);
+            assertTrue(preview.isNull(0) && preview.isNull(2));
+            assertEquals(farm.getJSONArray("dates").length(), 2);
+            var second = preview.getJSONObject(1);
+            assertEquals(second.length(), 4);
+            for (String key : List.of("crop", "plantedAt", "readyAt", "watered"))
+                assertEquals(second.get(key), before.getJSONArray("beds").getJSONObject(1).get(key));
+            assertTrue(f.stored().similar(before));
+        }
+    }
+
+    @Test
     public void privateReadDoesNotSettleOrCreate() throws Exception {
         try (var f = new TownStoryFixture()) {
             var first = f.home();

@@ -13535,6 +13535,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | mountain | 青竹谷画页和灵圃进度，未入门为 null。旧画页未记录首游时间时 completedAt 为 null | null |
 | market | 已加入搭子社、经营人数、最近保存的客单状态、鱼灯和已出餐的联名菜谱 | {} |
 | farm | 农场版本、等级、成熟时间、仓库余量、可装箱品种与收购余量，未开垦为 null | null |
+| farm.preview | 已开垦时按地号展示 1～3 号田。空地为 null，有作物的地块含 crop、plantedAt、readyAt 和 watered。farm.dates 仍包含整座农场已播种的田地 | [null,null,null] |
 | delivery | 已取出货物的在途订单，包含发货时确定的总价和送达时间，没有则为 null | null |
 | sentToday | 当天已发货，取回不返还次数 | false |
 | exchangedToday | 当天已换口粮 | false |
@@ -13572,6 +13573,114 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 curl https://fishpi.cn/api/v3/me/town/dispatch -H 'Authorization: Bearer <访问令牌>' \
   -H 'Content-Type: application/json' -H 'Idempotency-Key: <本次操作编号>' \
   -d '{"revision":1,"farmRevision":3,"day":"2026-12-21","crop":"scallion","count":3,"total":7,"car":""}'
+```
+
+#### 池塘来信
+
+##### 读取池塘手记与渡口
+
+`GET /api/v3/me/town/pond`
+
+需要网站第一方 Bearer 和 `profile.read`。可独立开始，不要求先完成风铃。只读本人进度和渡口汇总，时间为 Unix 毫秒。夜航灯 moon 和晚霞灯 sun 的差别只在外观。纸船和灯笺仅使用三句祝福，wind 为一路顺风，harvest 为岁岁丰收，dream 为今夜好梦。
+
+返回字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| revision | 池塘手记版本，未保存为 0 | 3 |
+| serverNow | 服务器当前时间 | 1797840000000 |
+| nextDay | 北京时间次日零点 | 1797868800000 |
+| visits | 是否向同样开放池塘的互关好友开放来访和收信，默认关闭 | false |
+| spots | 已经采好灯骨的地点，willow 柳岸、bridge 桥头、lotus 荷丛 | ["willow","bridge","lotus"] |
+| pattern | 是否可照着已有芦苇或芦苇小舟描出灯骨，原物品保留 | true |
+| dryMs | 灯纸晾干时间，毫秒 | 60000 |
+| car | 可用车辆的 id、name、paint，无空闲车为 null | null |
+| draft | 正在晾晒或可放出的灯，未制作时为 null | null |
+| - color | 灯色 | moon |
+| - readyAt | 到此时刻才可下水，离线有效 | 1797840060000 |
+| - car | 车型编号，步行为空串 | creek |
+| - carName | 车型名称，步行为空串 | 溪畔小车 |
+| - returned | 好友是否已婉拒 | false |
+| - offer | 未发邀请为 null，已失效只有 active=false，有效时另有 name 好友显示名和 expiresAt 截止时间 | {"active":false} |
+| lamps | 本人手作纪念页，含 color、car、carName 和完成时间 at，每色分别保留步行与驿车最近一页 | [] |
+| memories | 双人纪念页，含 color、wish、at 和 role。每色保留 guest 送灯与 host 挂灯各最近一页 | [] |
+| placed | 自家灯船颜色，收起为空串 | moon |
+| bank | 停靠柳岸 willow 或荷丛 lotus | willow |
+| stall | 摊前挂出的祝福灯颜色，收起为空串 | sun |
+| contributions | 本人累计共建次数 | 1 |
+| ferry | 渡口进度 | {} |
+| - total | 累计贡献次数 | 2 |
+| - thisWeek | 本周参与人数 | 2 |
+| - contributed | 本人本周是否已经记入 | true |
+| - nextWeek | 下周一北京时间零点 | 1798387200000 |
+| - goals | 修好栈桥、点亮路灯、开出小铺的累计目标 | [1,2,4] |
+| - stage | 已完成阶段数，0 到 3 | 2 |
+
+```bash
+curl https://fishpi.cn/api/v3/me/town/pond -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 读取池塘来信与好友
+
+`GET /api/v3/me/town/pond/friends?p=1&peerId=123456`
+
+需要网站第一方 Bearer 和 `profile.read`。双方都开放池塘且互相关注时可见。只展示对方选择的摆设及发给本人的有效来信。任一方关闭后原灯笺失效。未开启或指定好友不能访问时返回 403。
+
+返回字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| page | 当前页码 | 1 |
+| more | 是否还有下一页 | false |
+| items | 好友列表 | [] |
+| - id | 好友用户编号 | 123456 |
+| - name | 好友显示名 | 小禾 |
+| - placed | 展示的灯船颜色，未展示为空串 | sun |
+| - bank | 停靠位置 | willow |
+| - stall | 展示的祝福灯颜色，未展示为空串 | moon |
+| - canWave | 是否可给这位好友放祝福纸船 | true |
+| - canInvite | 对这位好友的灯笺间隔是否已到，发出前另需备好灯 | true |
+| - wave | 对方放来的祝福纸船，含 wish 和 expiresAt，未收到或已过期为 null | null |
+| - invite | 等待本人选择的灯笺，含 wish、color、expiresAt 和应答用的整数 ticket，无待处理灯笺为 null | null |
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 页码，可选，默认为 1，每页 6 位 | 1 |
+| peerId | 单独来访时传对方用户编号，只支持第 1 页。省略时按页读取好友列表 | 123456 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/town/pond/friends?p=1' -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 操作池塘手记
+
+`POST /api/v3/me/town/pond/{action}`
+
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填本人池塘手记的整数 revision。只传所选操作的额外字段。
+
+| action | 额外字段 | 说明 |
+| --- | --- | --- |
+| gather | spot | 从 willow、bridge、lotus 各采一次，或在 pattern 为真时传 pattern 一次描好。灯骨可重复用 |
+| fold | color、car | 选 moon 或 sun。步行带空串 car，驿车带当前空闲的车型 id。每次一盏，晾干后处理 |
+| home | 无 | 收回可能在途的灯笺，将灯放在自己池塘并收入手记 |
+| visits | allow | 布尔值，开启或关闭来访。关门同时收回本人发出的灯笺 |
+| wave | peerId、wish | 在好友池塘放一艘纸船，祝福选 wind、harvest 或 dream |
+| invite | peerId、wish | 给好友发送手里的灯笺，祝福选项同上。一次只能邀请一位 |
+| withdraw | 无 | 收回灯笺，保留手里的灯 |
+| accept | peerId、ticket | 使用当前灯笺的发件人编号及 ticket 应邀，祝福挂在自己摊前，原灯留在对方池塘，双方各获一页纪念 |
+| decline | peerId、ticket | 婉拒当前灯笺，不消耗对方的灯 |
+| place | slot、color | 把已收藏的灯船停在 willow 或 lotus，或将已接过的祝福挂在 stall。color 为空串时收起 |
+
+纸船和灯笺分别对同一位好友每 24 小时一次，各自有效 24 小时。对方未应邀、婉拒或已过期时，仍可选 home。每周一北京时间零点起，每人第一次完成放灯或共同挂灯为渡口贡献一次，双人分别计算。不会发放游园币或扣除旧物品。
+
+成功返回 action 和 message，随后重读本人手记，来访期间同时重读好友。首次收到 409 重读进度，403 停止访问，422 检查字段。写入结果未知时保留原请求与原键核对。
+
+```bash
+curl https://fishpi.cn/api/v3/me/town/pond/fold -H 'Authorization: Bearer <访问令牌>' \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <本次操作编号>' \
+  -d '{"revision":3,"color":"moon","car":""}'
 ```
 
 #### 溪畔农场

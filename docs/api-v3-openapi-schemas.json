@@ -10525,6 +10525,179 @@
         "required": ["action","message"]
       }
     },
+    "GET /api/v3/me/town/pond": {
+      "data": {
+        "type": "object",
+        "description": "本人的池塘手记",
+        "properties": {
+          "revision": {"type": "integer","minimum": 0,"description": "本人池塘存档版本"},
+          "serverNow": {"type": "integer","format": "int64","description": "服务器当前时间，Unix 毫秒"},
+          "nextDay": {"type": "integer","format": "int64","description": "北京时间次日零点，Unix 毫秒"},
+          "visits": {"type": "boolean","description": "是否开放来访"},
+          "spots": {"type": "array","description": "已取得灯骨的地点","maxItems": 3,"items": {"type": "string","description": "采集点","enum": ["willow","bridge","lotus"]}},
+          "pattern": {"type": "boolean","description": "是否可以照原有材料描样"},
+          "dryMs": {"type": "integer","format": "int64","description": "晾干所需毫秒数"},
+          "car": {
+            "type": ["object","null"],
+            "description": "可用的空闲车辆，无车为 null",
+            "properties": {
+              "id": {"type": "string","description": "车型编号"},
+              "name": {"type": "string","description": "车型名称"},
+              "paint": {"type": "string","description": "当前车漆，空串为原色"}
+            },
+            "required": ["id","name","paint"]
+          },
+          "draft": {
+            "type": ["object","null"],
+            "description": "正在准备的灯，无灯为 null",
+            "properties": {
+              "color": {"type": "string","description": "灯色，moon 为夜航灯，sun 为晚霞灯","enum": ["moon","sun"]},
+              "car": {"type": "string","description": "车型编号，步行为空串"},
+              "carName": {"type": "string","description": "车型名称，步行为空串"},
+              "readyAt": {"type": "integer","format": "int64","description": "灯纸晾干时间，Unix 毫秒"},
+              "returned": {"type": "boolean","description": "好友是否已婉拒"},
+              "offer": {
+                "type": ["object","null"],
+                "description": "本人已发出的灯笺，未发为 null，失效时只返回 active",
+                "properties": {
+                  "active": {"type": "boolean","description": "邀请是否仍有效"},
+                  "name": {"type": "string","description": "好友显示名"},
+                  "expiresAt": {"type": "integer","format": "int64","description": "有效期截止，Unix 毫秒"}
+                },
+                "required": ["active"]
+              }
+            },
+            "required": ["color","car","carName","readyAt","returned","offer"]
+          },
+          "lamps": {
+            "type": "array",
+            "description": "本人手作纪念页",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "description": "手作灯船",
+              "properties": {
+                "color": {"type": "string","description": "灯色，moon 为夜航灯，sun 为晚霞灯","enum": ["moon","sun"]},
+                "car": {"type": "string","description": "车型编号，步行为空串"},
+                "carName": {"type": "string","description": "车型名称，步行为空串"},
+                "at": {"type": "integer","format": "int64","description": "完成时间，Unix 毫秒"}
+              },
+              "required": ["color","car","carName","at"]
+            }
+          },
+          "memories": {
+            "type": "array",
+            "description": "双人纪念页",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "description": "双方各自收藏的纪念页",
+              "properties": {
+                "color": {"type": "string","description": "灯色，moon 为夜航灯，sun 为晚霞灯","enum": ["moon","sun"]},
+                "role": {"type": "string","description": "当时角色，guest 送灯，host 挂灯","enum": ["guest","host"]},
+                "wish": {"type": "string","description": "祝福，顺风、丰收或好梦","enum": ["wind","harvest","dream"]},
+                "at": {"type": "integer","format": "int64","description": "完成时间，Unix 毫秒"}
+              },
+              "required": ["color","role","wish","at"]
+            }
+          },
+          "placed": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+          "bank": {"type": "string","description": "柳岸或荷丛","enum": ["willow","lotus"]},
+          "stall": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+          "contributions": {"type": "integer","minimum": 0,"description": "本人累计共建次数"},
+          "ferry": {
+            "type": "object",
+            "description": "渡口进度",
+            "properties": {
+              "total": {"type": "integer","minimum": 0,"description": "累计共建次数"},
+              "thisWeek": {"type": "integer","minimum": 0,"description": "本周参与人数"},
+              "contributed": {"type": "boolean","description": "本人本周是否已记入"},
+              "nextWeek": {"type": "integer","format": "int64","description": "下周一零点，Unix 毫秒"},
+              "goals": {"type": "array","description": "三个递增的阶段目标","minItems": 3,"maxItems": 3,"items": {"type": "integer","minimum": 1,"description": "所需贡献"}},
+              "stage": {"type": "integer","minimum": 0,"maximum": 3,"description": "已完成阶段数"}
+            },
+            "required": ["total","thisWeek","contributed","nextWeek","goals","stage"]
+          }
+        },
+        "required": ["revision","serverNow","nextDay","visits","spots","pattern","dryMs","car","draft","lamps","memories","placed","bank","stall","contributions","ferry"]
+      }
+    },
+    "GET /api/v3/me/town/pond/friends": {
+      "data": {
+        "type": "object",
+        "description": "池塘好友列表",
+        "properties": {
+          "page": {"type": "integer","minimum": 1,"maximum": 100000,"description": "当前页码"},
+          "more": {"type": "boolean","description": "还有下一页"},
+          "items": {
+            "type": "array",
+            "description": "当前可来访的好友",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "description": "好友的展示和来信",
+              "properties": {
+                "id": {"type": "string","description": "好友用户编号"},
+                "name": {"type": "string","description": "好友显示名"},
+                "placed": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+                "bank": {"type": "string","description": "柳岸或荷丛","enum": ["willow","lotus"]},
+                "stall": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+                "canWave": {"type": "boolean","description": "能否放新的纸船"},
+                "canInvite": {"type": "boolean","description": "灯笺发送间隔是否已到"},
+                "wave": {
+                  "type": ["object","null"],
+                  "description": "好友的纸船，没有时为 null",
+                  "properties": {
+                    "wish": {"type": "string","description": "祝福，顺风、丰收或好梦","enum": ["wind","harvest","dream"]},
+                    "expiresAt": {"type": "integer","format": "int64","description": "有效期截止，Unix 毫秒"}
+                  },
+                  "required": ["wish","expiresAt"]
+                },
+                "invite": {
+                  "type": ["object","null"],
+                  "description": "待回应的灯笺，没有时为 null",
+                  "properties": {
+                    "wish": {"type": "string","description": "祝福，顺风、丰收或好梦","enum": ["wind","harvest","dream"]},
+                    "color": {"type": "string","description": "灯色，moon 为夜航灯，sun 为晚霞灯","enum": ["moon","sun"]},
+                    "ticket": {"type": "integer","minimum": 1,"description": "应答用的灯笺编号"},
+                    "expiresAt": {"type": "integer","format": "int64","description": "有效期截止，Unix 毫秒"}
+                  },
+                  "required": ["wish","color","ticket","expiresAt"]
+                }
+              },
+              "required": ["id","name","placed","bank","stall","canWave","canInvite","wave","invite"]
+            }
+          }
+        },
+        "required": ["page","more","items"]
+      }
+    },
+    "POST /api/v3/me/town/pond/{action}": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "description": "按动作传入对应的额外字段",
+        "properties": {
+          "revision": {"type": "integer","minimum": 0,"description": "本人池塘存档版本"},
+          "spot": {"type": "string","description": "采集点或描样","enum": ["willow","bridge","lotus","pattern"]},
+          "color": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+          "car": {"type": "string","description": "车型编号，步行为空串"},
+          "slot": {"type": "string","description": "停靠或挂灯位置","enum": ["willow","lotus","stall"]},
+          "allow": {"type": "boolean","description": "是否开放来访"},
+          "peerId": {"type": "string","description": "好友用户编号"},
+          "wish": {"type": "string","description": "祝福，顺风、丰收或好梦","enum": ["wind","harvest","dream"]},
+          "ticket": {"type": "integer","minimum": 1,"description": "应答用的灯笺编号"}
+        },
+        "required": ["revision"],
+        "additionalProperties": false
+      },
+      "data": {
+        "type": "object",
+        "description": "回执，当前状态需重新读取",
+        "properties": {"action": {"type": "string","description": "本次操作"},"message": {"type": "string","description": "提示信息"}},
+        "required": ["action","message"]
+      }
+    },
     "GET /api/v3/me/town": {
       "data": {
         "type": "object",
@@ -10660,6 +10833,20 @@
               "revision": {"type": "integer", "description": "农场版本"},
               "level": {"type": "integer", "description": "等级"},
               "plots": {"type": "integer", "description": "块数"},
+              "preview": {
+                "description": "本人农场的 1 至 3 号田，按地号排列，空地为 null",
+                "type": "array", "minItems": 3, "maxItems": 3,
+                "items": {
+                  "type": ["object","null"],
+                  "properties": {
+                    "crop": {"type": "string", "description": "作物编号"},
+                    "plantedAt": {"type": "integer", "description": "播种时间戳，毫秒"},
+                    "readyAt": {"type": "integer", "description": "成熟时间戳，毫秒"},
+                    "watered": {"type": "boolean", "description": "是否已经浇水"}
+                  },
+                  "required": ["crop","plantedAt","readyAt","watered"]
+                }
+              },
               "dates": {
                 "description": "所有已播种田地的成熟时间戳，单位为毫秒",
                 "type": "array",
@@ -10685,7 +10872,7 @@
                 }
               }
             },
-            "required": ["revision","level","plots","dates","space","remaining","bonus","goods"]
+            "required": ["revision","level","plots","preview","dates","space","remaining","bonus","goods"]
           },
           "delivery": {
             "description": "已装箱且尚未收款或取回的订单，没有时为 null",

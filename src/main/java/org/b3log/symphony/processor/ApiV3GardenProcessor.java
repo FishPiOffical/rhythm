@@ -43,6 +43,7 @@ public class ApiV3GardenProcessor {
         Dispatcher.post("/api/v3/me/garden/{action}", processor::write, auth::settingsWrite, writes::handle);
         ApiV3FarmProcessor.register();
         ApiV3TownProcessor.register();
+        ApiV3TownPondProcessor.register();
     }
 
     public void state(final RequestContext context) {

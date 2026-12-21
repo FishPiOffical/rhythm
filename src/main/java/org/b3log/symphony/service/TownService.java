@@ -112,14 +112,20 @@ public class TownService {
     private static JSONObject farmSummary(FarmService.Farm farm, int bonus) {
         var data = farm.data();
         var dates = new JSONArray();
-        for (Object item : data.getJSONArray("beds")) if (item instanceof JSONObject bed) dates.put(bed.getLong("readyAt"));
+        // 小院里的三只木箱对应农场原地号，空地也要保留位置。dates 仍汇总全场。
+        var preview = new JSONArray();
+        for (Object item : data.getJSONArray("beds")) {
+            if (item instanceof JSONObject bed) dates.put(bed.getLong("readyAt"));
+            if (preview.length() < 3) preview.put(item instanceof JSONObject bed
+                    ? new JSONObject(bed, new String[]{"crop", "plantedAt", "readyAt", "watered"}) : JSONObject.NULL);
+        }
         var goods = new JSONArray();
         for (var crop : CROPS) {
             if (crop.plots() <= tier(data).plots()) goods.put(new JSONObject().put("id", crop.id()).put("name", crop.name())
                     .put("stock", data.getJSONObject("stock").getInt(crop.id())).put("total", quote(crop, bonus)));
         }
         return new JSONObject().put("revision", farm.revision()).put("level", level(data))
-                .put("plots", tier(data).plots()).put("dates", dates).put("goods", goods)
+                .put("plots", tier(data).plots()).put("dates", dates).put("goods", goods).put("preview", preview)
                 .put("space", tier(data).capacity() - used(data)).put("remaining", DAILY_SALES - data.getInt("sales"))
                 .put("bonus", bonus);
     }
