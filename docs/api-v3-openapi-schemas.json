@@ -10388,6 +10388,143 @@
         }
       }
     },
+    "GET /api/v3/me/farm": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "description": "存档版本，0 为未开垦"},
+          "balance": {
+            "type": ["integer","null"],
+            "description": "游园币余额，未开户为 null"
+          },
+          "serverNow": {"type": "integer", "description": "服务器毫秒时间戳"},
+          "nextDay": {"type": "integer", "description": "下一日零点毫秒时间戳"},
+          "season": {"type": "string", "description": "当季"},
+          "weather": {"type": "string", "description": "今天天气"},
+          "tomorrow": {"type": "string", "description": "明天天气"},
+          "level": {"type": "integer", "description": "农场等级"},
+          "xp": {"type": "integer", "description": "累计经验"},
+          "startXp": {"type": "integer", "description": "当前等级起点"},
+          "nextXp": {
+            "type": ["integer","null"],
+            "description": "下一级经验，满级为 null"
+          },
+          "crops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "description": "作物编号"},
+                "name": {"type": "string", "description": "名称"},
+                "minutes": {"type": "integer", "description": "原始生长分钟数"},
+                "buy": {"type": "integer", "description": "种子单价"},
+                "sell": {"type": "integer", "description": "收购单价"},
+                "xp": {"type": "integer", "description": "当前播种的经验"},
+                "inSeason": {"type": "boolean", "description": "当季加成"},
+                "plots": {"type": "integer", "description": "需要的地块数"},
+                "stock": {"type": "integer", "description": "收获物份数"},
+                "seeds": {"type": "integer", "description": "种子份数"}
+              },
+              "required": ["id","name","minutes","buy","sell","xp","inSeason","plots","stock","seeds"]
+            },
+            "description": "本人作物及目录"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {"type": "integer", "description": "要求等级"},
+                "plots": {"type": "integer", "description": "总块数"},
+                "price": {"type": "integer", "description": "费用"},
+                "capacity": {"type": "integer", "description": "仓库容量"},
+                "benefit": {"type": "string", "description": "设施说明"}
+              },
+              "required": ["level","plots","price","capacity","benefit"]
+            },
+            "description": "扩建阶段"
+          },
+          "beds": {
+            "type": "array",
+            "items": {
+              "type": ["object","null"],
+              "properties": {
+                "crop": {"type": "string", "description": "作物"},
+                "plantedAt": {"type": "integer", "description": "播种毫秒时间戳"},
+                "readyAt": {"type": "integer", "description": "成熟毫秒时间戳"},
+                "xp": {"type": "integer", "description": "本茬经验"},
+                "watered": {"type": "boolean", "description": "已浇水"},
+                "fertilized": {"type": "boolean", "description": "已施肥"},
+                "weeded": {"type": "boolean", "description": "好友已除草"}
+              },
+              "required": ["crop","plantedAt","readyAt","xp","watered","fertilized","weeded"]
+            },
+            "description": "田地按序编号，空地为 null"
+          },
+          "visitable": {"type": "boolean", "description": "允许互关好友照料"},
+          "helpCount": {"type": "integer", "description": "累计被照料块次"},
+          "fertilizer": {"type": "integer", "description": "肥料余量"},
+          "sales": {"type": "integer", "description": "今日售出金额"},
+          "salesLimit": {"type": "integer", "description": "收购额度"},
+          "waterPercent": {"type": "integer", "description": "浇水加速百分比"},
+          "boostPercent": {"type": "integer", "description": "施肥加速百分比"},
+          "henReady": {"type": "boolean", "description": "鸡舍今日可用"},
+          "relief": {"type": "boolean", "description": "可领取应急种子"}
+        },
+        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief"]
+      }
+    },
+    "GET /api/v3/me/farm/friends": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "description": "好友编号"},
+                "name": {"type": "string", "description": "显示名"},
+                "revision": {"type": "integer", "description": "目标农场版本"},
+                "level": {"type": "integer", "description": "农场等级"},
+                "count": {"type": "integer", "description": "可照料地块数"}
+              },
+              "required": ["id","name","revision","level","count"]
+            },
+            "description": "可照料的互关好友"
+          },
+          "page": {"type": "integer", "description": "页码"},
+          "more": {"type": "boolean", "description": "有下一页"}
+        },
+        "required": ["items","page","more"]
+      }
+    },
+    "POST /api/v3/me/farm/{action}": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "description": "操作目标的农场版本"},
+          "plot": {"type": "integer", "description": "从一开始的地块编号，零为所有适用地块"},
+          "crop": {"type": "string", "description": "作物编号"},
+          "count": {"type": "integer", "description": "交易份数"},
+          "price": {"type": "integer", "description": "单价或扩建总价"},
+          "plots": {"type": "integer", "description": "扩建后的总块数"},
+          "allow": {"type": "boolean", "description": "开放好友照料"},
+          "ownerId": {"type": "string", "description": "照料目标编号"}
+        },
+        "required": ["revision"],
+        "additionalProperties": false
+      },
+      "data": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "description": "本次动作"},
+          "message": {"type": "string", "description": "操作结果提示"}
+        },
+        "required": ["action","message"]
+      }
+    },
     "GET /api/v3/me/garden/{section}": {
       "data": {
         "description": "按路径 section 返回对应的本人游园页面。",

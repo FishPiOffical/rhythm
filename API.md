@@ -13507,6 +13507,124 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
   -d '{"guildId":"301","theme":1,"realm":0,"date":"2026-12-12"}'
 ```
 
+#### 溪畔农场
+
+##### 读取我的农场
+
+`GET /api/v3/me/farm`
+
+需要网站第一方 Bearer 和 `profile.read`。无请求参数。首次返回开垦预览，只有提交 open 才建档，原有游园币余额保留。时间为毫秒时间戳，日期按北京时间计算。读取不会收获、交易或发币。
+
+响应字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| revision | 存档版本，0 表示尚未开垦 | 1 |
+| balance | 游园币余额，钱包尚未开通时为 null | 24 |
+| serverNow | 当前时间 | 1797800400000 |
+| nextDay | 下一次日切 | 1797868800000 |
+| season | 当前季节 | 冬 |
+| weather | 天气，sun 晴、cloud 多云、rain 雨 | sun |
+| tomorrow | 明天天气 | rain |
+| level | 农场等级 | 1 |
+| xp | 总经验 | 24 |
+| startXp | 本级经验起点 | 0 |
+| nextXp | 升级所需总经验，满级为 null | 32 |
+| crops | 作物目录及本人库存 | [] |
+| - id | 作物编号 | scallion |
+| - name | 名称 | 小葱 |
+| - minutes | 生长分钟数 | 10 |
+| - buy | 单份种子价格 | 1 |
+| - sell | 单份收购价 | 2 |
+| - xp | 当前播种后每块地的收获经验 | 4 |
+| - inSeason | 本季有经验加成 | false |
+| - plots | 所需已开垦地块数 | 6 |
+| - seeds | 种子份数 | 6 |
+| - stock | 收获物份数 | 3 |
+| tiers | 按顺序扩建的各阶段 | [] |
+| - level | 要求等级 | 5 |
+| - plots | 本阶段总块数 | 9 |
+| - price | 本次扩建费用 | 60 |
+| - capacity | 仓库容量 | 144 |
+| - benefit | 设施说明 | 开放水井 |
+| beds | 当前田地，按序编号，空地为 null | [] |
+| - crop | 作物编号 | scallion |
+| - plantedAt | 播种时间 | 1797800400000 |
+| - readyAt | 照料后的成熟时间，成熟后不会枯萎 | 1797801000000 |
+| - xp | 本茬经验 | 4 |
+| - watered | 已经浇水 | false |
+| - fertilized | 已经施肥 | false |
+| - weeded | 好友已除草 | false |
+| fertilizer | 剩余肥料 | 6 |
+| sales | 当日已用收购额度 | 10 |
+| salesLimit | 每日收购额度，只计算售出金额 | 360 |
+| waterPercent | 浇水缩短的原时长百分比 | 10 |
+| boostPercent | 施肥缩短的原时长百分比 | 20 |
+| visitable | 允许互关好友照料 | false |
+| helpCount | 好友累计照料地块次数 | 0 |
+| henReady | 今日鸡舍可喂食 | false |
+| relief | 是否可领应急种子 | false |
+
+```bash
+curl https://fishpi.cn/api/v3/me/farm -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 读取允许照料的互关农场
+
+`GET /api/v3/me/farm/friends`
+
+需要网站第一方 Bearer 和 `profile.read`。仅列出主动开放的互关农场，每页 12 位。
+
+响应字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| page | 当前页 | 1 |
+| more | 有下一页 | false |
+| items | 好友列表 | [] |
+| - id | 好友编号 | 123456 |
+| - name | 显示名 | 阿禾 |
+| - revision | 对方的农场版本 | 12 |
+| - level | 农场等级 | 5 |
+| - count | 可照料的地块数 | 3 |
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 可选页码，1 至 100000，默认 1 | 1 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 操作农场
+
+`POST /api/v3/me/farm/{action}`
+
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision，help 用对方的版本，其余用本人的版本。下表只列额外字段。地块从 1 开始，plot 为 0 时操作所有符合条件的地，种子、肥料或空间不足会整批取消。浇水与施肥每茬各一次，下雨或温室可自动浇水。卖菜不占用宠物兼职额度，也不计入游园周奖励。
+
+| action | 额外字段 | 说明 |
+| --- | --- | --- |
+| open | 无 | 免费开垦并领取首批种子和肥料 |
+| sow | plot、crop | 按块消耗指定种子 |
+| water、fertilize、harvest | plot | 浇水、消耗肥料或收获 |
+| buy、sell | crop、count、price | 购买种子或卖出收获物，传 1 至 999 份及目录单价 |
+| expand | plots、price | 确认下一阶段的总块数与价格 |
+| compost | crop | 3 份同种收获物换 6 袋肥料 |
+| hens | crop | 鸡舍每天一次，用 1 份小麦或水稻换 8 袋肥料 |
+| visits | allow | 布尔值，是否开放好友照料 |
+| help | ownerId | 为该互关好友浇水、除草，除草缩短 5% 原时长 |
+| relief | 无 | 钱包、库存、种子和田地都空时免费领取 6 份小葱种子 |
+
+返回 action 和 message。收到回执后重新读取。结果未知时以原操作、原请求体和原键核对，首次收到 409 时刷新状态并重新确认。
+
+```bash
+curl https://fishpi.cn/api/v3/me/farm/sow -H 'Authorization: Bearer <访问令牌>' \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <本次操作编号>' \
+  -d '{"revision":1,"plot":1,"crop":"scallion"}'
+```
+
 #### 游园中心（第一方本人游戏）
 
 ##### 读取游园页面

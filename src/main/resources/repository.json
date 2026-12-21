@@ -1525,6 +1525,15 @@
       ]
     },
     {
+      "name": "farm",
+      "description": "账号农场、田地与仓库",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "visitable", "type": "int" },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
       "name": "garden_showcase",
       "description": "宗门建设、个人车库陈列及游园写锁",
       "keys": [
