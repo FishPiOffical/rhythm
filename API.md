@@ -13531,6 +13531,16 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | souvenirs | 已收藏音色的路线 | ["foot"] |
 | stamps | 小镇纪念章，按盖章顺序排列。每项包括地点 stop 和首次盖章的北京时间日期 day。旧存档和新玩家初始为空数组 | [{"stop":"home","day":"2026-12-22"}] |
 | recipes | 摊主练习单已做过的菜 | ["clear-cup"] |
+| album | 本账号唯一的冬日画册。尚未装订为 null，改版只保留最新版 | null |
+| album.edition | 第一次装订为 1，每次改版加 1。写入时用小镇 revision | 1 |
+| album.day | 本版装订的北京时间日期 | 2026-12-22 |
+| album.snow | 雪伙伴 | cat |
+| album.seat | 雪伙伴位置 | yard |
+| album.note | 题字编号 | home |
+| album.spring | 青竹谷画页。旧画页没有完成时间时 day 为 null，留白整页为 null | {"route":"foot","day":"2026-12-21"} |
+| album.summer | 灯船或祝福灯。at 是原始毫秒时刻，祝福编号 wish 仅互动灯有值，留白为 null | {"lamp":"moon-foot","at":1797800400000,"wish":""} |
+| album.autumn | 已做过的菜。仅丰收夜市有 guest、day，鱼丸菜谱对应空串和 null。仅联名菜有 1 至 3 星，其他为 0。留白为 null | {"recipe":"soup-tomato","guest":"boat","day":"2026-12-21","stars":0} |
+| album.stamp | 已收集的纪念章和取得日期，未盖为 null | {"stop":"pond","day":"2026-12-21"} |
 | harvest | 本人的丰收夜市，随时可以独立开摊 | {"rounds":0,"cartMs":60000,"carMs":30000,"banner":"","banners":[],"pages":[],"shift":null} |
 | harvest.rounds | 三位客人都已招待的晚数 | 1 |
 | harvest.cartMs | 免费手推车的到店间隔，毫秒 | 60000 |
@@ -13573,6 +13583,7 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | pinwheel | place | 布尔值，放置或收起免费纸风车 |
 | stamp | stop | 主动盖章。home 小院、farm 农场、valley 青竹谷、pond 渡口、delivery 驿站、market 夜市。每个地点每个账号一枚，无前置玩法、费用或奖励。日期由服务器记录。不接收坐标、轨迹或客户端日期。未知地点返回 422，重复盖章返回 409，原操作原键重试返回原回执 |
 | cook | customer、first、second | 通勤客 commuter 用 broth 和 cup，乐手 musician 用 chili 和 skewer，渔夫 fisher 用 kelp 和 pot。备料顺序不限，分别收录 clear-cup、pepper-skewer、kelp-pot。选错返回 422，不消耗库存 |
+| album-bind | snow、seat、note、route、lamp、lampAt、recipe、seal | 首次装订或完整替换本人的冬日画册。可只装订冬景。详情见下文 |
 | harvest-open | car | 丰收夜市开摊。空串用免费手推车，或传未停车且没有在途配送的 parking.id。首位立即到摊，之后按开摊时的方式间隔到达，离线或跨日仍等候，不占用车辆 |
 | harvest-serve | guest、dish、crop | 按 shift.orders 招待第一个 crop 为 null 的客人。boat 摆渡婆婆、post 小邮差、herb 采药人。上原味菜时传空串。客人未到或首次制作缺对应收成返回 409，菜品不符返回 422 |
 | harvest-banner | banner | 挂上已收到的 boat、post、herb 或 koi。传空串收起，保留收藏 |
@@ -13582,6 +13593,16 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | recall | 无 | 收款前可取回整箱，仓库不足时保留订单 |
 | food | petId | 当天一次，用 riceCost 份水稻换一份口粮，写入宠物背包与日志 |
 | search | petId | 当天一次，当前空闲宠物寻得 seeds 份萝卜种子 |
+
+冬日画册的 album-bind 每次传全八个选项和小镇 revision。每个账号保留一本，可反复改版。回执仅含 action、message，装订成功后重读小镇获取画册。留白也要传字段，不能传自定义文字、身份、日期、版次或图片。
+
+- snow 选 rabbit 雪兔、cat 雪猫、bird 雪雀，seat 选 pond 池边、yard 院中、window 窗下，note 选 home 回家、bloom 看花、friends 友伴。
+- route 取 mountain.pages 中的 foot、pet、cart，春页留白传空串。
+- lamp 取池塘手记的 color（moon 或 sun）加连字符再加类别。lamps 有车用 cart、无车用 foot，memories 用 guest 送灯或 host 挂灯。lampAt 原样传该条手记的 at。也可沿用当前画册已存的 lamp 和 at。夏页留白传空串和 0。
+- recipe 对应 harvest.pages 的 dish，农家口味追加连字符和 crop，如 soup-tomato。鱼丸摊单人菜用 solo- 加 recipes 中的菜名编号，联名菜用 joint- 加 market.recipes 的 dish，如 joint-clear-cup。秋页留白传空串。
+- seal 取 stamps 中的 stop，不盖章传空串。印章、画页、食谱和灯船仅供选择，保持原物和原记录，不发币、不扣费。
+
+只装订冬景时可发送 `{"revision":0,"snow":"cat","seat":"yard","note":"home","route":"","lamp":"","lampAt":0,"recipe":"","seal":""}`。非法选项返回 422。版本冲突、未收集、记录已更新或重复装订相同内容返回 409。未收到结果时用原内容与原键核对。导出由客户端在本地完成。
 
 丰收夜市的 soup 热汤可选 lettuce、radish、tomato，bread 酥饼可选 scallion、wheat、goldrice，cake 甜点可选 rice、berry、apple。原味不要求开农场。首次端出农家口味时仓库需有对应的收成，已记录的口味可以一直重做。摊主提供食材，不扣库存、不发币，不改变练习单、搭子客单或停车状态。三项操作只需小镇版本和表中对应字段。
 

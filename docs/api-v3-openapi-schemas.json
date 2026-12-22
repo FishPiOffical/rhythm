@@ -10735,6 +10735,58 @@
               "additionalProperties": false
             }
           },
+          "album": {
+            "type": ["object","null"],
+            "description": "本人的冬日画册。未装订为 null，改版仅保存最新版。允许任意季节留白和不盖章。",
+            "properties": {
+              "edition": {"type": "integer", "minimum": 1, "description": "装订版次，独立于小镇 revision"},
+              "day": {"type": "string", "format": "date", "description": "本版装订的北京时间日期"},
+              "snow": {"type": "string", "enum": ["rabbit","cat","bird"], "description": "雪伙伴"},
+              "seat": {"type": "string", "enum": ["pond","yard","window"], "description": "雪伙伴在院子中的位置"},
+              "note": {"type": "string", "enum": ["home","bloom","friends"], "description": "固定题字编号"},
+              "spring": {
+                "type": ["object","null"], "description": "青竹谷首游画页，留白为 null",
+                "properties": {
+                  "route": {"type": "string", "enum": ["foot","pet","cart"], "description": "首游路线"},
+                  "day": {"type": ["string","null"], "format": "date", "description": "画页完成日期，未记录时间的旧画页为 null"}
+                },
+                "required": ["route","day"],
+                "additionalProperties": false
+              },
+              "summer": {
+                "type": ["object","null"], "description": "灯船或祝福灯，留白为 null，不含来往双方身份",
+                "properties": {
+                  "lamp": {"type": "string", "enum": ["moon-foot","moon-cart","sun-foot","sun-cart","moon-guest","moon-host","sun-guest","sun-host"], "description": "灯色与路线或互动身份"},
+                  "at": {"type": "integer", "minimum": 1, "description": "该条手记的时间戳，毫秒"},
+                  "wish": {"type": "string", "enum": ["","wind","harvest","dream"], "description": "祝福编号，普通灯船为空串"}
+                },
+                "required": ["lamp","at","wish"],
+                "additionalProperties": false
+              },
+              "autumn": {
+                "type": ["object","null"], "description": "已学会的一道菜，留白为 null",
+                "properties": {
+                  "recipe": {"type": "string", "enum": ["soup","soup-tomato","soup-lettuce","soup-radish","bread","bread-scallion","bread-wheat","bread-goldrice","cake","cake-rice","cake-berry","cake-apple","solo-clear-cup","solo-pepper-skewer","solo-kelp-pot","joint-clear-cup","joint-pepper-skewer","joint-kelp-pot"], "description": "夜市食谱、单人或联名鱼丸菜谱"},
+                  "day": {"type": ["string","null"], "format": "date", "description": "丰收夜市首次上菜日期，鱼丸菜谱为 null"},
+                  "guest": {"type": "string", "enum": ["","boat","post","herb"], "description": "丰收夜市客人，鱼丸菜谱为空串"},
+                  "stars": {"type": "integer", "minimum": 0, "maximum": 3, "description": "联名菜谱星级，其他为 0"}
+                },
+                "required": ["recipe","day","guest","stars"],
+                "additionalProperties": false
+              },
+              "stamp": {
+                "type": ["object","null"], "description": "落款的纪念章，不盖章为 null",
+                "properties": {
+                  "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "盖章地点"},
+                  "day": {"type": "string", "format": "date", "description": "首次盖章日期"}
+                },
+                "required": ["stop","day"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["edition","day","snow","seat","note","spring","summer","autumn","stamp"],
+            "additionalProperties": false
+          },
           "harvest": {
             "type": "object",
             "description": "本人的丰收夜市。收成仅用于解锁口味，不扣库存、不发币。",
@@ -10976,7 +11028,7 @@
           "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
           "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
         },
-        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
       }
     },
     "POST /api/v3/me/town/{action}": {
@@ -10995,7 +11047,14 @@
           "customer": {"type": "string", "description": "客人"},
           "first": {"type": "string", "description": "第一种备料"},
           "second": {"type": "string", "description": "第二种备料"},
-          "route": {"type": "string", "description": "风铃路线或空串"},
+          "route": {"type": "string", "enum": ["","foot","pet","cart"], "description": "chime 的风铃路线或 album-bind 的春页路线，空串收起或留白"},
+          "snow": {"type": "string", "enum": ["rabbit","cat","bird"], "description": "album-bind 必填，雪伙伴"},
+          "seat": {"type": "string", "enum": ["pond","yard","window"], "description": "album-bind 必填，雪伙伴的位置"},
+          "note": {"type": "string", "enum": ["home","bloom","friends"], "description": "album-bind 必填，题字编号"},
+          "lamp": {"type": "string", "enum": ["","moon-foot","moon-cart","sun-foot","sun-cart","moon-guest","moon-host","sun-guest","sun-host"], "description": "album-bind 必填，夏页灯色与路线或互动身份，空串留白"},
+          "lampAt": {"type": "integer", "minimum": 0, "description": "album-bind 必填，所选灯原始时间戳，留白传 0"},
+          "recipe": {"type": "string", "enum": ["","soup","soup-tomato","soup-lettuce","soup-radish","bread","bread-scallion","bread-wheat","bread-goldrice","cake","cake-rice","cake-berry","cake-apple","solo-clear-cup","solo-pepper-skewer","solo-kelp-pot","joint-clear-cup","joint-pepper-skewer","joint-kelp-pot"], "description": "album-bind 必填，秋页菜谱，空串留白"},
+          "seal": {"type": "string", "enum": ["","home","farm","valley","pond","delivery","market"], "description": "album-bind 必填，已收藏章的地点，空串不盖章"},
           "crop": {"type": "string", "description": "dispatch 时为装箱作物，harvest-serve 时为口味作物或原味空串"},
           "count": {"type": "integer", "description": "装箱量"},
           "total": {"type": "integer", "description": "确认总价"},

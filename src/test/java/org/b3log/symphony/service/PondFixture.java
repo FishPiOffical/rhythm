@@ -54,6 +54,7 @@ class PondFixture extends TownStoryFixture {
                 sql(writer, "UPDATE pond SET visitGate=?,stateJson=? WHERE oId=?", row.getInt("visitGate"), row.getString("stateJson"), id);
             }
         };
+        inject(town, "pond", pond);
         inject(pond, "transactions", transactions);
         inject(pond, "neighbors", neighbors);
         inject(pond, "ponds", ponds);

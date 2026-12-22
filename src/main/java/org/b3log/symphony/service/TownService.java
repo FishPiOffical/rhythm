@@ -41,6 +41,7 @@ public class TownService {
     @Inject private TownTransactions transactions;
     @Inject private TownRepository towns;
     @Inject private TownNeighbors neighbors;
+    @Inject private TownPondService pond;
     @Inject private FarmService farms;
     @Inject private GameWalletService wallet;
     @Inject private ApiV3PetService pets;
@@ -50,8 +51,8 @@ public class TownService {
     private static final int ON_FOOT = 20;
     private static final int BY_CAR = 5;
     private static final int SEEDS = 2;
-    private static final Set<String> ROUTES = Set.of("foot", "pet", "cart");
-    private static final Set<String> STOPS = Set.of("home", "farm", "valley", "pond", "delivery", "market");
+    static final Set<String> ROUTES = Set.of("foot", "pet", "cart");
+    static final Set<String> STOPS = Set.of("home", "farm", "valley", "pond", "delivery", "market");
 
     private static ApiV3Exception conflict(String message) { return new ApiV3Exception(409, "town_changed", message); }
 
@@ -106,6 +107,7 @@ public class TownService {
                     .put("mountain", mountain == null ? JSONObject.NULL : mountain)
                     .put("parking", parking == null ? JSONObject.NULL : parking).put("market", market)
                     .put("harvest", new HarvestMarket(town).view())
+                    .put("album", TownAlbum.view(town, now))
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
                     .put("sentToday", day.equals(town.optString("sentDay")))
@@ -160,6 +162,7 @@ public class TownService {
                     yield place ? "纸风车在院门前转起来了" : "已收起纸风车";
                 }
                 case "stamp" -> stamp(town, now, input);
+                case "album-bind" -> TownAlbum.bind(input, town, actor, now, neighbors, pond);
                 case "harvest-open", "harvest-serve", "harvest-banner" ->
                         new HarvestMarket(town).apply(action, input, town, actor, now, neighbors, farms);
                 case "cook" -> cook(town, input);

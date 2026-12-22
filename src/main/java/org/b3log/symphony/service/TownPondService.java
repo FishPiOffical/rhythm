@@ -24,6 +24,7 @@ import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.repository.PetCollectionRepository;
 import org.b3log.symphony.repository.PetInventoryRepository;
 import org.b3log.symphony.repository.TownPondRepository;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import static org.b3log.symphony.service.FarmRules.shape;
@@ -53,6 +54,12 @@ public class TownPondService {
         if (book.getInt("revision") <= 0 || gate < 0 || gate > book.getInt("revision"))
             throw new IllegalStateException("池塘存档版本异常");
         return new Pond(actor, gate, book);
+    }
+
+    /** 装订时只读本人某类纪念页。沿用小镇写事务，不读取来访、信件收件人或共建数据。 */
+    JSONArray albumPages(String actor, boolean letters) throws RepositoryException {
+        if (!ponds.hasTransactionBegun()) throw new IllegalStateException("装订需要小镇事务");
+        return load(actor, true).book.getJSONArray(letters ? "memories" : "lamps");
     }
 
     private void save(Pond pond) throws RepositoryException {

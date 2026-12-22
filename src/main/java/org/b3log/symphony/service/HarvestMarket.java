@@ -37,7 +37,7 @@ import static org.b3log.symphony.util.ApiV3WriteInputs.*;
 final class HarvestMarket {
     private static final int CART_MS = 60_000;
     private static final int CAR_MS = 30_000;
-    private static final List<String> GUESTS = List.of("boat", "post", "herb");
+    static final List<String> GUESTS = List.of("boat", "post", "herb");
     private static final List<String> DISHES = List.of("soup", "bread", "cake");
     private static final Map<String, List<String>> FLAVORS = Map.of(
             "soup", List.of("", "lettuce", "radish", "tomato"),
@@ -96,7 +96,7 @@ final class HarvestMarket {
         return new ApiV3Exception(409, "town_changed", message);
     }
 
-    private static boolean validDish(String dish, String crop) {
+    static boolean validDish(String dish, String crop) {
         return FLAVORS.containsKey(dish) && FLAVORS.get(dish).contains(crop);
     }
 
