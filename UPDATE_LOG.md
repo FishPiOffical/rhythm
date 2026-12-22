@@ -4,6 +4,7 @@
 
 # 261222
 
+- 摸鱼小镇新增丰收夜市 harvest，可用 harvest-open、harvest-serve 和 harvest-banner 开摊、上菜和挂旗。农场收成解锁口味，已记录的食谱可以重复使用。原鱼丸摊和联名菜谱照旧。
 - 摸鱼小镇读取新增本人纪念章 stamps、当前修仙搭配 mountain.look 和染色 mountain.wornDye。新增 stamp 操作，按地点记录首次盖章的日期。旧存档可直接使用。盖章免费，不影响游园币或游戏进度。
 
 # 261221

@@ -36,6 +36,7 @@ import org.b3log.symphony.processor.ApiV3TownProcessor;
 import org.json.JSONObject;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -125,6 +126,22 @@ public class TownRouteTest extends PondFixture {
             var page = f.call(TOWN, "owner", null, null, Map.of(), 200).getJSONObject("json").getJSONObject("data");
             assertEquals(page.getInt("revision"), 2);
             assertEquals(page.getJSONArray("stamps").getJSONObject(0).getString("stop"), "farm");
+            assertTrue(page.getJSONObject("harvest").isNull("shift"));
+            var kitchen = Map.of("harvest-open", "{\"revision\":2,\"car\":\"\"}",
+                    "harvest-serve", "{\"revision\":3,\"guest\":\"boat\",\"dish\":\"soup\",\"crop\":\"\"}",
+                    "harvest-banner", "{\"revision\":4,\"banner\":\"boat\"}");
+            for (var action : List.of("harvest-open", "harvest-serve", "harvest-banner")) {
+                var path = TOWN + "/" + action;
+                var input = kitchen.get(action);
+                f.call(path, null, input, action, Map.of("apiKey", "legacy"), 401);
+                f.call(path, "wrong", input, action, Map.of(), 403);
+                f.call(path, "owner", input, null, Map.of(), 422);
+                f.call(path, "owner", input, action, Map.of(), 200);
+                f.call(path, "owner", input, action, Map.of(), 200);
+                f.call(path, "owner", input, "other", Map.of(), 409);
+            }
+            assertEquals(f.home().getJSONObject("harvest").getString("banner"), "boat");
+            assertEquals(f.home().getInt("revision"), 5);
             f.call(POND, null, null, null, Map.of("apiKey", "legacy"), 401);
             f.call(POND, "wrong", null, null, Map.of(), 403);
             f.call(POND, "owner", null, null, Map.of(), 200);

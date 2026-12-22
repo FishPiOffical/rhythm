@@ -13531,6 +13531,17 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | souvenirs | 已收藏音色的路线 | ["foot"] |
 | stamps | 小镇纪念章，按盖章顺序排列。每项包括地点 stop 和首次盖章的北京时间日期 day。旧存档和新玩家初始为空数组 | [{"stop":"home","day":"2026-12-22"}] |
 | recipes | 摊主练习单已做过的菜 | ["clear-cup"] |
+| harvest | 本人的丰收夜市，随时可以独立开摊 | {"rounds":0,"cartMs":60000,"carMs":30000,"banner":"","banners":[],"pages":[],"shift":null} |
+| harvest.rounds | 三位客人都已招待的晚数 | 1 |
+| harvest.cartMs | 免费手推车的到店间隔，毫秒 | 60000 |
+| harvest.carMs | 自家车运料的到店间隔，毫秒 | 30000 |
+| harvest.banner | 小院和餐车当前悬挂的摊旗，空串为收起 | boat |
+| harvest.banners | 已获摊旗，前三面对应各自的客人，三类菜各端出过一种农家口味再得 koi | ["boat","post","herb","koi"] |
+| harvest.pages | 按首次上菜顺序保存的食谱，每道菜每种口味只记一页，含客人、菜、作物和北京时间日期，至多 12 页 | [{"guest":"boat","dish":"soup","crop":"tomato","day":"2026-12-22"}] |
+| harvest.shift | 最近一晚，未出过摊为 null。三单完成后保留到再次开摊 | null |
+| harvest.shift.openedAt | 开摊时刻，毫秒 | 1797800400000 |
+| harvest.shift.car | 运料车型，手推车为空串 | creek |
+| harvest.shift.orders | 按招待顺序排列的三单。readyAt 为到摊时刻，单位为毫秒。crop 为 null 表示尚未上菜，空串表示已上原味菜，其他值为已上农家菜的作物编号 | [{"guest":"boat","dish":"soup","readyAt":1797800400000,"crop":""},{"guest":"post","dish":"bread","readyAt":1797800430000,"crop":"scallion"},{"guest":"herb","dish":"cake","readyAt":1797800460000,"crop":null}] |
 | pet | 当前宠物、活动、口粮、摆件和布景，无宠物为 null | null |
 | parking | 最近停过的车或首辆车，含配色和当前停车计费上限时刻，未开车库为 null | null |
 | mountain | 青竹谷画页和灵圃进度，未入门为 null。旧画页未记录首游时间时 completedAt 为 null。散步人物使用当前对外搭配 look 和适用染色 wornDye（未使用时为空串）。dye 仍表示是否已掌握青竹霜 | null |
@@ -13562,12 +13573,17 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | pinwheel | place | 布尔值，放置或收起免费纸风车 |
 | stamp | stop | 主动盖章。home 小院、farm 农场、valley 青竹谷、pond 渡口、delivery 驿站、market 夜市。每个地点每个账号一枚，无前置玩法、费用或奖励。日期由服务器记录。不接收坐标、轨迹或客户端日期。未知地点返回 422，重复盖章返回 409，原操作原键重试返回原回执 |
 | cook | customer、first、second | 通勤客 commuter 用 broth 和 cup，乐手 musician 用 chili 和 skewer，渔夫 fisher 用 kelp 和 pot。备料顺序不限，分别收录 clear-cup、pepper-skewer、kelp-pot。选错返回 422，不消耗库存 |
+| harvest-open | car | 丰收夜市开摊。空串用免费手推车，或传未停车且没有在途配送的 parking.id。首位立即到摊，之后按开摊时的方式间隔到达，离线或跨日仍等候，不占用车辆 |
+| harvest-serve | guest、dish、crop | 按 shift.orders 招待第一个 crop 为 null 的客人。boat 摆渡婆婆、post 小邮差、herb 采药人。上原味菜时传空串。客人未到或首次制作缺对应收成返回 409，菜品不符返回 422 |
+| harvest-banner | banner | 挂上已收到的 boat、post、herb 或 koi。传空串收起，保留收藏 |
 | chime | route | foot、pet、cart 分别为步行、灵宠、驿车。首次挂铃须有对应青竹谷画页、青竹霜和至少一张单人或联名菜谱。已收藏可反复换，空串收起 |
 | dispatch | crop、count、total、car | 从 farm.goods 选择 id 和 total，count 取 boxSize。步行 car 为空串，空闲车库用 parking.id。每日一箱，立即扣货，不改停车状态 |
 | collect | 无 | 送达后取款，占用收款日的农场收购额度，额度不足时可等次日处理 |
 | recall | 无 | 收款前可取回整箱，仓库不足时保留订单 |
 | food | petId | 当天一次，用 riceCost 份水稻换一份口粮，写入宠物背包与日志 |
 | search | petId | 当天一次，当前空闲宠物寻得 seeds 份萝卜种子 |
+
+丰收夜市的 soup 热汤可选 lettuce、radish、tomato，bread 酥饼可选 scallion、wheat、goldrice，cake 甜点可选 rice、berry、apple。原味不要求开农场。首次端出农家口味时仓库需有对应的收成，已记录的口味可以一直重做。摊主提供食材，不扣库存、不发币，不改变练习单、搭子客单或停车状态。三项操作只需小镇版本和表中对应字段。
 
 配送按整箱普通收购价加 10%（向下取整，至少 1 币），拥有青竹霜、已出餐的联名菜谱各加 1 币。发货后不变价。与普通卖菜合计每日最多 360 游园币，不重复计算停车收入、搭子收入、宠物兼职或每周首赚。交付到期不丢货。返回 action 和 message，成功后重读当前状态，结果未知时使用原请求和原键核对。首次收到 409 时重新读取并确认。
 

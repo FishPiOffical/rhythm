@@ -10735,6 +10735,70 @@
               "additionalProperties": false
             }
           },
+          "harvest": {
+            "type": "object",
+            "description": "本人的丰收夜市。收成仅用于解锁口味，不扣库存、不发币。",
+            "properties": {
+              "rounds": {"type": "integer", "minimum": 0, "description": "三位客人均已招待的晚数"},
+              "cartMs": {"type": "integer", "minimum": 1, "description": "免费手推车到店间隔，毫秒"},
+              "carMs": {"type": "integer", "minimum": 1, "description": "自家车到店间隔，毫秒"},
+              "banner": {"type": "string", "enum": ["","boat","post","herb","koi"], "description": "小院和餐车上已挂的摊旗，空串为收起"},
+              "banners": {
+                "type": "array",
+                "description": "已经收到的摊旗",
+                "maxItems": 4,
+                "uniqueItems": true,
+                "items": {"type": "string", "enum": ["boat","post","herb","koi"], "description": "摊旗"}
+              },
+              "pages": {
+                "type": "array",
+                "description": "每种口味首次上菜的记录，按获得顺序排列",
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "description": "首次记入食谱的菜",
+                  "properties": {
+                    "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "客人"},
+                    "dish": {"type": "string", "enum": ["soup","bread","cake"], "description": "菜品种类"},
+                    "crop": {"type": "string", "enum": ["","scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice"], "description": "口味对应的作物，原味为空串"},
+                    "day": {"type": "string", "description": "首次上菜的北京时间日期", "format": "date"}
+                  },
+                  "required": ["guest","dish","crop","day"],
+                  "additionalProperties": false
+                }
+              },
+              "shift": {
+                "type": ["object","null"],
+                "description": "最近一晚，尚未出摊为 null",
+                "properties": {
+                  "openedAt": {"type": "integer", "minimum": 1, "description": "开摊时刻，毫秒"},
+                  "car": {"type": "string", "description": "运料车型，手推车为空串"},
+                  "orders": {
+                    "type": "array",
+                    "description": "按招待顺序排列的三位客人",
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "items": {
+                      "type": "object",
+                      "description": "客单",
+                      "properties": {
+                        "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "客人"},
+                        "dish": {"type": "string", "enum": ["soup","bread","cake"], "description": "菜品种类"},
+                        "readyAt": {"type": "integer", "minimum": 1, "description": "到摊时刻，毫秒"},
+                        "crop": {"type": ["string","null"], "enum": ["","scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice",null], "description": "未上菜为 null，已上原味为空串，其他值为口味对应的作物编号"}
+                      },
+                      "required": ["guest","dish","readyAt","crop"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["openedAt","car","orders"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["rounds","cartMs","carMs","banner","banners","pages","shift"],
+            "additionalProperties": false
+          },
           "recipes": {
             "description": "独自完成的夜市练习菜谱",
             "type": "array",
@@ -10912,7 +10976,7 @@
           "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
           "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
         },
-        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
       }
     },
     "POST /api/v3/me/town/{action}": {
@@ -10925,11 +10989,14 @@
           "farmRevision": {"type": "integer", "description": "农场版本"},
           "place": {"type": "boolean", "description": "放置纸风车"},
           "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "主动盖章时的地点，仅 stamp 必填"},
+          "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "harvest-serve 必填，当前客人"},
+          "dish": {"type": "string", "enum": ["soup","bread","cake"], "description": "harvest-serve 必填，热汤、酥饼或甜点"},
+          "banner": {"type": "string", "enum": ["","boat","post","herb","koi"], "description": "harvest-banner 必填，已获得的摊旗，空串收起"},
           "customer": {"type": "string", "description": "客人"},
           "first": {"type": "string", "description": "第一种备料"},
           "second": {"type": "string", "description": "第二种备料"},
           "route": {"type": "string", "description": "风铃路线或空串"},
-          "crop": {"type": "string", "description": "作物编号"},
+          "crop": {"type": "string", "description": "dispatch 时为装箱作物，harvest-serve 时为口味作物或原味空串"},
           "count": {"type": "integer", "description": "装箱量"},
           "total": {"type": "integer", "description": "确认总价"},
           "car": {"type": "string", "description": "车型或空串"},

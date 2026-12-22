@@ -105,6 +105,7 @@ public class TownService {
                     .put("pet", pet == null ? JSONObject.NULL : pet)
                     .put("mountain", mountain == null ? JSONObject.NULL : mountain)
                     .put("parking", parking == null ? JSONObject.NULL : parking).put("market", market)
+                    .put("harvest", new HarvestMarket(town).view())
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
                     .put("sentToday", day.equals(town.optString("sentDay")))
@@ -159,6 +160,8 @@ public class TownService {
                     yield place ? "纸风车在院门前转起来了" : "已收起纸风车";
                 }
                 case "stamp" -> stamp(town, now, input);
+                case "harvest-open", "harvest-serve", "harvest-banner" ->
+                        new HarvestMarket(town).apply(action, input, town, actor, now, neighbors, farms);
                 case "cook" -> cook(town, input);
                 case "chime" -> chime(actor, now, town, input);
                 case "dispatch", "collect", "recall", "food", "search" -> farmAction(actor, now, town, action, input);
