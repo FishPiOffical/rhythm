@@ -27,13 +27,15 @@ import org.b3log.symphony.util.ApiV3Exception;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.time.LocalDate;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
 import static org.b3log.symphony.service.FarmRules.*;
 import static org.b3log.symphony.util.ApiV3WriteInputs.*;
 
-/** 小镇只保存个人布置、单人菜谱和在途订单。旧游戏仍由各自的服务推进。 */
+/** 小镇保存个人布置、散步印章、单人菜谱和在途订单。旧游戏仍由各自的服务推进。 */
 @Service
 public class TownService {
     @Inject private TownTransactions transactions;
@@ -49,15 +51,29 @@ public class TownService {
     private static final int BY_CAR = 5;
     private static final int SEEDS = 2;
     private static final Set<String> ROUTES = Set.of("foot", "pet", "cart");
+    private static final Set<String> STOPS = Set.of("home", "farm", "valley", "pond", "delivery", "market");
 
     private static ApiV3Exception conflict(String message) { return new ApiV3Exception(409, "town_changed", message); }
 
     private JSONObject load(String actor, boolean lock) throws RepositoryException {
         var rows = towns.select("SELECT stateJson FROM " + towns.getName() + " WHERE oId=?" + (lock ? " FOR UPDATE" : ""), actor);
         if (rows.isEmpty()) return new JSONObject().put("revision", 0).put("pinwheel", false)
-                .put("tune", "").put("souvenirs", new JSONArray()).put("recipes", new JSONArray());
+                .put("tune", "").put("souvenirs", new JSONArray()).put("recipes", new JSONArray())
+                .put("stamps", new JSONArray());
         var data = new JSONObject(rows.getFirst().getString("stateJson"));
         if (data.getInt("revision") < 1) throw new IllegalStateException("小镇存档版本异常");
+        // 旧存档只在内存中补空册。已有的印章损坏时不能静默清空或透传额外字段。
+        if (!data.has("stamps")) data.put("stamps", new JSONArray());
+        var seen = new HashSet<String>();
+        var stamps = data.getJSONArray("stamps");
+        for (int i = 0; i < stamps.length(); i++) {
+            var stamp = stamps.getJSONObject(i);
+            var stop = stamp.getString("stop");
+            var day = stamp.getString("day");
+            if (stamp.length() != 2 || !STOPS.contains(stop) || !seen.add(stop)
+                    || day.length() != 10 || !LocalDate.parse(day).toString().equals(day))
+                throw new IllegalStateException("小镇印章异常");
+        }
         return data;
     }
 
@@ -82,7 +98,7 @@ public class TownService {
             var balance = wallet.balance(actor);
             if (farm.opened() && balance == null) throw new IllegalStateException("缺少农场钱包");
             var day = today.toString();
-            return new JSONObject(town, new String[]{"revision", "pinwheel", "tune", "souvenirs", "recipes"})
+            return new JSONObject(town, new String[]{"revision", "pinwheel", "tune", "souvenirs", "recipes", "stamps"})
                     .put("serverNow", now).put("day", day).put("nextDay", GardenWalletService.start(today.plusDays(1)))
                     .put("season", season(today)).put("weather", weather(today))
                     .put("balance", balance == null ? JSONObject.NULL : balance)
@@ -142,6 +158,7 @@ public class TownService {
                     town.put("pinwheel", place);
                     yield place ? "纸风车在院门前转起来了" : "已收起纸风车";
                 }
+                case "stamp" -> stamp(town, now, input);
                 case "cook" -> cook(town, input);
                 case "chime" -> chime(actor, now, town, input);
                 case "dispatch", "collect", "recall", "food", "search" -> farmAction(actor, now, town, action, input);
@@ -150,6 +167,19 @@ public class TownService {
             save(actor, town);
             return new JSONObject().put("message", message);
         });
+    }
+
+    /** 印章是玩家自己选择的纪念，不证明玩家行程，也不用于奖励或结算。 */
+    private static String stamp(JSONObject town, long now, JSONObject input) {
+        shape(input, "revision", "stop");
+        var stop = string(input, "stop", 8, false);
+        if (!STOPS.contains(stop)) throw invalid();
+        var stamps = town.getJSONArray("stamps");
+        for (int i = 0; i < stamps.length(); i++) {
+            if (stop.equals(stamps.getJSONObject(i).getString("stop"))) throw conflict("这枚纪念章已收入手记");
+        }
+        stamps.put(new JSONObject().put("stop", stop).put("day", GardenWalletService.date(now).toString()));
+        return stamps.length() == STOPS.size() ? "集齐六枚纪念章，可以保存小镇明信片了" : "纪念章已收入手记";
     }
 
     /** 摊主的练习单只记在个人手记里，不改变任何真实的双人邀请和落款。 */

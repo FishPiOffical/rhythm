@@ -38,6 +38,117 @@ public class TownServiceTest {
     }
 
     @Test
+    public void walkUsesOnlyVisibleCultivationLayersAndCompatibleDye() throws Exception {
+        try (var f = new TownStoryFixture()) {
+            var player = f.journey(false);
+            player.remove("gear");
+            f.savePlayer(player);
+            var plain = f.home().getJSONObject("mountain");
+            assertTrue(plain.getJSONObject("look").getBoolean("robe"));
+            assertEquals(plain.getString("wornDye"), "");
+            var equipped = new JSONObject().put("outfit", "fisher").put("dye", "mist-dye");
+            var gear = new JSONObject().put("owned", new JSONObject()).put("equipped", equipped)
+                    .put("face", new JSONObject().put("hair", "braid"));
+            f.savePlayer(player.put("gear", gear));
+            var dressed = f.home().getJSONObject("mountain");
+            assertTrue(dressed.getJSONObject("look").getBoolean("basket"));
+            assertFalse(dressed.getJSONObject("look").has("face"));
+            assertFalse(dressed.has("gear"));
+            assertEquals(dressed.getString("wornDye"), "mist-dye");
+            var face = new JSONObject().put("hair", "short").put("skin", "wheat").put("shape", "oval")
+                    .put("eyes", "smile").put("secret", 1);
+            gear.put("paperDoll", new JSONObject().put("robe", false).put("hat", false).put("basket", false)
+                    .put("sword", false).put("face", face).put("secret", true));
+            equipped.put("dye", "unknown");
+            f.savePlayer(player);
+            var current = f.home().getJSONObject("mountain");
+            var look = current.getJSONObject("look");
+            assertFalse(look.getBoolean("hat") || look.getBoolean("robe") || look.has("secret"));
+            assertEquals(look.getJSONObject("face").getString("hair"), "short");
+            assertFalse(look.getJSONObject("face").has("secret"));
+            assertEquals(current.getString("wornDye"), "");
+            assertTrue(new JSONObject(f.selectSQL("SELECT stateJson FROM player").getFirst().getString("stateJson")).similar(player));
+        }
+    }
+
+    @Test
+    public void sixPrivateStampsNeedNoOtherGameAndKeepTheFirstDay() throws Exception {
+        try (var f = new TownStoryFixture()) {
+            assertTrue(f.home().getJSONArray("stamps").isEmpty());
+            var stops = List.of("valley", "delivery", "market", "pond", "home", "farm");
+            int index = 0;
+            for (var stop : stops) {
+                var day = f.home().getString("day");
+                var in = f.input(false).put("stop", stop);
+                var receipt = f.town.command(identity(), "stamp", "once-" + stop, in);
+                f.time += DAY;
+                f.town.command(identity(), "stamp", "once-" + stop, in);
+                error(409, () -> f.send("stamp", f.input(false).put("stop", stop)));
+                var saved = f.home().getJSONArray("stamps");
+                var stamp = saved.getJSONObject(index++);
+                assertEquals(stamp.length(), 2);
+                assertEquals(stamp.getString("stop"), stop);
+                assertEquals(stamp.getString("day"), day);
+                assertEquals(saved.length(), index);
+                assertEquals(f.home().getInt("revision"), index);
+                assertEquals(receipt.getString("action"), "stamp");
+            }
+            assertTrue(f.town.state(f.second()).getJSONArray("stamps").isEmpty());
+            assertEquals(f.selectSQL("SELECT * FROM receipt").size(), 6);
+            for (String table : List.of("farm", "player", "stall", "wallet", "ledger"))
+                assertTrue(f.selectSQL("SELECT * FROM " + table).isEmpty());
+        }
+    }
+
+    @Test
+    public void stampOnOlderSavesIsAtomicAndIndependentOfActiveOrders() throws Exception {
+        try (var f = new TownStoryFixture()) {
+            f.stock("scallion", 6);
+            f.send("dispatch", order(f));
+            var delivery = f.home().getJSONObject("delivery");
+            var farm = f.stored();
+            var legacy = new JSONObject(f.selectSQL("SELECT stateJson FROM town").getFirst().getString("stateJson"));
+            legacy.remove("stamps");
+            sql(f.db, "UPDATE town SET stateJson=?", legacy.toString());
+            assertTrue(f.home().getJSONArray("stamps").isEmpty());
+            assertEquals(f.selectSQL("SELECT stateJson FROM town").getFirst().getString("stateJson"), legacy.toString());
+            var input = f.input(false).put("stop", "home");
+            f.failReceipt = true;
+            assertThrows(RepositoryException.class, () -> f.town.command(identity(), "stamp", "old", input));
+            assertTrue(f.home().getJSONArray("stamps").isEmpty());
+            f.failReceipt = false;
+            f.town.command(identity(), "stamp", "old", input);
+            error(409, () -> f.town.command(identity(), "stamp", "old", f.input(false).put("stop", "pond")));
+            error(409, () -> f.send("stamp", new JSONObject(input.toString()).put("stop", "pond")));
+            f.send("pinwheel", f.input(false).put("place", true));
+            assertTrue(f.stored().similar(farm));
+            assertTrue(f.home().getJSONObject("delivery").similar(delivery));
+            assertEquals(f.home().getJSONArray("stamps").length(), 1);
+            sql(f.db, "UPDATE tokens SET state=1 WHERE oId='100'");
+            error(403, () -> f.town.command(identity(), "stamp", "old", input));
+        }
+    }
+
+    @Test
+    public void stampsRejectCoordinatesExtraRewardsAndCorruptedEntries() throws Exception {
+        try (var f = new TownStoryFixture()) {
+            for (Object stop : List.of("", 1, false, " home", "user", "delivery!", "Home", JSONObject.NULL))
+                error(422, () -> f.send("stamp", f.input(false).put("stop", stop)));
+            for (String field : List.of("x", "day", "balance", "userId", "farmRevision"))
+                error(422, () -> f.send("stamp", f.input(false).put("stop", "farm").put(field, 1)));
+            assertTrue(f.selectSQL("SELECT * FROM town").isEmpty());
+            f.send("stamp", f.input(false).put("stop", "farm"));
+            var data = new JSONObject(f.selectSQL("SELECT stateJson FROM town").getFirst().getString("stateJson"));
+            var stamps = data.getJSONArray("stamps");
+            stamps.put(stamps.getJSONObject(0));
+            sql(f.db, "UPDATE town SET stateJson=?", data.toString());
+            assertThrows(IllegalStateException.class, f::home);
+            assertThrows(IllegalStateException.class, () -> f.send("stamp", new JSONObject().put("revision", 1).put("stop", "pond")));
+            assertEquals(f.selectSQL("SELECT stateJson FROM town").getFirst().getString("stateJson"), data.toString());
+        }
+    }
+
+    @Test
     public void yardShowsOnlyTheFirstThreeFarmPlotsInPlace() throws Exception {
         try (var f = new TownStoryFixture()) {
             f.stock("rice", 3);

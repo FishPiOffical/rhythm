@@ -13529,10 +13529,11 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | pinwheel | 纸风车是否已摆放 | true |
 | tune | 当前风铃路线，空串表示已收起 | foot |
 | souvenirs | 已收藏音色的路线 | ["foot"] |
+| stamps | 小镇纪念章，按盖章顺序排列。每项包括地点 stop 和首次盖章的北京时间日期 day。旧存档和新玩家初始为空数组 | [{"stop":"home","day":"2026-12-22"}] |
 | recipes | 摊主练习单已做过的菜 | ["clear-cup"] |
 | pet | 当前宠物、活动、口粮、摆件和布景，无宠物为 null | null |
 | parking | 最近停过的车或首辆车，含配色和当前停车计费上限时刻，未开车库为 null | null |
-| mountain | 青竹谷画页和灵圃进度，未入门为 null。旧画页未记录首游时间时 completedAt 为 null | null |
+| mountain | 青竹谷画页和灵圃进度，未入门为 null。旧画页未记录首游时间时 completedAt 为 null。散步人物使用当前对外搭配 look 和适用染色 wornDye（未使用时为空串）。dye 仍表示是否已掌握青竹霜 | null |
 | market | 已加入搭子社、经营人数、最近保存的客单状态、鱼灯和已出餐的联名菜谱 | {} |
 | farm | 农场版本、等级、成熟时间、仓库余量、可装箱品种与收购余量，未开垦为 null | null |
 | farm.preview | 已开垦时按地号展示 1～3 号田。空地为 null，有作物的地块含 crop、plantedAt、readyAt 和 watered。farm.dates 仍包含整座农场已播种的田地 | [null,null,null] |
@@ -13559,6 +13560,7 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | action | 额外字段 | 说明 |
 | --- | --- | --- |
 | pinwheel | place | 布尔值，放置或收起免费纸风车 |
+| stamp | stop | 主动盖章。home 小院、farm 农场、valley 青竹谷、pond 渡口、delivery 驿站、market 夜市。每个地点每个账号一枚，无前置玩法、费用或奖励。日期由服务器记录。不接收坐标、轨迹或客户端日期。未知地点返回 422，重复盖章返回 409，原操作原键重试返回原回执 |
 | cook | customer、first、second | 通勤客 commuter 用 broth 和 cup，乐手 musician 用 chili 和 skewer，渔夫 fisher 用 kelp 和 pot。备料顺序不限，分别收录 clear-cup、pepper-skewer、kelp-pot。选错返回 422，不消耗库存 |
 | chime | route | foot、pet、cart 分别为步行、灵宠、驿车。首次挂铃须有对应青竹谷画页、青竹霜和至少一张单人或联名菜谱。已收藏可反复换，空串收起 |
 | dispatch | crop、count、total、car | 从 farm.goods 选择 id 和 total，count 取 boxSize。步行 car 为空串，空闲车库用 parking.id。每日一箱，立即扣货，不改停车状态 |

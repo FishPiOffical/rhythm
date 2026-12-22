@@ -98,7 +98,15 @@ public class TownNeighbors {
         }
         var seeds = player.optJSONArray("gardenSeeds");
         var plot = player.optJSONObject("gardenPlot");
+        // 沿用当前对外搭配的白名单，不读取备用捏脸或将整份装备投影到小镇。
+        var gear = player.optJSONObject("gear");
+        var equipped = gear == null ? null : gear.optJSONObject("equipped");
+        var look = CultivationEquipment.publicChatLook(gear == null ? null : gear.optJSONObject("paperDoll"),
+                equipped == null ? "" : equipped.optString("outfit"));
+        var wearing = CultivationEquipment.publicAppearance(CultivationEquipment.outfitForLook(look, ""),
+                equipped == null ? "" : equipped.optString("dye"));
         return new JSONObject().put("pages", pages)
+                .put("look", look).put("wornDye", wearing.getString("dye"))
                 .put("dye", CultivationEquipment.owns(player, CultivationEquipment.Item.MIST.id))
                 .put("hasSeed", seeds != null && seeds.toList().contains(0))
                 .put("inValley", player.optInt("worldRegion", 0) == 0)

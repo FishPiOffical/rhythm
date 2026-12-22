@@ -113,6 +113,18 @@ public class TownRouteTest extends PondFixture {
             f.call(TOWN + "/pinwheel", "owner", "{", "one", Map.of(), 400);
             f.call(TOWN + "/pinwheel", "owner", "{\"revision\":0,\"place\":true}", "one", Map.of(), 200);
             assertTrue(f.home().getBoolean("pinwheel"));
+            String stamp = TOWN + "/stamp";
+            String first = "{\"revision\":1,\"stop\":\"farm\"}";
+            f.call(stamp, null, first, "seal", Map.of("apiKey", "legacy"), 401);
+            f.call(stamp, "wrong", first, "seal", Map.of(), 403);
+            f.call(stamp, "owner", first, null, Map.of(), 422);
+            f.call(stamp, "owner", first.replace("farm", "void"), "seal", Map.of(), 422);
+            f.call(stamp, "owner", first, "seal", Map.of(), 200);
+            f.call(stamp, "owner", first, "seal", Map.of(), 200);
+            f.call(stamp, "owner", first, "other", Map.of(), 409);
+            var page = f.call(TOWN, "owner", null, null, Map.of(), 200).getJSONObject("json").getJSONObject("data");
+            assertEquals(page.getInt("revision"), 2);
+            assertEquals(page.getJSONArray("stamps").getJSONObject(0).getString("stop"), "farm");
             f.call(POND, null, null, null, Map.of("apiKey", "legacy"), 401);
             f.call(POND, "wrong", null, null, Map.of(), 403);
             f.call(POND, "owner", null, null, Map.of(), 200);

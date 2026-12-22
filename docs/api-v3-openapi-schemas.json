@@ -10721,6 +10721,20 @@
               "type": "string"
             }
           },
+          "stamps": {
+            "description": "本人按首次盖章顺序收藏的纪念章。同一地点至多一枚，旧存档为空数组。",
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "properties": {
+                "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "盖章地点"},
+                "day": {"type": "string", "format": "date", "description": "首次盖章的北京时间日期"}
+              },
+              "required": ["stop","day"],
+              "additionalProperties": false
+            }
+          },
           "recipes": {
             "description": "独自完成的夜市练习菜谱",
             "type": "array",
@@ -10759,6 +10773,8 @@
             "type": ["object","null"],
             "properties": {
               "dye": {"type": "boolean", "description": "已掌握青竹霜"},
+              "look": {"$ref": "#/components/schemas/CultivationPaperDoll", "description": "散步时使用的当前对外搭配"},
+              "wornDye": {"type": "string", "description": "当前生效的染色，未使用时为空串"},
               "hasSeed": {"type": "boolean", "description": "持有霜竹种子"},
               "inValley": {"type": "boolean", "description": "当前在青竹谷"},
               "plot": {
@@ -10788,7 +10804,7 @@
                 }
               }
             },
-            "required": ["dye","hasSeed","inValley","plot","pages"]
+            "required": ["dye","look","wornDye","hasSeed","inValley","plot","pages"]
           },
           "parking": {
             "description": "最近驾驶或第一辆已拥有的车，未开车库时为 null",
@@ -10896,7 +10912,7 @@
           "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
           "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
         },
-        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
       }
     },
     "POST /api/v3/me/town/{action}": {
@@ -10908,6 +10924,7 @@
           "day": {"type": "string", "description": "当日日期"},
           "farmRevision": {"type": "integer", "description": "农场版本"},
           "place": {"type": "boolean", "description": "放置纸风车"},
+          "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "主动盖章时的地点，仅 stamp 必填"},
           "customer": {"type": "string", "description": "客人"},
           "first": {"type": "string", "description": "第一种备料"},
           "second": {"type": "string", "description": "第二种备料"},
