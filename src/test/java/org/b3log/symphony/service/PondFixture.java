@@ -60,6 +60,7 @@ class PondFixture extends TownStoryFixture {
         inject(pond, "ponds", ponds);
         inject(pond, "mail", mail);
         inject(pond, "ferry", ferry);
+        inject(pond, "farm", farm);
         inject(pond, "collections", new PetCollectionRepository() { public String getName() { return "collection"; }});
         inject(pond, "inventory", new PetInventoryRepository() { public String getName() { return "inventory"; }});
         inject(mail, "ponds", ponds);

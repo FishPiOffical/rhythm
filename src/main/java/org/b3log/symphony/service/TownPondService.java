@@ -41,6 +41,7 @@ public class TownPondService {
     @Inject private TownNeighbors neighbors;
     @Inject private PondMailService mail;
     @Inject private TownFerryService ferry;
+    @Inject private FarmService farm;
 
     private record Pond(String actor, int gate, JSONObject book) { }
 
@@ -97,6 +98,7 @@ public class TownPondService {
                     .put("serverNow", now).put("nextDay", GardenWalletService.start(GardenWalletService.date(now).plusDays(1)))
                     .put("visits", pond.gate > 0).put("pattern", pattern(actor)).put("dryMs", DRY_MS)
                     .put("car", available ? new JSONObject(car, new String[]{"id", "name", "paint"}) : JSONObject.NULL)
+                    .put("supper", farm.supperDisplay(actor))
                     .put("draft", display == null ? JSONObject.NULL : display).put("ferry", ferry.state(book, now));
         });
     }

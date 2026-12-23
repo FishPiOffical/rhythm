@@ -13627,6 +13627,7 @@ curl https://fishpi.cn/api/v3/me/town/dispatch -H 'Authorization: Bearer <访问
 | Key | 说明 | 示例 |
 | --- | --- | --- |
 | revision | 池塘手记版本，未保存为 0 | 3 |
+| supper | 本人在渡口展示的菜单，尚未开张为 null。只来自本人农场，不影响共建进度或池塘版本 | {"route":"takeout","round":1,"counts":{"scallion":2,"lettuce":2,"radish":2}} |
 | serverNow | 服务器当前时间 | 1797840000000 |
 | nextDay | 北京时间次日零点 | 1797868800000 |
 | visits | 是否向同样开放池塘的互关好友开放来访和收信，默认关闭 | false |
@@ -13779,6 +13780,15 @@ curl https://fishpi.cn/api/v3/me/town/pond/fold -H 'Authorization: Bearer <访�
 | helpCount | 好友累计照料地块次数 | 0 |
 | henReady | 今日鸡舍可喂食 | false |
 | relief | 是否可领应急种子 | false |
+| mix | 本人的混种和渡口开饭进度，旧存档读取时即提供空位和空进度 | {"plans":[null,null,null],"supper":{"journey":null,"opened":{},"display":null}} |
+| - plans | 依次对应 1 至 3 号种法，空位为 null | [{"rice":2,"lettuce":4},null,null] |
+| - supper | 筹备、已开张的菜单和渡口布置 | {"journey":null,"opened":{},"display":null} |
+| -- journey | 正在筹备的路线，未开始或已结束为 null | {"route":"takeout","rounds":[{"scallion":2,"lettuce":2,"radish":2}],"pending":null} |
+| --- route | takeout 外带小摊、table 河边长桌 | takeout |
+| --- rounds | 按完成顺序记录已收齐的种法，最多三茬 | [{"scallion":2,"lettuce":2,"radish":2}] |
+| --- pending | 正在田里的本茬种法、尚未收获的地号和播种时间，无则为 null | {"counts":{"scallion":2,"lettuce":2,"radish":2},"plots":[3,4,5,6],"plantedAt":1797800400000} |
+| -- opened | 每条已开张路线最近一次选中的轮次和种法 | {"table":{"round":1,"counts":{"wheat":2,"rice":2,"radish":2}}} |
+| -- display | 正在展示的已开张路线，尚无为 null | table |
 
 ```bash
 curl https://fishpi.cn/api/v3/me/farm -H 'Authorization: Bearer <访问令牌>'
@@ -13823,6 +13833,13 @@ curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <�
 | --- | --- | --- |
 | open | 无 | 免费开垦并领取首批种子和肥料 |
 | sow | plot、crop | 按块消耗指定种子 |
+| mix | counts | 按目录顺序从小到大填空地，可留空，不自动买种或卖菜 |
+| plan-save | slot、counts | 保存或覆盖 1 至 3 号种法，保存时不要求有空地和足量种子 |
+| plan-remove | slot | 删除指定种法，其他位置不变 |
+| supper-sow | route、round、counts | 为指定路线播种第 1 至 3 茬，按实际收获的地块推进 |
+| supper-open | route、round | 收齐三茬后选择其中一茬开张并展示，同路线重开替换该路线菜单 |
+| supper-show | route | 在已开张的两种布置之间切换 |
+| supper-stop | route | 放弃本次筹备，保留田地、收成和之前已开张的布置，不退种 |
 | water、fertilize、harvest | plot | 浇水、消耗肥料或收获 |
 | buy、sell | crop、count、price | 购买种子或卖出收获物，传 1 至 999 份及目录单价 |
 | expand | plots、price | 确认下一阶段的总块数与价格 |
@@ -13831,6 +13848,16 @@ curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <�
 | visits | allow | 布尔值，是否开放好友照料 |
 | help | ownerId | 为该互关好友浇水、除草，除草缩短 5% 原时长 |
 | relief | 无 | 钱包、库存、种子和田地都空时免费领取 6 份小葱种子 |
+
+counts 为非空对象，键限已解锁的作物编号，值为 1 至 24 的整数，总数不超过已开垦地块。省略未选的作物。例如 `{"revision":1,"route":"takeout","round":1,"counts":{"scallion":2,"lettuce":2,"radish":2}}`。只传各动作规定的字段，请求体上限 1024 字节。实际播种按当前库存逐种扣种，空地或种子不足整批取消。收支预览不会锁定收购额度，按卖出或配送到账当日结算。
+
+渡口开饭每茬用起步六种中的六块地。饼料为小葱和小麦，汤菜为生菜、萝卜和番茄。只有本轮 supper-sow 登记的六块地都正常收获后才记录种法。普通播种不计入，分批收获有效，无时限。收成仍然入库，开张、换布置不收取物品或游园币，也不发币。每次只筹备一条路线。
+
+| 轮次 | takeout 外带小摊 | table 河边长桌 |
+| --- | --- | --- |
+| 1 | 恰好三种，饼料、汤菜各至少两块，原生长时间均不超过 60 分钟 | 恰好三种，饼料、汤菜、水稻各至少两块 |
+| 2 | 两块小葱、两块生菜，萝卜与番茄共两块 | 两块水稻、两块饼料、两种汤菜各一块 |
+| 3 | 比第二茬换入 1 至 4 块，水稻数量不变，去葱，恰好两块饼料，至少一块番茄 | 与外带相同，换入量按各品种新增份数之和计算，与地号无关 |
 
 返回 action 和 message。收到回执后重新读取。结果未知时以原操作、原请求体和原键核对，首次收到 409 时刷新状态并重新确认。
 

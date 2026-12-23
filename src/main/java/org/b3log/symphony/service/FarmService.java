@@ -102,7 +102,12 @@ public class FarmService {
                 .put("fertilizer", data.getInt("fertilizer")).put("sales", data.getInt("sales"))
                 .put("salesLimit", DAILY_SALES).put("waterPercent", waterPercent(data)).put("boostPercent", BOOST_PERCENT)
                 .put("henReady", tier(data).plots() >= 16 && !today.toString().equals(data.getString("henDay")))
-                .put("relief", farm.opened() && relief(data, balance));
+                .put("mix", FarmPlanting.view(data)).put("relief", farm.opened() && relief(data, balance));
+    }
+
+    Object supperDisplay(String actor) throws RepositoryException {
+        var rows = farms.select("SELECT stateJson FROM `" + farms.getName() + "` WHERE oId=?", actor);
+        return rows.isEmpty() ? JSONObject.NULL : FerrySupper.display(new JSONObject(rows.getFirst().getString("stateJson")));
     }
 
     private static boolean relief(JSONObject data, long balance) {
@@ -127,6 +132,10 @@ public class FarmService {
                     yield "开垦了 6 块地，种子和肥料已放好";
                 }
                 case "sow", "water", "fertilize", "harvest" -> tend(data, action, input, now);
+                case "mix" -> FarmPlanting.mix(data, input, now);
+                case "plan-save", "plan-remove" -> FarmPlanting.plan(data, input, action.equals("plan-save"));
+                case "supper-sow" -> FerrySupper.sow(data, input, now);
+                case "supper-open", "supper-show", "supper-stop" -> FerrySupper.arrange(data, action, input);
                 case "buy", "sell" -> trade(farm, action, input, now);
                 case "expand" -> expand(farm, input, now);
                 case "compost", "hens" -> compost(data, input, now, action.equals("hens"));

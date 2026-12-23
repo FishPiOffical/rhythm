@@ -1,5 +1,62 @@
 {
   "schemas": {
+    "FarmPlantingCounts": {
+      "type": "object",
+      "description": "已解锁的作物及地块数。总数不超过已开垦面积，渡口开饭每茬恰好 6 块起步作物。",
+      "minProperties": 1,
+      "propertyNames": {"enum": ["scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice"]},
+      "additionalProperties": {"type": "integer","minimum": 1,"maximum": 24}
+    },
+    "FarmSupperMenu": {
+      "type": "object",
+      "properties": {
+        "round": {"type": "integer","minimum": 1,"maximum": 3,"description": "开张时选中的轮次"},
+        "counts": {"$ref": "#/components/schemas/FarmPlantingCounts"}
+      },
+      "required": ["round","counts"]
+    },
+    "FarmMix": {
+      "type": "object",
+      "properties": {
+        "plans": {
+          "type": "array","minItems": 3,"maxItems": 3,"description": "本人的三份种法，空位为 null",
+          "items": {"oneOf": [{"$ref": "#/components/schemas/FarmPlantingCounts"},{"type": "null"}]}
+        },
+        "supper": {
+          "type": "object",
+          "properties": {
+            "journey": {
+              "type": ["object","null"],"description": "正在筹备的路线",
+              "properties": {
+                "route": {"type": "string","enum": ["takeout","table"]},
+                "rounds": {"type": "array","maxItems": 3,"items": {"$ref": "#/components/schemas/FarmPlantingCounts"}},
+                "pending": {
+                  "type": ["object","null"],"description": "等候收齐的本茬种法和地号",
+                  "properties": {
+                    "counts": {"$ref": "#/components/schemas/FarmPlantingCounts"},
+                    "plots": {"type": "array","minItems": 1,"maxItems": 6,"uniqueItems": true,"items": {"type": "integer","minimum": 1,"maximum": 24}},
+                    "plantedAt": {"type": "integer","format": "int64","description": "本茬播种时间，Unix 毫秒"}
+                  },
+                  "required": ["counts","plots","plantedAt"]
+                }
+              },
+              "required": ["route","rounds","pending"]
+            },
+            "opened": {
+              "type": "object","description": "已开张的菜单",
+              "properties": {
+                "takeout": {"$ref": "#/components/schemas/FarmSupperMenu"},
+                "table": {"$ref": "#/components/schemas/FarmSupperMenu"}
+              },
+              "additionalProperties": false
+            },
+            "display": {"type": ["string","null"],"enum": ["takeout","table",null],"description": "展示中的布置"}
+          },
+          "required": ["journey","opened","display"]
+        }
+      },
+      "required": ["plans","supper"]
+    },
     "GardenWallet": {
       "type": "object",
       "description": "wallet 钱包，金额均为整数游园币，日期按北京时间。",
@@ -10469,9 +10526,10 @@
           "waterPercent": {"type": "integer", "description": "浇水加速百分比"},
           "boostPercent": {"type": "integer", "description": "施肥加速百分比"},
           "henReady": {"type": "boolean", "description": "鸡舍今日可用"},
+          "mix": {"$ref": "#/components/schemas/FarmMix"},
           "relief": {"type": "boolean", "description": "可领取应急种子"}
         },
-        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief"]
+        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix"]
       }
     },
     "GET /api/v3/me/farm/friends": {
@@ -10505,6 +10563,10 @@
         "type": "object",
         "properties": {
           "revision": {"type": "integer", "description": "操作目标的农场版本"},
+          "counts": {"$ref": "#/components/schemas/FarmPlantingCounts"},
+          "slot": {"type": "integer","minimum": 1,"maximum": 3,"description": "保存或删除的种法位置"},
+          "route": {"type": "string","enum": ["takeout","table"],"description": "外带小摊或河边长桌"},
+          "round": {"type": "integer","minimum": 1,"maximum": 3,"description": "当前筹备轮次或开张选中的轮次"},
           "plot": {"type": "integer", "description": "从一开始的地块编号，零为所有适用地块"},
           "crop": {"type": "string", "description": "作物编号"},
           "count": {"type": "integer", "description": "交易份数"},
@@ -10531,6 +10593,16 @@
         "description": "本人的池塘手记",
         "properties": {
           "revision": {"type": "integer","minimum": 0,"description": "本人池塘存档版本"},
+          "supper": {
+            "description": "本人在渡口展示的布置，尚未开张为 null",
+            "oneOf": [
+              {"type": "null"},
+              {"allOf": [
+                {"$ref": "#/components/schemas/FarmSupperMenu"},
+                {"type": "object","properties": {"route": {"type": "string","enum": ["takeout","table"]}},"required": ["route"]}
+              ]}
+            ]
+          },
           "serverNow": {"type": "integer","format": "int64","description": "服务器当前时间，Unix 毫秒"},
           "nextDay": {"type": "integer","format": "int64","description": "北京时间次日零点，Unix 毫秒"},
           "visits": {"type": "boolean","description": "是否开放来访"},
@@ -10619,7 +10691,7 @@
             "required": ["total","thisWeek","contributed","nextWeek","goals","stage"]
           }
         },
-        "required": ["revision","serverNow","nextDay","visits","spots","pattern","dryMs","car","draft","lamps","memories","placed","bank","stall","contributions","ferry"]
+        "required": ["revision","serverNow","nextDay","visits","spots","pattern","dryMs","car","draft","lamps","memories","placed","bank","stall","contributions","ferry","supper"]
       }
     },
     "GET /api/v3/me/town/pond/friends": {

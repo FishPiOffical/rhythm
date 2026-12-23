@@ -219,6 +219,19 @@ final class FarmRules {
         return "帮忙照料了 " + count + " 块地";
     }
 
+    // 单块、一键和混种共用同一套耗种、当季经验、下雨和温室规则。下标从 0 开始。
+    static void sow(JSONObject farm, int index, Crop seed, long now) {
+        var beds = farm.getJSONArray("beds");
+        if (!beds.isNull(index)) throw changed("这块地已经种过了");
+        changeStock(farm.getJSONObject("seeds"), seed.id, -1);
+        var today = GardenWalletService.date(now);
+        var bed = new JSONObject().put("crop", seed.id).put("plantedAt", now).put("readyAt", now + seed.duration())
+                .put("watered", false).put("fertilized", false).put("weeded", false)
+                .put("xp", seed.experience(today));
+        if (beds.length() >= 20 || "rain".equals(weather(today))) water(farm, bed, now);
+        beds.put(index, bed);
+    }
+
     static String tend(JSONObject farm, String action, JSONObject input, long now) {
         final boolean sow = action.equals("sow");
         if (sow) shape(input, "revision", "plot", "crop");
@@ -227,19 +240,13 @@ final class FarmRules {
         int plot = integer(input, "plot", -1, 0, beds.length());
         var seed = sow ? crop(string(input, "crop", 16, false)) : null;
         if (sow && seed.plots > beds.length()) throw changed("请先扩建农场");
-        var today = GardenWalletService.date(now);
         int count = 0;
         int xp = 0;
         for (int i = 0; i < beds.length(); i++) {
             if (plot != 0 && i + 1 != plot) continue;
             var bed = beds.optJSONObject(i);
             if (sow && bed == null) {
-                changeStock(farm.getJSONObject("seeds"), seed.id, -1);
-                bed = new JSONObject().put("crop", seed.id).put("plantedAt", now).put("readyAt", now + seed.duration())
-                        .put("watered", false).put("fertilized", false).put("weeded", false)
-                        .put("xp", seed.experience(today));
-                if (beds.length() >= 20 || "rain".equals(weather(today))) water(farm, bed, now);
-                beds.put(i, bed);
+                sow(farm, i, seed, now);
             } else if (action.equals("water") && growing(bed, now) && !bed.getBoolean("watered")) {
                 water(farm, bed, now);
             } else if (action.equals("fertilize") && growing(bed, now) && !bed.getBoolean("fertilized")) {
@@ -249,6 +256,7 @@ final class FarmRules {
             } else if (action.equals("harvest") && bed != null && !growing(bed, now)) {
                 changeStock(farm.getJSONObject("stock"), bed.getString("crop"), 1);
                 xp += bed.getInt("xp");
+                FerrySupper.harvest(farm, i + 1, bed);
                 beds.put(i, JSONObject.NULL);
             } else continue;
             count++;
