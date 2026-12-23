@@ -146,7 +146,7 @@ public class TownService {
         return new JSONObject().put("revision", farm.revision()).put("level", level(data))
                 .put("plots", tier(data).plots()).put("dates", dates).put("goods", goods).put("preview", preview)
                 .put("space", tier(data).capacity() - used(data)).put("remaining", DAILY_SALES - data.getInt("sales"))
-                .put("bonus", bonus);
+                .put("bonus", bonus).put("trial", FarmTrial.view(data, false));
     }
 
     public JSONObject command(JSONObject identity, String action, String key, JSONObject input) throws Exception {
@@ -167,7 +167,7 @@ public class TownService {
                         new HarvestMarket(town).apply(action, input, town, actor, now, neighbors, farms);
                 case "cook" -> cook(town, input);
                 case "chime" -> chime(actor, now, town, input);
-                case "dispatch", "collect", "recall", "food", "search" -> farmAction(actor, now, town, action, input);
+                case "dispatch", "collect", "recall", "food", "search", "trial-serve" -> farmAction(actor, now, town, action, input);
                 default -> throw invalid();
             };
             save(actor, town);
@@ -235,6 +235,7 @@ public class TownService {
             throw conflict("农场已有变化，请刷新后再操作");
         var data = farm.data();
         String result = switch (action) {
+            case "trial-serve" -> FarmTrial.serve(data, input, day);
             case "dispatch" -> dispatch(actor, now, day, data, town, input);
             case "collect", "recall" -> settle(actor, now, data, town, input, action.equals("recall"));
             case "food", "search" -> {

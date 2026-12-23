@@ -242,6 +242,7 @@ final class FarmRules {
         if (sow && seed.plots > beds.length()) throw changed("请先扩建农场");
         int count = 0;
         int xp = 0;
+        String discovery = "";
         for (int i = 0; i < beds.length(); i++) {
             if (plot != 0 && i + 1 != plot) continue;
             var bed = beds.optJSONObject(i);
@@ -257,6 +258,7 @@ final class FarmRules {
                 changeStock(farm.getJSONObject("stock"), bed.getString("crop"), 1);
                 xp += bed.getInt("xp");
                 FerrySupper.harvest(farm, i + 1, bed);
+                discovery += FarmTrial.harvest(farm, i + 1, bed.getString("crop"), now);
                 beds.put(i, JSONObject.NULL);
             } else continue;
             count++;
@@ -269,7 +271,7 @@ final class FarmRules {
             case "sow" -> "种下了 " + count + " 份" + seed.name;
             case "water" -> "浇好了 " + count + " 块地";
             case "fertilize" -> "给 " + count + " 块地施了肥";
-            case "harvest" -> "收获 " + count + " 份作物，农场经验 +" + xp;
+            case "harvest" -> "收获 " + count + " 份作物，农场经验 +" + xp + discovery;
             default -> throw invalid();
         };
     }

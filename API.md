@@ -13558,6 +13558,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | market | 已加入搭子社、经营人数、最近保存的客单状态、鱼灯和已出餐的联名菜谱 | {} |
 | farm | 农场版本、等级、成熟时间、仓库余量、可装箱品种与收购余量，未开垦为 null | null |
 | farm.preview | 已开垦时按地号展示 1～3 号田。空地为 null，有作物的地块含 crop、plantedAt、readyAt 和 watered。farm.dates 仍包含整座农场已播种的田地 | [null,null,null] |
+| farm.trial | 已开垦时提供本人的试种牌位置、田间食谱和当前主打菜。字段与农场 trial 相同，省略 previous | {"plot":0,"recipes":[],"featured":null} |
 | delivery | 已取出货物的在途订单，包含发货时确定的总价和送达时间，没有则为 null | null |
 | sentToday | 当天已发货，取回不返还次数 | false |
 | exchangedToday | 当天已换口粮 | false |
@@ -13576,7 +13577,7 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 
 `POST /api/v3/me/town/{action}`
 
-需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision。关联农场的 dispatch、collect、recall、food、search 还要带 day 和 farmRevision，分别取自 day 和 farm.revision。下表列其余必填字段。
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision。关联农场的 dispatch、collect、recall、food、search、trial-serve 还要带 day 和 farmRevision，分别取自 day 和 farm.revision。下表列其余必填字段。
 
 | action | 额外字段 | 说明 |
 | --- | --- | --- |
@@ -13586,6 +13587,7 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | album-bind | snow、seat、note、route、lamp、lampAt、recipe、seal | 首次装订或完整替换本人的冬日画册。可只装订冬景。详情见下文 |
 | harvest-open | car | 丰收夜市开摊。空串用免费手推车，或传未停车且没有在途配送的 parking.id。首位立即到摊，之后按开摊时的方式间隔到达，离线或跨日仍等候，不占用车辆 |
 | harvest-serve | guest、dish、crop | 按 shift.orders 招待第一个 crop 为 null 的客人。boat 摆渡婆婆、post 小邮差、herb 采药人。上原味菜时传空串。客人未到或首次制作缺对应收成返回 409，菜品不符返回 422 |
+| trial-serve | crop | 从 farm.trial.recipes 选 scallion 或 tomato。首次招待记下 servedDay，每次切换主打菜 featured。未解锁、已是主打或版本、日期过期返回 409 |
 | harvest-banner | banner | 挂上已收到的 boat、post、herb 或 koi。传空串收起，保留收藏 |
 | chime | route | foot、pet、cart 分别为步行、灵宠、驿车。首次挂铃须有对应青竹谷画页、青竹霜和至少一张单人或联名菜谱。已收藏可反复换，空串收起 |
 | dispatch | crop、count、total、car | 从 farm.goods 选择 id 和 total，count 取 boxSize。步行 car 为空串，空闲车库用 parking.id。每日一箱，立即扣货，不改停车状态 |
@@ -13593,6 +13595,8 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | recall | 无 | 收款前可取回整箱，仓库不足时保留订单 |
 | food | petId | 当天一次，用 riceCost 份水稻换一份口粮，写入宠物背包与日志 |
 | search | petId | 当天一次，当前空闲宠物寻得 seeds 份萝卜种子 |
+
+夜市常客与原来的三位客人分开招待。例如 `{"revision":2,"farmRevision":8,"day":"2026-12-23","crop":"scallion"}`。摊主免费备料，无需开摊，保留仓库、夜市队伍、原有食谱、摊旗和钱包。成功后小镇、农场版本各加 1，重读小镇取得当前主打菜。
 
 冬日画册的 album-bind 每次传全八个选项和小镇 revision。每个账号保留一本，可反复改版。回执仅含 action、message，装订成功后重读小镇获取画册。留白也要传字段，不能传自定义文字、身份、日期、版次或图片。
 
@@ -13781,6 +13785,11 @@ curl https://fishpi.cn/api/v3/me/town/pond/fold -H 'Authorization: Bearer <访�
 | henReady | 今日鸡舍可喂食 | false |
 | relief | 是否可领应急种子 | false |
 | mix | 本人的混种和渡口开饭进度，旧存档读取时即提供空位和空进度 | {"plans":[null,null,null],"supper":{"journey":null,"opened":{},"display":null}} |
+| trial | 本人的试验田和作物传承，老存档初次读取时仅展示空记录 | {"plot":0,"previous":[null,null,null,null,null,null],"recipes":[],"featured":null} |
+| trial.plot | 插牌的地号，从 1 开始。0 表示未插牌 | 1 |
+| trial.previous | 与 beds 等长，按地号记录第一次插牌后各地最近一次成功收获的作物编号。未收过为 null | ["rice",null,null,null,null,null] |
+| trial.recipes | 按发现顺序保存种法。crop 是水稻之后收获的小葱或番茄，plot 和 day 是首次发现的地号和北京日期。servedDay 是初次招待日期，还没招待为 null | [{"crop":"scallion","plot":1,"day":"2026-12-23","servedDay":null}] |
+| trial.featured | 当前主打菜对应的作物编号，还没招待过常客为 null | scallion |
 | - plans | 依次对应 1 至 3 号种法，空位为 null | [{"rice":2,"lettuce":4},null,null] |
 | - supper | 筹备、已开张的菜单和渡口布置 | {"journey":null,"opened":{},"display":null} |
 | -- journey | 正在筹备的路线，未开始或已结束为 null | {"route":"takeout","rounds":[{"scallion":2,"lettuce":2,"radish":2}],"pending":null} |
@@ -13827,12 +13836,13 @@ curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <�
 
 `POST /api/v3/me/farm/{action}`
 
-需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision，help 用对方的版本，其余用本人的版本。下表只列额外字段。地块从 1 开始，plot 为 0 时操作所有符合条件的地，种子、肥料或空间不足会整批取消。浇水与施肥每茬各一次，下雨或温室可自动浇水。卖菜不占用宠物兼职额度，也不计入游园周奖励。
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision，help 用对方的版本，其余用本人的版本。下表只列额外字段。地块从 1 开始，播种、浇水、施肥、收获传 plot 为 0 时操作所有符合条件的地，种子、肥料或空间不足会整批取消。浇水与施肥每茬各一次，下雨或温室可自动浇水。卖菜不占用宠物兼职额度，也不计入游园周奖励。
 
 | action | 额外字段 | 说明 |
 | --- | --- | --- |
 | open | 无 | 免费开垦并领取首批种子和肥料 |
 | sow | plot、crop | 按块消耗指定种子 |
+| trial-mark | plot | 在一块已开垦的田上插牌或移牌，传 0 收起。位置不变返回 409。已有作物和种法全部保留 |
 | mix | counts | 按目录顺序从小到大填空地，可留空，不自动买种或卖菜 |
 | plan-save | slot、counts | 保存或覆盖 1 至 3 号种法，保存时不要求有空地和足量种子 |
 | plan-remove | slot | 删除指定种法，其他位置不变 |
@@ -13850,6 +13860,8 @@ curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <�
 | relief | 无 | 钱包、库存、种子和田地都空时免费领取 6 份小葱种子 |
 
 counts 为非空对象，键限已解锁的作物编号，值为 1 至 24 的整数，总数不超过已开垦地块。省略未选的作物。例如 `{"revision":1,"route":"takeout","round":1,"counts":{"scallion":2,"lettuce":2,"radish":2}}`。只传各动作规定的字段，请求体上限 1024 字节。实际播种按当前库存逐种扣种，空地或种子不足整批取消。收支预览不会锁定收购额度，按卖出或配送到账当日结算。
+
+试验田从开垦六块地起可用。第一次插牌后，每块地各自记录上一茬。先收水稻 rice，再在同一块田收小葱 scallion 或番茄 tomato，第二次收获时该地有牌就能学会「稻香葱 · 葱香饭团」或「霞纹番茄 · 番茄米汤」。中途收获其他作物会更新前茬，换地或收牌保留已经发现的菜谱。单种、混种和渡口备菜都能触发。满仓失败整批回滚。种子、入库品种、价格和经验沿用原作物，无额外奖励。
 
 渡口开饭每茬用起步六种中的六块地。饼料为小葱和小麦，汤菜为生菜、萝卜和番茄。只有本轮 supper-sow 登记的六块地都正常收获后才记录种法。普通播种不计入，分批收获有效，无时限。收成仍然入库，开张、换布置不收取物品或游园币，也不发币。每次只筹备一条路线。
 

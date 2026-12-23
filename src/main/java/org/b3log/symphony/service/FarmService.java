@@ -102,7 +102,8 @@ public class FarmService {
                 .put("fertilizer", data.getInt("fertilizer")).put("sales", data.getInt("sales"))
                 .put("salesLimit", DAILY_SALES).put("waterPercent", waterPercent(data)).put("boostPercent", BOOST_PERCENT)
                 .put("henReady", tier(data).plots() >= 16 && !today.toString().equals(data.getString("henDay")))
-                .put("mix", FarmPlanting.view(data)).put("relief", farm.opened() && relief(data, balance));
+                .put("mix", FarmPlanting.view(data)).put("trial", FarmTrial.view(data, true))
+                .put("relief", farm.opened() && relief(data, balance));
     }
 
     Object supperDisplay(String actor) throws RepositoryException {
@@ -133,6 +134,7 @@ public class FarmService {
                 }
                 case "sow", "water", "fertilize", "harvest" -> tend(data, action, input, now);
                 case "mix" -> FarmPlanting.mix(data, input, now);
+                case "trial-mark" -> FarmTrial.mark(data, input);
                 case "plan-save", "plan-remove" -> FarmPlanting.plan(data, input, action.equals("plan-save"));
                 case "supper-sow" -> FerrySupper.sow(data, input, now);
                 case "supper-open", "supper-show", "supper-stop" -> FerrySupper.arrange(data, action, input);

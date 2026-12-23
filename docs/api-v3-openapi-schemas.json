@@ -15,6 +15,43 @@
       },
       "required": ["round","counts"]
     },
+    "FarmTrialMenu": {
+      "type": "object",
+      "description": "本人试种牌和田间食谱，独立于夜市原有的食谱和队伍",
+      "properties": {
+        "plot": {"type": "integer","minimum": 0,"maximum": 24,"description": "当前挂牌地号，0 表示未插牌"},
+        "recipes": {
+          "type": "array","maxItems": 2,"description": "每个品种保留一条首次发现记录，按发现顺序排列",
+          "items": {
+            "type": "object",
+            "properties": {
+              "crop": {"type": "string","enum": ["scallion","tomato"],"description": "水稻的后茬，分别对应葱香饭团与番茄米汤"},
+              "plot": {"type": "integer","minimum": 1,"maximum": 24,"description": "首次发现的地号"},
+              "day": {"type": "string","format": "date","description": "首次发现日期，按北京时间"},
+              "servedDay": {"type": ["string","null"],"format": "date","description": "初次招待日期，尚未招待为 null"}
+            },
+            "required": ["crop","plot","day","servedDay"]
+          }
+        },
+        "featured": {"type": ["string","null"],"enum": ["scallion","tomato",null],"description": "当前主打菜，尚未招待过常客为 null"}
+      },
+      "required": ["plot","recipes","featured"]
+    },
+    "FarmTrial": {
+      "allOf": [
+        {"$ref": "#/components/schemas/FarmTrialMenu"},
+        {
+          "type": "object",
+          "properties": {
+            "previous": {
+              "type": "array","minItems": 6,"maxItems": 24,"description": "与 beds 一一对应。首次挂牌后各地最后一次成功入库的作物，未记录为 null",
+              "items": {"type": ["string","null"],"enum": ["scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice",null]}
+            }
+          },
+          "required": ["previous"]
+        }
+      ]
+    },
     "FarmMix": {
       "type": "object",
       "properties": {
@@ -10527,9 +10564,10 @@
           "boostPercent": {"type": "integer", "description": "施肥加速百分比"},
           "henReady": {"type": "boolean", "description": "鸡舍今日可用"},
           "mix": {"$ref": "#/components/schemas/FarmMix"},
+          "trial": {"$ref": "#/components/schemas/FarmTrial"},
           "relief": {"type": "boolean", "description": "可领取应急种子"}
         },
-        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix"]
+        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial"]
       }
     },
     "GET /api/v3/me/farm/friends": {
@@ -10567,7 +10605,7 @@
           "slot": {"type": "integer","minimum": 1,"maximum": 3,"description": "保存或删除的种法位置"},
           "route": {"type": "string","enum": ["takeout","table"],"description": "外带小摊或河边长桌"},
           "round": {"type": "integer","minimum": 1,"maximum": 3,"description": "当前筹备轮次或开张选中的轮次"},
-          "plot": {"type": "integer", "description": "从一开始的地块编号，零为所有适用地块"},
+          "plot": {"type": "integer","minimum": 0,"maximum": 24,"description": "从 1 开始的地块编号。trial-mark 传 0 收牌，其他田间操作传 0 选全部适用地块"},
           "crop": {"type": "string", "description": "作物编号"},
           "count": {"type": "integer", "description": "交易份数"},
           "price": {"type": "integer", "description": "单价或扩建总价"},
@@ -11061,6 +11099,7 @@
               "space": {"type": "integer", "description": "可用仓容"},
               "remaining": {"type": "integer", "description": "剩余收购额度"},
               "bonus": {"type": "integer", "description": "染方和联名菜谱合计加价"},
+              "trial": {"$ref": "#/components/schemas/FarmTrialMenu"},
               "goods": {
                 "description": "当前开放的作物和每箱报价，包括数量不足时的预览",
                 "type": "array",
@@ -11076,7 +11115,7 @@
                 }
               }
             },
-            "required": ["revision","level","plots","preview","dates","space","remaining","bonus","goods"]
+            "required": ["revision","level","plots","preview","dates","space","remaining","bonus","goods","trial"]
           },
           "delivery": {
             "description": "已装箱且尚未收款或取回的订单，没有时为 null",
@@ -11127,7 +11166,7 @@
           "lampAt": {"type": "integer", "minimum": 0, "description": "album-bind 必填，所选灯原始时间戳，留白传 0"},
           "recipe": {"type": "string", "enum": ["","soup","soup-tomato","soup-lettuce","soup-radish","bread","bread-scallion","bread-wheat","bread-goldrice","cake","cake-rice","cake-berry","cake-apple","solo-clear-cup","solo-pepper-skewer","solo-kelp-pot","joint-clear-cup","joint-pepper-skewer","joint-kelp-pot"], "description": "album-bind 必填，秋页菜谱，空串留白"},
           "seal": {"type": "string", "enum": ["","home","farm","valley","pond","delivery","market"], "description": "album-bind 必填，已收藏章的地点，空串不盖章"},
-          "crop": {"type": "string", "description": "dispatch 时为装箱作物，harvest-serve 时为口味作物或原味空串"},
+          "crop": {"type": "string", "description": "dispatch 时为装箱作物，harvest-serve 时为口味作物或原味空串。trial-serve 传已学会的 scallion 或 tomato，并带当前 day 和 farmRevision"},
           "count": {"type": "integer", "description": "装箱量"},
           "total": {"type": "integer", "description": "确认总价"},
           "car": {"type": "string", "description": "车型或空串"},
