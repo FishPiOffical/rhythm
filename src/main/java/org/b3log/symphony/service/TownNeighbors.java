@@ -30,8 +30,10 @@ import org.b3log.symphony.repository.PetAccountRepository;
 import org.b3log.symphony.repository.PetActivityRepository;
 import org.b3log.symphony.repository.PetCollectionRepository;
 import org.b3log.symphony.repository.PetInventoryRepository;
+import org.b3log.symphony.repository.PetSkillRepository;
 import org.b3log.symphony.repository.TownRepository;
 import org.b3log.symphony.repository.UserPetRepository;
+import org.b3log.symphony.util.ApiV3PetRules;
 import org.b3log.symphony.util.ParkingRules;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -47,6 +49,7 @@ public class TownNeighbors {
     @Inject private PetInventoryRepository inventory;
     @Inject private PetActivityRepository activities;
     @Inject private PetCollectionRepository collections;
+    @Inject private PetSkillRepository skills;
     @Inject private CultivationPlayerRepository players;
     @Inject private ParkingGarageRepository garages;
     @Inject private ParkingSessionRepository sessions;
@@ -74,6 +77,25 @@ public class TownNeighbors {
                 .put("food", row.getInt("quantity")).put("forestChime", chime)
                 .put("rain", yard.getBoolean("rainOwned") && "rain".equals(yard.getString("scene")))
                 .put("placed", yard.getJSONArray("placed")).put("pose", yard.get("pose"));
+    }
+
+    /** 只看当前伙伴已入账的本领。外出、上学、工作即使到点也要先在家园领取。 */
+    JSONObject trailPet(String actor, long now) throws RepositoryException {
+        var rows = towns.select("SELECT p.oId,p.name,p.speciesId,p.activityKind,p.activityStartedAt,p.activityEndsAt,"
+                + "p.hunger,p.water,p.mood,p.energy,p.lastCalculatedAt,t.kind,"
+                + "e.experience AS trackXp,x.experience AS talkXp FROM " + pets.getName() + " p"
+                + " LEFT JOIN " + activities.getName() + " t ON t.userId=p.userId AND t.petId=p.oId AND t.claimedAt=0"
+                + " LEFT JOIN " + skills.getName() + " e ON e.userId=p.userId AND e.petId=p.oId AND e.skillId='exploration'"
+                + " LEFT JOIN " + skills.getName() + " x ON x.userId=p.userId AND x.petId=p.oId AND x.skillId='expression'"
+                + " WHERE p.userId=?", actor);
+        if (rows.isEmpty()) return null;
+        if (rows.size() != 1) throw new IllegalStateException("同行伙伴存档异常");
+        var row = rows.getFirst();
+        // 自动休息可能尚未写回。与家园共用离线推算，只读当前活动，不推进宠物存档。
+        boolean busy = !row.isNull("kind") || !ApiV3PetRules.settleIdle(row, now).getString("activityKind").isEmpty();
+        return new JSONObject().put("id", row.getString("oId")).put("name", row.getString("name"))
+                .put("species", row.getString("speciesId")).put("busy", busy)
+                .put("exploration", row.optInt("trackXp") > 0).put("expression", row.optInt("talkXp") > 0);
     }
 
     public JSONObject mountain(String actor) throws RepositoryException {

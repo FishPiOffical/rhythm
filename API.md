@@ -13633,6 +13633,10 @@ curl https://fishpi.cn/api/v3/me/town/dispatch -H 'Authorization: Bearer <访问
 | Key | 说明 | 示例 |
 | --- | --- | --- |
 | revision | 池塘手记版本，未保存为 0 | 3 |
+| trail | 荷塘小路，仅本人可读，好友来访不含此项 | {"pet":null,"active":null,"pages":[]} |
+| - pet | 本人当前伙伴，未领养为 null。exploration 和 expression 表示学过相应本领，busy 表示正在休息或有未领取的活动，seat 表示船工给这只伙伴留了座 | {"id":"123456","name":"阿荷","species":"hexiaotun","busy":false,"exploration":true,"expression":false,"seat":false} |
+| - active | 本次行程，未出发或已走完为 null。steps 按顺序列出已到地点，miss 记本步最近走错的地点，未走错时 miss 和 hint 为空串。同行暂不可用时 clue 为 null | {"story":"basket","route":"track","petId":"","steps":[],"miss":"","clue":"找找垂到水里的长枝。","hint":""} |
+| - pages | 按完成顺序记录三站脚印。petName 为完成时的伙伴名字，步行为空串。每段每条路线分别保留最近一次步行和同行，最多十二页 | [] |
 | supper | 本人在渡口展示的菜单，尚未开张为 null。只来自本人农场，不影响共建进度或池塘版本 | {"route":"takeout","round":1,"counts":{"scallion":2,"lettuce":2,"radish":2}} |
 | serverNow | 服务器当前时间 | 1797840000000 |
 | nextDay | 北京时间次日零点 | 1797868800000 |
@@ -13708,6 +13712,10 @@ curl 'https://fishpi.cn/api/v3/me/town/pond/friends?p=1' -H 'Authorization: Bear
 
 | action | 额外字段 | 说明 |
 | --- | --- | --- |
+| trail-start | story、route、petId | 依次开放 basket 走丢的菜篮、letter 追船找信、rain 荷叶避雨。track 沿岸追踪，ask 找人打听。步行必须传空串 petId，同行传空闲伙伴编号 |
+| trail-step | spot | 按当前线索选择 mill 水车、bridge 北桥、willow 柳岸、market 茶摊、pier 码头或 lotus 荷丛。走错会保存方位提示，走对三站自动收入回忆 |
+| trail-walk | 无 | 改为步行并保留脚印，本次以步行完成 |
+| trail-leave | 无 | 放弃本次未完成的行程，保留全部已完成回忆。临时离开页面无须调用 |
 | gather | spot | 从 willow、bridge、lotus 各采一次，或在 pattern 为真时传 pattern 一次描好。灯骨可重复用 |
 | fold | color、car | 选 moon 或 sun。步行带空串 car，驿车带当前空闲的车型 id。每次一盏，晾干后处理 |
 | home | 无 | 收回可能在途的灯笺，将灯放在自己池塘并收入手记 |
@@ -13718,6 +13726,8 @@ curl 'https://fishpi.cn/api/v3/me/town/pond/friends?p=1' -H 'Authorization: Bear
 | accept | peerId、ticket | 使用当前灯笺的发件人编号及 ticket 应邀，祝福挂在自己摊前，原灯留在对方池塘，双方各获一页纪念 |
 | decline | peerId、ticket | 婉拒当前灯笺，不消耗对方的灯 |
 | place | slot、color | 把已收藏的灯船停在 willow 或 lotus，或将已接过的祝福挂在 stall。color 为空串时收起 |
+
+荷塘小路无需先做灯或开通农场。任选路线走完一段即可开启下一段，已走完的可以重玩。两条路线都能步行。伙伴同行时，track 需要探索经验大于零，ask 需要表达经验大于零。以当前宠物已入账的经验为准。同行不占用活动位，途中伙伴变化时重读手记，等原伙伴回来或改为步行。小路不消耗物品、不发币，也不增加渡口贡献。
 
 纸船和灯笺分别对同一位好友每 24 小时一次，各自有效 24 小时。对方未应邀、婉拒或已过期时，仍可选 home。每周一北京时间零点起，每人第一次完成放灯或共同挂灯为渡口贡献一次，双人分别计算。不会发放游园币或扣除旧物品。
 

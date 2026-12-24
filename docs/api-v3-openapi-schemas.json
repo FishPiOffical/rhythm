@@ -7,6 +7,72 @@
       "propertyNames": {"enum": ["scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice"]},
       "additionalProperties": {"type": "integer","minimum": 1,"maximum": 24}
     },
+    "PondTrailSpot": {
+      "type": "string",
+      "description": "水车、北桥、柳岸、茶摊、码头或荷丛",
+      "enum": ["mill","bridge","willow","market","pier","lotus"]
+    },
+    "PondTrailStory": {
+      "type": "string",
+      "description": "依次开放走丢的菜篮、追船找信、荷叶避雨",
+      "enum": ["basket","letter","rain"]
+    },
+    "PondTrailRoute": {
+      "type": "string",
+      "description": "沿岸追踪或找人打听，同行分别需要探索或表达本领",
+      "enum": ["track","ask"]
+    },
+    "PondTrail": {
+      "type": "object",
+      "description": "荷塘小路，仅本人可见。每条路都能步行，同行额外要求当前伙伴空闲、对应技能经验大于零。",
+      "properties": {
+        "pet": {
+          "type": ["object","null"],
+          "description": "当前伙伴，没有宠物时为 null",
+          "properties": {
+            "id": {"type": "string","description": "伙伴编号"},
+            "name": {"type": "string","description": "伙伴名字"},
+            "species": {"type": "string","description": "伙伴种类"},
+            "busy": {"type": "boolean","description": "正在休息或有未领取的活动"},
+            "exploration": {"type": "boolean","description": "已有探索经验"},
+            "expression": {"type": "boolean","description": "已有表达经验"},
+            "seat": {"type": "boolean","description": "渡口给这只伙伴留了座"}
+          },
+          "required": ["id","name","species","busy","exploration","expression","seat"]
+        },
+        "active": {
+          "type": ["object","null"],
+          "description": "未完成的行程，未出发或已完成为 null",
+          "properties": {
+            "story": {"$ref": "#/components/schemas/PondTrailStory"},
+            "route": {"$ref": "#/components/schemas/PondTrailRoute"},
+            "petId": {"type": "string","description": "出发时的伙伴编号，步行或已改步行为空串"},
+            "steps": {"type": "array","description": "按顺序走过的地点","maxItems": 2,"uniqueItems": true,"items": {"$ref": "#/components/schemas/PondTrailSpot"}},
+            "miss": {"description": "本步上次走错的地点，没有时为空串","oneOf": [{"type": "string","enum": [""]},{"$ref": "#/components/schemas/PondTrailSpot"}]},
+            "clue": {"type": ["string","null"],"description": "下一站线索，伙伴暂时不能同行时为 null"},
+            "hint": {"type": "string","description": "走错后的方位提示，暂无提示时为空串"}
+          },
+          "required": ["story","route","petId","steps","miss","clue","hint"]
+        },
+        "pages": {
+          "type": "array",
+          "description": "按完成顺序，每段每条路线各保留最近的步行和同行回忆",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "story": {"$ref": "#/components/schemas/PondTrailStory"},
+              "route": {"$ref": "#/components/schemas/PondTrailRoute"},
+              "steps": {"type": "array","description": "走过的三站","minItems": 3,"maxItems": 3,"uniqueItems": true,"items": {"$ref": "#/components/schemas/PondTrailSpot"}},
+              "petName": {"type": "string","description": "当时的伙伴名字，步行为空串"},
+              "at": {"type": "integer","format": "int64","description": "完成时间，Unix 毫秒"}
+            },
+            "required": ["story","route","steps","petName","at"]
+          }
+        }
+      },
+      "required": ["pet","active","pages"]
+    },
     "FarmSupperMenu": {
       "type": "object",
       "properties": {
@@ -10760,6 +10826,7 @@
         "description": "本人的池塘手记",
         "properties": {
           "revision": {"type": "integer","minimum": 0,"description": "本人池塘存档版本"},
+          "trail": {"$ref": "#/components/schemas/PondTrail"},
           "supper": {
             "description": "本人在渡口展示的布置，尚未开张为 null",
             "oneOf": [
@@ -10858,7 +10925,7 @@
             "required": ["total","thisWeek","contributed","nextWeek","goals","stage"]
           }
         },
-        "required": ["revision","serverNow","nextDay","visits","spots","pattern","dryMs","car","draft","lamps","memories","placed","bank","stall","contributions","ferry","supper"]
+        "required": ["revision","serverNow","nextDay","visits","spots","pattern","dryMs","car","draft","lamps","memories","placed","bank","stall","contributions","ferry","supper","trail"]
       }
     },
     "GET /api/v3/me/town/pond/friends": {
@@ -10918,7 +10985,10 @@
         "description": "按动作传入对应的额外字段",
         "properties": {
           "revision": {"type": "integer","minimum": 0,"description": "本人池塘存档版本"},
-          "spot": {"type": "string","description": "采集点或描样","enum": ["willow","bridge","lotus","pattern"]},
+          "story": {"$ref": "#/components/schemas/PondTrailStory"},
+          "route": {"$ref": "#/components/schemas/PondTrailRoute"},
+          "petId": {"type": "string","description": "trail-start 必填，步行传空串，同行传当前伙伴编号","pattern": "^(?:[1-9][0-9]{0,18})?$"},
+          "spot": {"type": "string","description": "gather 传采集点或 pattern 描样。trail-step 传小路地点，不能传 pattern","enum": ["willow","bridge","lotus","pattern","mill","market","pier"]},
           "color": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
           "car": {"type": "string","description": "车型编号，步行为空串"},
           "slot": {"type": "string","description": "停靠或挂灯位置","enum": ["willow","lotus","stall"]},

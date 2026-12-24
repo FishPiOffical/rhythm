@@ -4,6 +4,7 @@
 
 # 261224
 
+- 池塘手记 `GET /api/v3/me/town/pond` 新增本人专属的 `trail`。原池塘写入接口新增 `trail-start`、`trail-step`、`trail-walk` 和 `trail-leave`，沿用池塘版本和幂等键。荷塘小路支持步行，有对应本领的空闲宠物可同行。好友来访内容不变，旧存档无需迁移。
 - 溪畔农场新增街坊出题。本人农场返回 `puzzles`，支持练习、用已收齐的种法出题、主动挂出、收回和交卷。新增 `GET /api/v3/me/farm/challenges`，只列出互关好友主动挂出的题目。操作仍用本人的农场版本和原有幂等键。试排不扣库存、不发币，旧存档无需迁移。
 - 修复 V3 通知列表和详情中帖子感谢、打赏等通知的用户名和帖子标题无法点击的问题。`descriptionHtml` 保留站内相对链接，纯文本 `description` 不变。
 - 试验田扩展到 9 种前茬、18 道菜。本人农场 trial 和小镇 farm.trial 增加 rotation，存放新增 16 道菜的发现、初次招待和主打记录。trial-serve 选新菜时传 rotationId，原有水稻菜仍传 crop，二者互斥。免迁移，不增加库存消耗或奖励。

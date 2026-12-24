@@ -22,6 +22,7 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.symphony.repository.FollowRepository;
 import org.b3log.symphony.repository.PetCollectionRepository;
 import org.b3log.symphony.repository.PetInventoryRepository;
+import org.b3log.symphony.repository.PetSkillRepository;
 import org.b3log.symphony.repository.TownFerryRepository;
 import org.b3log.symphony.repository.TownPondMailRepository;
 import org.b3log.symphony.repository.TownPondRepository;
@@ -43,6 +44,8 @@ class PondFixture extends TownStoryFixture {
         sql(db, "CREATE TABLE pond(oId TEXT PRIMARY KEY,visitGate INT,stateJson TEXT)");
         sql(db, "CREATE TABLE mail(oId TEXT PRIMARY KEY,senderId TEXT,receiverId TEXT,lastAt BIGINT,stateJson TEXT,UNIQUE(senderId,receiverId))");
         sql(db, "CREATE TABLE ferry(oId TEXT PRIMARY KEY,lights INT)");
+        sql(db, "CREATE TABLE skill(userId TEXT,petId TEXT,skillId TEXT,experience INT)");
+        inject(neighbors, "skills", new PetSkillRepository() { public String getName() { return "skill"; }});
         var ponds = new TownPondRepository() {
             public String getName() { return "pond"; }
             public boolean hasTransactionBegun() { return active(); }
