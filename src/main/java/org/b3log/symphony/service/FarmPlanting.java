@@ -95,6 +95,7 @@ final class FarmPlanting {
             int quantity = counts.optInt(crop.id(), 0);
             for (int j = 0; j < quantity; j++) sow(farm, plots.getInt(cursor++) - 1, crop, now);
         }
+        FarmPuzzles.planted(farm, counts, plots, now);
         return plots;
     }
 }

@@ -43,6 +43,7 @@ public class ApiV3FarmProcessor {
     public static void registerRoutes(ApiV3FarmProcessor processor, ApiV3AuthMidware auth, ApiV3WriteMidware writes) {
         Dispatcher.get("/api/v3/me/farm", processor::state, auth::profileRead);
         Dispatcher.get("/api/v3/me/farm/friends", processor::friends, auth::profileRead);
+        Dispatcher.get("/api/v3/me/farm/challenges", processor::challenges, auth::profileRead);
         Dispatcher.post("/api/v3/me/farm/{action}", processor::write, auth::settingsWrite, writes::handle);
     }
 
@@ -52,6 +53,11 @@ public class ApiV3FarmProcessor {
 
     public void friends(final RequestContext context) {
         ApiV3Requests.read(context, () -> farm.friends((JSONObject) context.attr(ApiV3Processor.IDENTITY),
+                ApiV3Requests.number(context, "p", 1, 100000)));
+    }
+
+    public void challenges(final RequestContext context) {
+        ApiV3Requests.read(context, () -> farm.challenges((JSONObject) context.attr(ApiV3Processor.IDENTITY),
                 ApiV3Requests.number(context, "p", 1, 100000)));
     }
 

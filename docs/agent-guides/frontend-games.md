@@ -73,6 +73,8 @@
 
 ## 农场与小镇
 
+- 街坊出题复用本人农场的 stateJson.puzzles。FarmPlanting.plant 只登记一次种满六格的基础作物，FarmRules.tend 收齐整批才留下题材。FarmPuzzles.resume 清理失去地号、作物和播种时间凭据的批次。最近六份去重种法和旧档里已收齐的渡口轮次、已开张菜单可选，私人种法槽不能证明收成。
+- FarmPuzzleRules 枚举四至六格的基础作物组合，三册练习和好友交卷共用换格数、种类、八成收购价和目标校验。原始目录价格、时长及枚举顺序影响已保存的题号与题面，变更这些规则时要先处理原档兼容。出题者必须先解，只存一道私题。显式挂出生成新 issue，收回删除 issue，重新挂出不能复用。FarmService.challenges 仅列有效互关账户当前挂出的题，与 visitable 分离。提交事务锁定两条关注关系并复查账号、挂出编号。只写答题者自己的最佳解法，最近 24 份按 issue 留存。禁止在好友题面投影对方答案、未挂出种法、进度或库存。六种操作均用本人 revision，沿用账户事务和幂等回执，不发币、不额外消耗库存。回归见 FarmChallengeTest 和 FarmChallengeRouteTest。
 - FarmTrial 与原农场共用 stateJson。trial-mark 只允许本人在已开垦地块插一块牌，0 收起。首次挂牌后各地只记最近一次成功入库的作物。FarmRules.tend 在收获事务内按挂牌地连续两茬匹配 9 组各 2 条路线，水稻的两条仍用 trial.recipes 和 crop，另 16 条用 trial.rotation.recipes 和 rotationId。小镇省略前茬。当前主打取 rotation.featured ?? featured，切回水稻时清除前者。trial-serve 经 TownService.farmAction 重验本人、日期和双版本，招待或换主打菜只改传承记录。禁止客户端补记进度，保持原始库存、额度、夜市场次和画册编号不变。回归见 FarmTrialTest、FarmPlantingRouteTest、FarmRotationRouteTest。
 - 农场混种由 FarmPlanting 校验已解锁作物和数量，按目录顺序填充编号最小的空田，复用 FarmRules.sow。三份种法和 FerrySupper 进度保存在原农场 stateJson，缺字段只读为空。渡口开饭按本茬播种时间和未收地号登记，普通收获路径在同一事务内推进，禁止客户端上报进度。开张只认已收齐的三份种法，展示切换保留另一条路线。池塘只投影本人当前展示，不对好友披露。收获物照常入库，故事不增加钱包流水。回归见 FarmPlantingTest。
 - [溪畔农场](../../API.md#溪畔农场) 由 ApiV3FarmProcessor 和 FarmService 提供，先完成 [独立迁移](../../sql/20261221_farm.sql)。网站第一方本人权限通过 TownTransactions 在事务内重验，版本校验、钱包、存档与原键回执一起提交。读取仅推演生长和日切，首次开垦才建档。与灵圃分开。系统收购与小镇配送共用农场每天 360 游园币的额度，均不参与原有宠物兼职额度与游园周奖励。

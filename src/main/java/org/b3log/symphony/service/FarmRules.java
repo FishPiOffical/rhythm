@@ -258,6 +258,7 @@ final class FarmRules {
                 changeStock(farm.getJSONObject("stock"), bed.getString("crop"), 1);
                 xp += bed.getInt("xp");
                 FerrySupper.harvest(farm, i + 1, bed);
+                FarmPuzzles.harvest(farm, i + 1, bed);
                 discovery += FarmTrial.harvest(farm, i + 1, bed.getString("crop"), now);
                 beds.put(i, JSONObject.NULL);
             } else continue;

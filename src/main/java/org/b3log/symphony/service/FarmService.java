@@ -62,6 +62,7 @@ public class FarmService {
         var data = new JSONObject(row.getString("stateJson"));
         if (data.getInt("revision") <= 0) throw new IllegalStateException("农场存档版本异常");
         advance(data, now);
+        FarmPuzzles.resume(data);
         return new Farm(actor, data, row.getInt("visitable") == 1);
     }
 
@@ -103,6 +104,7 @@ public class FarmService {
                 .put("salesLimit", DAILY_SALES).put("waterPercent", waterPercent(data)).put("boostPercent", BOOST_PERCENT)
                 .put("henReady", tier(data).plots() >= 16 && !today.toString().equals(data.getString("henDay")))
                 .put("mix", FarmPlanting.view(data)).put("trial", FarmTrial.view(data, true))
+                .put("puzzles", FarmPuzzles.view(data))
                 .put("relief", farm.opened() && relief(data, balance));
     }
 
@@ -134,6 +136,10 @@ public class FarmService {
                 }
                 case "sow", "water", "fertilize", "harvest" -> tend(data, action, input, now);
                 case "mix" -> FarmPlanting.mix(data, input, now);
+                case "puzzle-solve", "puzzle-next" -> FarmPuzzles.practiceCommand(data, input, action.equals("puzzle-next"));
+                case "puzzle-create" -> FarmPuzzles.create(data, input);
+                case "puzzle-share", "puzzle-hide" -> FarmPuzzles.share(data, input, action.equals("puzzle-share"));
+                case "puzzle-answer" -> answerChallenge(farm, input);
                 case "trial-mark" -> FarmTrial.mark(data, input);
                 case "plan-save", "plan-remove" -> FarmPlanting.plan(data, input, action.equals("plan-save"));
                 case "supper-sow" -> FerrySupper.sow(data, input, now);
@@ -209,14 +215,18 @@ public class FarmService {
         return hens ? "喂过小鸡，收到了 8 袋肥料" : "堆肥完成，收到了 " + FEED_YIELD + " 袋肥料";
     }
 
-    // 仅展示主动开放农场的有效互关用户。写入时重查关系和许可，拒绝沿用旧列表授权。
-    private String neighbors() {
+    private String mutualFarms(boolean lockFollows) {
+        String lock = lockFollows ? " FOR UPDATE" : "";
         return " FROM `" + farms.getName() + "` a JOIN `" + users.getName()
-                + "` u ON u.oId COLLATE utf8mb4_0900_ai_ci=a.oId WHERE a.visitable=1 AND u.userStatus=0"
+                + "` u ON u.oId COLLATE utf8mb4_0900_ai_ci=a.oId WHERE u.userStatus=0"
                 + " AND a.oId<>? AND EXISTS (SELECT 1 FROM `" + follows.getName()
-                + "` f WHERE f.followerId=? AND f.followingType=0 AND f.followingId COLLATE utf8mb4_0900_ai_ci=a.oId)"
+                + "` f WHERE f.followerId=? AND f.followingType=0 AND f.followingId COLLATE utf8mb4_0900_ai_ci=a.oId" + lock + ")"
                 + " AND EXISTS (SELECT 1 FROM `" + follows.getName()
-                + "` g WHERE g.followingId=? AND g.followingType=0 AND g.followerId COLLATE utf8mb4_0900_ai_ci=a.oId)";
+                + "` g WHERE g.followingId=? AND g.followingType=0 AND g.followerId COLLATE utf8mb4_0900_ai_ci=a.oId" + lock + ")";
+    }
+
+    private String neighbors() {
+        return mutualFarms(false) + " AND a.visitable=1";
     }
 
     public JSONObject friends(JSONObject identity, int page) throws Exception {
@@ -235,6 +245,38 @@ public class FarmService {
             }
             return new JSONObject().put("items", items).put("page", page).put("more", rows.size() > PAGE_SIZE);
         });
+    }
+
+    // 题目只按挂出状态和双向关注筛选，不借用浇水许可。只读取答题人自己的答卷。
+    public JSONObject challenges(JSONObject identity, int page) throws Exception {
+        if (page < 1 || page > 100000) throw invalid();
+        return transactions.read(identity, (actor, now) -> {
+            var mine = load(actor, now, false);
+            var rows = farms.select("SELECT a.oId,a.stateJson,u.userName,u.userNickname" + mutualFarms(false)
+                    + " AND JSON_EXTRACT(a.stateJson,'$.puzzles.post.issue') IS NOT NULL"
+                    + " ORDER BY a.oId LIMIT ? OFFSET ?", actor, actor, actor, PAGE_SIZE + 1, (page - 1) * PAGE_SIZE);
+            var items = new JSONArray();
+            for (var row : rows) {
+                if (items.length() == PAGE_SIZE) break;
+                String name = row.optString("userNickname");
+                var other = new JSONObject(row.getString("stateJson"));
+                items.put(FarmPuzzles.friendView(mine.data, other).put("ownerId", row.getString("oId"))
+                        .put("name", name.isBlank() ? row.getString("userName") : name));
+            }
+            return new JSONObject().put("items", items).put("page", page).put("more", rows.size() > PAGE_SIZE);
+        });
+    }
+
+    private String answerChallenge(Farm mine, JSONObject input) throws RepositoryException {
+        shape(input, "revision", "ownerId", "issue", "counts");
+        String owner = string(input, "ownerId", 19, false);
+        String actor = mine.owner;
+        if (!owner.matches("[1-9][0-9]{0,18}") || owner.equals(actor)) throw invalid();
+        // 外层锁不会传进 EXISTS，两条关注关系也要分别做当前读，和收回、取消互关排定先后。
+        var rows = farms.select("SELECT a.stateJson" + mutualFarms(true) + " AND a.oId=? FOR UPDATE",
+                actor, actor, actor, owner);
+        if (rows.size() != 1) throw ApiV3Requests.forbidden();
+        return FarmPuzzles.submit(mine.data, new JSONObject(rows.getFirst().getString("stateJson")), input);
     }
 
     private JSONObject helpFriend(String actor, JSONObject input, long now) throws RepositoryException {

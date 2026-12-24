@@ -13788,6 +13788,10 @@ curl https://fishpi.cn/api/v3/me/town/pond/fold -H 'Authorization: Bearer <访�
 | relief | 是否可领应急种子 | false |
 | mix | 本人的混种和渡口开饭进度，旧存档读取时即提供空位和空进度 | {"plans":[null,null,null],"supper":{"journey":null,"opened":{},"display":null}} |
 | trial | 本人的试验田和作物传承，老存档初次读取时仅展示空记录 | {"plot":0,"previous":[null,null,null,null,null,null],"recipes":[],"featured":null,"rotation":{"recipes":[],"featured":null}} |
+| puzzles.sources | 题材按最近收齐的种法去重，最多 6 份，另可沿用渡口当前已完成的轮次和开张菜单。goals 仅含有解目标 | [{"counts":{"scallion":2,"lettuce":2,"radish":2},"goals":["cost","land"]}] |
+| puzzles.pending | 每批合格混种还差几块收齐 | [4] |
+| puzzles.practice | 三册练习当前题面。number 从 1 开始，total 为本册题数，completed 表示已通关过本册。hint 是最优解中可以换走的一种作物。通过才有 best | [{"goal":"cost","start":{"scallion":2,"lettuce":2,"radish":2},"target":11,"hint":"radish","answer":null,"number":1,"total":380,"completed":false}] |
+| puzzles.post | 本人唯一的题目，未出题为 null。answer 是自己先试过的解法，shared 表示是否挂出 | {"goal":"cost","start":{"scallion":2,"lettuce":2,"radish":2},"target":11,"answer":{"scallion":2,"lettuce":3,"radish":1},"best":10,"shared":false} |
 | trial.plot | 插牌的地号，从 1 开始。0 表示未插牌 | 1 |
 | trial.previous | 与 beds 等长，按地号记录第一次插牌后各地最近一次成功收获的作物编号。未收过为 null | ["rice",null,null,null,null,null] |
 | trial.recipes | 按发现顺序保存种法。crop 是水稻之后收获的小葱或番茄，plot 和 day 是首次发现的地号和北京日期。servedDay 是初次招待日期，还没招待为 null | [{"crop":"scallion","plot":1,"day":"2026-12-23","servedDay":null}] |
@@ -13836,6 +13840,38 @@ curl https://fishpi.cn/api/v3/me/farm -H 'Authorization: Bearer <访问令牌>'
 curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <访问令牌>'
 ```
 
+##### 读取互关好友挂出的街坊题
+
+`GET /api/v3/me/farm/challenges`
+
+需要网站第一方 Bearer 和 `profile.read`。只列有效互关好友当前挂出的题，每页 12 题，与是否允许照料无关。没有按编号读取私题的接口。收回、失去互关或账号停用后不再列出。仅返回题面和读者自己交过的解法，不返回出题人的答案、进度、地块、库存或其他人的记录。
+
+响应字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| page | 当前页 | 1 |
+| more | 有下一页 | false |
+| items | 当前可答题目 | [] |
+| - ownerId | 出题人编号 | 123456 |
+| - name | 显示名 | 阿禾 |
+| - issue | 每次挂出重新生成的编号，不代替互关校验 | e1e37b69-fecf-4a81-9cec-320cf2581c07 |
+| - start | 六格原种法 | {"scallion":2,"lettuce":2,"radish":2} |
+| - goal | cost 省种钱、time 少等待、land 少占地 | cost |
+| - target | 出题人达到的数值，答题时不能超过 | 11 |
+| - answer | 读者本人的最佳解法，没有则为 null | null |
+| - best | 已通过时提供的理论最小值 | 10 |
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 可选页码，1 至 100000，默认 1 | 1 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/farm/challenges?p=1' -H 'Authorization: Bearer <访问令牌>'
+```
+
 ##### 操作农场
 
 `POST /api/v3/me/farm/{action}`
@@ -13846,6 +13882,12 @@ curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <�
 | --- | --- | --- |
 | open | 无 | 免费开垦并领取首批种子和肥料 |
 | sow | plot、crop | 按块消耗指定种子 |
+| puzzle-solve | goal、counts | 解本人该册当前练习，已通过只能提交更优解 |
+| puzzle-next | goal | 通过后翻下一题，最后一题后回到第一题，保留通关标记 |
+| puzzle-create | source、goal、counts | source 是当前 puzzles.sources 从 1 开始的序号。必须先试解，保存为私题。可覆盖私题，已挂出的要先收回 |
+| puzzle-share | 无 | 挂出本人的题目，仅有效互关好友可见、可答 |
+| puzzle-hide | 无 | 收回本人题目，旧挂出编号永久失效，私题保留 |
+| puzzle-answer | ownerId、issue、counts | 用本人的农场版本提交，服务端重查挂出编号、对方状态和互关，仅在本人保留最近 24 个挂出编号的最佳解法 |
 | trial-mark | plot | 在一块已开垦的田上插牌或移牌，传 0 收起。位置不变返回 409。已有作物和种法全部保留 |
 | mix | counts | 按目录顺序从小到大填空地，可留空，不自动买种或卖菜 |
 | plan-save | slot、counts | 保存或覆盖 1 至 3 号种法，保存时不要求有空地和足量种子 |
@@ -13864,6 +13906,10 @@ curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <�
 | relief | 无 | 钱包、库存、种子和田地都空时免费领取 6 份小葱种子 |
 
 counts 为非空对象，键限已解锁的作物编号，值为 1 至 24 的整数，总数不超过已开垦地块。省略未选的作物。例如 `{"revision":1,"route":"takeout","round":1,"counts":{"scallion":2,"lettuce":2,"radish":2}}`。只传各动作规定的字段，请求体上限 1024 字节。实际播种按当前库存逐种扣种，空地或种子不足整批取消。收支预览不会锁定收购额度，按卖出或配送到账当日结算。
+
+街坊出题从免费开垦后可用。用 mix 或 supper-sow 一次播下六格基础作物，逐格按播种批次收齐才记作题材。私人种法槽、单格播种和未收完的批次不能出题。三册练习和好友试排不需要真实库存，不动地块、种子、经验和钱包。没有额外奖励。
+
+答案 counts 只能用 scallion、lettuce、radish、tomato、wheat、rice。每种保留数取原数和答案数的较小值，六减去保留数之和必须为 1 或 2，调换顺序无效。作物种类至少为原种类数和 3 中的小者，按目录 sell 合计至少保留原值的八成。cost 比较 buy 总价，time 比较未加速时最慢作物的分钟数，这两项要种满六格。land 比较占地，允许只种四或五格。得分须低于原种法且不高于 target，出题时按本人解法确定 target。服务端独立枚举可达目标。无解或伪造参数返回 422，过期版本返回 409。交卷时不再互关或挂出编号已失效统一返回 403。已提交的相同键仅重放原回执，不重新写入。
 
 试验田从开垦六块地起可用。第一次插牌后，每块地各自记录上一茬。同一块田连续两次收获的作物符合下表，且第二次收获时该地有牌，就能学会对应菜谱。中途收获其他作物会更新前茬，换地或收牌保留已经发现的菜谱。单种、混种和渡口备菜都能触发。满仓失败整批回滚。种子、入库品种、价格和经验沿用原作物，无额外奖励。
 

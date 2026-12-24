@@ -87,6 +87,71 @@
         }
       ]
     },
+    "FarmPuzzleCounts": {
+      "type": "object","minProperties": 1,"description": "六格原种法或四至六格试排，仅限新手作物",
+      "propertyNames": {"enum": ["scallion","lettuce","radish","tomato","wheat","rice"]},
+      "additionalProperties": {"type": "integer","minimum": 1,"maximum": 6}
+    },
+    "FarmPuzzleGoal": {
+      "type": "string","enum": ["cost","time","land"],"description": "省种钱、少等待、少占地"
+    },
+    "FarmPuzzle": {
+      "type": "object",
+      "properties": {
+        "goal": {"$ref": "#/components/schemas/FarmPuzzleGoal"},
+        "start": {"$ref": "#/components/schemas/FarmPuzzleCounts"},
+        "target": {"type": "integer","minimum": 1,"description": "达到或低于此值才能通过"},
+        "answer": {"description": "当前读者自己的解法，未通过为 null","oneOf": [{"$ref": "#/components/schemas/FarmPuzzleCounts"},{"type": "null"}]},
+        "best": {"type": "integer","minimum": 1,"description": "已通过时提供的理论最小值"}
+      },
+      "required": ["goal","start","target","answer"]
+    },
+    "FarmPuzzles": {
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array","maxItems": 11,"description": "本人收齐的六格种法及可解目标",
+          "items": {
+            "type": "object",
+            "properties": {
+              "counts": {"$ref": "#/components/schemas/FarmPuzzleCounts"},
+              "goals": {"type": "array","minItems": 1,"maxItems": 3,"uniqueItems": true,"items": {"$ref": "#/components/schemas/FarmPuzzleGoal"}}
+            },
+            "required": ["counts","goals"]
+          }
+        },
+        "pending": {"type": "array","maxItems": 24,"description": "每个六格批次尚未收齐的块数","items": {"type": "integer","minimum": 1,"maximum": 6}},
+        "practice": {
+          "type": "array","minItems": 3,"maxItems": 3,"description": "三种目标各一本练习",
+          "items": {
+            "allOf": [
+              {"$ref": "#/components/schemas/FarmPuzzle"},
+              {
+                "type": "object",
+                "properties": {
+                  "number": {"type": "integer","minimum": 1,"description": "本册当前题号"},
+                  "total": {"type": "integer","minimum": 1,"description": "本册题数"},
+                  "hint": {"type": "string","description": "可以尝试换掉的作物"},
+                  "completed": {"type": "boolean","description": "本册是否曾通关"}
+                },
+                "required": ["number","total","hint","completed"]
+              }
+            ]
+          }
+        },
+        "post": {
+          "description": "本人的一题，保存时默认只有自己可见",
+          "oneOf": [
+            {"type": "null"},
+            {"allOf": [
+              {"$ref": "#/components/schemas/FarmPuzzle"},
+              {"type": "object","properties": {"shared": {"type": "boolean","description": "当前是否挂给互关好友"}},"required": ["shared","best"]}
+            ]}
+          ]
+        }
+      },
+      "required": ["sources","pending","practice","post"]
+    },
     "FarmMix": {
       "type": "object",
       "properties": {
@@ -10600,9 +10665,10 @@
           "henReady": {"type": "boolean", "description": "鸡舍今日可用"},
           "mix": {"$ref": "#/components/schemas/FarmMix"},
           "trial": {"$ref": "#/components/schemas/FarmTrial"},
+          "puzzles": {"$ref": "#/components/schemas/FarmPuzzles"},
           "relief": {"type": "boolean", "description": "可领取应急种子"}
         },
-        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial"]
+        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial","puzzles"]
       }
     },
     "GET /api/v3/me/farm/friends": {
@@ -10630,6 +10696,31 @@
         "required": ["items","page","more"]
       }
     },
+    "GET /api/v3/me/farm/challenges": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array","maxItems": 12,"description": "有效互关好友当前挂出的题目",
+            "items": {"allOf": [
+              {"$ref": "#/components/schemas/FarmPuzzle"},
+              {
+                "type": "object",
+                "properties": {
+                  "ownerId": {"type": "string","description": "出题人编号"},
+                  "name": {"type": "string","description": "出题人显示名"},
+                  "issue": {"type": "string","format": "uuid","description": "本次挂出编号"}
+                },
+                "required": ["ownerId","name","issue"]
+              }
+            ]}
+          },
+          "page": {"type": "integer","minimum": 1,"maximum": 100000,"description": "页码"},
+          "more": {"type": "boolean","description": "有下一页"}
+        },
+        "required": ["items","page","more"]
+      }
+    },
     "POST /api/v3/me/farm/{action}": {
       "idempotencyKey": true,
       "request": {
@@ -10646,7 +10737,10 @@
           "price": {"type": "integer", "description": "单价或扩建总价"},
           "plots": {"type": "integer", "description": "扩建后的总块数"},
           "allow": {"type": "boolean", "description": "开放好友照料"},
-          "ownerId": {"type": "string", "description": "照料目标编号"}
+          "ownerId": {"type": "string", "description": "照料目标或出题人编号"},
+          "goal": {"$ref": "#/components/schemas/FarmPuzzleGoal"},
+          "source": {"type": "integer","minimum": 1,"maximum": 11,"description": "当前题材序号"},
+          "issue": {"type": "string","format": "uuid","description": "本次挂出编号"}
         },
         "required": ["revision"],
         "additionalProperties": false
