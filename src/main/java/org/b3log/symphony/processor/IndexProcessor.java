@@ -176,10 +176,11 @@ public class IndexProcessor {
         final AnonymousViewCheckMidware anonymousViewCheckMidware = beanManager.getReference(AnonymousViewCheckMidware.class);
 
         final IndexProcessor indexProcessor = beanManager.getReference(IndexProcessor.class);
+        FrontendSwitchProcessor.register(anonymousViewCheckMidware);
         Dispatcher.get("/CHANGE_LOGS.html", indexProcessor::showChangelogs);
         Dispatcher.group().middlewares(loginCheck::handle).router().get().uris(new String[]{"/qna", "/qna/unanswered", "/qna/reward", "/qna/hot"}).handler(indexProcessor::showQnA);
         Dispatcher.group().middlewares(loginCheck::handle).router().get().uris(new String[]{"/watch", "/watch/users"}).handler(indexProcessor::showWatch);
-        Dispatcher.get("/", indexProcessor::showIndex, anonymousViewCheckMidware::handle);
+        Dispatcher.get("/", indexProcessor::showHomepage, anonymousViewCheckMidware::handle);
         Dispatcher.group().middlewares(loginCheck::handle).router().get().uris(new String[]{"/recent", "/recent/hot", "/recent/good", "/recent/reply"}).handler(indexProcessor::showRecent);
         Dispatcher.get("/recent/long", indexProcessor::showLongArticles, loginCheck::handle);
         Dispatcher.get("/column", indexProcessor::showLongArticleColumns, loginCheck::handle);
@@ -689,6 +690,12 @@ public class IndexProcessor {
         }
 
         dataModel.putAll(new HashMap<>(indexModelCache));
+    }
+
+    public void showHomepage(final RequestContext context) {
+        if (!FrontendSwitchProcessor.redirectHome(context)) {
+            showIndex(context);
+        }
     }
 
     /**

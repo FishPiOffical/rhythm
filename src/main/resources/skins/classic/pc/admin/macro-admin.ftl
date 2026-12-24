@@ -84,6 +84,11 @@
         </#if>
         <#if type == "emoji-market">
             <@head title="表情包目录审核 - ${symphonyLabel}"></@head>
+            <link rel="stylesheet" href="${staticServePath}/css/emoji-market-admin.css?${staticResourceVersion}" />
+        </#if>
+        <#if type == "content-moderation">
+            <@head title="审核中心 - ${symphonyLabel}"></@head>
+            <link rel="stylesheet" href="${staticServePath}/css/content-moderation-admin.css?${staticResourceVersion}&amp;presets-ui=4" />
         </#if>
         <#if type == "auditlog">
             <@head title="${auditlogLabel} - ${symphonyLabel}"></@head>
@@ -164,6 +169,7 @@
                                 </#if>
                                 <#if isLoggedIn && "adminRole" == currentUser.userRole>
                                 <a href="${servePath}/admin/emoji-market"<#if type == "emoji-market"> class="current"</#if>>表情包目录审核</a>
+                                <a href="${servePath}/admin/content-moderation"<#if type == "content-moderation"> class="current"</#if>>审核中心</a>
                                 <a href="${servePath}/admin/medal" target="_blank">勋章管理</a>
                                 <#if permissions["menuAdmin"].permissionGrant>
                                     <a href="${servePath}/admin/vote" target="_blank" rel="noopener">评选管理</a>

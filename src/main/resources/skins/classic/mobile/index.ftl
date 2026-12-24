@@ -19,7 +19,6 @@
 
 -->
 <#include "macro-head.ftl">
-<#include "common/index-nav.ftl">
 <!DOCTYPE html>
 <html>
 <head>
@@ -31,7 +30,6 @@
 <body class="index" style="background-color: #f6f6f6;">
 <div class="mobile-head">
     <#include "header.ftl">
-    <@indexNav ''/>
 </div>
 <div style="height: 74px;width: 1px;" ></div>
 <#if showTopAd>

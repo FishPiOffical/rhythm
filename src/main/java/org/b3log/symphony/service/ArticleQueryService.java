@@ -1933,6 +1933,20 @@ public class ArticleQueryService {
         return articleCache.getPerfectArticles();
     }
 
+    public void filterSearchResults(final List<JSONObject> articles) throws RepositoryException {
+        if (articles.isEmpty()) return;
+        final List<String> ids = articles.stream().filter(Objects::nonNull)
+                .map(row -> row.optString(Keys.OBJECT_ID)).filter(id -> !id.isEmpty()).distinct().toList();
+        final Set<String> visible = new HashSet<>();
+        if (!ids.isEmpty()) {
+            final var filter = CompositeFilterOperator.and(new PropertyFilter(Keys.OBJECT_ID, FilterOperator.IN, ids),
+                    new PropertyFilter(Article.ARTICLE_STATUS, FilterOperator.NOT_EQUAL, Article.ARTICLE_STATUS_C_INVALID));
+            for (final var row : articleRepository.getList(new Query().setFilter(filter).select(Keys.OBJECT_ID).setPage(1, ids.size())))
+                visible.add(row.getString(Keys.OBJECT_ID));
+        }
+        articles.removeIf(row -> row == null || !visible.contains(row.optString(Keys.OBJECT_ID)));
+    }
+
     /**
      * Organizes the specified articles.
      *

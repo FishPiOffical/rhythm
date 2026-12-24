@@ -63,6 +63,7 @@ public final class CommentEditing {
             throw new Rejected("not_found");
         }
         final JSONObject current = state.comment();
+        if (current.optInt(Comment.COMMENT_STATUS) == Comment.COMMENT_STATUS_C_INVALID) throw new Rejected("not_found");
         final var edited = new JSONObject(current.toString());
         final String content = store.normalize(request.optString(Comment.COMMENT_CONTENT));
         edited.put(Comment.COMMENT_CONTENT, content).put(Comment.COMMENT_IP, request.optString(Comment.COMMENT_IP));

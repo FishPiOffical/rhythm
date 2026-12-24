@@ -20,7 +20,8 @@
 -->
 <#include "../macro-head.ftl">
 <!DOCTYPE html>
-<html><head><@head title="${activityLabel} - ${symphonyLabel}"></@head><link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}"></head>
+<html><head><@head title="${activityLabel} - ${symphonyLabel}"></@head><link rel="stylesheet" href="${staticServePath}/css/index.css?${staticResourceVersion}">
+<link rel="stylesheet" href="${staticServePath}/css/garden-nav.css?${staticResourceVersion}"></head>
 <body><#include "../header.ftl"><div class="main"><div class="wrapper"><div class="content activity"><div class="module fish-games-page">
 <div class="fish-games-hero"><div><h1>摸鱼鱼游</h1><p>发现社区精选鱼游，也可以分享你的网站。 <a href="${servePath}/vote">进入鱼派评选 →</a></p></div><button class="btn green" type="button" data-fish-game-open>投稿鱼游</button></div>
 <#include "/classic/shared/garden-nav.ftl">

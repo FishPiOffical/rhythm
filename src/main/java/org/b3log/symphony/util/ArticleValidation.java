@@ -51,7 +51,10 @@ public final class ArticleValidation {
         int maxTagLength();
         boolean reservedTag(String tag);
         boolean allowWrite(String actor);
-        CensorResult censor(String text);
+        CensorResult censor(String text, boolean titleAndTags);
+        default CensorResult censorTitleAndTags(final String title, final String tags) {
+            return censor(title + " 标签：" + tags, true);
+        }
     }
     public static final class Rejected extends RuntimeException {
         public final int status;
@@ -219,15 +222,15 @@ public final class ArticleValidation {
 
         if (!bypassCensor) {
             // 敏感词检测
-            CensorResult titleCensorResult = rules.censor(articleTitle + " 标签：" + articleTags);
-            CensorResult articleCensorResult = rules.censor(articleContent);
+            CensorResult titleCensorResult = rules.censorTitleAndTags(articleTitle, articleTags);
+            CensorResult articleCensorResult = rules.censor(articleContent, false);
             // 组合标题和文章的bannedWords数组（如果标题或文章没有则不显示额外字符），组成用于显示的字符串
             String titleBannedWords = "标题和标签" + titleCensorResult.showBannedWords() + "；";
             String articleBannedWords = "内容" + articleCensorResult.showBannedWords();
             String bannedWords = titleBannedWords + articleBannedWords;
             if (titleCensorResult.isBlocked() || articleCensorResult.isBlocked()) {
                 rejectedLog.accept("用户：" + currentUser.optString(User.USER_NAME) + " 违规上传文章：" + articleTitle + " 内容：" + articleContent + " 标题违规判定：" + titleCensorResult + " 内容违规判定：" + articleCensorResult);
-                throw new Rejected(422, "content_rejected", "您的文章经过AI审核存在违规内容，请修改内容后重试。" + bannedWords);
+                throw new Rejected(422, "content_rejected", "您的文章未通过内容审核，请修改后重试。" + bannedWords);
             }
         }
 

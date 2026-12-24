@@ -63,7 +63,7 @@ public class ApiV3RepeaterPublicationService {
         // 审核不持有事务；已成功的回执仍可在审核服务故障时回放。
         ApiV3Exception failure = null;
         try {
-            moderationService.requireApproved(normalized.getString("content"));
+            moderationService.requireApproved(actor, normalized.getString("content"));
         } catch (final ApiV3Exception e) {
             failure = e;
         }
@@ -144,16 +144,16 @@ public class ApiV3RepeaterPublicationService {
         } finally {
             ApiV3AdminService.rollbackIfActive(preflight);
         }
+        final String actorId = ApiV3AdminService.actorId(identity);
         // 审核在事务外完成，已提交的命令仍可按原键恢复。
         ApiV3Exception moderationFailure = null;
         try {
-            moderationService.requireApproved(normalized.getString("content"));
+            moderationService.requireApproved(actorId, normalized.getString("content"));
         } catch (final ApiV3Exception failure) {
             moderationFailure = failure;
         }
         final var review = moderationFailure;
         final var actor = new AtomicReference<ApiV3AdminService.AuthorizedActor>();
-        final String actorId = ApiV3AdminService.actorId(identity);
         final JSONObject recorded = result(ApiV3IdempotencyMgmtService.runAtomic(admin.guardedWrite(identity, null, true, actor),
                 actorId, "admin.repeater.publish", key, normalized, () -> {
                     if (review != null) throw review;

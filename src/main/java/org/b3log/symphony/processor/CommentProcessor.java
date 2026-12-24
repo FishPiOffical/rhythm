@@ -42,6 +42,7 @@ import org.b3log.symphony.processor.middleware.PermissionMidware;
 import org.b3log.symphony.processor.middleware.validate.CommentAddValidationMidware;
 import org.b3log.symphony.processor.middleware.validate.CommentUpdateValidationMidware;
 import org.b3log.symphony.processor.middleware.validate.LongArticleParagraphCommentValidationMidware;
+import org.b3log.symphony.censor.PublicationModeration;
 import org.b3log.symphony.service.*;
 import org.b3log.symphony.util.*;
 import org.json.JSONObject;
@@ -193,7 +194,7 @@ public class CommentProcessor {
         Dispatcher.post("/comment/thread/replies", commentProcessor::getThreadReplies, anonymousViewCheckMidware::handle);
         Dispatcher.post("/comment", commentProcessor::addComment, loginCheck::handle, permissionMidware::check, commentAddValidationMidware::handle);
         Dispatcher.post("/comment/paragraph", commentProcessor::addParagraphComment,
-                loginCheck::handle, permissionMidware::check, commentAddValidationMidware::handle,
+                loginCheck::handle, permissionMidware::check, commentAddValidationMidware::handleParagraph,
                 paragraphValidation::handle);
         Dispatcher.post("/comment/paragraph/summary", commentProcessor::getParagraphSummary,
                 anonymousViewCheckMidware::handle);
@@ -389,21 +390,23 @@ public class CommentProcessor {
             final String ip = Requests.getRemoteAddr(request);
             final String ua = Headers.getHeader(request, Common.USER_AGENT, "");
 
-            comment.put(Comment.COMMENT_CONTENT, commentContent);
-            comment.put(Comment.COMMENT_IP, "");
+            final var edit = new JSONObject(comment.toString());
+            edit.put(Comment.COMMENT_CONTENT, commentContent);
+            edit.put(Comment.COMMENT_IP, "");
             if (StringUtils.isNotBlank(ip)) {
-                comment.put(Comment.COMMENT_IP, ip);
+                edit.put(Comment.COMMENT_IP, ip);
             }
-            comment.put(Comment.COMMENT_UA, "");
+            edit.put(Comment.COMMENT_UA, "");
             if (StringUtils.isNotBlank(ua)) {
-                comment.put(Comment.COMMENT_UA, ua);
+                edit.put(Comment.COMMENT_UA, ua);
             }
-            comment.put(Comment.COMMENT_VISIBLE, isOnlyAuthorVisible
+            edit.put(Comment.COMMENT_VISIBLE, isOnlyAuthorVisible
                     ? Comment.COMMENT_VISIBLE_C_AUTHOR : Comment.COMMENT_VISIBLE_C_ALL);
 
-            commentMgmtService.updateComment(comment.optString(Keys.OBJECT_ID), comment);
+            PublicationModeration.carry(requestJSONObject, edit);
+            commentMgmtService.updateComment(edit.optString(Keys.OBJECT_ID), edit);
 
-            commentContent = comment.optString(Comment.COMMENT_CONTENT);
+            commentContent = edit.optString(Comment.COMMENT_CONTENT);
             commentContent = shortLinkQueryService.linkArticle(commentContent);
             commentContent = Emotions.toAliases(commentContent);
             commentContent = Emotions.convert(commentContent);
@@ -980,6 +983,7 @@ public class CommentProcessor {
             comment.put(Comment.COMMENT_VISIBLE, isOnlyAuthorVisible
                     ? Comment.COMMENT_VISIBLE_C_AUTHOR : Comment.COMMENT_VISIBLE_C_ALL);
 
+            PublicationModeration.carry(requestJSONObject, comment);
             final String commentId = commentMgmtService.addComment(comment);
 
             context.renderJSONValue(Keys.CODE, StatusCodes.SUCC);

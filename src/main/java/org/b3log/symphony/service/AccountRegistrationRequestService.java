@@ -24,7 +24,7 @@ import org.b3log.latke.Keys;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.model.User;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.CensorFactory;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.*;
 import org.b3log.symphony.repository.*;
 import org.b3log.symphony.util.*;
@@ -56,7 +56,9 @@ public class AccountRegistrationRequestService {
         return AnonymousCaptchaShield.verifyProof(proof);
     }
     // [验证码链路指纹结束：captchaAccepted]
-    protected boolean acceptableName(String name){return !CensorFactory.getTextCensor().censor(name).isBlocked();}
+    protected boolean acceptableName(final String name) {
+        return !TextModeration.review(TextModeration.Scene.REGISTRATION, name).isBlocked();
+    }
     protected boolean send(String phone,String code){return sms.sendAccountVerifyCodeSMS(phone,code);}
     protected void unavailable(Exception failure){LOGGER.warn("Registration SMS request unavailable");}
 

@@ -25,7 +25,7 @@ import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
 import org.b3log.latke.util.URLs;
-import org.b3log.symphony.censor.CensorFactory;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.Option;
 import org.b3log.symphony.model.Role;
 import org.b3log.symphony.model.Tag;
@@ -67,8 +67,8 @@ public class ApiV3ProfileTagsService {
     }
 
     protected void validateContent(String actor, JSONObject user, String value) {
-        if (CensorFactory.getTextCensor().censor(user.optString("userNickname") + "\n" + user.optString("userIntro") + "\n" + value).isBlocked()
-                || CensorFactory.getTextCensor().censor(user.optString("userURL")).isBlocked())
+        if (TextModeration.reviewProfile(actor, user.optString("userNickname"), user.optString("userIntro"), value).isBlocked()
+                || TextModeration.reviewProfileUrl(actor, user.optString("userURL")).isBlocked())
             throw new ApiV3Exception(422, "content_rejected", "个人信息中含违规内容");
     }
 

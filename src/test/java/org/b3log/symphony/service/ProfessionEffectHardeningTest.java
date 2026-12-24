@@ -21,6 +21,8 @@ package org.b3log.symphony.service;
 import org.b3log.latke.Latkes;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
+import org.b3log.symphony.model.Article;
+import org.b3log.symphony.repository.ArticleRepository;
 import org.b3log.symphony.repository.ChatRoomRepository;
 import org.b3log.symphony.repository.GrowthRewardRepository;
 import org.b3log.symphony.repository.ProfessionContributionIncrement;
@@ -28,6 +30,8 @@ import org.b3log.symphony.repository.ProfessionEventEffectRepository;
 import org.b3log.symphony.repository.ProfessionSourceEventRepository;
 import org.b3log.symphony.repository.UserProfessionContributionRepository;
 import org.b3log.symphony.repository.UserProfessionRepository;
+import org.b3log.symphony.repository.UserRepository;
+import org.b3log.symphony.util.ApiV3Exception;
 import org.json.JSONObject;
 import org.testng.Assert;
 import org.testng.annotations.AfterClass;
@@ -221,6 +225,34 @@ public class ProfessionEffectHardeningTest {
             final var history = result.getJSONArray("levelHistory");
             Assert.assertEquals(history.length(), 1);
             Assert.assertEquals(history.getJSONObject(0).getString("afterLevelCode"), "L3");
+        }
+    }
+
+    @Test
+    public void publicActivityArticleUsesAllSupportedAnonymousViewSettings() throws Exception {
+        final var service = new ApiV3ProfessionPublicQueryService();
+        final var article = new JSONObject().put(Article.ARTICLE_TYPE, Article.ARTICLE_TYPE_C_NORMAL)
+                .put(Article.ARTICLE_STATUS, Article.ARTICLE_STATUS_C_VALID);
+        inject(service, "users", new UserRepository());
+        inject(service, "articles", new ArticleRepository() {
+            @Override public List<JSONObject> select(final String sql, final Object... args) { return List.of(article); }
+        });
+        final Method visible = ApiV3ProfessionPublicQueryService.class.getDeclaredMethod("articleVisible",
+                String.class, JSONObject.class, long[].class, Map.class);
+        visible.setAccessible(true);
+        for (final int setting : List.of(Article.ARTICLE_ANONYMOUS_VIEW_C_ALLOW, Article.ARTICLE_ANONYMOUS_VIEW_C_USE_GLOBAL,
+                Article.ARTICLE_ANONYMOUS_VIEW_C_NOT_ALLOW)) {
+            article.put(Article.ARTICLE_ANONYMOUS_VIEW, setting);
+            Assert.assertEquals(visible.invoke(service, "1", null, new long[1], new LinkedHashMap<>()),
+                    setting != Article.ARTICLE_ANONYMOUS_VIEW_C_NOT_ALLOW);
+            Assert.assertEquals(visible.invoke(service, "1", new JSONObject().put("oId", "2"), new long[1], new LinkedHashMap<>()),
+                    Boolean.TRUE);
+        }
+        for (final int setting : List.of(-1, 3)) {
+            article.put(Article.ARTICLE_ANONYMOUS_VIEW, setting);
+            final var failure = Assert.expectThrows(InvocationTargetException.class,
+                    () -> visible.invoke(service, "1", null, new long[1], new LinkedHashMap<>()));
+            Assert.assertEquals(((ApiV3Exception) failure.getCause()).status, 503);
         }
     }
 

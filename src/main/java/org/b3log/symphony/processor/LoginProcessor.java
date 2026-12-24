@@ -45,8 +45,8 @@ import org.b3log.symphony.processor.middleware.LoginCheckMidware;
 import org.b3log.symphony.processor.middleware.validate.UserForgetPwdValidationMidware;
 import org.b3log.symphony.processor.middleware.validate.UserRegister2ValidationMidware;
 import org.b3log.symphony.processor.middleware.validate.UserRegisterValidationMidware;
-import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.service.*;
 import org.b3log.symphony.util.WebsiteLoginCookies;
 import org.b3log.symphony.service.UserIpLeaseService;
@@ -606,7 +606,7 @@ public class LoginProcessor {
         final String userPhone = requestJSONObject.optString("userPhone");
         if (AccountSmsQuota.access(ip, name, userPhone)) {
             // 敏感词检测
-            CensorResult censorResult = CensorFactory.getTextCensor().censor(name);
+            CensorResult censorResult = TextModeration.review(TextModeration.Scene.REGISTRATION, name);
             if (censorResult.isBlocked()) {
                 context.renderMsg("用户名含违规信息，请修改后重试。");
                 return;

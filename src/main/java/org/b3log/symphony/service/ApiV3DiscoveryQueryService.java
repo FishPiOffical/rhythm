@@ -152,6 +152,13 @@ public class ApiV3DiscoveryQueryService {
         return domainDto(domain);
     }
 
+    public String directoryIdByUri(final boolean tag, final String uri) throws RepositoryException {
+        final JSONObject entry = tag ? tagRepository.getByURI(uri) : domainRepository.getByURI(uri);
+        final String status = tag ? Tag.TAG_STATUS : Domain.DOMAIN_STATUS;
+        final int valid = tag ? Tag.TAG_STATUS_C_VALID : Domain.DOMAIN_STATUS_C_VALID;
+        return entry != null && entry.optInt(status, -1) == valid ? entry.optString(Keys.OBJECT_ID) : null;
+    }
+
     public JSONObject domainTags(final String id, final int p, final int size) throws RepositoryException {
         domain(id);
         final String from = " FROM " + tagRepository.getName() + " t WHERE t.tagStatus=? AND EXISTS (SELECT 1 FROM "

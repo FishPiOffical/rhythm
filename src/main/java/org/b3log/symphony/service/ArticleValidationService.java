@@ -18,11 +18,14 @@
  */
 package org.b3log.symphony.service;
 
+import org.b3log.latke.Keys;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.service.LangPropsService;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.CensorFactory;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.PublicationModeration;
+import org.b3log.symphony.censor.PublicationModeration.Part;
+import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.Tag;
 import org.b3log.symphony.util.ArticleValidation;
 import org.b3log.symphony.util.ArticleWriteQuota;
@@ -40,6 +43,7 @@ public class ArticleValidationService {
     @Inject private LangPropsService labels;
     @Inject private TagQueryService tags;
     public void validate(final JSONObject request, final JSONObject actor, final boolean adding, final Consumer<String> rejectedLog) {
+        final var moderation = new PublicationModeration(actor.getString(Keys.OBJECT_ID));
         ArticleValidation.validate(request, actor, adding, new ArticleValidation.Rules() {
             public String label(final String key) { return labels.get(key); }
             public String reservedWords(final String text) { return ReservedWords.processReservedWord(text); }
@@ -51,7 +55,19 @@ public class ArticleValidationService {
             public int maxTagLength() { return Tag.MAX_TAG_TITLE_LENGTH; }
             public boolean reservedTag(final String tag) { return Arrays.asList(Symphonys.RESERVED_TAGS).contains(tag); }
             public boolean allowWrite(final String id) { return ArticleWriteQuota.access(id); }
-            public CensorResult censor(final String text) { return CensorFactory.getTextCensor().censor(text); }
+            public CensorResult censor(final String text, final boolean titleAndTags) {
+                return moderation.check(titleAndTags ? Part.TITLE_TAGS : Part.BODY, text);
+            }
+            public CensorResult censorTitleAndTags(final String title, final String tags) {
+                return moderation.checkTitleAndTags(title, tags);
+            }
         }, rejectedLog);
+        final String reward = request.optString(Article.ARTICLE_REWARD_CONTENT);
+        if (!reward.isBlank() && !request.optBoolean(Article.ARTICLE_BYPASS_CENSOR)
+                && moderation.check(Part.REWARD, reward).isBlocked()) {
+            rejectedLog.accept("文章付费正文未通过内容审核");
+            throw new ArticleValidation.Rejected(422, "content_rejected", "付费正文未通过内容审核，请修改后重试");
+        }
+        moderation.attach(request);
     }
 }

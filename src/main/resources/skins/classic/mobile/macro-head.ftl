@@ -30,6 +30,8 @@
 <meta name="copyright" content="B3log" />
 <meta http-equiv="Window-target" content="_top" />
 <link rel="stylesheet" href="${staticServePath}/css/mobile-base.css?${staticResourceVersion}${assetRevision}" />
+<link rel="stylesheet" href="${staticServePath}/css/frontend-switch.css?${staticResourceVersion}-first-switch" />
+<script defer src="${staticServePath}/js/frontend-switch${miniPostfix}.js?${staticResourceVersion}-first-switch"></script>
 <link rel="stylesheet" href="${staticServePath}/css/profession.css?${staticResourceVersion}&amp;profession-ui-v20260804c" />
 <link rel="icon" type="image/png" href="${iconURL}" />
 <link rel="apple-touch-icon" href="${staticServePath}/images/faviconH.png">

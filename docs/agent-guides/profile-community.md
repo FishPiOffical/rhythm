@@ -20,6 +20,11 @@
 
 ## 关注与社区内容
 
+- 文本内容审核统一走 `TextModeration`。业务传入场景，`TextCensor` 适配器负责将供应商结果转为建议和分类，站内策略独立决定是否拦截。当前唯一适配器是七牛；替换供应商时，用相同场景和响应样例校验差异。AI 文本、图片审核及其专用配置已移除，不作为故障兜底；聊天 AI、七牛存储和既有图片回调不受影响。部署合并 `symphony.properties` 时可删除淘汰的 `censor.text.provider`、`censor.image.provider` 和 `censor.ai.*` 审核项，不覆盖生产凭据。
+- 经典后台「审核规则」管理文章各部分、评论、段评、清风明月、复读机、宠物名、注册、改名、资料和聊天小尾巴。预设与场景绑定由独立数据库表持久化；保存不改变绑定，应用或恢复才生成新规则版本。试跑原地对照，和正式审核共用 `ModerationPolicy`，不重算已有内容。三个默认预设保留原行为；只有文章、评论、段评和清风明月能放行并进入人工复核。定时帖按实际发布时的规则审核。普通聊天室和韵图不接入。迁移、默认矩阵与验收见 [审核中心](../content-moderation-center.md)。
+- 「审核日志」覆盖 12 个正式文本审核来源，机审、失败分类和站内处置分开记录。判定、服务端提交人 ID 及限长脱敏摘要独立提交；发布内容及待办的关联随原事务提交。文章标题与标签、个人资料按送审字段留摘要，不复制全文或供应商原始响应，也不从当前资料回填历史。后台试跑不入库；摘要边界、迁移和验收见[审核日志](../content-moderation-center.md#审核日志)。
+- 管理员在经典后台的「审核中心」按场景、原因和状态查看待办。列表按内容表批量读取当前页，匹配版本才生成纯文本摘要，付费正文只在详情中显示；入队原因与处理状态分开。管理员可通过或下架，下架复用无效状态，不删除原内容。队列保存判定、版本指纹及处置记录，不复制正文。正文编辑使旧待办失效，处置时在事务里复核版本。试跑调用相同决策，不发布内容、不写待办。部署前先执行 `sql/20261217_content_moderation.sql`，无旧内容回填；验收步骤见 [审核中心](../content-moderation-center.md)。
+
 - 官方评选从 `/vote` 与 `/admin/vote` 进入。经典站与 V3 都走 `ContestService`，与文章赞踩、鱼游点赞分账。公告时冻结投票资格，开票后锁定参评内容；票组按活动和账号固定，投票只接受组内位置，揭榜前禁止返回统计。复核不展示投票选择。规则、迁移和验收见[官方评选](../official-contests.md)。
 
 - 鱼游投稿链路由 `FishGameProcessor` + `FishGameMgmtService` + `FishGameQueryService` 负责，数据表为 `fish_game`、`fish_game_vote`、`fish_game_comment`；投稿必须通过 OAuth 说明网址校验后进入待审，管理员导入旧清单按已审核处理并按目标网址去重。`/activities` 只展示已审核记录并按点赞数排序，PC/移动模板和资源需同步维护。
@@ -38,7 +43,7 @@
 - v3 排行榜由 `ApiV3RankingProcessor` + `ApiV3RankingQueryService` 提供；邀请/赞助/优选/小冰共用 `RankingQueryService`，旧接口也调用该服务。V3 捐助榜沿旧版展示人数上限最多返回前 10 名，summary 金额和支持天数按这 10 名计算，单行金额/次数字段保持不变；其他榜单不受影响。游戏榜只投影排名指标，不得直接输出 cloud 存档；JSON 集合读取需兼容 `JSONArray` 与 `List`。
 - 文章浏览榜短期缓存全站排名的候选作者 ID，不缓存可见性和计数。每次分页按候选 ID 用当前数据库内容重新汇总，只计入仍公开的署名文章；新入榜作者或递补名次在下次全站刷新后出现。
 - 关注/收藏/订阅统一经 `FollowMgmtService#setInCurrentTransaction` + `FollowMutation`，锁定操作者与目标后维护关系/计数；旧入口自行提交事务，v3 加入幂等事务。缓存需在提交或回滚后失效；关注通知经 `NotificationMgmtService#addFollowNotificationInCurrentTransaction` 写入，提交后再刷新。
-- 复读机新旧投稿共用 RepeaterContentModerationService 七牛审核（事务外，异常拒绝）；v3 新回执以 textVersion 区分保留换行规则，旧成功回执仅兼容读。举报 type=4 复用 report；管理员删除须同根软删、职业 targetRemoved 与 operation 审计，PC/mobile 首页及举报后台均有入口。
+- 复读机新旧投稿共用 RepeaterContentModerationService 文本审核（事务外，初始规则在机审不可用时拒绝并提示重试），可独立配置，不进人工复核队列；v3 新回执以 textVersion 区分保留换行规则，旧成功回执仅兼容读。举报 type=4 复用 report；管理员删除须同根软删、职业 targetRemoved 与 operation 审计，PC/mobile 首页及举报后台均有入口。
 
 - 新旧内置图片审核以时间型上传 ID 计算 45 天，复用 `public` 作为待审状态。违规删除/刷新以 `admin_operation_task` 记录阶段，云端未知时挂起。结算同根写入状态、奖惩、扣分通知和审计，群公告在提交后沿旧异步发送。
 
@@ -48,7 +53,7 @@
 - 图片成员`ApiV3EmojiItemService`以内部namespace先于actor锁串行，完整URL按BINARY精确身份，自定义添加镜像全部、移除全部级联本人组，历史损坏不自动清理。
 - 图片分享/导入/迁移在`ApiV3EmojiTransferService`，严格校验每个原始项后去重，坏项整批422；快照独立于源组，迁移仅本人emojis云数据，不开放任意cloud键。
 - 常用表情PUT在`ApiV3EmotionSettingsService`：仅目录别名/有序数组，空数组恢复默认，严格根与settings.emotions回执仅替换本人type0；旧setEmotionList仍删全部类型且不共用actor锁，不宣称新旧整体串行。
-- 表情包目录复用表情分享快照与分组导入事务。只有韵图公开地址可投稿，只有已上架且投稿账号有效的快照可对外读取或添加。审核在经典站的 `/admin/emoji-market`，撤回不影响已添加副本。先执行 `sql/20261215_emoji_market.sql`。
+- 表情包目录复用表情分享快照与分组导入事务。只有韵图公开地址可投稿，只有已上架且投稿账号有效的快照可对外读取或添加。经典站 `/admin/emoji-market` 的 PC/移动端共用 `shared/emoji-market-admin.ftl` 和页面专用 `emoji-market-admin.scss`。撤回不影响已添加副本。先执行 `sql/20261215_emoji_market.sql`。
 - v3表情四个GET由`ApiV3EmotionProcessor`提供本人常用/目录/图片分组与条目，均profile.read；不调用会创建默认组的旧GET，items查询重复绑定owner。PC/mobile旧目录与v3共用`ApiV3EmotionOptions`，保持EOF分隔但对外去除；
 - 新版表情面板的入口与工具条统一由 `src/main/resources/js/emoji-groups.js` 渲染；文章页/聊天室 FTL 里旧的 `#uploadEmoji` 尾栏大多已注释，恢复“本地上传”优先改这里，不要分别恢复多套模板。
 - 表情集分享链路使用新表 `emoji_share` 保存“分组快照 + 永久分享码”；分享内容是静态快照，后续源分组变更不会实时同步，导入会在目标用户下新建自定义分组并同步补入其“全部”分组。

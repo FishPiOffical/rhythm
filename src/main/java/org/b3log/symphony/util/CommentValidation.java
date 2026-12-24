@@ -59,7 +59,7 @@ public final class CommentValidation {
         final CensorResult result = rules.censor(content);
         if (result.isBlocked()) {
             rejectedLog.accept(result);
-            throw new Rejected(422, "content_rejected", "您的评论经过AI审查存在违规内容，请修改内容后重试。内容" + result.showBannedWords());
+            throw new Rejected(422, "content_rejected", "您的评论未通过内容审核，请修改后重试。内容" + result.showBannedWords());
         }
     }
 }

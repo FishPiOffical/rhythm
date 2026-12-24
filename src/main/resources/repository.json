@@ -8643,6 +8643,71 @@
       ]
     },
     {
+      "name": "moderation_audit",
+      "keys": [
+        {"name": "oId", "type": "String", "length": 32},
+        {"name": "scene", "type": "String", "length": 20},
+        {"name": "suggestion", "type": "String", "length": 16},
+        {"name": "category", "type": "String", "length": 16},
+        {"name": "failure", "type": "String", "length": 24},
+        {"name": "decision", "type": "String", "length": 16},
+        {"name": "policyRevision", "type": "long"},
+        {"name": "summary", "type": "String", "length": 128},
+        {"name": "submitterId", "type": "String", "length": 19},
+        {"name": "summaryFields", "type": "String", "length": 65535},
+        {"name": "createdAt", "type": "long"},
+        {"name": "targetId", "type": "String", "length": 19},
+        {"name": "articleId", "type": "String", "length": 19},
+        {"name": "paragraphId", "type": "String", "length": 64},
+        {"name": "reviewId", "type": "String", "length": 19}
+      ]
+    },
+    {
+      "name": "moderation_preset",
+      "keys": [
+        {"name": "oId", "type": "String", "length": 19},
+        {"name": "presetKey", "type": "String", "length": 32},
+        {"name": "revision", "type": "long"},
+        {"name": "presetName", "type": "String", "length": 64},
+        {"name": "rules", "type": "String", "length": 65535},
+        {"name": "actorId", "type": "String", "length": 19},
+        {"name": "createdAt", "type": "long"}
+      ]
+    },
+    {
+      "name": "moderation_preset_settings",
+      "keys": [
+        {"name": "oId", "type": "String", "length": 19},
+        {"name": "bindings", "type": "String", "length": 65535}
+      ]
+    },
+    {
+      "name": "moderation_policy",
+      "keys": [
+        {"name": "oId", "type": "String", "length": 19},
+        {"name": "revision", "type": "long"},
+        {"name": "rules", "type": "String", "length": 65535},
+        {"name": "actorId", "type": "String", "length": 19},
+        {"name": "createdAt", "type": "long"},
+        {"name": "restoredFrom", "type": "long"}
+      ]
+    },
+    {
+      "name": "content_moderation",
+      "keys": [
+        {"name": "oId", "type": "String", "length": 19},
+        {"name": "scene", "type": "String", "length": 16},
+        {"name": "targetId", "type": "String", "length": 19},
+        {"name": "fingerprint", "type": "String", "length": 64},
+        {"name": "reason", "type": "String", "length": 16},
+        {"name": "evidence", "type": "String", "length": 65535},
+        {"name": "status", "type": "String", "length": 16},
+        {"name": "createdAt", "type": "long"},
+        {"name": "reviewerId", "type": "String", "length": 19},
+        {"name": "reviewedAt", "type": "long"}
+      ]
+    },
+    {
       "name": "api_v3_identity_reviewer",
       "keys": [
         {

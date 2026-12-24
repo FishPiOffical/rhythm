@@ -26,6 +26,7 @@ import org.b3log.latke.ioc.Singleton;
 import org.b3log.latke.model.User;
 import org.b3log.symphony.model.Comment;
 import org.b3log.symphony.service.CommentValidationService;
+import org.b3log.symphony.service.CommentQueryService;
 import org.b3log.symphony.service.LogsService;
 import org.b3log.symphony.util.CommentValidation;
 import org.b3log.symphony.util.StatusCodes;
@@ -34,6 +35,7 @@ import org.json.JSONObject;
 @Singleton
 public class CommentUpdateValidationMidware {
     @Inject private CommentValidationService validation;
+    @Inject private CommentQueryService comments;
     public void handle(final RequestContext context) {
         final JSONObject requestJSONObject = context.requestJSON();
         context.getRequest().setAttribute(Keys.REQUEST, requestJSONObject);
@@ -46,7 +48,9 @@ public class CommentUpdateValidationMidware {
         final JSONObject exception = new JSONObject().put(Keys.CODE, StatusCodes.ERR);
         try {
             validation.prepare(requestJSONObject, currentUser, false);
-            validation.moderate(requestJSONObject, result -> {
+            final JSONObject target = comments.getComment(context.pathVar("id"));
+            final boolean paragraph = target != null && target.optInt(Comment.COMMENT_TYPE) == Comment.COMMENT_TYPE_C_PARAGRAPH;
+            validation.moderate(requestJSONObject, currentUser.getString(Keys.OBJECT_ID), paragraph, result -> {
                 final String content = StringUtils.trim(requestJSONObject.optString(Comment.COMMENT_CONTENT));
                 LogsService.censorLog(context, currentUser.optString(Keys.OBJECT_ID), "用户：" + currentUser.optString(User.USER_NAME)
                         + " 违规评论：" + content + " 违规判定：" + result);

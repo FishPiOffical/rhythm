@@ -23,7 +23,7 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
 import org.b3log.latke.util.Ids;
-import org.b3log.symphony.censor.CensorFactory;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.PointtransferSource;
 import org.b3log.symphony.repository.*;
@@ -58,8 +58,8 @@ public class ApiV3UserNameService {
         return ProfileWriteQuota.access(actor);
     }
 
-    protected void inspect(String name) {
-        if (CensorFactory.getTextCensor().censor(name).isBlocked())
+    protected void inspect(String actor, String name) {
+        if (TextModeration.review(TextModeration.Scene.USER_NAME, actor, name).isBlocked())
             throw new ApiV3Exception(422, "invalid_user_name", "用户名含违规信息");
     }
 
@@ -71,7 +71,7 @@ public class ApiV3UserNameService {
         ApiV3Exception rejected = null;
         try {
             if (!allowed(actor)) throw new ApiV3Exception(429, "too_many_requests", "操作频繁，请稍候重试");
-            inspect(name);
+            inspect(actor, name);
         } catch (ApiV3Exception error) {
             rejected = error;
         } catch (Exception error) {

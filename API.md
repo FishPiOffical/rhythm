@@ -328,7 +328,7 @@ curl 'https://fishpi.cn/api/v3/me/security/authorizations' --header 'Authorizati
 
 `DELETE /api/v3/me/security/authorizations/{id}`
 
-第一方网站使用本人 `settings.write` 权限解除该应用的所有当前授权。无请求体。授权已变更时返回 409，请重新获取列表并确认。重复撤销已解除的授权返回成功。
+第一方网站使用本人 `settings.write` 权限解除该应用的所有当前授权。无请求体。授权已变更时返回 409，请重新获取列表；如有尚未确认的授权申请，请勿继续确认。应用没有有效授权或待确认申请时，重复解除返回成功。
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
@@ -703,7 +703,7 @@ curl 'https://fishpi.cn/api/v3/open/chat/messages' --header 'Authorization: Bear
 
 | Key | 说明 | 示例 |
 | --- | --- | --- |
-| data.date | 日期 | 2026-12-16 |
+| data.date | 当日日期，格式为 `yyyyMMdd` | `"20261216"` |
 | data.checkedIn | 当日是否签到 | true |
 | data.streak | 连续签到天数 | 5 |
 
@@ -2027,6 +2027,8 @@ curl --request DELETE 'https://fishpi.cn/api/v3/columns/20261016001' \
 > 含有章节时返回 HTTP 409，请先移出章节。重试成功删除的原请求须保持同一 Idempotency-Key；换用新键访问已删除专栏返回 HTTP 404。
 
 #### 文章读写
+
+文章、评论、段评和清风明月的发布或编辑可能返回 HTTP 422 `content_rejected`，此时本次内容不会保存。发布成功的内容仍可能在后续复核中下架；不增加待审响应字段。
 
 ##### 发布文章
 
@@ -6100,6 +6102,8 @@ curl --request GET 'https://fishpi.cn/api/v3/me/notifications/20261016004' \
 | - article / comment / actor | 可选的公开文章摘要 / 评论 / 操作用户资料；字段与对应 v3 资源一致 |  |
 
 > 通知不存在或不属于当前账号时返回 HTTP 404。
+
+> 在列表和详情中，帖子感谢、打赏等通知的 `descriptionHtml` 可包含 `/member/{userName}` 和 `/article/{articleId}` 形式的站内链接。即使 `url` 为空，也可分别打开正文中的用户主页和帖子。相关内容不可用时不提供这些链接。
 
 > 历史聊天室消息缺少有效作者ID时省略 `actor`；仍可读的正文和聊天室链接保留。
 >

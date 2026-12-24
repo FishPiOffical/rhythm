@@ -116,7 +116,7 @@ public class RepeaterMgmtService {
         final JSONObject item = buildContent(userId, type, content, source);
         if (RepeaterContent.SOURCE_USER.equals(source)) {
             try {
-                moderationService.requireApproved(item.getString(RepeaterContent.CONTENT));
+                moderationService.requireApproved(userId, item.getString(RepeaterContent.CONTENT));
             } catch (final ApiV3Exception e) {
                 throw new ServiceException(e.getMessage());
             }

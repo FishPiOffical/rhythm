@@ -113,6 +113,7 @@ public class ApiV3OAuthAccessServiceTest {
             sql(f.db, "ALTER TABLE tokens ADD COLUMN lastUsedAt INT DEFAULT 0");
             sql(f.db, "UPDATE tokens SET expiresAt=?", Long.MAX_VALUE);
             sql(f.db, "ALTER TABLE requests ADD COLUMN clientId TEXT DEFAULT 'third'");
+            sql(f.db, "ALTER TABLE requests ADD COLUMN expiresAt INT DEFAULT 9223372036854775807");
             sql(f.db, "ALTER TABLE codes ADD COLUMN clientId TEXT DEFAULT 'third'");
             sql(f.db, "ALTER TABLE codes ADD COLUMN scope TEXT DEFAULT 'profile.basic'");
             sql(f.db, "ALTER TABLE codes ADD COLUMN createdAt INT DEFAULT 2");
@@ -130,6 +131,9 @@ public class ApiV3OAuthAccessServiceTest {
             });
             inject(service, "consents", new ApiV3AuthorizationRequestRepository() {
                 public String getName() { return "requests"; }
+                public List<JSONObject> select(String query, Object... args) throws RepositoryException {
+                    return f.selectSQL(query, args);
+                }
             });
             inject(service, "tokens", new ApiV3TokenRepository() {
                 public String getName() { return "tokens"; }
@@ -146,6 +150,16 @@ public class ApiV3OAuthAccessServiceTest {
             Assert.assertEquals(list.getJSONObject(0).getJSONArray("scopes").length(), 2);
             error(403, () -> service.revoke(other, old));
             error(422, () -> service.revoke(owner, "website_v3." + "a".repeat(43)));
+            sql(f.db, "UPDATE tokens SET expiresAt=0 WHERE oId='101'");
+            sql(f.db, "UPDATE codes SET expiresAt=0 WHERE oId='1'");
+            Assert.assertEquals(service.list(owner).getJSONArray("list").length(), 0);
+            error(409, () -> service.revoke(owner, old));
+            Assert.assertEquals(rows(f.db, "SELECT oId FROM requests WHERE oId='1' AND decision='pending'").size(), 1);
+            sql(f.db, "UPDATE requests SET expiresAt=0 WHERE oId='1'");
+            Assert.assertTrue(service.revoke(owner, old).getBoolean("revoked"));
+            sql(f.db, "UPDATE tokens SET expiresAt=? WHERE oId='101'", Long.MAX_VALUE);
+            sql(f.db, "UPDATE codes SET expiresAt=? WHERE oId='1'", Long.MAX_VALUE);
+            sql(f.db, "UPDATE requests SET expiresAt=? WHERE oId='1'", Long.MAX_VALUE);
             sql(f.db, "INSERT INTO codes(oId,userId,consumedAt) VALUES('4','1',0)");
             error(409, () -> service.revoke(owner, old));
             final String fresh = service.list(owner).getJSONArray("list").getJSONObject(0).getString("id");
@@ -157,7 +171,7 @@ public class ApiV3OAuthAccessServiceTest {
             Assert.assertEquals(rows(f.db, "SELECT state FROM tokens WHERE oId='101'").getFirst().getInt("state"), 2);
             Assert.assertEquals(rows(f.db, "SELECT * FROM requests ORDER BY oId").size(), 2);
             Assert.assertEquals(rows(f.db, "SELECT * FROM codes ORDER BY oId").size(), 2);
-            System.out.println("通过：重新授权冲突、权限检查、重复解除、跨账号隔离、令牌和授权码同步失效");
+            System.out.println("通过：授权到期、待确认申请、重新授权冲突、权限隔离、重复解除与授权清理");
         }
     }
 }

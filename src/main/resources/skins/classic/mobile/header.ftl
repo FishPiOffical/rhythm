@@ -82,3 +82,5 @@
         </div>
     </div>
 </div>
+<#include "common/index-nav.ftl">
+<@indexNav (request.requestURI!"")/>

@@ -21,6 +21,9 @@ package org.b3log.symphony.util;
 import org.b3log.latke.Keys;
 import org.b3log.latke.model.User;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModerationSignal;
+import org.b3log.symphony.censor.TextModerationSignal.Category;
+import org.b3log.symphony.censor.TextModerationSignal.Suggestion;
 import org.b3log.symphony.model.Article;
 import org.b3log.symphony.model.LongArticleColumn;
 import org.b3log.symphony.model.Role;
@@ -110,6 +113,11 @@ public class ArticleValidationTest {
         public int maxTagLength() { return 12; }
         public boolean reservedTag(final String tag) { return "reserved".equals(tag); }
         public boolean allowWrite(final String actor) { quotaCalls++; Assert.assertEquals(actor, "owner"); return allow; }
-        public CensorResult censor(final String text) { censored.add(text); return text.contains("blocked_text") ? CensorResult.block("test", List.of("blocked_text")) : CensorResult.pass(); }
+        public CensorResult censor(final String text, final boolean titleAndTags) {
+            censored.add(text);
+            return text.contains("blocked_text")
+                    ? new CensorResult(new TextModerationSignal(Suggestion.BLOCK, Category.CONTRABAND, List.of("blocked_text")), true)
+                    : new CensorResult(new TextModerationSignal(Suggestion.PASS, Category.NORMAL, List.of()), false);
+        }
     }
 }

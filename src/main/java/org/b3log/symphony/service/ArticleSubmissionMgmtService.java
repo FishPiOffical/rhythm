@@ -35,6 +35,7 @@ import org.b3log.symphony.repository.OptionRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ArticleSubmissionPolicy;
 import org.b3log.symphony.util.ArticleSubmission;
+import org.b3log.symphony.util.ApiV3Transactions;
 import org.json.JSONObject;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -51,7 +52,7 @@ public class ArticleSubmissionMgmtService {
     public String submit(final JSONObject request) throws ServiceException {
         try {
             final var publication = articles.withPublicationLock(request.optString(Article.ARTICLE_AUTHOR_ID), () -> {
-                final Transaction tx = repository.beginTransaction();
+                final Transaction tx = ApiV3Transactions.strict(repository.beginTransaction());
                 try {
                     final var result = submitInCurrentTransaction(request);
                     tx.commit();

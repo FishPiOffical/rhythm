@@ -1408,7 +1408,8 @@ public class UserProcessor {
         if (StringUtils.isNotBlank(breezemoonId)) {
             dataModel.put(Common.IS_SINGLE_BREEZEMOON_URL, true);
             final JSONObject breezemoon = breezemoonQueryService.getBreezemoon(breezemoonId);
-            if (null == breezemoon) {
+            if (null == breezemoon || Breezemoon.BREEZEMOON_STATUS_C_VALID != breezemoon.optInt(Breezemoon.BREEZEMOON_STATUS)
+                    || !user.optString(Keys.OBJECT_ID).equals(breezemoon.optString(Breezemoon.BREEZEMOON_AUTHOR_ID))) {
                 context.sendError(404);
                 return;
             }

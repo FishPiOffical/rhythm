@@ -22,6 +22,7 @@ function run(cmd, args) {
 }
 try{
   const classes=path.join(work,'classes'),cp=[latke,testng,sqlite].join(path.delimiter);
+  sources.push('censor/TextModerationSignal');
   run(javac,['--release','25', 'src/main/java/org/b3log/latke/http/ApiV3GameSaveRawBody.java','-proc:none','-cp',cp,'-d',classes,...sources.map(s=>`src/main/java/org/b3log/symphony/${s}.java`),
     ...limiter.map(s=>`src/main/java/pers/adlered/simplecurrentlimiter/${s}.java`),
     ...['ApiV3ArticleInputsTest','WriteQuotaTest','ArticlePublishPointsTest','ArticlePublicationCachesTest','ArticleSubmissionPolicyTest','ArticleSubmissionTest','ArticleValidationTest','ApiV3ArticleCreationTest','ArticleEditPointsTest','ApiV3ArticleEditInputsTest','ApiV3ArticleEditingTest','ArticleThoughtTemplateTest','ArticleRemovalPolicyTest','ArticleRemovalSqlTest','ApiV3ArticleEditorDtoTest'].map(n=>`src/test/java/org/b3log/symphony/util/${n}.java`)]);

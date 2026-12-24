@@ -24,12 +24,15 @@ import org.b3log.latke.http.RequestContext;
 /** Cookie construction uses the project's actual Latke String-based SameSite API. */
 public final class ApiV3RefreshCookies {
     public static final String NAME = "fp_v3_refresh";
+    public static final String FRONTEND_PREFERENCE = "__Host-fp_frontend";
+    public static final String LOCAL_FRONTEND_PREFERENCE = "fp_frontend_local";
     private ApiV3RefreshCookies() { }
     /** Latke prepopulates response cookies from request headers without their original security attributes. */
     public static void discardFrameworkEcho(final RequestContext context) {
         // 旧站绑定 Cookie 同样不能被框架无属性地回写，否则浏览页面后会丢失 HttpOnly。
         context.getResponse().getCookies().removeIf(cookie -> NAME.equals(cookie.getName()) || "sym-ce".equals(cookie.getName())
-                || WebsiteDevice.cookieName(cookie.getName()));
+                || WebsiteDevice.cookieName(cookie.getName()) || FRONTEND_PREFERENCE.equals(cookie.getName())
+                || LOCAL_FRONTEND_PREFERENCE.equals(cookie.getName()));
     }
 
     public static Cookie create(final String value, final long seconds) {

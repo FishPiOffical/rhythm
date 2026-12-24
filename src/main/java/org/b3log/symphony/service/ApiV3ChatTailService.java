@@ -22,7 +22,7 @@ import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.annotation.Service;
-import org.b3log.symphony.censor.CensorFactory;
+import org.b3log.symphony.censor.TextModeration;
 import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.ApiV3RequestRepository;
 import org.b3log.symphony.repository.UserChatTailRepository;
@@ -72,7 +72,7 @@ public class ApiV3ChatTailService {
                 }
             };
             return ApiV3IdempotencyMgmtService.runAtomic(guarded, actor, "settings.chat-tail", key, input, () -> {
-                checkContent(input.getString("text"));
+                checkContent(actor, input.getString("text"));
                 final var rows = tails.select("SELECT oId FROM `" + tails.getName() + "` WHERE oId=? FOR UPDATE", actor);
                 final JSONObject row = new JSONObject().put("enabled", input.getBoolean("enabled") ? 1 : 0)
                         .put("text", input.getString("text")).put("updatedAt", System.currentTimeMillis());
@@ -98,12 +98,12 @@ public class ApiV3ChatTailService {
         final JSONObject current = choice(actor);
         if (!current.getBoolean("enabled")) return null;
         // 发送时重新审核，避免审核规则更新后继续发送已保存的不适宜文案。
-        checkContent(current.getString("text"));
+        checkContent(actor, current.getString("text"));
         return new JSONObject().put("text", current.getString("text"));
     }
 
-    private static void checkContent(final String text) {
-        if (!text.isEmpty() && CensorFactory.getTextCensor().censor(text).isBlocked())
+    private static void checkContent(final String actor, final String text) {
+        if (!text.isEmpty() && TextModeration.review(TextModeration.Scene.CHAT_TAIL, actor, text).isBlocked())
             throw new ApiV3Exception(422, "content_rejected", "小尾巴中含有不适宜的内容");
     }
 

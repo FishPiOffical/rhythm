@@ -11,7 +11,7 @@
 - `src/main/java/org/b3log/symphony/model/Tag.java`：仅提取共用normalizeAlias，旧normalize调用同一函数，保持旧格式化行为。新服务从当前SQL读取有效图标标签、标题/URI规范化，避免依赖旧缓存；图标最长优先、同长按oId稳定处理，目录冲突409、禁用项422、超技术预算503。
 - `src/main/java/org/b3log/symphony/processor/ApiV3ProfileSettingsProcessor.java`：在QQ两路基础上新增GET/PUT `/api/v3/me/settings/tags`，profile.read/settings.write与原写入门禁、闭合JSON及幂等键。总register已通过ApiV3Processor接入，不接受用户ID。没有新增表、Repository或迁移。
 
-服务先检查现有ProfileWriteQuota再做目录工作，审核使用现有CensorFactory组合资料规则。ArticlePublicationCaches包住严格事务，Tag/Option仓储缓存更新延后到根事务结束，用户设置缓存随后刷新或失效。新增标签的referenceCount等初值沿旧逻辑为0，仅递增statisticTagCount，不伪造文章引用。旧标签写入未全部使用同一namespace，不能宣称新旧全局唯一、无死锁或跨实例缓存强一致；事务重试和失败回滚仍有必要。
+服务先检查现有ProfileWriteQuota再做目录工作，审核走 `TextModeration` 的资料场景，使用原组合资料规则。ArticlePublicationCaches包住严格事务，Tag/Option仓储缓存更新延后到根事务结束，用户设置缓存随后刷新或失效。新增标签的referenceCount等初值沿旧逻辑为0，仅递增statisticTagCount，不伪造文章引用。旧标签写入未全部使用同一namespace，不能宣称新旧全局唯一、无死锁或跨实例缓存强一致；事务重试和失败回滚仍有必要。
 
 客户端工作区 `/Users/ling/Documents/fishpi/website_v3`：
 

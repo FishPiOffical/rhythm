@@ -18,21 +18,24 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 -->
-<#macro indexNav type>
-    <div class="index-top__nav">
-        <a href="${servePath}/recent"<#if 'recent' == type> class="item--current"</#if>>最新</a>
-        <a href="${servePath}/hot"<#if 'hot' == type> class="item--current"</#if>>热门</a>
-        <a href="${servePath}/column"<#if 'column' == type> class="item--current"</#if>>专栏</a>
-        <a href="${servePath}/cr"<#if 'cr' == type> class="item--current"</#if>>聊天室</a>
-        <#if isLoggedIn>
-            <a href="https://new.fishpi.cn/garden" target="_blank" rel="noopener noreferrer">新版游园中心 ↗</a>
-        </#if>
-        <a href="${servePath}/qna"<#if 'qna' == type> class="item--current"</#if>>问答</a>
-        <#if isLoggedIn && "" != currentUser.userCity>
-            <a href="${servePath}/city/my"<#if 'city' == type> class="item--current"</#if>>${currentUser.userCity}</a>
-        </#if>
-        <#if isLoggedIn>
-            <a href="${servePath}/watch" <#if 'watch' == type> class="item--current"</#if>>${followLabel}</a>
-        </#if>
-    </div>
+<#macro indexNav path>
+    <nav class="index-top__nav classic-mobile-nav" aria-label="社区导航">
+        <div class="classic-mobile-nav__links">
+            <a href="${servePath}/recent"<#if path == '/recent' || path?starts_with('/recent/') || path == '/perfect'> class="item--current"</#if>>最新</a>
+            <a href="${servePath}/column"<#if path == '/column' || path?starts_with('/column/')> class="item--current"</#if>>专栏</a>
+            <a href="${servePath}/hot"<#if path == '/hot'> class="item--current"</#if>>热门</a>
+            <a href="${servePath}/cr"<#if path == '/cr'> class="item--current"</#if>>聊天室</a>
+            <#if isLoggedIn>
+                <a href="https://new.fishpi.cn/garden" target="_blank" rel="noopener noreferrer">新版游园中心 ↗</a>
+            </#if>
+            <a href="${servePath}/qna"<#if path == '/qna' || path?starts_with('/qna/')> class="item--current"</#if>>问答</a>
+            <#if isLoggedIn && "" != currentUser.userCity>
+                <a href="${servePath}/city/my"<#if path?starts_with('/city/')> class="item--current"</#if>>${currentUser.userCity}</a>
+            </#if>
+            <#if isLoggedIn>
+                <a href="${servePath}/watch"<#if path == '/watch' || path?starts_with('/watch/')> class="item--current"</#if>>${followLabel}</a>
+            </#if>
+        </div>
+        <#include "/classic/shared/frontend-switch.ftl">
+    </nav>
 </#macro>

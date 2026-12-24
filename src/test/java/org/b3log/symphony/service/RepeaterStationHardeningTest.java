@@ -231,7 +231,7 @@ public class RepeaterStationHardeningTest {
                 public void update(String id, JSONObject value, String... fields) { receipt = copy(value); }
             };
             final RepeaterContentModerationService moderation = new RepeaterContentModerationService() {
-                public void requireApproved(String text) {
+                public void requireApproved(String actor, String text) {
                     Assert.assertFalse(active, "审核不可持有业务事务");
                     if (reject) throw new ApiV3Exception(503, "temporarily_unavailable", "审核不可用");
                 }

@@ -21,6 +21,9 @@ package org.b3log.symphony.util;
 import org.b3log.latke.Keys;
 import org.b3log.latke.model.User;
 import org.b3log.symphony.censor.CensorResult;
+import org.b3log.symphony.censor.TextModerationSignal;
+import org.b3log.symphony.censor.TextModerationSignal.Category;
+import org.b3log.symphony.censor.TextModerationSignal.Suggestion;
 import org.b3log.symphony.model.Comment;
 import org.b3log.symphony.model.Role;
 import org.json.JSONObject;
@@ -69,7 +72,7 @@ public class CommentValidationTest {
         try { CommentValidation.moderate(request, blocked, log::add); Assert.fail(); }
         catch (final CommentValidation.Rejected e) {
             Assert.assertEquals(e.status, 422); Assert.assertEquals(e.code, "content_rejected");
-            Assert.assertEquals(e.getMessage(), "您的评论经过AI审查存在违规内容，请修改内容后重试。内容违规：blocked");
+            Assert.assertEquals(e.getMessage(), "您的评论未通过内容审核，请修改后重试。内容违规：blocked");
         }
         Assert.assertEquals(log.size(), 1); Assert.assertTrue(log.getFirst().isBlocked());
         Assert.assertEquals(blocked.censored, List.of("blocked"));
@@ -88,6 +91,11 @@ public class CommentValidationTest {
         public boolean allowWrite(final String id, final boolean add) { ids.add(id); adding.add(add); return allow; }
         public String reservedWords(final String text) { return text.replace("RESERVED", "clean"); }
         public String label(final String key) { return key; }
-        public CensorResult censor(final String text) { censored.add(text); return block ? CensorResult.block("test", List.of("blocked")) : CensorResult.pass(); }
+        public CensorResult censor(final String text) {
+            censored.add(text);
+            return block
+                    ? new CensorResult(new TextModerationSignal(Suggestion.BLOCK, Category.CONTRABAND, List.of("blocked")), true)
+                    : new CensorResult(new TextModerationSignal(Suggestion.PASS, Category.NORMAL, List.of()), false);
+        }
     }
 }

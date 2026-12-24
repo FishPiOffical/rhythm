@@ -22,7 +22,6 @@
 <#include "macro-list.ftl">
 <#include "common/sub-nav.ftl">
 <#include "macro-pagination.ftl">
-<#include "common/index-nav.ftl">
 <!DOCTYPE html>
 <html>
 <head>
@@ -33,7 +32,6 @@
 <body>
 <div class="mobile-head">
     <#include "header.ftl">
-    <@indexNav "qna"/>
 
 </div>
 <div style="height: 74px;width: 1px;" ></div>
