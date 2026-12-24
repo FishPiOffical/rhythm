@@ -181,6 +181,173 @@ public class FarmTrialTest {
     }
 
     @Test
+    public void everyStarterHasTwoDistinctHarvestPairs() {
+        var book = new JSONObject();
+        var farm = initial(1);
+        FarmTrial.mark(farm, plot(1).put("revision", 1));
+        for (var first : CROPS) {
+            int matched = 0;
+            for (var second : CROPS) {
+                var data = new JSONObject(farm.toString());
+                assertEquals(FarmTrial.harvest(data, 1, first.id(), DAY), "");
+                String message = FarmTrial.harvest(data, 1, second.id(), DAY * 2);
+                var page = FarmTrial.view(data, true);
+                var rice = page.getJSONArray("recipes");
+                var other = page.getJSONObject("rotation").getJSONArray("recipes");
+                assertEquals(page.getJSONArray("previous").getString(0), second.id());
+                if (message.isEmpty()) {
+                    assertTrue(rice.isEmpty() && other.isEmpty());
+                    continue;
+                }
+                matched++;
+                String id = first.id() + "-" + second.id();
+                assertFalse(book.has(id));
+                book.put(id, message);
+                if ("rice".equals(first.id())) {
+                    assertEquals(rice.getJSONObject(0).getString("crop"), second.id());
+                    assertTrue(other.isEmpty());
+                } else {
+                    assertTrue(rice.isEmpty());
+                    assertEquals(other.getJSONObject(0).getString("id"), id);
+                }
+            }
+            assertEquals(matched, 2, first.id());
+        }
+        assertEquals(book.length(), 18);
+    }
+
+    @Test
+    public void allEighteenCanBeLearnedInOneUnbrokenChainAndServed() throws Exception {
+        try (var f = new PondFixture()) {
+            f.act("open", new JSONObject());
+            var farm = f.stored().put("xp", threshold(50));
+            while (farm.getJSONArray("beds").length() < 24) farm.getJSONArray("beds").put(JSONObject.NULL);
+            for (var crop : CROPS) farm.getJSONObject("seeds").put(crop.id(), 4);
+            f.setData(farm);
+            f.act("trial-mark", plot(24));
+            String[] chain = {"scallion", "lettuce", "radish", "scallion", "wheat", "radish", "rice",
+                    "tomato", "wheat", "goldrice", "apple", "berry", "lettuce", "tomato", "berry",
+                    "apple", "goldrice", "rice", "scallion"};
+            for (var id : chain) grow(f, 24, id);
+            var book = trial(f);
+            assertEquals(book.getJSONArray("recipes").length(), 2);
+            var extra = book.getJSONObject("rotation").getJSONArray("recipes");
+            assertEquals(extra.length(), 16);
+            assertEquals(used(f.stored()), chain.length);
+            var before = f.stored();
+            var regular = f.home().getJSONObject("harvest");
+            for (var value : extra) {
+                var page = (JSONObject) value;
+                assertEquals(page.getInt("plot"), 24);
+                assertTrue(page.isNull("servedDay"));
+                var id = page.getString("id");
+                f.send("trial-serve", f.input(true).put("rotationId", id));
+                var menu = f.home().getJSONObject("farm").getJSONObject("trial");
+                assertFalse(menu.has("previous"));
+                assertEquals(menu.getJSONObject("rotation").getString("featured"), id);
+                assertTrue(menu.isNull("featured"));
+            }
+            f.send("trial-serve", f.input(true).put("crop", "scallion"));
+            f.send("trial-serve", f.input(true).put("crop", "tomato"));
+            var result = trial(f);
+            assertTrue(result.getJSONObject("rotation").isNull("featured"));
+            assertEquals(result.getString("featured"), "tomato");
+            for (var value : result.getJSONObject("rotation").getJSONArray("recipes"))
+                assertFalse(((JSONObject) value).isNull("servedDay"));
+            assertTrue(f.home().getJSONObject("harvest").similar(regular));
+            assertTrue(f.stored().getJSONObject("stock").similar(before.getJSONObject("stock")));
+            assertTrue(f.stored().getJSONObject("seeds").similar(before.getJSONObject("seeds")));
+            assertTrue(f.selectSQL("SELECT * FROM ledger").isEmpty());
+        }
+    }
+
+    @Test
+    public void oldSavesCanSwitchMenusAndReplayWithoutLosingDates() throws Exception {
+        try (var f = new PondFixture()) {
+            f.act("open", new JSONObject());
+            f.act("trial-mark", plot(1));
+            grow(f, 1, "rice");
+            grow(f, 1, "tomato");
+            f.send("trial-serve", f.input(true).put("crop", "tomato"));
+            var original = trial(f);
+            assertFalse(f.stored().getJSONObject("trial").has("rotation"));
+            assertTrue(original.getJSONObject("rotation").getJSONArray("recipes").isEmpty());
+            String id = "tomato-wheat";
+            error(409, () -> f.send("trial-serve", f.input(true).put("rotationId", id)));
+            for (var bad : new Object[]{true, "scallion", "rice-tomato", "tomato-apple", id + " ", JSONObject.NULL})
+                error(422, () -> f.send("trial-serve", f.input(true).put("rotationId", bad)));
+            error(422, () -> f.send("trial-serve", f.input(true).put("crop", "tomato").put("rotationId", id)));
+            error(422, () -> f.send("trial-serve", f.input(true).put("rotationId", id).put("ownerId", "2")));
+            grow(f, 1, "wheat");
+            var body = f.input(true).put("rotationId", id);
+            var before = f.stored();
+            f.failReceipt = true;
+            try {
+                f.town.command(identity(), "trial-serve", "menu-1", body);
+                fail("回执写入失败必须回滚新主打菜");
+            } catch (RepositoryException expected) {
+                assertTrue(f.stored().similar(before));
+                assertTrue(f.input(true).put("rotationId", id).similar(body));
+            }
+            f.failReceipt = false;
+            var receipt = f.town.command(identity(), "trial-serve", "menu-1", body);
+            var first = trial(f);
+            assertEquals(first.getString("featured"), "tomato");
+            assertTrue(first.getJSONArray("recipes").similar(original.getJSONArray("recipes")));
+            assertEquals(first.getJSONObject("rotation").getString("featured"), id);
+            error(409, () -> f.send("trial-serve", f.input(true).put("rotationId", id)));
+            f.time += DAY;
+            f.send("trial-serve", f.input(true).put("crop", "tomato"));
+            assertTrue(trial(f).getJSONObject("rotation").isNull("featured"));
+            assertTrue(f.town.command(identity(), "trial-serve", "menu-1", body).similar(receipt));
+            assertTrue(trial(f).getJSONObject("rotation").isNull("featured"));
+            f.send("trial-serve", f.input(true).put("rotationId", id));
+            grow(f, 1, "tomato");
+            grow(f, 1, "wheat");
+            var data = f.stored();
+            data.getJSONObject("trial").getJSONObject("rotation").put("internal", true)
+                    .getJSONArray("recipes").getJSONObject(0).put("internal", true);
+            f.setData(data);
+            assertTrue(trial(f).similar(first));
+            assertFalse(f.home().getJSONObject("farm").getJSONObject("trial").toString().contains("internal"));
+            assertTrue(f.farm.state(f.second()).getJSONObject("trial").getJSONObject("rotation")
+                    .getJSONArray("recipes").isEmpty());
+        }
+    }
+
+    @Test
+    public void newRecipesCannotBeDuplicatedByMovingTheMarkerOrRetryingABatch() throws Exception {
+        try (var f = new TownFixture()) {
+            f.act("open", new JSONObject());
+            f.act("trial-mark", plot(1));
+            f.act("mix", new JSONObject().put("counts", new JSONObject().put("scallion", 2)));
+            f.time += DAY;
+            f.act("harvest", plot(0));
+            f.act("mix", new JSONObject().put("counts", new JSONObject().put("lettuce", 2)));
+            f.act("trial-mark", plot(2));
+            f.time += DAY;
+            var before = f.stored();
+            var full = new JSONObject(before.toString());
+            full.getJSONObject("stock").put("rice", 93);
+            f.setData(full);
+            error(409, () -> f.act("harvest", plot(0)));
+            assertTrue(f.stored().similar(full));
+            f.setData(before);
+            var input = plot(0).put("revision", f.state().getInt("revision"));
+            var receipt = f.farm.command(identity(), "harvest", "batch", input);
+            assertTrue(f.farm.command(identity(), "harvest", "batch", input).similar(receipt));
+            var recipes = trial(f).getJSONObject("rotation").getJSONArray("recipes");
+            assertEquals(recipes.length(), 1);
+            assertEquals(recipes.getJSONObject(0).getString("id"), "scallion-lettuce");
+            assertEquals(recipes.getJSONObject(0).getInt("plot"), 2);
+            assertEquals(used(f.stored()), 4);
+            f.act("trial-mark", plot(0));
+            grow(f, 2, "radish");
+            assertTrue(trial(f).getJSONObject("rotation").getJSONArray("recipes").similar(recipes));
+        }
+    }
+
+    @Test
     public void servingRequiresCurrentSaveAndPreservesStockGuestsAndFirstDay() throws Exception {
         try (var f = new PondFixture()) {
             f.act("open", new JSONObject());

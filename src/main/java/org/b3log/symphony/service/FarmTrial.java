@@ -26,30 +26,60 @@ import java.util.Map;
 import static org.b3log.symphony.service.FarmRules.*;
 import static org.b3log.symphony.util.ApiV3WriteInputs.*;
 
-/** 一块试验田，两种水稻后茬。传承独立于作物的售价、基础库存和夜市原来的十二道菜。 */
+/** 每种前茬对应两条路线。原来的两道水稻菜保留独立编号、存档和写入格式。 */
 final class FarmTrial {
-    private static final Map<String, String> DISHES = Map.of("scallion", "葱香饭团", "tomato", "番茄米汤");
+    private static final Map<String, String> RICE = Map.of("scallion", "葱香饭团", "tomato", "番茄米汤");
+    private static final Map<String, String> ROTATIONS = Map.ofEntries(
+            Map.entry("scallion-lettuce", "葱香菜卷"),
+            Map.entry("scallion-wheat", "葱油烙饼"),
+            Map.entry("lettuce-radish", "凉拌萝卜丝"),
+            Map.entry("lettuce-tomato", "翡翠番茄盏"),
+            Map.entry("radish-scallion", "萝卜丝饼"),
+            Map.entry("radish-rice", "砂锅萝卜饭"),
+            Map.entry("tomato-wheat", "番茄汤面"),
+            Map.entry("tomato-berry", "双红冰沙"),
+            Map.entry("wheat-radish", "萝卜酥角"),
+            Map.entry("wheat-goldrice", "金穗蒸糕"),
+            Map.entry("berry-lettuce", "莓香鲜蔬盏"),
+            Map.entry("berry-apple", "莓心烤苹果"),
+            Map.entry("apple-berry", "苹果草莓串"),
+            Map.entry("apple-goldrice", "桂香苹果粥"),
+            Map.entry("goldrice-rice", "双稻荷叶饭"),
+            Map.entry("goldrice-apple", "金米苹果酥"));
 
     private FarmTrial() {}
 
-    private static JSONObject read(JSONObject farm) {
-        if (farm.has("trial")) return farm.getJSONObject("trial");
-        return new JSONObject().put("plot", 0).put("previous", new JSONArray())
-                .put("recipes", new JSONArray()).put("featured", JSONObject.NULL);
+    private static JSONObject emptyMenu() {
+        return new JSONObject().put("recipes", new JSONArray()).put("featured", JSONObject.NULL);
     }
 
-    /** 小镇只需要标牌位置和可招待的菜谱。旧农场只读展示空白手记，扩建不改变原地号。 */
+    private static JSONObject read(JSONObject farm) {
+        if (farm.has("trial")) return farm.getJSONObject("trial");
+        return emptyMenu().put("plot", 0).put("previous", new JSONArray());
+    }
+
+    private static JSONObject rotation(JSONObject trial) {
+        return trial.has("rotation") ? trial.getJSONObject("rotation") : emptyMenu();
+    }
+
+    // 旧页面只接受两条记录和已招待过的水稻主打菜。新增的记录和当前选菜放在 rotation 中。
+    private static JSONObject menuView(JSONObject menu, String key) {
+        var pages = new JSONArray();
+        for (Object value : menu.getJSONArray("recipes")) {
+            var page = (JSONObject) value;
+            pages.put(new JSONObject().put(key, page.getString(key)).put("plot", page.getInt("plot"))
+                    .put("day", page.getString("day"))
+                    .put("servedDay", page.isNull("servedDay") ? JSONObject.NULL : page.getString("servedDay")));
+        }
+        return new JSONObject().put("recipes", pages)
+                .put("featured", menu.isNull("featured") ? JSONObject.NULL : menu.getString("featured"));
+    }
+
+    /** 小镇无需各地前茬。旧存档只在确实收获新搭配时才写入扩展记录。 */
     static JSONObject view(JSONObject farm, boolean includeHistory) {
         var trial = read(farm);
-        var pages = new JSONArray();
-        for (Object value : trial.getJSONArray("recipes")) {
-            var recipe = (JSONObject) value;
-            pages.put(new JSONObject().put("crop", recipe.getString("crop")).put("plot", recipe.getInt("plot"))
-                    .put("day", recipe.getString("day"))
-                    .put("servedDay", recipe.isNull("servedDay") ? JSONObject.NULL : recipe.getString("servedDay")));
-        }
-        var result = new JSONObject().put("plot", trial.getInt("plot")).put("recipes", pages)
-                .put("featured", trial.isNull("featured") ? JSONObject.NULL : trial.getString("featured"));
+        var result = menuView(trial, "crop").put("plot", trial.getInt("plot"))
+                .put("rotation", menuView(rotation(trial), "id"));
         if (includeHistory) {
             var previous = trial.getJSONArray("previous");
             var history = new JSONArray();
@@ -71,44 +101,56 @@ final class FarmTrial {
         return plot == 0 ? "已收起试种牌，种法和菜谱都留在手记里" : "试种牌已插在第 " + plot + " 块田";
     }
 
-    private static JSONObject recipe(JSONObject trial, String crop) {
-        for (Object value : trial.getJSONArray("recipes")) {
+    private static JSONObject recipe(JSONObject menu, String key, String id) {
+        for (Object value : menu.getJSONArray("recipes")) {
             var record = (JSONObject) value;
-            if (crop.equals(record.getString("crop"))) return record;
+            if (id.equals(record.getString(key))) return record;
         }
         return null;
     }
 
-    /**
-     * 只有成功入库的真实收获能更新轮作记录。开始试种后各地独立记最近一茬，
-     * 移牌期间收了别的作物也会更新前茬，只有收获当时挂牌的那块田可以解锁。
-     */
+    /** 按同一地块相邻两次真实收获匹配。移牌期间也更新前茬，只有第二次收获时挂牌才能发现。 */
     static String harvest(JSONObject farm, int plot, String crop, long now) {
         if (!farm.has("trial")) return "";
         var trial = farm.getJSONObject("trial");
         var previous = trial.getJSONArray("previous");
-        boolean afterRice = "rice".equals(previous.opt(plot - 1));
+        var first = previous.opt(plot - 1);
         previous.put(plot - 1, crop);
-        if (trial.getInt("plot") != plot || !afterRice || !DISHES.containsKey(crop) || recipe(trial, crop) != null)
-            return "";
-        trial.getJSONArray("recipes").put(new JSONObject().put("crop", crop).put("plot", plot)
+        if (trial.getInt("plot") != plot || !(first instanceof String before)) return "";
+
+        boolean rice = "rice".equals(before);
+        String id = rice ? crop : before + "-" + crop;
+        String dish = (rice ? RICE : ROTATIONS).get(id);
+        if (dish == null) return "";
+        String key = rice ? "crop" : "id";
+        var menu = rice ? trial : rotation(trial);
+        if (recipe(menu, key, id) != null) return "";
+        menu.getJSONArray("recipes").put(new JSONObject().put(key, id).put("plot", plot)
                 .put("day", GardenWalletService.date(now).toString()).put("servedDay", JSONObject.NULL));
-        return "，新菜谱「" + DISHES.get(crop) + "」已记入试验田";
+        if (!rice) trial.put("rotation", menu);
+        return "，新菜谱「" + dish + "」已记入试验田";
     }
 
-    /** 复用小镇跨农场事务的日期、账号、两份版本和回执。只记首次招待和当前主打。 */
+    /** 原水稻菜用 crop，新菜用 rotationId。两个字段互斥，客户端不能提交发现记录或代填日期。 */
     static String serve(JSONObject farm, JSONObject input, String day) {
-        shape(input, "revision", "farmRevision", "day", "crop");
-        String crop = string(input, "crop", 16, false);
-        String dish = DISHES.get(crop);
+        boolean rice = input.has("crop");
+        String field = rice ? "crop" : "rotationId";
+        shape(input, "revision", "farmRevision", "day", field);
+        String id = string(input, field, 16, false);
+        String dish = (rice ? RICE : ROTATIONS).get(id);
         if (dish == null) throw invalid();
+
         var trial = read(farm);
-        var record = recipe(trial, crop);
+        var extra = rotation(trial);
+        var record = recipe(rice ? trial : extra, rice ? "crop" : "id", id);
         if (record == null) throw changed("请先在试验田解锁这道菜");
-        if (crop.equals(trial.optString("featured"))) throw changed("这道菜已经是主打菜了");
+        var current = extra.isNull("featured") ? trial : extra;
+        if (id.equals(current.optString("featured"))) throw changed("这道菜已经是主打菜了");
         boolean first = record.isNull("servedDay");
         if (first) record.put("servedDay", day);
-        trial.put("featured", crop);
+        // 新菜优先。切回水稻时清掉新菜选择，保留全部首次记录。旧客户端仍能读上次的水稻菜。
+        if (rice) trial.put("featured", id);
+        extra.put("featured", rice ? JSONObject.NULL : id);
         return first ? "已端上" + dish + "，常客在摊前留了话" : "主打菜已换成" + dish;
     }
 }

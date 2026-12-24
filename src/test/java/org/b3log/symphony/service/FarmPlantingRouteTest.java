@@ -29,11 +29,11 @@ import static org.testng.Assert.*;
 
 /** 单独进程核对实际处理器、第一方权限、幂等重放与池塘投影。 */
 public class FarmPlantingRouteTest {
-    private static JSONObject get(TownRouteTest f, String path) throws Exception {
+    static JSONObject get(TownRouteTest f, String path) throws Exception {
         return f.call(path, "owner", null, null, Map.of(), 200).getJSONObject("json").getJSONObject("data");
     }
 
-    private static void write(TownRouteTest f, String action, JSONObject input) throws Exception {
+    static void write(TownRouteTest f, String action, JSONObject input) throws Exception {
         int revision = f.state().getInt("revision");
         String body = input.put("revision", revision).toString();
         String path = FARM + "/" + action;

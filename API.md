@@ -13558,7 +13558,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | market | 已加入搭子社、经营人数、最近保存的客单状态、鱼灯和已出餐的联名菜谱 | {} |
 | farm | 农场版本、等级、成熟时间、仓库余量、可装箱品种与收购余量，未开垦为 null | null |
 | farm.preview | 已开垦时按地号展示 1～3 号田。空地为 null，有作物的地块含 crop、plantedAt、readyAt 和 watered。farm.dates 仍包含整座农场已播种的田地 | [null,null,null] |
-| farm.trial | 已开垦时提供本人的试种牌位置、田间食谱和当前主打菜。字段与农场 trial 相同，省略 previous | {"plot":0,"recipes":[],"featured":null} |
+| farm.trial | 已开垦时提供本人的试种牌位置、田间食谱和当前主打菜。字段与农场 trial 相同，省略 previous | {"plot":0,"recipes":[],"featured":null,"rotation":{"recipes":[],"featured":null}} |
 | delivery | 已取出货物的在途订单，包含发货时确定的总价和送达时间，没有则为 null | null |
 | sentToday | 当天已发货，取回不返还次数 | false |
 | exchangedToday | 当天已换口粮 | false |
@@ -13587,7 +13587,7 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | album-bind | snow、seat、note、route、lamp、lampAt、recipe、seal | 首次装订或完整替换本人的冬日画册。可只装订冬景。详情见下文 |
 | harvest-open | car | 丰收夜市开摊。空串用免费手推车，或传未停车且没有在途配送的 parking.id。首位立即到摊，之后按开摊时的方式间隔到达，离线或跨日仍等候，不占用车辆 |
 | harvest-serve | guest、dish、crop | 按 shift.orders 招待第一个 crop 为 null 的客人。boat 摆渡婆婆、post 小邮差、herb 采药人。上原味菜时传空串。客人未到或首次制作缺对应收成返回 409，菜品不符返回 422 |
-| trial-serve | crop | 从 farm.trial.recipes 选 scallion 或 tomato。首次招待记下 servedDay，每次切换主打菜 featured。未解锁、已是主打或版本、日期过期返回 409 |
+| trial-serve | crop 或 rotationId | 两个字段只能传一个。水稻菜用 farm.trial.recipes 的 crop，其余用 farm.trial.rotation.recipes 的 id 作为 rotationId。首次招待记下 servedDay，每次切换主打菜。未解锁、已是主打或版本、日期过期返回 409 |
 | harvest-banner | banner | 挂上已收到的 boat、post、herb 或 koi。传空串收起，保留收藏 |
 | chime | route | foot、pet、cart 分别为步行、灵宠、驿车。首次挂铃须有对应青竹谷画页、青竹霜和至少一张单人或联名菜谱。已收藏可反复换，空串收起 |
 | dispatch | crop、count、total、car | 从 farm.goods 选择 id 和 total，count 取 boxSize。步行 car 为空串，空闲车库用 parking.id。每日一箱，立即扣货，不改停车状态 |
@@ -13785,11 +13785,13 @@ curl https://fishpi.cn/api/v3/me/town/pond/fold -H 'Authorization: Bearer <访�
 | henReady | 今日鸡舍可喂食 | false |
 | relief | 是否可领应急种子 | false |
 | mix | 本人的混种和渡口开饭进度，旧存档读取时即提供空位和空进度 | {"plans":[null,null,null],"supper":{"journey":null,"opened":{},"display":null}} |
-| trial | 本人的试验田和作物传承，老存档初次读取时仅展示空记录 | {"plot":0,"previous":[null,null,null,null,null,null],"recipes":[],"featured":null} |
+| trial | 本人的试验田和作物传承，老存档初次读取时仅展示空记录 | {"plot":0,"previous":[null,null,null,null,null,null],"recipes":[],"featured":null,"rotation":{"recipes":[],"featured":null}} |
 | trial.plot | 插牌的地号，从 1 开始。0 表示未插牌 | 1 |
 | trial.previous | 与 beds 等长，按地号记录第一次插牌后各地最近一次成功收获的作物编号。未收过为 null | ["rice",null,null,null,null,null] |
 | trial.recipes | 按发现顺序保存种法。crop 是水稻之后收获的小葱或番茄，plot 和 day 是首次发现的地号和北京日期。servedDay 是初次招待日期，还没招待为 null | [{"crop":"scallion","plot":1,"day":"2026-12-23","servedDay":null}] |
-| trial.featured | 当前主打菜对应的作物编号，还没招待过常客为 null | scallion |
+| trial.featured | 上次选用的水稻菜，尚未招待过水稻菜的常客为 null | scallion |
+| trial.rotation.recipes | 另外 16 种轮作的记录。id 用连字符连接两次收获的作物编号。plot、day、servedDay 含义同上 | [{"id":"scallion-lettuce","plot":1,"day":"2026-12-24","servedDay":null}] |
+| trial.rotation.featured | 当前选用的轮作菜。非空时优先显示这道菜，为 null 时显示 trial.featured，二者都为空表示尚未选菜 | scallion-lettuce |
 | - plans | 依次对应 1 至 3 号种法，空位为 null | [{"rice":2,"lettuce":4},null,null] |
 | - supper | 筹备、已开张的菜单和渡口布置 | {"journey":null,"opened":{},"display":null} |
 | -- journey | 正在筹备的路线，未开始或已结束为 null | {"route":"takeout","rounds":[{"scallion":2,"lettuce":2,"radish":2}],"pending":null} |
@@ -13861,7 +13863,21 @@ curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <�
 
 counts 为非空对象，键限已解锁的作物编号，值为 1 至 24 的整数，总数不超过已开垦地块。省略未选的作物。例如 `{"revision":1,"route":"takeout","round":1,"counts":{"scallion":2,"lettuce":2,"radish":2}}`。只传各动作规定的字段，请求体上限 1024 字节。实际播种按当前库存逐种扣种，空地或种子不足整批取消。收支预览不会锁定收购额度，按卖出或配送到账当日结算。
 
-试验田从开垦六块地起可用。第一次插牌后，每块地各自记录上一茬。先收水稻 rice，再在同一块田收小葱 scallion 或番茄 tomato，第二次收获时该地有牌就能学会「稻香葱 · 葱香饭团」或「霞纹番茄 · 番茄米汤」。中途收获其他作物会更新前茬，换地或收牌保留已经发现的菜谱。单种、混种和渡口备菜都能触发。满仓失败整批回滚。种子、入库品种、价格和经验沿用原作物，无额外奖励。
+试验田从开垦六块地起可用。第一次插牌后，每块地各自记录上一茬。同一块田连续两次收获的作物符合下表，且第二次收获时该地有牌，就能学会对应菜谱。中途收获其他作物会更新前茬，换地或收牌保留已经发现的菜谱。单种、混种和渡口备菜都能触发。满仓失败整批回滚。种子、入库品种、价格和经验沿用原作物，无额外奖励。
+
+| 前茬作物 | 可接的两种后茬与菜谱 |
+| --- | --- |
+| rice 水稻 | scallion 葱香饭团、tomato 番茄米汤 |
+| scallion 小葱 | lettuce 葱香菜卷、wheat 葱油烙饼 |
+| lettuce 生菜 | radish 凉拌萝卜丝、tomato 翡翠番茄盏 |
+| radish 萝卜 | scallion 萝卜丝饼、rice 砂锅萝卜饭 |
+| tomato 番茄 | wheat 番茄汤面、berry 双红冰沙 |
+| wheat 小麦 | radish 萝卜酥角、goldrice 金穗蒸糕 |
+| berry 草莓 | lettuce 莓香鲜蔬盏、apple 莓心烤苹果 |
+| apple 苹果树 | berry 苹果草莓串、goldrice 桂香苹果粥 |
+| goldrice 金穗稻 | rice 双稻荷叶饭、apple 金米苹果酥 |
+
+例如在 1 号田先收小葱再收生菜，学会葱香菜卷。招待常客时向小镇 trial-serve 发送 `{"revision":3,"farmRevision":6,"day":"2026-12-24","rotationId":"scallion-lettuce"}`。水稻接小葱的葱香饭团仍用 `"crop":"scallion"`。切回水稻菜时 trial.rotation.featured 清空。招待不消耗收成，不发币，也不影响普通夜市或画册。
 
 渡口开饭每茬用起步六种中的六块地。饼料为小葱和小麦，汤菜为生菜、萝卜和番茄。只有本轮 supper-sow 登记的六块地都正常收获后才记录种法。普通播种不计入，分批收获有效，无时限。收成仍然入库，开张、换布置不收取物品或游园币，也不发币。每次只筹备一条路线。
 

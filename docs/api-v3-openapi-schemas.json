@@ -15,13 +15,47 @@
       },
       "required": ["round","counts"]
     },
+    "FarmRotationId": {
+      "type": "string",
+      "description": "水稻以外的轮作菜谱编号，由前茬和后茬的作物编号组成",
+      "enum": [
+        "scallion-lettuce","scallion-wheat","lettuce-radish","lettuce-tomato",
+        "radish-scallion","radish-rice","tomato-wheat","tomato-berry",
+        "wheat-radish","wheat-goldrice","berry-lettuce","berry-apple",
+        "apple-berry","apple-goldrice","goldrice-rice","goldrice-apple"
+      ]
+    },
+    "FarmRotation": {
+      "type": "object",
+      "description": "除两道水稻菜以外的试验田记录，沿用首次发现和初次招待日期",
+      "properties": {
+        "recipes": {
+          "type": "array","maxItems": 16,"description": "按发现顺序，每种搭配最多一条",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"$ref": "#/components/schemas/FarmRotationId"},
+              "plot": {"type": "integer","minimum": 1,"maximum": 24,"description": "首次发现的地号"},
+              "day": {"type": "string","format": "date","description": "首次发现日期，按北京时间"},
+              "servedDay": {"type": ["string","null"],"format": "date","description": "初次招待日期，尚未招待为 null"}
+            },
+            "required": ["id","plot","day","servedDay"]
+          }
+        },
+        "featured": {
+          "description": "当前轮作主打菜。为 null 时使用上层 trial.featured",
+          "oneOf": [{"$ref": "#/components/schemas/FarmRotationId"},{"type": "null"}]
+        }
+      },
+      "required": ["recipes","featured"]
+    },
     "FarmTrialMenu": {
       "type": "object",
       "description": "本人试种牌和田间食谱，独立于夜市原有的食谱和队伍",
       "properties": {
         "plot": {"type": "integer","minimum": 0,"maximum": 24,"description": "当前挂牌地号，0 表示未插牌"},
         "recipes": {
-          "type": "array","maxItems": 2,"description": "每个品种保留一条首次发现记录，按发现顺序排列",
+          "type": "array","maxItems": 2,"description": "水稻的两种后茬各保留一条首次发现记录，按发现顺序排列",
           "items": {
             "type": "object",
             "properties": {
@@ -33,9 +67,10 @@
             "required": ["crop","plot","day","servedDay"]
           }
         },
-        "featured": {"type": ["string","null"],"enum": ["scallion","tomato",null],"description": "当前主打菜，尚未招待过常客为 null"}
+        "featured": {"type": ["string","null"],"enum": ["scallion","tomato",null],"description": "上次选用的水稻菜，尚未招待过水稻菜的常客为 null"},
+        "rotation": {"$ref": "#/components/schemas/FarmRotation"}
       },
-      "required": ["plot","recipes","featured"]
+      "required": ["plot","recipes","featured","rotation"]
     },
     "FarmTrial": {
       "allOf": [
@@ -11166,7 +11201,8 @@
           "lampAt": {"type": "integer", "minimum": 0, "description": "album-bind 必填，所选灯原始时间戳，留白传 0"},
           "recipe": {"type": "string", "enum": ["","soup","soup-tomato","soup-lettuce","soup-radish","bread","bread-scallion","bread-wheat","bread-goldrice","cake","cake-rice","cake-berry","cake-apple","solo-clear-cup","solo-pepper-skewer","solo-kelp-pot","joint-clear-cup","joint-pepper-skewer","joint-kelp-pot"], "description": "album-bind 必填，秋页菜谱，空串留白"},
           "seal": {"type": "string", "enum": ["","home","farm","valley","pond","delivery","market"], "description": "album-bind 必填，已收藏章的地点，空串不盖章"},
-          "crop": {"type": "string", "description": "dispatch 时为装箱作物，harvest-serve 时为口味作物或原味空串。trial-serve 传已学会的 scallion 或 tomato，并带当前 day 和 farmRevision"},
+          "crop": {"type": "string", "description": "dispatch 时为装箱作物，harvest-serve 时为口味作物或原味空串。trial-serve 选水稻菜时传 scallion 或 tomato，与 rotationId 互斥"},
+          "rotationId": {"$ref": "#/components/schemas/FarmRotationId","description": "trial-serve 选其他轮作菜时传已学会的 id，与 crop 互斥，两种都需要 day 和 farmRevision"},
           "count": {"type": "integer", "description": "装箱量"},
           "total": {"type": "integer", "description": "确认总价"},
           "car": {"type": "string", "description": "车型或空串"},
