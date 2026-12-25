@@ -168,6 +168,9 @@ final class FarmPuzzleRules {
         throw new IllegalStateException("种法没有变化");
     }
 
+    // 与街坊出题共用六格全集。这里只给不可变的配比，不带任何玩家数据。
+    static List<Layout> sixPlots() { return List.copyOf(PROBLEMS.keySet()); }
+
     static List<Problem> practice(Goal goal) { return PRACTICE.get(goal); }
 
     static Layout layout(JSONObject counts) {

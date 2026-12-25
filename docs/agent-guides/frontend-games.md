@@ -73,6 +73,7 @@
 
 ## 农场与小镇
 
+- 老铺新传由 FarmShop 管理本人农场 stateJson.oldShop。FarmPuzzleRules 提供六格配比全集，专用格重与种价独立。按种类数、两样招牌和总重出题，只接受至少两解的分量。第一解和第二解都只试排，不占田、不用种子、不动经验与钱包，不挂到街坊或种子会。按作物格数判重。撤单只清未完成订单，完成进度按题去重，最近六道不同订单各留一页。旧档只读时不落表，小院 shopOrders 只报进度。改动后跑 FarmShopTest 全量验算、事务回滚及 FarmShopRouteTest 原键恢复，核对电脑和手机的刷新续解、撤单、重玩与换号。
 - 邻里种子会由 FarmSeedFair 管理本人农场 stateJson.seedFair，试排不写真实田地、题材、菜谱、活动或钱包。村里样本沿用 FarmPuzzleRules 的固定顺序，轮作复用 FarmTrial.rotationDish，仅限六种入门作物。自家种法只从 FarmPuzzles.sources 取。好友题与街坊出题共用当前挂出编号和互关校验，读取和推进都从原主解析，写入在同一事务内锁定原主及双向关注。未完成的进度只引用原主和编号、存本人的两格选择，失效只给过期标记并允许丢弃。最近六页只存新种法与留种成绩，金印不降级，小镇只给种子印数。旧档读取不落库，契约见 API.md，回归用 FarmSeedFairTest、FarmSeedFairRouteTest。
 - 街坊出题复用本人农场的 stateJson.puzzles。FarmPlanting.plant 只登记一次种满六格的基础作物，FarmRules.tend 收齐整批才留下题材。FarmPuzzles.resume 清理失去地号、作物和播种时间凭据的批次。最近六份去重种法和旧档里已收齐的渡口轮次、已开张菜单可选，私人种法槽不能证明收成。
 - FarmPuzzleRules 枚举四至六格的基础作物组合，三册练习和好友交卷共用换格数、种类、八成收购价和目标校验。原始目录价格、时长及枚举顺序影响已保存的题号与题面，变更这些规则时要先处理原档兼容。出题者必须先解，只存一道私题。显式挂出生成新 issue，收回删除 issue，重新挂出不能复用。FarmService.challenges 仅列有效互关账户当前挂出的题，与 visitable 分离。提交事务锁定两条关注关系并复查账号、挂出编号。只写答题者自己的最佳解法，最近 24 份按 issue 留存。禁止在好友题面投影对方答案、未挂出种法、进度或库存。六种操作均用本人 revision，沿用账户事务和幂等回执，不发币、不额外消耗库存。回归见 FarmChallengeTest 和 FarmChallengeRouteTest。

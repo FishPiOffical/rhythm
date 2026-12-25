@@ -501,6 +501,75 @@
       "type": "array","minItems": 6,"maxItems": 6,"items": {"$ref": "#/components/schemas/FarmSeedId"},
       "description": "纸上六格。上排从左到右为第 1 至 3 格，下排为第 4 至 6 格"
     },
+    "FarmShopPair": {
+      "type": "array","items": {"$ref": "#/components/schemas/FarmSeedId"},"minItems": 2,"maxItems": 2,"uniqueItems": true,
+      "description": "两样不同的必选作物，每样至少一格。返回顺序按基础作物目录"
+    },
+    "FarmShopTotals": {
+      "type": "array","items": {"type": "integer","minimum": 1,"maximum": 72},"maxItems": 72,"uniqueItems": true,
+      "description": "重量列表，单位为两"
+    },
+    "FarmShopOrder": {
+      "type": "object","required": ["kinds","pair","total"],
+      "properties": {
+        "kinds": {"type": "integer","minimum": 3,"maximum": 5,"description": "六格合计的作物种类数，包含两样招牌"},
+        "pair": {"$ref": "#/components/schemas/FarmShopPair"},
+        "total": {"type": "integer","minimum": 1,"maximum": 72,"description": "从对应菜单选择的目标分量，单位为两"}
+      }
+    },
+    "FarmShopRecipe": {
+      "type": "object","minProperties": 3,"maxProperties": 5,
+      "propertyNames": {"$ref": "#/components/schemas/FarmSeedId"},
+      "additionalProperties": {"type": "integer","minimum": 1,"maximum": 4},
+      "description": "六格试排配比。键为基础作物编号，值为格数，合计六格。按格重相加须恰好达到目标分量"
+    },
+    "FarmShop": {
+      "type": "object","additionalProperties": false,"required": ["weights","menu","active","pages"],
+      "description": "老铺新传的个人试排与手记，只有本人能看",
+      "properties": {
+        "weights": {
+          "type": "object","required": ["scallion","lettuce","radish","tomato","wheat","rice"],
+          "propertyNames": {"$ref": "#/components/schemas/FarmSeedId"},
+          "additionalProperties": {"type": "integer","minimum": 1,"maximum": 12},
+          "description": "每种作物一格的分量，单位为两，只用于试排"
+        },
+        "menu": {
+          "type": "array","minItems": 45,"maxItems": 45,"description": "按种类数和两样招牌分组的出题范围",
+          "items": {
+            "type": "object","additionalProperties": false,"required": ["kinds","pair","totals","done"],
+            "properties": {
+              "kinds": {"type": "integer","minimum": 3,"maximum": 5,"description": "六格合计的作物种类数"},
+              "pair": {"$ref": "#/components/schemas/FarmShopPair"},
+              "totals": {"$ref": "#/components/schemas/FarmShopTotals","minItems": 1,"description": "至少有两种配比的可选分量，按升序排列"},
+              "done": {"$ref": "#/components/schemas/FarmShopTotals","description": "本组已交过两解的分量，重玩同一题只记一次"}
+            }
+          }
+        },
+        "active": {
+          "description": "当前订单。未挂单为 null，交完第一解后可接着配第二解",
+          "oneOf": [
+            {"type": "null"},
+            {"allOf": [
+              {"$ref": "#/components/schemas/FarmShopOrder"},
+              {"type": "object","required": ["first"],"properties": {
+                "first": {"description": "已交的第一解，未交为 null","oneOf": [{"type": "null"},{"$ref": "#/components/schemas/FarmShopRecipe"}]}
+              }}
+            ]}
+          ]
+        },
+        "pages": {
+          "type": "array","maxItems": 6,"description": "最近六道不同订单的两解，旧到新",
+          "items": {"allOf": [
+            {"$ref": "#/components/schemas/FarmShopOrder"},
+            {"type": "object","required": ["first","second","day"],"properties": {
+              "first": {"$ref": "#/components/schemas/FarmShopRecipe","description": "第一解"},
+              "second": {"$ref": "#/components/schemas/FarmShopRecipe","description": "同一道题的另一种配比"},
+              "day": {"type": "string","format": "date","description": "最近一次完成日期，按北京时间"}
+            }}
+          ]}
+        }
+      }
+    },
     "FarmSeedFair": {
       "type": "object","additionalProperties": false,"required": ["number","total","sample","active","seals","pages"],
       "properties": {
@@ -11127,12 +11196,13 @@
           "henReady": {"type": "boolean", "description": "鸡舍今日可用"},
           "mix": {"$ref": "#/components/schemas/FarmMix"},
           "trial": {"$ref": "#/components/schemas/FarmTrial"},
+          "oldShop": {"$ref": "#/components/schemas/FarmShop"},
           "seedFair": {"$ref": "#/components/schemas/FarmSeedFair"},
           "puzzles": {"$ref": "#/components/schemas/FarmPuzzles"},
           "tablePrep": {"$ref": "#/components/schemas/HarvestTablePrep"},
           "relief": {"type": "boolean", "description": "可领取应急种子"}
         },
-        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial","puzzles","tablePrep","seedFair"]
+        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial","puzzles","tablePrep","seedFair","oldShop"]
       }
     },
     "GET /api/v3/me/farm/friends": {
@@ -11204,6 +11274,9 @@
           "ownerId": {"type": "string", "description": "照料目标或出题人编号"},
           "goal": {"$ref": "#/components/schemas/FarmPuzzleGoal"},
           "source": {"type": "integer","minimum": 1,"maximum": 11,"description": "当前题材序号"},
+          "kinds": {"type": "integer","minimum": 3,"maximum": 5,"description": "shop-start 的六格作物种类数"},
+          "pair": {"$ref": "#/components/schemas/FarmShopPair","description": "shop-start 的两样招牌作物"},
+          "total": {"type": "integer","minimum": 1,"maximum": 72,"description": "shop-start 选定的合计分量，单位为两"},
           "seedSource": {"type": "string","enum": ["village","own","friend"],"description": "seed-join 选择街坊样本、自家题材或互关好友挂出的原种法"},
           "number": {"type": "integer","minimum": 1,"description": "街坊当前种袋序号"},
           "batch": {"type": "integer","minimum": 1,"maximum": 11,"description": "本人的 puzzles.sources 序号，从 1 起"},
@@ -11712,6 +11785,14 @@
               "space": {"type": "integer", "description": "可用仓容"},
               "remaining": {"type": "integer", "description": "剩余收购额度"},
               "bonus": {"type": "integer", "description": "染方和联名菜谱合计加价"},
+              "shopOrders": {
+                "type": "object","additionalProperties": false,"required": ["completed","total","stage"],"description": "本人的老铺进度摘要",
+                "properties": {
+                  "completed": {"type": "integer","minimum": 0,"description": "已交过两解的不同订单数"},
+                  "total": {"type": "integer","minimum": 1,"description": "订单总数"},
+                  "stage": {"type": "string","enum": ["choose","first","second"],"description": "等待出题、第一解、第二解"}
+                }
+              },
               "seedSeals": {"type": "integer","minimum": 0,"maximum": 6,"description": "本人已收集的种子印种类数"},
               "trial": {"$ref": "#/components/schemas/FarmTrialMenu"},
               "goods": {
@@ -11729,7 +11810,7 @@
                 }
               }
             },
-            "required": ["revision","level","plots","preview","dates","space","remaining","bonus","goods","trial","seedSeals"]
+            "required": ["revision","level","plots","preview","dates","space","remaining","bonus","goods","trial","seedSeals","shopOrders"]
           },
           "delivery": {
             "description": "已装箱且尚未收款或取回的订单，没有时为 null",

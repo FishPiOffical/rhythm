@@ -152,7 +152,7 @@ public class TownService {
                 .put("plots", tier(data).plots()).put("dates", dates).put("goods", goods).put("preview", preview)
                 .put("space", tier(data).capacity() - used(data)).put("remaining", DAILY_SALES - data.getInt("sales"))
                 .put("bonus", bonus).put("trial", FarmTrial.view(data, false))
-                .put("seedSeals", FarmSeedFair.sealCount(data));
+                .put("seedSeals", FarmSeedFair.sealCount(data)).put("shopOrders", FarmShop.summary(data));
     }
 
     public JSONObject command(JSONObject identity, String action, String key, JSONObject input) throws Exception {

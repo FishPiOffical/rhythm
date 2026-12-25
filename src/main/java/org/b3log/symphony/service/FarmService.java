@@ -105,6 +105,7 @@ public class FarmService {
                 .put("henReady", tier(data).plots() >= 16 && !today.toString().equals(data.getString("henDay")))
                 .put("mix", FarmPlanting.view(data)).put("trial", FarmTrial.view(data, true))
                 .put("puzzles", FarmPuzzles.view(data)).put("tablePrep", HarvestTables.progress(data))
+                .put("oldShop", FarmShop.view(data))
                 .put("seedFair", FarmSeedFair.view(data, (owner, issue) -> published(farm.owner, owner, issue, false)))
                 .put("relief", farm.opened() && relief(data, balance));
     }
@@ -143,6 +144,7 @@ public class FarmService {
                 case "puzzle-answer" -> answerChallenge(farm, input);
                 case "seed-join", "seed-rotate", "seed-finish", "seed-leave" ->
                         FarmSeedFair.apply(action, input, data, now, (owner, issue) -> published(actor, owner, issue, true));
+                case "shop-start", "shop-first", "shop-finish", "shop-leave" -> FarmShop.apply(action, input, data, now);
                 case "trial-mark" -> FarmTrial.mark(data, input);
                 case "plan-save", "plan-remove" -> FarmPlanting.plan(data, input, action.equals("plan-save"));
                 case "supper-sow" -> FerrySupper.sow(data, input, now);
