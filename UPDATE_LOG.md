@@ -4,6 +4,8 @@
 
 # 261225
 
+- 本人小镇新增换班掌勺。`GET /api/v3/me/town` 新增 `shift`，包含可用双人摊成果、当前菜单、招牌和分工印记。原小镇操作新增 `shift-start`、`shift-pass`、`shift-serve`、`shift-cancel`。原双人鱼丸摊继续保留首制署名和客单，成功出餐后双方可分别接着玩。沿用小镇版本与原操作编号，无需建表。
+
 - 本人小镇新增两岸通邮。`GET /api/v3/me/town` 的 `post` 返回在途口信、两岸路图和私人回信。原小镇写接口增加 `post-start`、`post-stamp`、`post-give`、`post-cancel`。步行无需车辆，选择驿车只在出发时核对本人空闲车辆，不占车、不发私信、不结算资产。
 
 - 邻里种子会沿用本人农场。读取增加 `seedFair`，小镇摘要增加 `farm.seedSeals`。原农场写接口新增 `seed-join`、`seed-rotate`、`seed-finish`、`seed-leave`。好友种袋限当前互关且仍挂出的题面，收回后不能续用，保留本人已完成的成果。试种不动真田和钱包。

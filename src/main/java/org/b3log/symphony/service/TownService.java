@@ -93,7 +93,8 @@ public class TownService {
             var today = GardenWalletService.date(now);
             var farm = farms.load(actor, now, false);
             var mountain = neighbors.mountain(actor);
-            var market = neighbors.market(actor, now);
+            var stall = neighbors.stall(actor, false);
+            var market = neighbors.market(actor, now, stall);
             var pet = neighbors.pet(actor, now);
             var garage = neighbors.garage(actor, false);
             var parking = garage.current();
@@ -111,6 +112,7 @@ public class TownService {
                     .put("album", TownAlbum.view(town, now))
                     .put("window", TownWindow.view(town, farm.data()))
                     .put("post", TownPost.view(town, garage))
+                    .put("shift", TownShift.view(town, actor, stall))
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
                     .put("sentToday", day.equals(town.optString("sentDay")))
@@ -171,6 +173,8 @@ public class TownService {
                         TownWindow.apply(action, input, town, actor, now, farms, pond);
                 case "post-start", "post-stamp", "post-give", "post-cancel" ->
                         TownPost.apply(action, input, town, actor, now, neighbors);
+                case "shift-start", "shift-pass", "shift-serve", "shift-cancel" ->
+                        TownShift.apply(action, input, town, actor, now, neighbors);
                 case "harvest-open", "harvest-serve", "harvest-banner" ->
                         new HarvestMarket(town).apply(action, input, town, actor, now, neighbors, farms);
                 case "cook" -> cook(town, input);

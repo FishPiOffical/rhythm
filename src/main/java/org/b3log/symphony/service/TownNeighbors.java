@@ -171,7 +171,17 @@ public class TownNeighbors {
         return new Garage(car, until, cars, paint);
     }
 
+    JSONObject stall(String actor, boolean lock) throws RepositoryException {
+        var rows = towns.select("SELECT stateJson FROM " + stalls.getName() + " WHERE oId=?" + (lock ? " FOR UPDATE" : ""), actor);
+        return rows.isEmpty() ? new JSONObject().put("recipes", new JSONObject())
+                : new JSONObject(rows.getFirst().getString("stateJson"));
+    }
+
     public JSONObject market(String actor, long now) throws RepositoryException {
+        return market(actor, now, stall(actor, false));
+    }
+
+    JSONObject market(String actor, long now, JSONObject stall) throws RepositoryException {
         var member = towns.select("SELECT joined,meters FROM " + members.getName() + " WHERE oId=?", actor);
         boolean joined = !member.isEmpty() && member.getFirst().getInt("joined") == 1;
         int partners = 0;
@@ -179,9 +189,6 @@ public class TownNeighbors {
             var meters = new JSONArray(member.getFirst().getString("meters"));
             for (int i = 1; i < meters.length(); i++) if (!meters.getJSONObject(i).getString("peer").isEmpty()) partners++;
         }
-        var rows = towns.select("SELECT stateJson FROM " + stalls.getName() + " WHERE oId=?", actor);
-        var stall = rows.isEmpty() ? new JSONObject().put("recipes", new JSONObject())
-                : new JSONObject(rows.getFirst().getString("stateJson"));
         var signatures = new JSONArray();
         var book = stall.getJSONObject("recipes");
         for (var dish : List.of("clear-cup", "pepper-skewer", "kelp-pot")) {

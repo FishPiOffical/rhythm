@@ -47,6 +47,95 @@
       "required": ["piece","fromDay","ribbon","steps","day","note"],
       "additionalProperties": false
     },
+    "TownShiftLead": {
+      "type": "string", "enum": ["listen","cook"], "description": "先听要求或先选菜"
+    },
+    "TownShiftPick": {
+      "type": "string", "enum": ["boat","post","herb","clear-cup","pepper-skewer","kelp-pot"],
+      "description": "listen 选前三位客人之一，cook 选后三道主菜之一。选中项在第一列。"
+    },
+    "TownShiftMain": {
+      "type": "string", "enum": ["clear-cup","pepper-skewer","kelp-pot"]
+    },
+    "TownShiftSlots": {
+      "type": "string", "enum": ["012","021","102","120","201","210"],
+      "description": "从左至右的三个位置，各写本轮可移动项目在目录中的下标，不能重复"
+    },
+    "TownShiftSource": {
+      "type": "object",
+      "properties": {
+        "dish": {"$ref": "#/components/schemas/TownShiftMain"},
+        "role": {"type": "string", "enum": ["runner","cook"], "description": "本人的原分工，跑堂或掌勺"},
+        "stars": {"type": "integer", "minimum": 1, "maximum": 3}
+      },
+      "required": ["dish","role","stars"],
+      "additionalProperties": false
+    },
+    "TownShiftOffer": {
+      "type": "object",
+      "properties": {
+        "ticket": {"type": "string", "pattern": "^[0-9]{1,19}$", "description": "本账号参与并且已出餐的原客单编号"},
+        "dish": {"$ref": "#/components/schemas/TownShiftMain"},
+        "role": {"type": "string", "enum": ["runner","cook"]},
+        "stars": {"type": "integer", "minimum": 1, "maximum": 3}
+      },
+      "required": ["ticket","dish","role","stars"],
+      "additionalProperties": false
+    },
+    "TownShiftClue": {
+      "type": "object",
+      "properties": {
+        "kind": {"type": "string", "enum": ["with","without","left","near"]},
+        "a": {"type": "integer", "minimum": 0, "maximum": 2, "description": "with、without 的 a 指餐位下标，left、near 的 a 指可移动项目下标"},
+        "b": {"type": "integer", "minimum": 0, "maximum": 2, "description": "可移动项目下标"}
+      },
+      "required": ["kind","a","b"],
+      "additionalProperties": false
+    },
+    "TownShiftActive": {
+      "type": ["object","null"],
+      "properties": {
+        "lead": {"$ref": "#/components/schemas/TownShiftLead"},
+        "pick": {"$ref": "#/components/schemas/TownShiftPick"},
+        "source": {"anyOf": [{"type": "null"},{"$ref": "#/components/schemas/TownShiftSource"}]},
+        "first": {"anyOf": [{"type": "null"},{"$ref": "#/components/schemas/TownShiftSlots"}], "description": "交班前为 null，交班后为已确认的第一轮排列"},
+        "board": {
+          "type": "object",
+          "properties": {
+            "layout": {"$ref": "#/components/schemas/TownShiftSlots"},
+            "clues": {"type": "array", "minItems": 2, "maxItems": 3, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownShiftClue"}}
+          },
+          "required": ["layout","clues"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["lead","pick","source","first","board"],
+      "additionalProperties": false
+    },
+    "TownShiftPage": {
+      "type": "object",
+      "properties": {
+        "lead": {"$ref": "#/components/schemas/TownShiftLead"},
+        "dish": {"$ref": "#/components/schemas/TownShiftMain"},
+        "side": {"type": "string", "enum": ["soup","bread","cake"]},
+        "guest": {"type": "string", "enum": ["boat","post","herb"]},
+        "day": {"type": "string", "format": "date"},
+        "source": {"anyOf": [{"type": "null"},{"$ref": "#/components/schemas/TownShiftSource"}]}
+      },
+      "required": ["lead","dish","side","guest","day","source"],
+      "additionalProperties": false
+    },
+    "TownShift": {
+      "type": "object", "description": "仅本人的换班掌勺进度，和丰收夜市的 harvest.shift 分开",
+      "properties": {
+        "active": {"$ref": "#/components/schemas/TownShiftActive"},
+        "offers": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownShiftOffer"}, "description": "每道菜最近可用的一张双人摊出餐单"},
+        "pages": {"type": "array", "maxItems": 9, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownShiftPage"}, "description": "每种主菜和小食保留最近出餐，按完成顺序排列"},
+        "seals": {"type": "array", "maxItems": 6, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownShiftSource"}, "description": "按原分工和主菜记录首次换班完成时的印记"}
+      },
+      "required": ["active","offers","pages","seals"],
+      "additionalProperties": false
+    },
     "TownPostLetter": {
       "type": "string", "enum": ["lantern","reed","swallow","patch","color","sequel","spring","glaze","song"],
       "description": "固定口信。每三封一组，依次来自摆渡婆婆、小邮差和采药人阿桂"
@@ -11325,6 +11414,7 @@
           },
           "window": {"$ref": "#/components/schemas/TownWindow"},
           "post": {"$ref": "#/components/schemas/TownPost"},
+          "shift": {"$ref": "#/components/schemas/TownShift"},
           "album": {
             "type": ["object","null"],
             "description": "本人的冬日画册。未装订为 null，改版仅保存最新版。允许任意季节留白和不盖章。",
@@ -11621,7 +11711,7 @@
           "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
           "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
         },
-        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","post","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","post","shift","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
       }
     },
     "POST /api/v3/me/town/{action}": {
@@ -11634,6 +11724,10 @@
           "farmRevision": {"type": "integer", "description": "农场版本"},
           "place": {"type": "boolean", "description": "放置纸风车"},
           "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "stamp 的盖章地点，或 window-step 要去的地点（不含 home）"},
+          "lead": {"$ref": "#/components/schemas/TownShiftLead", "description": "shift-start 必填"},
+          "pick": {"$ref": "#/components/schemas/TownShiftPick", "description": "shift-start 必填"},
+          "ticket": {"type": "string", "pattern": "^[0-9]{0,19}$", "description": "shift-start 必填，街坊传空串，双人摊传本人 offers 的 ticket"},
+          "slots": {"$ref": "#/components/schemas/TownShiftSlots", "description": "shift-pass 或 shift-serve 必填"},
           "letter": {"$ref": "#/components/schemas/TownPostLetter", "description": "post-start 必填，另传 car"},
           "bank": {"type": "string", "enum": ["west","east"], "description": "post-stamp 必填，先西岸再东岸"},
           "tiles": {"$ref": "#/components/schemas/TownPostTiles", "description": "post-stamp 必填，当前岸的六格方向"},
