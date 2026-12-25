@@ -18,14 +18,11 @@
  */
 package org.b3log.symphony.util;
 
-import org.b3log.latke.Keys;
-import org.b3log.latke.model.User;
 import org.b3log.symphony.censor.CensorResult;
 import org.b3log.symphony.censor.TextModerationSignal;
 import org.b3log.symphony.censor.TextModerationSignal.Category;
 import org.b3log.symphony.censor.TextModerationSignal.Suggestion;
 import org.b3log.symphony.model.Comment;
-import org.b3log.symphony.model.Role;
 import org.json.JSONObject;
 import org.testng.Assert;
 import java.util.ArrayList;
@@ -36,10 +33,9 @@ public class CommentValidationTest {
     public static void main(final String[] args) {
         final var rules = new Rules();
         final var body = body("    RESERVED\n正文\t ").put("apiKey", "untouched");
-        CommentValidation.prepare(body, actor(Role.ROLE_ID_C_DEFAULT), true, rules);
+        CommentValidation.prepare(body, rules);
         Assert.assertEquals(body.getString(Comment.COMMENT_CONTENT), "    clean\n正文\t ");
         Assert.assertEquals(body.getString("apiKey"), "untouched");
-        Assert.assertEquals(rules.ids, List.of("owner")); Assert.assertEquals(rules.adding, List.of(true));
         Assert.assertTrue(rules.censored.isEmpty());
         CommentValidation.moderate(body, rules, ignored -> Assert.fail());
         Assert.assertEquals(rules.censored, List.of("clean\n正文"));
@@ -47,28 +43,22 @@ public class CommentValidationTest {
         for (final String invalid : new String[]{"", "  \t\n", "x".repeat(Comment.MAX_COMMENT_CONTENT_LENGTH + 1)}) {
             reject(body(invalid), new Rules(), "invalid_comment", 422);
         }
-        CommentValidation.prepare(body("x".repeat(Comment.MAX_COMMENT_CONTENT_LENGTH)), actor(Role.ROLE_ID_C_DEFAULT), true, new Rules());
+        CommentValidation.prepare(body("x".repeat(Comment.MAX_COMMENT_CONTENT_LENGTH)), new Rules());
         // Legacy bounds are checked after trim; do not silently tighten this contract during extraction.
-        CommentValidation.prepare(body("  " + "x".repeat(Comment.MAX_COMMENT_CONTENT_LENGTH) + "  "), actor(Role.ROLE_ID_C_DEFAULT), true, new Rules());
+        CommentValidation.prepare(body("  " + "x".repeat(Comment.MAX_COMMENT_CONTENT_LENGTH) + "  "), new Rules());
         reject(new JSONObject(), new Rules(), "invalid_comment", 422);
         System.out.println("PASS blank/missing/overlong comments reject and legacy trimmed-length boundary remains accepted");
-        final var denied = new Rules(); denied.allow = false;
-        final var untouched = body("RESERVED"); reject(untouched, denied, "too_frequent", 429);
-        Assert.assertEquals(untouched.getString(Comment.COMMENT_CONTENT), "RESERVED");
-        Assert.assertTrue(denied.censored.isEmpty());
-        final var edit = new Rules(); CommentValidation.prepare(body("text"), actor(Role.ROLE_ID_C_DEFAULT), false, edit);
-        Assert.assertEquals(edit.adding, List.of(false));
-        System.out.println("PASS quota denial precedes processing and publish/edit action reaches the shared adapter");
-        for (final String role : new String[]{Role.ROLE_ID_C_ADMIN, "1630552921050"}) {
-            final var exempt = new Rules(); exempt.allow = false;
-            final var request = body("text"); CommentValidation.prepare(request, actor(role), true, exempt);
-            Assert.assertTrue(exempt.ids.isEmpty()); CommentValidation.moderate(request, exempt, ignored -> Assert.fail());
-            Assert.assertEquals(exempt.censored, List.of("text"));
+        final var repeated = new Rules();
+        for (int attempt = 1; attempt <= 6; attempt++) {
+            final var request = body(" RESERVED " + attempt + " ");
+            CommentValidation.prepare(request, repeated);
+            CommentValidation.moderate(request, repeated, ignored -> Assert.fail());
         }
-        System.out.println("PASS original exempt roles bypass quota while moderation remains required");
+        Assert.assertEquals(repeated.censored, List.of("clean 1", "clean 2", "clean 3", "clean 4", "clean 5", "clean 6"));
+        System.out.println("PASS repeated comments pass shared preparation and each reaches moderation");
         final var blocked = new Rules(); blocked.block = true;
         final var log = new ArrayList<CensorResult>();
-        final var request = body("  blocked  "); CommentValidation.prepare(request, actor(Role.ROLE_ID_C_DEFAULT), true, blocked);
+        final var request = body("  blocked  "); CommentValidation.prepare(request, blocked);
         try { CommentValidation.moderate(request, blocked, log::add); Assert.fail(); }
         catch (final CommentValidation.Rejected e) {
             Assert.assertEquals(e.status, 422); Assert.assertEquals(e.code, "content_rejected");
@@ -79,16 +69,13 @@ public class CommentValidationTest {
         System.out.println("PASS actual blocked CensorResult calls rejection logger and preserves legacy response message");
     }
     private static JSONObject body(final String content) { return new JSONObject().put(Comment.COMMENT_CONTENT, content); }
-    private static JSONObject actor(final String role) { return new JSONObject().put(Keys.OBJECT_ID, "owner").put(User.USER_ROLE, role); }
     private static void reject(final JSONObject body, final Rules rules, final String code, final int status) {
-        try { CommentValidation.prepare(body, actor(Role.ROLE_ID_C_DEFAULT), true, rules); Assert.fail(); }
+        try { CommentValidation.prepare(body, rules); Assert.fail(); }
         catch (final CommentValidation.Rejected e) { Assert.assertEquals(e.code, code); Assert.assertEquals(e.status, status); }
     }
     private static final class Rules implements CommentValidation.Rules {
-        boolean allow = true, block;
-        final List<String> ids = new ArrayList<>(), censored = new ArrayList<>();
-        final List<Boolean> adding = new ArrayList<>();
-        public boolean allowWrite(final String id, final boolean add) { ids.add(id); adding.add(add); return allow; }
+        boolean block;
+        final List<String> censored = new ArrayList<>();
         public String reservedWords(final String text) { return text.replace("RESERVED", "clean"); }
         public String label(final String key) { return key; }
         public CensorResult censor(final String text) {

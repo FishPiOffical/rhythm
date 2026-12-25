@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** 隔离测试共享评论校验及配额，不请求应用或生成持久产物。 */
+/** 隔离测试共享评论校验及写入规则，不请求应用或生成持久产物。 */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,7 +20,6 @@ const sources = [
  'util/ApiV3ParagraphDto',
  'censor/CensorResult', 'censor/TextModerationSignal',
  'util/CommentValidation',
- 'util/CommentWriteQuota',
  'util/CommentPublishPoints',
  'model/Article',
  'model/Common',
@@ -32,8 +31,7 @@ const sources = [
  'util/ApiV3Exception',
  'util/ApiV3ArticlePolicy'
 ];
-const limiter=['main/SimpleCurrentLimiter','control/MainControl','cache/MainCache','cache/pair/CachePair'];
-const suites=['ApiV3ArticlePolicyTest','CommentValidationTest','CommentWriteQuotaTest','ApiV3CommentInputsTest','ApiV3CommentPublicationTest','ApiV3ParagraphReadTest','CommentEditingTest','CommentPublishPointsTest'];
+const suites=['ApiV3ArticlePolicyTest','CommentValidationTest','ApiV3CommentInputsTest','ApiV3CommentPublicationTest','ApiV3ParagraphReadTest','CommentEditingTest','CommentPublishPointsTest'];
 const work=fs.mkdtempSync(path.join(os.tmpdir(),'rhythm-v3-comment-test-'));
 function run(cmd, args) {
  const r = spawnSync(cmd, args, { stdio: 'inherit' });
@@ -45,7 +43,7 @@ try{
  const shim=path.join(work,'Symphonys.java');
  fs.writeFileSync(shim,'package org.b3log.symphony.util; public final class Symphonys { public static final String[] RESERVED_USER_NAMES = {}; }');
  const classes=path.join(work,'classes'),cp=[latke,testng,sqlite].join(path.delimiter);
- run(javac,['--release','25', 'src/main/java/org/b3log/latke/http/ApiV3GameSaveRawBody.java','-proc:none','-cp',cp,'-d',classes,shim,...sources.map(s=>`src/main/java/org/b3log/symphony/${s}.java`),...limiter.map(s=>`src/main/java/pers/adlered/simplecurrentlimiter/${s}.java`),...suites.map(s=>`src/test/java/org/b3log/symphony/util/${s}.java`),'src/test/java/org/b3log/symphony/util/ApiV3ContentUtilTest.java']);
+ run(javac,['--release','25', 'src/main/java/org/b3log/latke/http/ApiV3GameSaveRawBody.java','-proc:none','-cp',cp,'-d',classes,shim,...sources.map(s=>`src/main/java/org/b3log/symphony/${s}.java`),...suites.map(s=>`src/test/java/org/b3log/symphony/util/${s}.java`),'src/test/java/org/b3log/symphony/util/ApiV3ContentUtilTest.java']);
  for(const suite of suites)run(java,['-cp',[classes,cp].join(path.delimiter),`org.b3log.symphony.util.${suite}`]);
 } finally {
  fs.rmSync(work, { recursive: true, force: true });

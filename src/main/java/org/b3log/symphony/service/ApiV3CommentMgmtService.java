@@ -256,7 +256,7 @@ public class ApiV3CommentMgmtService {
                         return null == paragraph ? null : new ApiV3CommentTarget.Paragraph(paragraph.getId(), paragraph.getKind(), paragraph.getIndex(), paragraph.getSnapshot());
                     });
                     try {
-                        validation.prepare(request, author, true);
+                        validation.prepare(request);
                         validation.moderate(request, actor, request.optInt(Comment.COMMENT_TYPE) == Comment.COMMENT_TYPE_C_PARAGRAPH,
                                 ignored -> LogManager.getLogger(ApiV3CommentMgmtService.class)
                                 .info("v3 comment publish rejected by moderation userId={}", actor));
@@ -272,7 +272,7 @@ public class ApiV3CommentMgmtService {
                     } catch (final ServiceException e) {
                         for (Throwable cause = e; null != cause; cause = cause.getCause())
                             if (cause instanceof RepositoryException) throw e;
-                        throw new ApiV3Exception(422, "publication_rejected", "发布条件未满足，请检查余额、发言间隔和账号状态");
+                        throw new ApiV3Exception(422, "publication_rejected", "发布条件未满足，请检查余额和账号状态");
                     }
                 }), execution -> {
                     // 只有首次成功提交才执行发布后的操作。
@@ -318,7 +318,7 @@ public class ApiV3CommentMgmtService {
                 throw new ApiV3Exception(403, "comment_locked", "评论不可编辑");
             final var request = new JSONObject(normalized.toString());
             try {
-                validation.prepare(request, author, false);
+                validation.prepare(request);
                 validation.moderate(request, actor, current.optInt(Comment.COMMENT_TYPE) == Comment.COMMENT_TYPE_C_PARAGRAPH,
                         ignored -> LogManager.getLogger(ApiV3CommentMgmtService.class)
                         .info("v3 comment edit rejected by moderation userId={}", actor));
