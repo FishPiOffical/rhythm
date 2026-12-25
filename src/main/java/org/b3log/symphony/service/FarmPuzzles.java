@@ -109,7 +109,7 @@ final class FarmPuzzles {
         }
     }
 
-    private static List<Layout> sources(JSONObject farm) {
+    static List<Layout> sources(JSONObject farm) {
         var set = new LinkedHashSet<Layout>();
         var recent = rows(read(farm), "recent");
         for (int i = recent.length() - 1; i >= 0; i--) set.add(layout(recent.getJSONObject(i)));
@@ -234,6 +234,13 @@ final class FarmPuzzles {
         for (int i = 0; i < answers.length(); i++)
             if (issue.equals(answers.getJSONObject(i).getString("issue"))) return i;
         return -1;
+    }
+
+    /** 只向种子会提供仍在挂出的原种法，不带出题者答案或解题记录。 */
+    static Layout sharedStart(JSONObject other, String issue) {
+        var post = read(other).optJSONObject("post");
+        if (post == null || !post.has("issue") || !post.getString("issue").equals(issue)) return null;
+        return posted(post).start();
     }
 
     static JSONObject friendView(JSONObject mine, JSONObject other) {

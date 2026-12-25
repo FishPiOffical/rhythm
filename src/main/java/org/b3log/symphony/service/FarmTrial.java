@@ -49,6 +49,11 @@ final class FarmTrial {
 
     private FarmTrial() {}
 
+    // 试排可以预习搭配，不解锁食谱。实际收获与预习共用同一份后茬目录。
+    static String rotationDish(String before, String after) {
+        return "rice".equals(before) ? RICE.get(after) : ROTATIONS.get(before + "-" + after);
+    }
+
     private static JSONObject emptyMenu() {
         return new JSONObject().put("recipes", new JSONArray()).put("featured", JSONObject.NULL);
     }
@@ -120,7 +125,7 @@ final class FarmTrial {
 
         boolean rice = "rice".equals(before);
         String id = rice ? crop : before + "-" + crop;
-        String dish = (rice ? RICE : ROTATIONS).get(id);
+        String dish = rotationDish(before, crop);
         if (dish == null) return "";
         String key = rice ? "crop" : "id";
         var menu = rice ? trial : rotation(trial);

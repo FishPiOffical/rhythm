@@ -299,6 +299,61 @@
         }
       ]
     },
+    "FarmSeedId": {
+      "type": "string","enum": ["scallion","lettuce","radish","tomato","wheat","rice"]
+    },
+    "FarmSeedPlots": {
+      "type": "array","minItems": 6,"maxItems": 6,"items": {"$ref": "#/components/schemas/FarmSeedId"},
+      "description": "纸上六格。上排从左到右为第 1 至 3 格，下排为第 4 至 6 格"
+    },
+    "FarmSeedFair": {
+      "type": "object","additionalProperties": false,"required": ["number","total","sample","active","seals","pages"],
+      "properties": {
+        "number": {"type": "integer","minimum": 1,"description": "街坊当前种袋序号，完成街坊种袋才前进，末袋后循环"},
+        "total": {"type": "integer","minimum": 1,"description": "街坊样本总数"},
+        "sample": {"$ref": "#/components/schemas/FarmSeedPlots"},
+        "active": {
+          "description": "本人当前试排。好友收回、换题、停用或失去互关后不再提供题面及已选后茬",
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object","additionalProperties": false,"required": ["source","expired"],
+              "properties": {"source": {"type": "string","const": "friend"},"expired": {"type": "boolean","const": true}}
+            },
+            {
+              "type": "object","additionalProperties": false,"required": ["source","plots","floor","rotated","budget"],
+              "properties": {
+                "source": {"type": "string","enum": ["village","own","friend"]},
+                "plots": {"$ref": "#/components/schemas/FarmSeedPlots"},
+                "floor": {"type": "integer","minimum": 4,"description": "整袋可达的最低本钱"},
+                "rotated": {"oneOf": [{"type": "null"},{"$ref": "#/components/schemas/FarmSeedPlots"}]},
+                "budget": {"type": ["integer","null"],"minimum": 4,"description": "已确认后茬的最低本钱，未确认时与 rotated 同为 null"}
+              }
+            }
+          ]
+        },
+        "seals": {
+          "type": "array","maxItems": 6,"items": {
+            "type": "object","additionalProperties": false,"required": ["crop","gold"],
+            "properties": {"crop": {"$ref": "#/components/schemas/FarmSeedId"},"gold": {"type": "boolean"}}
+          }
+        },
+        "pages": {
+          "type": "array","maxItems": 6,"description": "最近六页本人成果，由旧到新。没有好友身份、原题或挂出编号",
+          "items": {
+            "type": "object","additionalProperties": false,"required": ["plots","top","bottom","cost","day","gold"],
+            "properties": {
+              "plots": {"$ref": "#/components/schemas/FarmSeedPlots"},
+              "top": {"type": "integer","minimum": 1,"maximum": 3},
+              "bottom": {"type": "integer","minimum": 4,"maximum": 6},
+              "cost": {"type": "integer","minimum": 4},
+              "day": {"type": "string","format": "date"},
+              "gold": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
     "FarmPuzzleCounts": {
       "type": "object","minProperties": 1,"description": "六格原种法或四至六格试排，仅限新手作物",
       "propertyNames": {"enum": ["scallion","lettuce","radish","tomato","wheat","rice"]},
@@ -10877,11 +10932,12 @@
           "henReady": {"type": "boolean", "description": "鸡舍今日可用"},
           "mix": {"$ref": "#/components/schemas/FarmMix"},
           "trial": {"$ref": "#/components/schemas/FarmTrial"},
+          "seedFair": {"$ref": "#/components/schemas/FarmSeedFair"},
           "puzzles": {"$ref": "#/components/schemas/FarmPuzzles"},
           "tablePrep": {"$ref": "#/components/schemas/HarvestTablePrep"},
           "relief": {"type": "boolean", "description": "可领取应急种子"}
         },
-        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial","puzzles","tablePrep"]
+        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial","puzzles","tablePrep","seedFair"]
       }
     },
     "GET /api/v3/me/farm/friends": {
@@ -10953,6 +11009,15 @@
           "ownerId": {"type": "string", "description": "照料目标或出题人编号"},
           "goal": {"$ref": "#/components/schemas/FarmPuzzleGoal"},
           "source": {"type": "integer","minimum": 1,"maximum": 11,"description": "当前题材序号"},
+          "seedSource": {"type": "string","enum": ["village","own","friend"],"description": "seed-join 选择街坊样本、自家题材或互关好友挂出的原种法"},
+          "number": {"type": "integer","minimum": 1,"description": "街坊当前种袋序号"},
+          "batch": {"type": "integer","minimum": 1,"maximum": 11,"description": "本人的 puzzles.sources 序号，从 1 起"},
+          "firstPlot": {"type": "integer","minimum": 1,"maximum": 6,"description": "第一个改种位置"},
+          "firstCrop": {"$ref": "#/components/schemas/FarmSeedId"},
+          "secondPlot": {"type": "integer","minimum": 1,"maximum": 6,"description": "第二个改种位置，不能与第一个相同"},
+          "secondCrop": {"$ref": "#/components/schemas/FarmSeedId"},
+          "top": {"type": "integer","minimum": 1,"maximum": 3,"description": "上排留种的格号"},
+          "bottom": {"type": "integer","minimum": 4,"maximum": 6,"description": "下排留种的格号，不能与上排同列"},
           "issue": {"type": "string","format": "uuid","description": "本次挂出编号"}
         },
         "required": ["revision"],
@@ -11447,6 +11512,7 @@
               "space": {"type": "integer", "description": "可用仓容"},
               "remaining": {"type": "integer", "description": "剩余收购额度"},
               "bonus": {"type": "integer", "description": "染方和联名菜谱合计加价"},
+              "seedSeals": {"type": "integer","minimum": 0,"maximum": 6,"description": "本人已收集的种子印种类数"},
               "trial": {"$ref": "#/components/schemas/FarmTrialMenu"},
               "goods": {
                 "description": "当前开放的作物和每箱报价，包括数量不足时的预览",
@@ -11463,7 +11529,7 @@
                 }
               }
             },
-            "required": ["revision","level","plots","preview","dates","space","remaining","bonus","goods","trial"]
+            "required": ["revision","level","plots","preview","dates","space","remaining","bonus","goods","trial","seedSeals"]
           },
           "delivery": {
             "description": "已装箱且尚未收款或取回的订单，没有时为 null",

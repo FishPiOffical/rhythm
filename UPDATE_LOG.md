@@ -4,6 +4,8 @@
 
 # 261225
 
+- 邻里种子会沿用本人农场。读取增加 `seedFair`，小镇摘要增加 `farm.seedSeals`。原农场写接口新增 `seed-join`、`seed-rotate`、`seed-finish`、`seed-leave`。好友种袋限当前互关且仍挂出的题面，收回后不能续用，保留本人已完成的成果。试种不动真田和钱包。
+
 - 本人小镇新增窗前小展。`GET /api/v3/me/town` 的 `window` 返回可选开张菜单、展品、辨路进度与私人回信。原小镇写接口新增 `window-show`、`window-step`、`window-mail`，仍需本人权限、版本与幂等键。布展只读本人已有回忆，游戏街坊回信仅在小镇保存，原画册和结算不变。
 - 本人小镇新增丰收换桌。`GET /api/v3/me/town` 的 `harvest.tables` 返回当前席面与本人纪念，`GET /api/v3/me/farm` 的 `tablePrep` 返回接单后收获的地号。小镇写入新增 `table-prepare`、`table-open`、`table-serve`、`table-stop`，都要带小镇和农场版本、日期及席面编号。每次开席需要新收六块不同的田，招待不额外扣库存、不发币。原夜市仍可免费开摊。
 

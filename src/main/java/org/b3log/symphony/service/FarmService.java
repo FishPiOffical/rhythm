@@ -85,7 +85,7 @@ public class FarmService {
         });
     }
 
-    static JSONObject view(Farm farm, Long balance, long now) {
+    private JSONObject view(Farm farm, Long balance, long now) throws RepositoryException {
         final JSONObject data = farm.data;
         final var today = GardenWalletService.date(now);
         final int level = level(data);
@@ -105,6 +105,7 @@ public class FarmService {
                 .put("henReady", tier(data).plots() >= 16 && !today.toString().equals(data.getString("henDay")))
                 .put("mix", FarmPlanting.view(data)).put("trial", FarmTrial.view(data, true))
                 .put("puzzles", FarmPuzzles.view(data)).put("tablePrep", HarvestTables.progress(data))
+                .put("seedFair", FarmSeedFair.view(data, (owner, issue) -> published(farm.owner, owner, issue, false)))
                 .put("relief", farm.opened() && relief(data, balance));
     }
 
@@ -140,6 +141,8 @@ public class FarmService {
                 case "puzzle-create" -> FarmPuzzles.create(data, input);
                 case "puzzle-share", "puzzle-hide" -> FarmPuzzles.share(data, input, action.equals("puzzle-share"));
                 case "puzzle-answer" -> answerChallenge(farm, input);
+                case "seed-join", "seed-rotate", "seed-finish", "seed-leave" ->
+                        FarmSeedFair.apply(action, input, data, now, (owner, issue) -> published(actor, owner, issue, true));
                 case "trial-mark" -> FarmTrial.mark(data, input);
                 case "plan-save", "plan-remove" -> FarmPlanting.plan(data, input, action.equals("plan-save"));
                 case "supper-sow" -> FerrySupper.sow(data, input, now);
@@ -270,13 +273,22 @@ public class FarmService {
     private String answerChallenge(Farm mine, JSONObject input) throws RepositoryException {
         shape(input, "revision", "ownerId", "issue", "counts");
         String owner = string(input, "ownerId", 19, false);
-        String actor = mine.owner;
+        var other = mutualFarm(mine.owner, owner, true);
+        if (other == null) throw ApiV3Requests.forbidden();
+        return FarmPuzzles.submit(mine.data, other, input);
+    }
+
+    private FarmPuzzleRules.Layout published(String actor, String owner, String issue, boolean lock) throws RepositoryException {
+        var other = mutualFarm(actor, owner, lock);
+        return other == null ? null : FarmPuzzles.sharedStart(other, issue);
+    }
+
+    private JSONObject mutualFarm(String actor, String owner, boolean lock) throws RepositoryException {
         if (!owner.matches("[1-9][0-9]{0,18}") || owner.equals(actor)) throw invalid();
         // 外层锁不会传进 EXISTS，两条关注关系也要分别做当前读，和收回、取消互关排定先后。
-        var rows = farms.select("SELECT a.stateJson" + mutualFarms(true) + " AND a.oId=? FOR UPDATE",
+        var rows = farms.select("SELECT a.stateJson" + mutualFarms(lock) + " AND a.oId=?" + (lock ? " FOR UPDATE" : ""),
                 actor, actor, actor, owner);
-        if (rows.size() != 1) throw ApiV3Requests.forbidden();
-        return FarmPuzzles.submit(mine.data, new JSONObject(rows.getFirst().getString("stateJson")), input);
+        return rows.size() == 1 ? new JSONObject(rows.getFirst().getString("stateJson")) : null;
     }
 
     private JSONObject helpFriend(String actor, JSONObject input, long now) throws RepositoryException {

@@ -32,7 +32,7 @@ import static org.b3log.symphony.util.ApiV3WriteInputs.*;
 /** 六格试排。目录只算一次，出题和验答共用这套独立于真实种子、天气和仓库的规则。 */
 final class FarmPuzzleRules {
     static final int SIZE = 6;
-    private static final List<FarmRules.Crop> SEEDS = FarmRules.CROPS.stream().filter(c -> c.plots() == SIZE).toList();
+    static final List<FarmRules.Crop> SEEDS = FarmRules.CROPS.stream().filter(c -> c.plots() == SIZE).toList();
 
     enum Goal {
         COST("cost"), TIME("time"), LAND("land");

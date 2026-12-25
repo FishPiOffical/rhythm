@@ -13566,6 +13566,7 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | market | 已加入搭子社、经营人数、最近保存的客单状态、鱼灯和已出餐的联名菜谱 | {} |
 | farm | 农场版本、等级、成熟时间、仓库余量、可装箱品种与收购余量，未开垦为 null | null |
 | farm.preview | 已开垦时按地号展示 1～3 号田。空地为 null，有作物的地块含 crop、plantedAt、readyAt 和 watered。farm.dates 仍包含整座农场已播种的田地 | [null,null,null] |
+| farm.seedSeals | 已开垦时返回本人收集的种子印种类数，0 至 6，不显示题面 | 1 |
 | farm.trial | 已开垦时提供本人的试种牌位置、田间食谱和当前主打菜。字段与农场 trial 相同，省略 previous | {"plot":0,"recipes":[],"featured":null,"rotation":{"recipes":[],"featured":null}} |
 | delivery | 已取出货物的在途订单，包含发货时确定的总价和送达时间，没有则为 null | null |
 | sentToday | 当天已发货，取回不返还次数 | false |
@@ -13826,6 +13827,11 @@ curl https://fishpi.cn/api/v3/me/town/pond/fold -H 'Authorization: Bearer <访�
 | mix | 本人的混种和渡口开饭进度，旧存档读取时即提供空位和空进度 | {"plans":[null,null,null],"supper":{"journey":null,"opened":{},"display":null}} |
 | trial | 本人的试验田和作物传承，老存档初次读取时仅展示空记录 | {"plot":0,"previous":[null,null,null,null,null,null],"recipes":[],"featured":null,"rotation":{"recipes":[],"featured":null}} |
 | tablePrep | 本人丰收换桌的当前进度，未接单或收席后为 null。story 是当前席面，plots 是本席已记过的不同地号，最多六个。详细菜单与纪念见本人的小镇 harvest.tables | {"story":"swap","plots":[2,5]} |
+| seedFair.number、total | 当前街坊种袋序号、样本总数，由 1 开始。街坊过关后换袋，最后一袋之后从头开始 | 1、380 |
+| seedFair.sample | 当前街坊种袋，六格从上排到下排，每排从左到右 | ["scallion","lettuce","radish","scallion","lettuce","radish"] |
+| seedFair.active | 本人的试排，未选种时为 null。source 为 village、own 或 friend。plots 是原六格，floor 是整袋最低本钱。确认两格后返回 rotated 新六格和本轮最低本钱 budget，未确认时两者为 null。失效好友题只返回右侧两个字段 | {"source":"friend","expired":true} |
+| seedFair.seals | 按换上的作物收集，最多六种，金印不降级 | [{"crop":"scallion","gold":true}] |
+| seedFair.pages | 最近六页本人成果，旧到新，day 为北京时间日期。只保留新种法、留种位置、本钱和成色 | [{"plots":["scallion","lettuce","scallion","scallion","lettuce","scallion"],"top":1,"bottom":5,"cost":5,"gold":true,"day":"2026-12-25"}] |
 | puzzles.sources | 题材按最近收齐的种法去重，最多 6 份，另可沿用渡口当前已完成的轮次和开张菜单。goals 仅含有解目标 | [{"counts":{"scallion":2,"lettuce":2,"radish":2},"goals":["cost","land"]}] |
 | puzzles.pending | 每批合格混种还差几块收齐 | [4] |
 | puzzles.practice | 三册练习当前题面。number 从 1 开始，total 为本册题数，completed 表示已通关过本册。hint 是最优解中可以换走的一种作物。通过才有 best | [{"goal":"cost","start":{"scallion":2,"lettuce":2,"radish":2},"target":11,"hint":"radish","answer":null,"number":1,"total":380,"completed":false}] |
@@ -13926,6 +13932,10 @@ curl 'https://fishpi.cn/api/v3/me/farm/challenges?p=1' -H 'Authorization: Bearer
 | puzzle-share | 无 | 挂出本人的题目，仅有效互关好友可见、可答 |
 | puzzle-hide | 无 | 收回本人题目，旧挂出编号永久失效，私题保留 |
 | puzzle-answer | ownerId、issue、counts | 用本人的农场版本提交，服务端重查挂出编号、对方状态和互关，仅在本人保留最近 24 个挂出编号的最佳解法 |
+| seed-join | seedSource 及对应的来源字段 | village 只加 number，取当前 seedFair.number。own 只加 batch，取 puzzles.sources 从 1 开始的下标。friend 只加 ownerId 和 issue，取互关好友挂出的题面 |
+| seed-rotate | firstPlot、firstCrop、secondPlot、secondCrop | 选两个不同的格号和各自的后茬。允许从原六格重新选两格，不可重复提交同一组结果 |
+| seed-finish | top、bottom | 从上排 1 至 3 和下排 4 至 6 各留一格，两格不能同列。必须达到本轮最低本钱，成绩与印由服务端计算 |
+| seed-leave | 无 | 结束当前试排。好友题失效也可结束，不删除已完成的手记和印 |
 | trial-mark | plot | 在一块已开垦的田上插牌或移牌，传 0 收起。位置不变返回 409。已有作物和种法全部保留 |
 | mix | counts | 按目录顺序从小到大填空地，可留空，不自动买种或卖菜 |
 | plan-save | slot、counts | 保存或覆盖 1 至 3 号种法，保存时不要求有空地和足量种子 |
@@ -13948,6 +13958,20 @@ counts 为非空对象，键限已解锁的作物编号，值为 1 至 24 的整
 街坊出题从免费开垦后可用。用 mix 或 supper-sow 一次播下六格基础作物，逐格按播种批次收齐才记作题材。私人种法槽、单格播种和未收完的批次不能出题。三册练习和好友试排不需要真实库存，不动地块、种子、经验和钱包。没有额外奖励。
 
 答案 counts 只能用 scallion、lettuce、radish、tomato、wheat、rice。每种保留数取原数和答案数的较小值，六减去保留数之和必须为 1 或 2，调换顺序无效。作物种类至少为原种类数和 3 中的小者，按目录 sell 合计至少保留原值的八成。cost 比较 buy 总价，time 比较未加速时最慢作物的分钟数，这两项要种满六格。land 比较占地，允许只种四或五格。得分须低于原种法且不高于 target，出题时按本人解法确定 target。服务端独立枚举可达目标。无解或伪造参数返回 422，过期版本返回 409。交卷时不再互关或挂出编号已失效统一返回 403。已提交的相同键仅重放原回执，不重新写入。
+
+邻里种子会只在纸上试排。开垦后可选一袋，种袋按 scallion、lettuce、radish、tomato、wheat、rice 的顺序逐列由上到下放入，格号顺序为 1、4、2、5、3、6。每格可选下表中对应的后茬，只使用这六种基础作物，不要求先发现菜谱。留种的两格免费，另外四格按本次作物目录的 buy 相加。本钱等于 budget 就过关，等于 floor 时给换上的作物盖金印。不会播种、消耗库存、解锁菜谱、发放经验或产生游园币收支。
+
+第一袋可依次向 seed-join、seed-rotate、seed-finish 提交下列内容。每次使用独立幂等键，并重读农场的最新 revision。
+
+```json
+[
+  {"revision":1,"seedSource":"village","number":1},
+  {"revision":2,"firstPlot":3,"firstCrop":"scallion","secondPlot":6,"secondCrop":"scallion"},
+  {"revision":3,"top":1,"bottom":5}
+]
+```
+
+好友只提供当前公开给互关好友的原种法，不使用任何人的解法。接题、读回进度、轮作和结算都重新核验出题人状态、当前互关与本次挂出编号。失效后不能继续，写入返回 409，重读后可用 seed-leave 结束。收回再挂会换编号。完成的手记和印仅本人可见，不含出题人、编号、原题或改种位置，收回和取消互关不会删除成果。本操作不交卷，也不改变对方农场。
 
 试验田从开垦六块地起可用。第一次插牌后，每块地各自记录上一茬。同一块田连续两次收获的作物符合下表，且第二次收获时该地有牌，就能学会对应菜谱。中途收获其他作物会更新前茬，换地或收牌保留已经发现的菜谱。单种、混种和渡口备菜都能触发。满仓失败整批回滚。种子、入库品种、价格和经验沿用原作物，无额外奖励。
 
