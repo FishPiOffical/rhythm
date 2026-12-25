@@ -3208,58 +3208,41 @@ ${result.info.msg}
      * 看图插件dom
      */
     imgViewer: null,
-    /**
-     * 看图插件等待更新状态
-     */
-    imgWaitting: false,
-    /**
-     * 看图插件更新重试间隔
-     */
-    imgViewerUpdateDelay: 120,
+    imgViewerUpdatePending: false,
     /**
      * 全屏看图插件渲染
      */
     imageViewer: function () {
-        this.imgViewer = this.imgViewer || new Viewer(document.querySelector('#chats'), {
+        const viewer = this.imgViewer;
+        if (viewer) {
+            // 点图时已记住序号，入场动画结束后才取图。关闭前刷新列表会让序号指向别的图片。
+            if (viewer.showing || viewer.isShown || viewer.hiding) {
+                this.imgViewerUpdatePending = true;
+            } else {
+                viewer.update();
+            }
+            return;
+        }
+
+        this.imgViewer = new Viewer(document.querySelector('#chats'), {
             inline: false,
             className: "PWLimgViwer",
-            filter: (img) => !img.parentElement.classList.contains("ft__smaller") && !img.parentElement.classList.contains("ext-emoji") && !img.classList.contains("emoji") && img.src.indexOf("shield") < 0 && img.src.indexOf("/gen?") < 0,
+            filter: (img) => !img.closest('.chat-game-anchor') &&
+                !img.parentElement.classList.contains("ft__smaller") &&
+                !img.parentElement.classList.contains("ext-emoji") &&
+                !img.classList.contains("emoji") &&
+                !img.src.includes("shield") && !img.src.includes("/gen?"),
             title() {
-                let ele = this.images[$(".PWLimgViwer .viewer-active").attr("data-index")];
-                while (ele = ele.parentElement,
-                    !ele.querySelector(".avatar")) ;
-                return "From @" + ele.querySelector(".avatar").getAttribute("aria-label")
+                const message = this.images[this.index]?.closest('.chats__item');
+                const author = message?.querySelector('.avatar')?.getAttribute('aria-label');
+                return author ? "From @" + author : "";
+            },
+            hidden: () => {
+                if (!this.imgViewerUpdatePending) return;
+                this.imgViewerUpdatePending = false;
+                this.imgViewer.update();
             }
         });
-
-        if (!this.imgViewer.isShown) {
-            this.imgWaitting = false;
-            this.imgViewer.update();
-            return;
-        }
-
-        if (this.imgWaitting) {
-            return;
-        }
-
-        const delayUpdateWhenHidden = function () {
-            setTimeout(() => {
-                if (!ChatRoom.imgViewer) {
-                    ChatRoom.imgWaitting = false;
-                    return;
-                }
-
-                if (!ChatRoom.imgViewer.isShown) {
-                    ChatRoom.imgWaitting = false;
-                    ChatRoom.imgViewer.update();
-                } else {
-                    delayUpdateWhenHidden();
-                }
-            }, ChatRoom.imgViewerUpdateDelay);
-        };
-
-        this.imgWaitting = true;
-        delayUpdateWhenHidden();
     },
 
     /**

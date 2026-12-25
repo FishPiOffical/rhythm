@@ -21,6 +21,7 @@ package org.b3log.symphony.service;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.b3log.latke.Keys;
+import org.b3log.latke.Latkes;
 import org.b3log.latke.ioc.Inject;
 import org.b3log.latke.model.User;
 import org.b3log.latke.repository.RepositoryException;
@@ -270,7 +271,9 @@ public class ApiV3NotificationQueryService {
     }
 
     private static void description(final JSONObject dto, final String html) {
-        final String safe = Markdowns.clean(Emotions.convert(html), "");
+        // 仅给按当前可见内容生成的通知提供站点基址，让 Jsoup 校验并保留帖子和用户的相对链接。
+        final String baseUri = contentDescriptionType(dto.getInt("type")) ? Latkes.getServePath() : "";
+        final String safe = Markdowns.clean(Emotions.convert(html), baseUri);
         dto.put("descriptionHtml", safe).put("description", Jsoup.parse(safe).text());
     }
 

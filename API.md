@@ -6103,6 +6103,8 @@ curl --request GET 'https://fishpi.cn/api/v3/me/notifications/20261016004' \
 
 > 通知不存在或不属于当前账号时返回 HTTP 404。
 
+> 在列表和详情中，帖子感谢、打赏等通知的 `descriptionHtml` 可包含 `/member/{userName}` 和 `/article/{articleId}` 形式的站内链接。即使 `url` 为空，也可分别打开正文中的用户主页和帖子。相关内容不可用时不提供这些链接。
+
 > 历史聊天室消息缺少有效作者ID时省略 `actor`；仍可读的正文和聊天室链接保留。
 >
 > `chatMessageId` 与通知自身的 `id` 分别标识消息和通知。带 `chatMessageId` 时，`url` 指向 `/cr#chatroom{chatMessageId}`。具备 `content.read` 时，可将该 ID 用于读取聊天室消息上下文。消息撤回或不可读时省略 `chatMessageId`。
