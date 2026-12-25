@@ -91,7 +91,7 @@ final class PondTrail {
         return PATHS.get(run.getString("story") + "/" + run.getString("route"));
     }
 
-    private static JSONArray pages(JSONObject book) {
+    static JSONArray pages(JSONObject book) {
         return book.has("trailPages") ? book.getJSONArray("trailPages") : new JSONArray();
     }
 

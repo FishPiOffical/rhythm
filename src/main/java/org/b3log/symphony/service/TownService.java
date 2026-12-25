@@ -54,7 +54,7 @@ public class TownService {
     static final Set<String> ROUTES = Set.of("foot", "pet", "cart");
     static final Set<String> STOPS = Set.of("home", "farm", "valley", "pond", "delivery", "market");
 
-    private static ApiV3Exception conflict(String message) { return new ApiV3Exception(409, "town_changed", message); }
+    static ApiV3Exception conflict(String message) { return new ApiV3Exception(409, "town_changed", message); }
 
     private JSONObject load(String actor, boolean lock) throws RepositoryException {
         var rows = towns.select("SELECT stateJson FROM " + towns.getName() + " WHERE oId=?" + (lock ? " FOR UPDATE" : ""), actor);
@@ -108,6 +108,7 @@ public class TownService {
                     .put("parking", parking == null ? JSONObject.NULL : parking).put("market", market)
                     .put("harvest", new HarvestMarket(town).view().put("tables", HarvestTables.view(farm.data())))
                     .put("album", TownAlbum.view(town, now))
+                    .put("window", TownWindow.view(town, farm.data()))
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
                     .put("sentToday", day.equals(town.optString("sentDay")))
@@ -163,6 +164,8 @@ public class TownService {
                 }
                 case "stamp" -> stamp(town, now, input);
                 case "album-bind" -> TownAlbum.bind(input, town, actor, now, neighbors, pond);
+                case "window-show", "window-step", "window-mail" ->
+                        TownWindow.apply(action, input, town, actor, now, farms, pond);
                 case "harvest-open", "harvest-serve", "harvest-banner" ->
                         new HarvestMarket(town).apply(action, input, town, actor, now, neighbors, farms);
                 case "cook" -> cook(town, input);

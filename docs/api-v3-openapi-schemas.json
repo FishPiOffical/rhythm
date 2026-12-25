@@ -7,6 +7,56 @@
       "propertyNames": {"enum": ["scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice"]},
       "additionalProperties": {"type": "integer","minimum": 1,"maximum": 24}
     },
+    "WindowPiece": {
+      "type": "string", "description": "本人已收集的印章、已开张的菜单、走完的小路或已收席的换桌纪念",
+      "pattern": "^(stamp-(home|farm|valley|pond|delivery|market)|supper-(table|takeout)-[123]|trail-(basket|letter|rain)-(track|ask)-(walk|pet)|tables-(swap-(boat|post)|taste-(post|herb)|return-(herb|boat)))$"
+    },
+    "WindowRibbon": {
+      "type": "string", "enum": ["wheat","wave","lantern"], "description": "麦穗、浪花或灯火，决定第一站与岔路"
+    },
+    "WindowSound": {
+      "type": "string", "enum": ["wheel","hooves","wok","oar","leaves"], "description": "水车、马蹄、炒锅、船桨或竹叶"
+    },
+    "WindowSteps": {
+      "type": "array", "maxItems": 3, "uniqueItems": true, "description": "本人依次找对的地点",
+      "items": {"type": "string", "enum": ["farm","valley","pond","delivery","market"]}
+    },
+    "WindowWalk": {
+      "type": ["object","null"], "description": "当前展品与辨路进度。未布展或寄画完成为 null",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/WindowPiece"},
+        "fromDay": {"type": "string", "description": "回忆日期。开张菜单未记录日期，返回空串", "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"},
+        "ribbon": {"$ref": "#/components/schemas/WindowRibbon"},
+        "steps": {"$ref": "#/components/schemas/WindowSteps"},
+        "sounds": {"type": "array", "maxItems": 2, "uniqueItems": true, "description": "下一站可选的声音，走完三站为空", "items": {"$ref": "#/components/schemas/WindowSound"}},
+        "miss": {"type": "string", "enum": ["","wheel","hooves","wok","oar","leaves"], "description": "上次没找对的声音，否则为空串"}
+      },
+      "required": ["piece","fromDay","ribbon","steps","sounds","miss"],
+      "additionalProperties": false
+    },
+    "WindowLetter": {
+      "type": "object", "description": "仅本人可见的回信，终点决定收画人",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/WindowPiece"},
+        "fromDay": {"type": "string", "description": "回忆日期。开张菜单未记录日期，返回空串", "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"},
+        "ribbon": {"$ref": "#/components/schemas/WindowRibbon"},
+        "steps": {"$ref": "#/components/schemas/WindowSteps", "minItems": 3},
+        "day": {"type": "string", "description": "寄画日期，按北京时间", "format": "date"},
+        "note": {"type": "string", "enum": ["thanks","invite"], "description": "谢意或邀约"}
+      },
+      "required": ["piece","fromDay","ribbon","steps","day","note"],
+      "additionalProperties": false
+    },
+    "TownWindow": {
+      "type": "object", "description": "私人窗前小展。无需装订画册，不触发结算",
+      "properties": {
+        "suppers": {"type": "array", "maxItems": 2, "uniqueItems": true, "items": {"type": "string", "pattern": "^supper-(table|takeout)-[123]$"}, "description": "已开张的菜单编号，末位为选中的茬次"},
+        "active": {"$ref": "#/components/schemas/WindowWalk"},
+        "letters": {"type": "array", "maxItems": 6, "items": {"$ref": "#/components/schemas/WindowLetter"}, "description": "按寄画先后，每位街坊每种题字保留最近一份"}
+      },
+      "required": ["suppers","active","letters"],
+      "additionalProperties": false
+    },
     "HarvestTableStory": {
       "type": "string",
       "description": "依次开放丰收换桌、新客试菜、旧客回头",
@@ -11141,6 +11191,7 @@
               "additionalProperties": false
             }
           },
+          "window": {"$ref": "#/components/schemas/TownWindow"},
           "album": {
             "type": ["object","null"],
             "description": "本人的冬日画册。未装订为 null，改版仅保存最新版。允许任意季节留白和不盖章。",
@@ -11436,7 +11487,7 @@
           "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
           "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
         },
-        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
       }
     },
     "POST /api/v3/me/town/{action}": {
@@ -11448,7 +11499,11 @@
           "day": {"type": "string", "description": "当日日期"},
           "farmRevision": {"type": "integer", "description": "农场版本"},
           "place": {"type": "boolean", "description": "放置纸风车"},
-          "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "主动盖章时的地点，仅 stamp 必填"},
+          "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "stamp 的盖章地点，或 window-step 要去的地点（不含 home）"},
+          "piece": {"$ref": "#/components/schemas/WindowPiece", "description": "window-show 选中的回忆"},
+          "ribbon": {"$ref": "#/components/schemas/WindowRibbon"},
+          "sound": {"$ref": "#/components/schemas/WindowSound", "description": "window-step 选择当前声音之一"},
+          "pondRevision": {"type": "integer", "minimum": 1, "description": "window-show 选荷塘小路时必填，本人池塘版本"},
           "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "harvest-serve、table-open、table-serve 必填，当前客人或先招待的客人"},
           "story": {"$ref": "#/components/schemas/HarvestTableStory","description": "换桌四个操作必填，同时携带 day 与 farmRevision"},
           "starter": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，头道的地号"},
@@ -11462,7 +11517,7 @@
           "route": {"type": "string", "enum": ["","foot","pet","cart"], "description": "chime 的风铃路线或 album-bind 的春页路线，空串收起或留白"},
           "snow": {"type": "string", "enum": ["rabbit","cat","bird"], "description": "album-bind 必填，雪伙伴"},
           "seat": {"type": "string", "enum": ["pond","yard","window"], "description": "album-bind 必填，雪伙伴的位置"},
-          "note": {"type": "string", "enum": ["home","bloom","friends"], "description": "album-bind 必填，题字编号"},
+          "note": {"type": "string", "enum": ["home","bloom","friends","thanks","invite"], "description": "album-bind 用 home、bloom、friends。window-mail 用 thanks 或 invite"},
           "lamp": {"type": "string", "enum": ["","moon-foot","moon-cart","sun-foot","sun-cart","moon-guest","moon-host","sun-guest","sun-host"], "description": "album-bind 必填，夏页灯色与路线或互动身份，空串留白"},
           "lampAt": {"type": "integer", "minimum": 0, "description": "album-bind 必填，所选灯原始时间戳，留白传 0"},
           "recipe": {"type": "string", "enum": ["","soup","soup-tomato","soup-lettuce","soup-radish","bread","bread-scallion","bread-wheat","bread-goldrice","cake","cake-rice","cake-berry","cake-apple","solo-clear-cup","solo-pepper-skewer","solo-kelp-pot","joint-clear-cup","joint-pepper-skewer","joint-kelp-pot"], "description": "album-bind 必填，秋页菜谱，空串留白"},

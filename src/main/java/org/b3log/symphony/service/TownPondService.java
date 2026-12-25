@@ -63,6 +63,14 @@ public class TownPondService {
         return load(actor, true).book.getJSONArray(letters ? "memories" : "lamps");
     }
 
+    /** 小展仅在挑选小路回忆时锁定本人的池塘，不把好友身份或伙伴资料带入小镇。 */
+    JSONArray windowPages(String actor, int revision) throws RepositoryException {
+        if (!ponds.hasTransactionBegun()) throw new IllegalStateException("布展需要小镇事务");
+        var book = load(actor, true).book;
+        if (book.getInt("revision") != revision) throw changed("池塘已有变化，请刷新后重新挑选");
+        return PondTrail.pages(book);
+    }
+
     private void save(Pond pond) throws RepositoryException {
         if (!ponds.hasTransactionBegun()) throw new IllegalStateException("保存手记需要小镇事务");
         int previous = pond.book.getInt("revision");
