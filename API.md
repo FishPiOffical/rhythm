@@ -13699,6 +13699,9 @@ curl https://fishpi.cn/api/v3/me/town/dispatch -H 'Authorization: Bearer <访问
 | Key | 说明 | 示例 |
 | --- | --- | --- |
 | revision | 池塘手记版本，未保存为 0 | 3 |
+| lights | 渡口点灯，仅本人可读，未玩过时没有灯阵和灯页 | {"active":null,"pages":[]} |
+| - active | 当前灯阵，未开始或已结束为 null。initial 是开局时八盏灯的明暗，先上排后下排，每排从左到右，1 亮 0 暗 | {"color":"sun","pattern":"snake","initial":"11001001"} |
+| - pages | 每种 color 和 pattern 组合保留最近完成的一页，按完成顺序排列，最多九页。at 为完成时间，contributed 只表示那次完成是否增加共建，本周以 ferry.contributed 为准 | [{"color":"moon","pattern":"grid","at":1797840000000,"contributed":true}] |
 | trail | 荷塘小路，仅本人可读，好友来访不含此项 | {"pet":null,"active":null,"pages":[]} |
 | - pet | 本人当前伙伴，未领养为 null。exploration 和 expression 表示学过相应本领，busy 表示正在休息或有未领取的活动，seat 表示船工给这只伙伴留了座 | {"id":"123456","name":"阿荷","species":"hexiaotun","busy":false,"exploration":true,"expression":false,"seat":false} |
 | - active | 本次行程，未出发或已走完为 null。steps 按顺序列出已到地点，miss 记本步最近走错的地点，未走错时 miss 和 hint 为空串。同行暂不可用时 clue 为 null | {"story":"basket","route":"track","petId":"","steps":[],"miss":"","clue":"找找垂到水里的长枝。","hint":""} |
@@ -13778,6 +13781,9 @@ curl 'https://fishpi.cn/api/v3/me/town/pond/friends?p=1' -H 'Authorization: Bear
 
 | action | 额外字段 | 说明 |
 | --- | --- | --- |
+| light-start | color、pattern | 点亮自家灯。color 选 sun 晚霞、moon 月光或 mix 双色。pattern 选 snake 游龙、ring 团圆或 grid 花窗。一次一组 |
+| light-finish | switches | 用八位 0 或 1 的字符串提交每盏灯的按动次数奇偶性。全部点亮才收入灯册 |
+| light-cancel | 无 | 收起未完成的灯阵，保留灯册和灯船，不增加共建。离开页面不需要调用 |
 | trail-start | story、route、petId | 依次开放 basket 走丢的菜篮、letter 追船找信、rain 荷叶避雨。track 沿岸追踪，ask 找人打听。步行必须传空串 petId，同行传空闲伙伴编号 |
 | trail-step | spot | 按当前线索选择 mill 水车、bridge 北桥、willow 柳岸、market 茶摊、pier 码头或 lotus 荷丛。走错会保存方位提示，走对三站自动收入回忆 |
 | trail-walk | 无 | 改为步行并保留脚印，本次以步行完成 |
@@ -13793,9 +13799,11 @@ curl 'https://fishpi.cn/api/v3/me/town/pond/friends?p=1' -H 'Authorization: Bear
 | decline | peerId、ticket | 婉拒当前灯笺，不消耗对方的灯 |
 | place | slot、color | 把已收藏的灯船停在 willow 或 lotus，或将已接过的祝福挂在 stall。color 为空串时收起 |
 
+渡口点灯可独自开始，和做灯船、邀约、荷塘小路互不影响。每排四盏，左右相邻都有绳。游龙仅第 4 列上下相连，团圆第 1、4 列相连，花窗四列都相连。按一盏时，它和直接连着的灯一起明暗互换。试按留在本页。switches 的顺序同 initial，按奇数次填 1，偶数次或没按填 0。例如游龙开局 11001001，按第 4、7 盏，提交 00010010。服务端按存档重新验算，未全亮返回 409。无需提交初始灯态或共建数。
+
 荷塘小路无需先做灯或开通农场。任选路线走完一段即可开启下一段，已走完的可以重玩。两条路线都能步行。伙伴同行时，track 需要探索经验大于零，ask 需要表达经验大于零。以当前宠物已入账的经验为准。同行不占用活动位，途中伙伴变化时重读手记，等原伙伴回来或改为步行。小路不消耗物品、不发币，也不增加渡口贡献。
 
-纸船和灯笺分别对同一位好友每 24 小时一次，各自有效 24 小时。对方未应邀、婉拒或已过期时，仍可选 home。每周一北京时间零点起，每人第一次完成放灯或共同挂灯为渡口贡献一次，双人分别计算。不会发放游园币或扣除旧物品。
+纸船和灯笺分别对同一位好友每 24 小时一次，各自有效 24 小时。对方未应邀、婉拒或已过期时，仍可选 home。放灯船、应邀共同挂灯和完成渡口点灯共用每人每周一次共建。按完成时间计算，北京时间周一零点换周，双人分别判断。已经记过仍可继续收集灯页。不会发放游园币或扣除旧物品。
 
 成功返回 action 和 message，随后重读本人手记，来访期间同时重读好友。首次收到 409 重读进度，403 停止访问，422 检查字段。写入结果未知时保留原请求与原键核对。
 

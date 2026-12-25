@@ -108,6 +108,7 @@ public class TownPondService {
                     .put("car", available ? new JSONObject(car, new String[]{"id", "name", "paint"}) : JSONObject.NULL)
                     .put("supper", farm.supperDisplay(actor))
                     .put("trail", PondTrail.state(book, neighbors.trailPet(actor, now)))
+                    .put("lights", PondLights.state(book))
                     .put("draft", display == null ? JSONObject.NULL : display).put("ferry", ferry.state(book, now));
         });
     }
@@ -144,6 +145,9 @@ public class TownPondService {
         var book = pond.book;
         String actor = pond.actor;
         return switch (action) {
+            case "light-start" -> PondLights.start(book, input);
+            case "light-finish" -> PondLights.finish(book, input, now, ferry);
+            case "light-cancel" -> PondLights.cancel(book, input);
             case "trail-start" -> PondTrail.start(book, input,
                     "".equals(input.opt("petId")) ? null : neighbors.trailPet(actor, now));
             case "trail-step" -> PondTrail.step(book, input, now,

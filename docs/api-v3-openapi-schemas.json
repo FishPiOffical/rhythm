@@ -309,6 +309,45 @@
       "required": ["active","memories"],
       "additionalProperties": false
     },
+    "PondLightColor": {
+      "type": "string", "enum": ["sun","moon","mix"], "description": "渡口灯色，晚霞、月光或双色"
+    },
+    "PondLightPattern": {
+      "type": "string", "enum": ["snake","ring","grid"],
+      "description": "两行各四盏，横向相邻都连通。游龙在第 4 列、团圆在第 1 和 4 列、花窗在所有列上下连通"
+    },
+    "PondLights": {
+      "type": "object", "description": "本人渡口点灯，独立于灯船和来访",
+      "properties": {
+        "active": {
+          "type": ["object","null"], "description": "当前灯阵，未开局或已结束为 null",
+          "properties": {
+            "color": {"$ref": "#/components/schemas/PondLightColor"},
+            "pattern": {"$ref": "#/components/schemas/PondLightPattern"},
+            "initial": {"type": "string","description": "先上后下、每行从左到右的开局灯态，1 亮 0 暗","pattern": "^[01]{8}$"}
+          },
+          "required": ["color","pattern","initial"],
+          "additionalProperties": false
+        },
+        "pages": {
+          "type": "array", "maxItems": 9,
+          "description": "按完成顺序，每组灯色和灯阵只记最近一页",
+          "items": {
+            "type": "object",
+            "properties": {
+              "color": {"$ref": "#/components/schemas/PondLightColor"},
+              "pattern": {"$ref": "#/components/schemas/PondLightPattern"},
+              "at": {"type": "integer","format": "int64","minimum": 1,"description": "完成时间，Unix 毫秒"},
+              "contributed": {"type": "boolean","description": "本次完成是否实际增加当周共建，当前周状态另读 ferry.contributed"}
+            },
+            "required": ["color","pattern","at","contributed"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["active","pages"],
+      "additionalProperties": false
+    },
     "PondTrailSpot": {
       "type": "string",
       "description": "水车、北桥、柳岸、茶摊、码头或荷丛",
@@ -11195,6 +11234,7 @@
         "properties": {
           "revision": {"type": "integer","minimum": 0,"description": "本人池塘存档版本"},
           "trail": {"$ref": "#/components/schemas/PondTrail"},
+          "lights": {"$ref": "#/components/schemas/PondLights"},
           "supper": {
             "description": "本人在渡口展示的布置，尚未开张为 null",
             "oneOf": [
@@ -11293,7 +11333,7 @@
             "required": ["total","thisWeek","contributed","nextWeek","goals","stage"]
           }
         },
-        "required": ["revision","serverNow","nextDay","visits","spots","pattern","dryMs","car","draft","lamps","memories","placed","bank","stall","contributions","ferry","supper","trail"]
+        "required": ["revision","serverNow","nextDay","visits","spots","pattern","dryMs","car","draft","lamps","memories","placed","bank","stall","contributions","ferry","supper","trail","lights"]
       }
     },
     "GET /api/v3/me/town/pond/friends": {
@@ -11357,7 +11397,9 @@
           "route": {"$ref": "#/components/schemas/PondTrailRoute"},
           "petId": {"type": "string","description": "trail-start 必填，步行传空串，同行传当前伙伴编号","pattern": "^(?:[1-9][0-9]{0,18})?$"},
           "spot": {"type": "string","description": "gather 传采集点或 pattern 描样。trail-step 传小路地点，不能传 pattern","enum": ["willow","bridge","lotus","pattern","mill","market","pier"]},
-          "color": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+          "color": {"type": "string","description": "light-start 选 moon、sun 或 mix。fold 只选 moon 或 sun。place 另可传空串收起","enum": ["","moon","sun","mix"]},
+          "pattern": {"$ref": "#/components/schemas/PondLightPattern"},
+          "switches": {"type": "string","description": "light-finish 必填，顺序同 initial，1 表示按奇数次，0 表示按偶数次或未按","pattern": "^[01]{8}$"},
           "car": {"type": "string","description": "车型编号，步行为空串"},
           "slot": {"type": "string","description": "停靠或挂灯位置","enum": ["willow","lotus","stall"]},
           "allow": {"type": "boolean","description": "是否开放来访"},

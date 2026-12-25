@@ -4,6 +4,7 @@
 
 # 261225
 
+- `GET /api/v3/me/town/pond` 新增本人渡口点灯的 `lights`。原池塘操作新增 `light-start`、`light-finish`、`light-cancel`，沿用原版本和幂等键。点亮整组灯和放灯船、共同挂灯共用每人每周一次共建。好友来访范围不变，旧档无需迁移。
 - 本人小镇新增换班掌勺。`GET /api/v3/me/town` 新增 `shift`，包含可用双人摊成果、当前菜单、招牌和分工印记。原小镇操作新增 `shift-start`、`shift-pass`、`shift-serve`、`shift-cancel`。原双人鱼丸摊继续保留首制署名和客单，成功出餐后双方可分别接着玩。沿用小镇版本与原操作编号，无需建表。
 
 - 本人小镇新增两岸通邮。`GET /api/v3/me/town` 的 `post` 返回在途口信、两岸路图和私人回信。原小镇写接口增加 `post-start`、`post-stamp`、`post-give`、`post-cancel`。步行无需车辆，选择驿车只在出发时核对本人空闲车辆，不占车、不发私信、不结算资产。
