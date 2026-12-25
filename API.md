@@ -13554,6 +13554,11 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | harvest.shift.openedAt | 开摊时刻，毫秒 | 1797800400000 |
 | harvest.shift.car | 运料车型，手推车为空串 | creek |
 | harvest.shift.orders | 按招待顺序排列的三单。readyAt 为到摊时刻，单位为毫秒。crop 为 null 表示尚未上菜，空串表示已上原味菜，其他值为已上农家菜的作物编号 | [{"guest":"boat","dish":"soup","readyAt":1797800400000,"crop":""},{"guest":"post","dish":"bread","readyAt":1797800430000,"crop":"scallion"},{"guest":"herb","dish":"cake","readyAt":1797800460000,"crop":null}] |
+| harvest.tables.active | 正在备菜或招待的席面，未接单或已结束时为 null | null |
+| harvest.tables.active.story | swap 丰收换桌、taste 新客试菜、return 旧客回头，依次解锁 | swap |
+| harvest.tables.active.harvest | 接单后最先收获的六块不同的田。plot 是从 1 开始的地号，crop 是收获的作物。分次收按入库顺序，一次收多块按地号升序 | [{"plot":2,"crop":"scallion"},{"plot":5,"crop":"lettuce"}] |
+| harvest.tables.active.orders | 开席前为空数组。开席后两桌按招待顺序排列。guest 标明客人，courses 是头道、主菜、收尾各自可选的地号，served 为空数组或已端出的三个地号 | [{"guest":"boat","courses":[[1,2],[3,4],[5,6]],"served":[1,3,5]},{"guest":"post","courses":[[1,2],[4],[5,6]],"served":[]}] |
+| harvest.tables.memories | 仅本人可见的已完成席面，字段同 active，另有完成时的北京日期 day。按完成顺序记录，每段每种先后只保留最近一席，最多六席 | [] |
 | pet | 当前宠物、活动、口粮、摆件和布景，无宠物为 null | null |
 | parking | 最近停过的车或首辆车，含配色和当前停车计费上限时刻，未开车库为 null | null |
 | mountain | 青竹谷画页和灵圃进度，未入门为 null。旧画页未记录首游时间时 completedAt 为 null。散步人物使用当前对外搭配 look 和适用染色 wornDye（未使用时为空串）。dye 仍表示是否已掌握青竹霜 | null |
@@ -13579,7 +13584,7 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 
 `POST /api/v3/me/town/{action}`
 
-需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision。关联农场的 dispatch、collect、recall、food、search、trial-serve 还要带 day 和 farmRevision，分别取自 day 和 farm.revision。下表列其余必填字段。
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision。关联农场的 dispatch、collect、recall、food、search、trial-serve 和以下四个 table- 操作还要带 day 和 farmRevision，分别取自 day 和 farm.revision。下表列其余必填字段。
 
 | action | 额外字段 | 说明 |
 | --- | --- | --- |
@@ -13590,6 +13595,10 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | harvest-open | car | 丰收夜市开摊。空串用免费手推车，或传未停车且没有在途配送的 parking.id。首位立即到摊，之后按开摊时的方式间隔到达，离线或跨日仍等候，不占用车辆 |
 | harvest-serve | guest、dish、crop | 按 shift.orders 招待第一个 crop 为 null 的客人。boat 摆渡婆婆、post 小邮差、herb 采药人。上原味菜时传空串。客人未到或首次制作缺对应收成返回 409，菜品不符返回 422 |
 | trial-serve | crop 或 rotationId | 两个字段只能传一个。水稻菜用 farm.trial.recipes 的 crop，其余用 farm.trial.rotation.recipes 的 id 作为 rotationId。首次招待记下 servedDay，每次切换主打菜。未解锁、已是主打或版本、日期过期返回 409 |
+| table-prepare | story | 接单备菜。须已开垦农场且没有正在进行的席面。完成一段的两桌后解锁下一段 |
+| table-open | story、guest | 收齐六块不同的田后，选择第一桌客人并开席。第一桌上菜前可改选另一位，两桌重新点菜 |
+| table-serve | story、guest、starter、main、finish | 按次序给当前桌上菜。后三个字段是头道、主菜、收尾的整数地号。每道要符合当前桌的 courses，不得重复或占用第二桌必需的菜。两桌上完收席留念 |
+| table-stop | story | 主动结束本席。清空本次收菜和上菜进度，保留地里作物、仓库和已完成的纪念 |
 | harvest-banner | banner | 挂上已收到的 boat、post、herb 或 koi。传空串收起，保留收藏 |
 | chime | route | foot、pet、cart 分别为步行、灵宠、驿车。首次挂铃须有对应青竹谷画页、青竹霜和至少一张单人或联名菜谱。已收藏可反复换，空串收起 |
 | dispatch | crop、count、total、car | 从 farm.goods 选择 id 和 total，count 取 boxSize。步行 car 为空串，空闲车库用 parking.id。每日一箱，立即扣货，不改停车状态 |
@@ -13599,6 +13608,12 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | search | petId | 当天一次，当前空闲宠物寻得 seeds 份萝卜种子 |
 
 夜市常客与原来的三位客人分开招待。例如 `{"revision":2,"farmRevision":8,"day":"2026-12-23","crop":"scallion"}`。摊主免费备料，无需开摊，保留仓库、夜市队伍、原有食谱、摊旗和钱包。成功后小镇、农场版本各加 1，重读小镇取得当前主打菜。
+
+丰收换桌每次接单都重新计数。本人正常播种或混种后，通过农场 harvest 实际收获才算，接单前种下但尚未收获的也算。同一地号补种不重复计入，仓库存货、好友照料、满仓未入库都不能凑数。六块地可种相同作物。正常收获入仓后，出售不抹去本席记录。换桌不额外扣库存、不发币，与原夜市摊位、常客、食谱和摊旗分别记录。
+
+- swap 请 boat 和 post，taste 请 post 和 herb，return 请 herb 和 boat。先招待的客人先挑菜。回头客偏爱之前尝过的头道菜，没有同款也能通关。
+- 每次写成功后重读小镇，取最新 revision、farm.revision 和 day。第一桌若选走第二桌唯一的菜会返回 409，可在同一席重新配菜。第二桌只用剩下的三份。跨天可续玩，日期或版本过期时重新读取。
+- 例如当前点单如上表，第一桌已端出 1、3、5 号田。给小邮差上菜时向 table-serve 提交 `{"revision":8,"farmRevision":19,"day":"2026-12-25","story":"swap","guest":"post","starter":2,"main":4,"finish":6}`。只传地号，作物和点菜单由服务端核对。
 
 冬日画册的 album-bind 每次传全八个选项和小镇 revision。每个账号保留一本，可反复改版。回执仅含 action、message，装订成功后重读小镇获取画册。留白也要传字段，不能传自定义文字、身份、日期、版次或图片。
 
@@ -13798,6 +13813,7 @@ curl https://fishpi.cn/api/v3/me/town/pond/fold -H 'Authorization: Bearer <访�
 | relief | 是否可领应急种子 | false |
 | mix | 本人的混种和渡口开饭进度，旧存档读取时即提供空位和空进度 | {"plans":[null,null,null],"supper":{"journey":null,"opened":{},"display":null}} |
 | trial | 本人的试验田和作物传承，老存档初次读取时仅展示空记录 | {"plot":0,"previous":[null,null,null,null,null,null],"recipes":[],"featured":null,"rotation":{"recipes":[],"featured":null}} |
+| tablePrep | 本人丰收换桌的当前进度，未接单或收席后为 null。story 是当前席面，plots 是本席已记过的不同地号，最多六个。详细菜单与纪念见本人的小镇 harvest.tables | {"story":"swap","plots":[2,5]} |
 | puzzles.sources | 题材按最近收齐的种法去重，最多 6 份，另可沿用渡口当前已完成的轮次和开张菜单。goals 仅含有解目标 | [{"counts":{"scallion":2,"lettuce":2,"radish":2},"goals":["cost","land"]}] |
 | puzzles.pending | 每批合格混种还差几块收齐 | [4] |
 | puzzles.practice | 三册练习当前题面。number 从 1 开始，total 为本册题数，completed 表示已通关过本册。hint 是最优解中可以换走的一种作物。通过才有 best | [{"goal":"cost","start":{"scallion":2,"lettuce":2,"radish":2},"target":11,"hint":"radish","answer":null,"number":1,"total":380,"completed":false}] |

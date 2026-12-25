@@ -7,6 +7,102 @@
       "propertyNames": {"enum": ["scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice"]},
       "additionalProperties": {"type": "integer","minimum": 1,"maximum": 24}
     },
+    "HarvestTableStory": {
+      "type": "string",
+      "description": "依次开放丰收换桌、新客试菜、旧客回头",
+      "enum": ["swap","taste","return"]
+    },
+    "HarvestTablePlot": {
+      "type": "integer", "minimum": 1, "maximum": 24,
+      "description": "本人农场的地号，从 1 开始"
+    },
+    "HarvestTablePrep": {
+      "type": ["object","null"],
+      "description": "本席已成功收获的不同地号，按入席顺序排列。未接单或收席后为 null。",
+      "properties": {
+        "story": {"$ref": "#/components/schemas/HarvestTableStory"},
+        "plots": {
+          "type": "array", "maxItems": 6, "uniqueItems": true,
+          "items": {"$ref": "#/components/schemas/HarvestTablePlot"}
+        }
+      },
+      "required": ["story","plots"],
+      "additionalProperties": false
+    },
+    "HarvestTableDish": {
+      "type": "object", "description": "接单后第一次从该地成功入库的收成",
+      "properties": {
+        "plot": {"$ref": "#/components/schemas/HarvestTablePlot"},
+        "crop": {"type": "string","description": "收获的作物编号","enum": ["scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice"]}
+      },
+      "required": ["plot","crop"],
+      "additionalProperties": false
+    },
+    "HarvestTableOrder": {
+      "type": "object", "description": "一桌的点菜单和已端出的三道菜",
+      "properties": {
+        "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "摆渡婆婆、小邮差或采药人阿桂"},
+        "courses": {
+          "type": "array", "minItems": 3, "maxItems": 3,
+          "description": "依次是头道、主菜、收尾，每道从指定的地号中任选一份",
+          "items": {
+            "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true,
+            "items": {"$ref": "#/components/schemas/HarvestTablePlot"}
+          }
+        },
+        "served": {
+          "type": "array", "description": "尚未上菜为空数组，已上菜按三道菜的顺序列出三个地号",
+          "oneOf": [{"maxItems": 0},{"minItems": 3,"maxItems": 3}], "uniqueItems": true,
+          "items": {"$ref": "#/components/schemas/HarvestTablePlot"}
+        }
+      },
+      "required": ["guest","courses","served"],
+      "additionalProperties": false
+    },
+    "HarvestTables": {
+      "type": "object", "description": "丰收换桌，仅本人可见。每一席都要新收六块不同的田，招待不再扣库存或发币。",
+      "properties": {
+        "active": {
+          "type": ["object","null"], "description": "备菜或正在招待的一席，没有时为 null",
+          "properties": {
+            "story": {"$ref": "#/components/schemas/HarvestTableStory"},
+            "harvest": {
+              "type": "array", "maxItems": 6, "description": "接单后按收获顺序记录，地号不重复",
+              "items": {"$ref": "#/components/schemas/HarvestTableDish"}
+            },
+            "orders": {
+              "type": "array", "description": "选首桌前为空数组，开席后按上菜顺序排列两桌，第一桌上菜后不能再调换",
+              "oneOf": [{"maxItems": 0},{"minItems": 2,"maxItems": 2}],
+              "items": {"$ref": "#/components/schemas/HarvestTableOrder"}
+            }
+          },
+          "required": ["story","harvest","orders"],
+          "additionalProperties": false
+        },
+        "memories": {
+          "type": "array", "maxItems": 6, "description": "按完成顺序保存，每段每种先后只保留最近一席",
+          "items": {
+            "type": "object",
+            "properties": {
+              "story": {"$ref": "#/components/schemas/HarvestTableStory"},
+              "day": {"type": "string","format": "date","description": "第二桌上菜的北京日期"},
+              "harvest": {
+                "type": "array", "minItems": 6, "maxItems": 6,
+                "items": {"$ref": "#/components/schemas/HarvestTableDish"}
+              },
+              "orders": {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "items": {"$ref": "#/components/schemas/HarvestTableOrder"}
+              }
+            },
+            "required": ["story","day","harvest","orders"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["active","memories"],
+      "additionalProperties": false
+    },
     "PondTrailSpot": {
       "type": "string",
       "description": "水车、北桥、柳岸、茶摊、码头或荷丛",
@@ -10732,9 +10828,10 @@
           "mix": {"$ref": "#/components/schemas/FarmMix"},
           "trial": {"$ref": "#/components/schemas/FarmTrial"},
           "puzzles": {"$ref": "#/components/schemas/FarmPuzzles"},
+          "tablePrep": {"$ref": "#/components/schemas/HarvestTablePrep"},
           "relief": {"type": "boolean", "description": "可领取应急种子"}
         },
-        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial","puzzles"]
+        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial","puzzles","tablePrep"]
       }
     },
     "GET /api/v3/me/farm/friends": {
@@ -11098,8 +11195,9 @@
           },
           "harvest": {
             "type": "object",
-            "description": "本人的丰收夜市。收成仅用于解锁口味，不扣库存、不发币。",
+            "description": "本人的丰收夜市。原有摊位和换桌分别记录进度，招待不扣库存、不发币。",
             "properties": {
+              "tables": {"$ref": "#/components/schemas/HarvestTables"},
               "rounds": {"type": "integer", "minimum": 0, "description": "三位客人均已招待的晚数"},
               "cartMs": {"type": "integer", "minimum": 1, "description": "免费手推车到店间隔，毫秒"},
               "carMs": {"type": "integer", "minimum": 1, "description": "自家车到店间隔，毫秒"},
@@ -11157,7 +11255,7 @@
                 "additionalProperties": false
               }
             },
-            "required": ["rounds","cartMs","carMs","banner","banners","pages","shift"],
+            "required": ["rounds","cartMs","carMs","banner","banners","pages","shift","tables"],
             "additionalProperties": false
           },
           "recipes": {
@@ -11351,7 +11449,11 @@
           "farmRevision": {"type": "integer", "description": "农场版本"},
           "place": {"type": "boolean", "description": "放置纸风车"},
           "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "主动盖章时的地点，仅 stamp 必填"},
-          "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "harvest-serve 必填，当前客人"},
+          "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "harvest-serve、table-open、table-serve 必填，当前客人或先招待的客人"},
+          "story": {"$ref": "#/components/schemas/HarvestTableStory","description": "换桌四个操作必填，同时携带 day 与 farmRevision"},
+          "starter": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，头道的地号"},
+          "main": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，主菜的地号"},
+          "finish": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，收尾的地号"},
           "dish": {"type": "string", "enum": ["soup","bread","cake"], "description": "harvest-serve 必填，热汤、酥饼或甜点"},
           "banner": {"type": "string", "enum": ["","boat","post","herb","koi"], "description": "harvest-banner 必填，已获得的摊旗，空串收起"},
           "customer": {"type": "string", "description": "客人"},

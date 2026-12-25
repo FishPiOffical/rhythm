@@ -104,7 +104,7 @@ public class FarmService {
                 .put("salesLimit", DAILY_SALES).put("waterPercent", waterPercent(data)).put("boostPercent", BOOST_PERCENT)
                 .put("henReady", tier(data).plots() >= 16 && !today.toString().equals(data.getString("henDay")))
                 .put("mix", FarmPlanting.view(data)).put("trial", FarmTrial.view(data, true))
-                .put("puzzles", FarmPuzzles.view(data))
+                .put("puzzles", FarmPuzzles.view(data)).put("tablePrep", HarvestTables.progress(data))
                 .put("relief", farm.opened() && relief(data, balance));
     }
 

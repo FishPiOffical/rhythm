@@ -2,6 +2,10 @@
 
 本文主要适用于第三方开发者，更新日志会着重偏向API的更新，以便第三方开发者能够方便、快速的更新客户端。
 
+# 261225
+
+- 本人小镇新增丰收换桌。`GET /api/v3/me/town` 的 `harvest.tables` 返回当前席面与本人纪念，`GET /api/v3/me/farm` 的 `tablePrep` 返回接单后收获的地号。小镇写入新增 `table-prepare`、`table-open`、`table-serve`、`table-stop`，都要带小镇和农场版本、日期及席面编号。每次开席需要新收六块不同的田，招待不额外扣库存、不发币。原夜市仍可免费开摊。
+
 # 261224
 
 - 池塘手记 `GET /api/v3/me/town/pond` 新增本人专属的 `trail`。原池塘写入接口新增 `trail-start`、`trail-step`、`trail-walk` 和 `trail-leave`，沿用池塘版本和幂等键。荷塘小路支持步行，有对应本领的空闲宠物可同行。好友来访内容不变，旧存档无需迁移。

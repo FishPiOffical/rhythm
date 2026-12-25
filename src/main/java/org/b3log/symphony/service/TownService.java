@@ -106,7 +106,7 @@ public class TownService {
                     .put("pet", pet == null ? JSONObject.NULL : pet)
                     .put("mountain", mountain == null ? JSONObject.NULL : mountain)
                     .put("parking", parking == null ? JSONObject.NULL : parking).put("market", market)
-                    .put("harvest", new HarvestMarket(town).view())
+                    .put("harvest", new HarvestMarket(town).view().put("tables", HarvestTables.view(farm.data())))
                     .put("album", TownAlbum.view(town, now))
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
@@ -167,7 +167,8 @@ public class TownService {
                         new HarvestMarket(town).apply(action, input, town, actor, now, neighbors, farms);
                 case "cook" -> cook(town, input);
                 case "chime" -> chime(actor, now, town, input);
-                case "dispatch", "collect", "recall", "food", "search", "trial-serve" -> farmAction(actor, now, town, action, input);
+                case "dispatch", "collect", "recall", "food", "search", "trial-serve",
+                     "table-prepare", "table-open", "table-serve", "table-stop" -> farmAction(actor, now, town, action, input);
                 default -> throw invalid();
             };
             save(actor, town);
@@ -236,6 +237,7 @@ public class TownService {
         var data = farm.data();
         String result = switch (action) {
             case "trial-serve" -> FarmTrial.serve(data, input, day);
+            case "table-prepare", "table-open", "table-serve", "table-stop" -> HarvestTables.apply(data, action, input, day);
             case "dispatch" -> dispatch(actor, now, day, data, town, input);
             case "collect", "recall" -> settle(actor, now, data, town, input, action.equals("recall"));
             case "food", "search" -> {
