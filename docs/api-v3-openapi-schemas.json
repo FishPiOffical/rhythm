@@ -47,6 +47,73 @@
       "required": ["piece","fromDay","ribbon","steps","day","note"],
       "additionalProperties": false
     },
+    "TownPostLetter": {
+      "type": "string", "enum": ["lantern","reed","swallow","patch","color","sequel","spring","glaze","song"],
+      "description": "固定口信。每三封一组，依次来自摆渡婆婆、小邮差和采药人阿桂"
+    },
+    "TownPostRecipient": {
+      "type": "string", "enum": ["maker","sailor","kite","tailor","painter","teller","picker","potter","musician"],
+      "description": "游戏街坊。分组顺序与口信相同，只能在当前寄信人的三位街坊里选择"
+    },
+    "TownPostCar": {
+      "type": "string", "maxLength": 20, "pattern": "^([a-z][a-z0-9-]*)?$",
+      "description": "空串为石桥步行，非空为出发时核实的自家车型编号。之后不再要求持有或空闲"
+    },
+    "TownPostTiles": {
+      "type": "string", "pattern": "^[0-5]{6}$",
+      "description": "单岸两列三行，先行后列。0 上下，1 左右，2 上右，3 右下，4 下左，5 左上。只能旋转"
+    },
+    "TownPostBank": {
+      "type": "object",
+      "properties": {
+        "entry": {"type": "integer", "minimum": 1, "maximum": 3, "description": "左边入口行，从上往下数"},
+        "exit": {"type": "integer", "minimum": 1, "maximum": 3, "description": "右边出口行，从上往下数"},
+        "tiles": {"$ref": "#/components/schemas/TownPostTiles"}
+      },
+      "required": ["entry","exit","tiles"],
+      "additionalProperties": false
+    },
+    "TownPostTrip": {
+      "type": ["object","null"], "description": "本人在途口信。空闲时为 null",
+      "properties": {
+        "letter": {"$ref": "#/components/schemas/TownPostLetter"},
+        "car": {"$ref": "#/components/schemas/TownPostCar"},
+        "stamps": {"type": "integer", "minimum": 0, "maximum": 2, "description": "已盖戳的岸数。盖齐两枚后可选收信人"},
+        "banks": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/components/schemas/TownPostBank"}, "description": "顺序为西岸、东岸。已盖戳返回接通的走法，未盖戳返回起始方向"},
+        "misses": {"type": "array", "maxItems": 2, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownPostRecipient"}, "description": "本次已问过的其他街坊"}
+      },
+      "required": ["letter","car","stamps","banks","misses"],
+      "additionalProperties": false
+    },
+    "TownPostReply": {
+      "type": "object",
+      "properties": {
+        "letter": {"$ref": "#/components/schemas/TownPostLetter"},
+        "car": {"$ref": "#/components/schemas/TownPostCar"},
+        "day": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "收到回信的北京时间日期"}
+      },
+      "required": ["letter","car","day"],
+      "additionalProperties": false
+    },
+    "TownPost": {
+      "type": "object", "description": "两岸通邮。仅本人可见，不发送私信或结算资产",
+      "properties": {
+        "idleCar": {
+          "type": ["object","null"], "description": "本人可用于出发的空闲车辆。最近的车正忙时选其他空闲车，全部忙或无车为 null",
+          "properties": {
+            "id": {"type": "string", "minLength": 1, "maxLength": 20},
+            "name": {"type": "string", "minLength": 1},
+            "paint": {"type": "string", "description": "涂装编号，无涂装时为空串"}
+          },
+          "required": ["id","name","paint"],
+          "additionalProperties": false
+        },
+        "active": {"$ref": "#/components/schemas/TownPostTrip"},
+        "letters": {"type": "array", "maxItems": 18, "items": {"$ref": "#/components/schemas/TownPostReply"}, "description": "按收信时间排序，每封口信的步行、驿车各留最近一次"}
+      },
+      "required": ["idleCar","active","letters"],
+      "additionalProperties": false
+    },
     "TownWindow": {
       "type": "object", "description": "私人窗前小展。无需装订画册，不触发结算",
       "properties": {
@@ -11257,6 +11324,7 @@
             }
           },
           "window": {"$ref": "#/components/schemas/TownWindow"},
+          "post": {"$ref": "#/components/schemas/TownPost"},
           "album": {
             "type": ["object","null"],
             "description": "本人的冬日画册。未装订为 null，改版仅保存最新版。允许任意季节留白和不盖章。",
@@ -11553,7 +11621,7 @@
           "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
           "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
         },
-        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","post","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
       }
     },
     "POST /api/v3/me/town/{action}": {
@@ -11566,6 +11634,10 @@
           "farmRevision": {"type": "integer", "description": "农场版本"},
           "place": {"type": "boolean", "description": "放置纸风车"},
           "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "stamp 的盖章地点，或 window-step 要去的地点（不含 home）"},
+          "letter": {"$ref": "#/components/schemas/TownPostLetter", "description": "post-start 必填，另传 car"},
+          "bank": {"type": "string", "enum": ["west","east"], "description": "post-stamp 必填，先西岸再东岸"},
+          "tiles": {"$ref": "#/components/schemas/TownPostTiles", "description": "post-stamp 必填，当前岸的六格方向"},
+          "recipient": {"$ref": "#/components/schemas/TownPostRecipient", "description": "post-give 必填，须来自本组"},
           "piece": {"$ref": "#/components/schemas/WindowPiece", "description": "window-show 选中的回忆"},
           "ribbon": {"$ref": "#/components/schemas/WindowRibbon"},
           "sound": {"$ref": "#/components/schemas/WindowSound", "description": "window-step 选择当前声音之一"},
@@ -11592,7 +11664,7 @@
           "rotationId": {"$ref": "#/components/schemas/FarmRotationId","description": "trial-serve 选其他轮作菜时传已学会的 id，与 crop 互斥，两种都需要 day 和 farmRevision"},
           "count": {"type": "integer", "description": "装箱量"},
           "total": {"type": "integer", "description": "确认总价"},
-          "car": {"type": "string", "description": "车型或空串"},
+          "car": {"type": "string", "description": "车型或空串。post-start 必填，步行传空串，驿车传当前 post.idleCar.id"},
           "petId": {"type": "string", "description": "本人当前宠物编号"}
         },
         "required": ["revision"],

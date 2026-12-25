@@ -136,22 +136,39 @@ public class TownNeighbors {
     }
 
     public JSONObject parking(String actor) throws RepositoryException {
-        var rows = towns.select("SELECT cars,paintwork,driving FROM " + garages.getName() + " WHERE oId=?", actor);
-        if (rows.isEmpty()) return null;
+        return garage(actor, false).current();
+    }
+
+    // 小镇与驿站仍展示原来的车。通邮还可从同一次读取中找一辆空闲的自家车。
+    record Garage(String lastId, long parkedUntil, JSONArray cars, JSONObject paint) {
+        JSONObject current() {
+            return lastId.isEmpty() ? null : vehicle(lastId).put("parkedUntil", parkedUntil);
+        }
+
+        JSONObject vehicle(String id) {
+            return new JSONObject().put("id", id).put("name", ParkingRules.car(id).name())
+                    .put("paint", ParkingRules.equippedPaint(paint, id));
+        }
+    }
+
+    // 通邮出发与停车并发时，按车库、停车记录的顺序做当前读。普通展示沿用快照读。
+    Garage garage(String actor, boolean lock) throws RepositoryException {
+        String suffix = lock ? " FOR UPDATE" : "";
+        var rows = towns.select("SELECT cars,paintwork,driving FROM " + garages.getName() + " WHERE oId=?" + suffix, actor);
+        if (rows.isEmpty()) return new Garage("", 0L, new JSONArray(), new JSONObject());
         var row = rows.getFirst();
         String driving = row.getString("driving");
         var cars = new JSONArray(row.getString("cars"));
         var paint = new JSONObject(row.getString("paintwork"));
         var latest = towns.select("SELECT oId,car,startedAt,endedAt FROM " + sessions.getName()
-                + " WHERE driverId=? ORDER BY startedAt DESC,oId DESC LIMIT 1", actor);
+                + " WHERE driverId=? ORDER BY startedAt DESC,oId DESC LIMIT 1" + suffix, actor);
         var trip = latest.isEmpty() ? null : latest.getFirst();
         if (!driving.isEmpty() && (trip == null || !driving.equals(trip.getString("oId")) || trip.getLong("endedAt") != 0))
             throw new IllegalStateException("车库与停车记录不符");
         String car = trip == null ? cars.getString(0) : trip.getString("car");
         if (!cars.toList().contains(car)) throw new IllegalStateException("车库缺少车辆");
-        return new JSONObject().put("id", car).put("name", ParkingRules.car(car).name())
-                .put("paint", ParkingRules.equippedPaint(paint, car))
-                .put("parkedUntil", driving.isEmpty() ? 0L : trip.getLong("startedAt") + ParkingRules.MAX_DURATION);
+        long until = driving.isEmpty() ? 0L : trip.getLong("startedAt") + ParkingRules.MAX_DURATION;
+        return new Garage(car, until, cars, paint);
     }
 
     public JSONObject market(String actor, long now) throws RepositoryException {

@@ -4,6 +4,8 @@
 
 # 261225
 
+- 本人小镇新增两岸通邮。`GET /api/v3/me/town` 的 `post` 返回在途口信、两岸路图和私人回信。原小镇写接口增加 `post-start`、`post-stamp`、`post-give`、`post-cancel`。步行无需车辆，选择驿车只在出发时核对本人空闲车辆，不占车、不发私信、不结算资产。
+
 - 邻里种子会沿用本人农场。读取增加 `seedFair`，小镇摘要增加 `farm.seedSeals`。原农场写接口新增 `seed-join`、`seed-rotate`、`seed-finish`、`seed-leave`。好友种袋限当前互关且仍挂出的题面，收回后不能续用，保留本人已完成的成果。试种不动真田和钱包。
 
 - 本人小镇新增窗前小展。`GET /api/v3/me/town` 的 `window` 返回可选开张菜单、展品、辨路进度与私人回信。原小镇写接口新增 `window-show`、`window-step`、`window-mail`，仍需本人权限、版本与幂等键。布展只读本人已有回忆，游戏街坊回信仅在小镇保存，原画册和结算不变。

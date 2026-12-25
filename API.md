@@ -13533,6 +13533,11 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | souvenirs | 已收藏音色的路线 | ["foot"] |
 | stamps | 小镇纪念章，按盖章顺序排列。每项包括地点 stop 和首次盖章的北京时间日期 day。旧存档和新玩家初始为空数组 | [{"stop":"home","day":"2026-12-22"}] |
 | recipes | 摊主练习单已做过的菜 | ["clear-cup"] |
+| post | 本人两岸通邮。无在途口信时 active 为 null，未收过信时 letters 为空数组 | {"active":null,"letters":[],"idleCar":null} |
+| post.idleCar | 出发可用的自家车，优先最近用过的车，忙时按车库顺序选其他空闲车。无可用车为 null。不会更改 parking | {"id":"creek","name":"摸摸獭·溪岸皮卡","paint":""} |
+| post.active | 当前口信、出发车型（步行为空串）、已盖戳岸数、两岸路图和问错过的街坊 | {"letter":"lantern","car":"","stamps":0,"banks":[{"entry":2,"exit":3,"tiles":"510324"},{"entry":3,"exit":3,"tiles":"323532"}],"misses":[]} |
+| post.active.banks | 依次为西岸、东岸。entry 是左边入口行号，exit 是右边出口行号，均从 1 到 3。tiles 是六位方向串。已盖戳的岸返回玩家的走法，其余返回起始路图 | [{"entry":2,"exit":3,"tiles":"510324"},{"entry":3,"exit":3,"tiles":"323532"}] |
+| post.letters | 从早到晚，每封口信的步行、驿车各留最近一封回信，共至多 18 封。day 是送达日 | [{"letter":"lantern","car":"","day":"2026-12-25"}] |
 | window | 本人窗前小展。suppers 是已开张的菜单编号，active 是尚未寄出的展品，letters 依次保留每位游戏街坊每种题字最近一次回信，最多六封 | {"suppers":[],"active":null,"letters":[]} |
 | album | 本账号唯一的冬日画册。尚未装订为 null，改版只保留最新版 | null |
 | album.edition | 第一次装订为 1，每次改版加 1。写入时用小镇 revision | 1 |
@@ -13593,6 +13598,10 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | pinwheel | place | 布尔值，放置或收起免费纸风车 |
 | stamp | stop | 主动盖章。home 小院、farm 农场、valley 青竹谷、pond 渡口、delivery 驿站、market 夜市。每个地点每个账号一枚，无前置玩法、费用或奖励。日期由服务器记录。不接收坐标、轨迹或客户端日期。未知地点返回 422，重复盖章返回 409，原操作原键重试返回原回执 |
 | cook | customer、first、second | 通勤客 commuter 用 broth 和 cup，乐手 musician 用 chili 和 skewer，渔夫 fisher 用 kelp 和 pot。备料顺序不限，分别收录 clear-cup、pepper-skewer、kelp-pot。选错返回 422，不消耗库存 |
+| post-start | letter、car | 接一封口信，步行传空串，驿车传出发时空闲的自家车型编号 |
+| post-stamp | bank、tiles | 先 west 再 east，提交当前岸的六位方向串，沿起始路块接通两端后盖戳 |
+| post-give | recipient | 选本组的一位游戏街坊，问错后可继续选择 |
+| post-cancel | 无 | 交还本趟口信，保留之前收集的所有回信 |
 | window-show | piece、ribbon，视来源另带 farmRevision 或 pondRevision | 展出一件本人的真实回忆，替换当前未寄出的展品并从第一站重新出发。已收的回信保留 |
 | window-step | sound、stop | 选择当前一股风和要去的地点。猜错也会更新版本，保留已走的站点 |
 | window-mail | note | 三站都走对后，选 thanks 致谢或 invite 邀约。只生成游戏回信，不能指定玩家、正文或附件 |
@@ -13619,6 +13628,19 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 - swap 请 boat 和 post，taste 请 post 和 herb，return 请 herb 和 boat。先招待的客人先挑菜。回头客偏爱之前尝过的头道菜，没有同款也能通关。
 - 每次写成功后重读小镇，取最新 revision、farm.revision 和 day。第一桌若选走第二桌唯一的菜会返回 409，可在同一席重新配菜。第二桌只用剩下的三份。跨天可续玩，日期或版本过期时重新读取。
 - 例如当前点单如上表，第一桌已端出 1、3、5 号田。给小邮差上菜时向 table-serve 提交 `{"revision":8,"farmRevision":19,"day":"2026-12-25","story":"swap","guest":"post","starter":2,"main":4,"finish":6}`。只传地号，作物和点菜单由服务端核对。
+
+两岸通邮只涉及本人小镇。口信与回信使用客户端的固定文案，不接受玩家 ID 或自由文本，也不发送站内消息。全年可以步行，不要求开农场或养宠物。旧服务没有 post 字段时隐藏入口。下表每行的三封口信与三位收信人按顺序一一对应。
+
+| 寄信人 | letter | recipient |
+| --- | --- | --- |
+| 摆渡婆婆 | lantern 桥头灯、reed 芦苇湾、swallow 纸燕归来 | maker 灯匠棠姨、sailor 船工阿渡、kite 风筝师阿翎 |
+| 小邮差 | patch 蓝布信袋、color 水的颜色、sequel 下回分解 | tailor 绣娘锦秋、painter 画师小墨、teller 说书人柳先生 |
+| 采药人阿桂 | spring 新泉试茶、glaze 青瓷小罐、song 晚风一曲 | picker 采茶人青禾、potter 陶工小满、musician 笛师清和 |
+
+- 出发示例为 `{"revision":0,"letter":"lantern","car":""}`。需要驿车时把 car 换成当前 post.idleCar.id。服务端在出发事务内重新选择本人空闲车并核对编号，排除停在外面或仍有配送单的车。停车计费结束但尚未收回的车仍须排除。出发后不会占用车辆，停车、换车、配送均不影响这趟口信。
+- 路图两列三行，每行从左到右，先上后下。0 上下、1 左右、2 上右、3 右下、4 下左、5 左上。路块只能原地旋转，连通指定入口和出口即可。步行从西岸第 3 行过桥到东岸第 3 行，驿车从第 1 行绕行。每岸盖戳后保存，未盖戳的旋转只留在当前页面。
+- 两岸均已盖戳才能交信。选同组的其他街坊会记入 misses，仍是一次成功写入，需重读最新版本才能再选。送对后 active 变为 null，回信追加到 letters 末尾。同一封口信重走相同邮路时替换旧回信，换车型仍算驿车。
+- 参数不符、挪换路块、路线不通、跨组收信人返回 422。旧版本、车辆不空闲、跳步、重复询问等返回 409。回执只含 action、message，成功后重读小镇。结果不确定时用原请求和原键核对。已明确 town_changed 且重读成功后可以另选操作。四个操作均不改变钱包、库存或每日奖励额度。
 
 窗前小展与冬日画册分开保存。任一项真实回忆即可开展，全年都能玩。三种操作均使用小镇 revision，成功后按回执提示重读小镇。只更新本人小镇，不改变农场、池塘、钱包、物品、印章或私信。旧服务未提供 window 时隐藏此玩法。
 

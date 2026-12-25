@@ -95,7 +95,8 @@ public class TownService {
             var mountain = neighbors.mountain(actor);
             var market = neighbors.market(actor, now);
             var pet = neighbors.pet(actor, now);
-            var parking = neighbors.parking(actor);
+            var garage = neighbors.garage(actor, false);
+            var parking = garage.current();
             var balance = wallet.balance(actor);
             if (farm.opened() && balance == null) throw new IllegalStateException("缺少农场钱包");
             var day = today.toString();
@@ -109,6 +110,7 @@ public class TownService {
                     .put("harvest", new HarvestMarket(town).view().put("tables", HarvestTables.view(farm.data())))
                     .put("album", TownAlbum.view(town, now))
                     .put("window", TownWindow.view(town, farm.data()))
+                    .put("post", TownPost.view(town, garage))
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
                     .put("sentToday", day.equals(town.optString("sentDay")))
@@ -167,6 +169,8 @@ public class TownService {
                 case "album-bind" -> TownAlbum.bind(input, town, actor, now, neighbors, pond);
                 case "window-show", "window-step", "window-mail" ->
                         TownWindow.apply(action, input, town, actor, now, farms, pond);
+                case "post-start", "post-stamp", "post-give", "post-cancel" ->
+                        TownPost.apply(action, input, town, actor, now, neighbors);
                 case "harvest-open", "harvest-serve", "harvest-banner" ->
                         new HarvestMarket(town).apply(action, input, town, actor, now, neighbors, farms);
                 case "cook" -> cook(town, input);
