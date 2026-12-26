@@ -4,6 +4,8 @@
 
 # 261226
 
+- 本人小镇新增三年小展。`GET /api/v3/me/town` 的 `exhibit` 提供小镇与农场可选回忆、草稿和最新定稿。荷塘小路和渡口点灯另从本人池塘选。原小镇操作增加 `exhibit-start`、`exhibit-revisit`、`exhibit-bind`、`exhibit-cancel`，继续使用小镇版本及幂等键，选件时按来源另核对农场或池塘版本。题卡和题码由客户端离线生成，无公开查询接口。
+- 本人小镇新增一日东家。`GET /api/v3/me/town` 的 `host` 提供可选老客、当前桌和回访手记。原小镇操作增加 `host-start`、`host-menu`、`host-serve`、`host-return`、`host-cancel`。街坊桌随时可选，老客取自本人的丰收夜市和换班掌勺。沿用小镇版本与幂等键，保留原摊位和订单，不扣库存、不发币。
 - 本人小镇新增小镇导游。`GET /api/v3/me/town` 的 `guide` 提供三站行程、风铃提示、已走路线和最近六篇手记。原小镇写操作增加 `guide-start`、`guide-ring`、`guide-find`、`guide-cancel`，沿用小镇版本和幂等键。无青竹谷画页可借样本，借阅不写修仙收藏。
 
 # 261225

@@ -168,6 +168,14 @@ final class FarmSeedFair {
             if (seals.has(id)) stamps.put(new JSONObject().put("crop", id).put("gold", seals.getBoolean(id)));
         }
         check(stamps.length() == seals.length());
+        return new JSONObject().put("number", book.getInt("number")).put("total", SAMPLES.size())
+                .put("sample", new JSONArray(plots(sample(book)))).put("seals", stamps).put("pages", pages(farm))
+                .put("active", book.has("active") ? visible(book, book.getJSONObject("active"), friends) : JSONObject.NULL);
+    }
+
+    // 小展仅读本人已完成的试种，不解析正在借用的好友题。
+    static JSONArray pages(JSONObject farm) {
+        var book = book(farm);
         var pages = new JSONArray();
         for (Object item : book.getJSONArray("pages")) {
             var page = (JSONObject) item;
@@ -180,9 +188,7 @@ final class FarmSeedFair {
                     && page.get("gold") instanceof Boolean);
             pages.put(page);
         }
-        return new JSONObject().put("number", book.getInt("number")).put("total", SAMPLES.size())
-                .put("sample", new JSONArray(plots(sample(book)))).put("seals", stamps).put("pages", pages)
-                .put("active", book.has("active") ? visible(book, book.getJSONObject("active"), friends) : JSONObject.NULL);
+        return pages;
     }
 
     static String apply(String action, JSONObject input, JSONObject farm, long now, Published friends) throws RepositoryException {

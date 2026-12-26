@@ -13537,6 +13537,14 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | guide.active | 本趟三站、青竹谷画页及是否借样本。marks 按站序给已收的画签编号，signal 为当前风铃提示。三站走完后 signal 变为 null，detail 才给出要找的画签编号 | {"stops":["farm","valley","delivery"],"page":"foot","borrowed":true,"marks":[2],"signal":"WL","detail":null} |
 | guide.done | 依首次走通顺序记录三站路线。相同顺序只算一次，与画页和借阅无关，最多 120 条 | [["farm","valley","delivery"]] |
 | guide.pages | 最近走通的六条不同路线，重走会更新并排到末尾。found 是寻访到的地点，day 为完成时的北京时间日期 | [{"stops":["farm","valley","delivery"],"page":"foot","borrowed":true,"detail":2,"found":"farm","day":"2026-12-26"}] |
+| host | 本人的一日东家。首次开席前 active 为 null，pages 为空数组，旧存档也会从本人已有的手记认出老客 | {"known":[],"active":null,"pages":[]} |
+| host.known | 可选的老客桌。根据本人丰收夜市和换班掌勺已招待的客人，依 boat、post、herb 顺序去重。已开席或留有东家手记的老客桌仍可选 | ["boat","herb"] |
+| host.active | 当前桌 group。未拟菜单时 menu 为 null，未出餐时 order 为 null，回访完成或撤桌后 active 为 null | {"group":"street","menu":["soup","pepper-skewer","cake"],"order":null} |
+| host.pages | 东家手记。每桌每位回头客只留最近一次，按完成顺序排，最多十二页。guest 和 dish 是回头客和回访菜，day 为完成时的北京时间日期 | [{"group":"street","menu":["soup","pepper-skewer","cake"],"order":["boat","herb","post"],"guest":"herb","dish":"clear-cup","day":"2026-12-26"}] |
+| exhibit | 本人的三年小展。可同时保留一份草稿和一份定稿。两者初始均为 null | {"choices":[],"active":null,"edition":null} |
+| exhibit.choices | 小镇和农场已有的展品，每类一件，最多十六件。荷塘小路和渡口点灯另从本人池塘选。piece 为来源，stop 为重访地点，day 为回忆日期，仅渡口开饭为 null | [{"piece":"stamp-home","stop":"home","day":"2026-12-24"},{"piece":"supper","stop":"pond","day":null}] |
+| exhibit.active | 选件时保存的草稿。revisited 为 true 表示已完成重访，可以留题 | {"piece":"stamp-home","stop":"home","day":"2026-12-24","revisited":true} |
+| exhibit.edition | 最近定稿。question 为从左到右的三件摆件，cover 为封面，boundDay 为定稿日，edition 为从 1 开始的版次 | {"piece":"stamp-home","stop":"home","day":"2026-12-24","question":["pinwheel","basket","bamboo"],"cover":"snow","boundDay":"2026-12-26","edition":1} |
 | shift | 本人的换班掌勺。有别于丰收夜市的 harvest.shift。首次读取 active 为 null，pages 和 seals 为空数组 | {"active":null,"pages":[],"seals":[],"offers":[]} |
 | shift.offers | 本人和搭子实际出餐留下的客单。ticket 为客单编号，role 是本人当时的分工，runner 跑堂，cook 掌勺。每种菜最多一项 | [{"ticket":"12345","dish":"clear-cup","role":"runner","stars":3}] |
 | shift.active | 开摊时固定的选择和本轮题面。first 是交班时确认的排列，未交班为 null。source 为带入的分工、主菜、评价，不含客单号。与街坊开摊为 null | {"lead":"listen","pick":"boat","source":null,"first":null,"board":{"layout":"102","clues":[{"kind":"with","a":0,"b":0},{"kind":"without","a":1,"b":2}]}} |
@@ -13612,6 +13620,15 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | guide-ring | stop、tones | 当前站点和实际敲铃的顺序。答对后按站序收下一张画签 |
 | guide-find | stop | 集齐三张后，回到画面线索对应的站点，完成本趟行程 |
 | guide-cancel | 无 | 放弃未完成的行程，走通的路线和手记保留 |
+| host-start | group | 选一桌。街坊桌 street 始终开放，老客桌从 host.known 中选 |
+| host-menu | menu | 给三位客人各拟一道菜，按 boat、post、herb 的顺序提交菜名数组 |
+| host-serve | order | 提交三位客人的出餐顺序，每人出现一次 |
+| host-return | guest、dish | 找到回头客，端上同一口味的另一道菜，完成本桌 |
+| host-cancel | 无 | 撤下未完成的一桌，保留之前的东家手记 |
+| exhibit-start | piece，视来源另带 farmRevision 或 pondRevision | 用本人一件真实回忆开新草稿，原定稿保留 |
+| exhibit-revisit | steps | 按发生顺序提交本次重访的三个片段 |
+| exhibit-bind | question、cover | 重访后确认三件摆件的位置和封面，定稿并收起草稿 |
+| exhibit-cancel | 无 | 丢弃当前草稿，原定稿保留 |
 | shift-start | lead、pick、ticket | 开一班。listen 先选客人，cook 先选主菜。街坊传空串 ticket，双人传 offers 中的客单编号 |
 | shift-pass | slots | 提交第一轮三个位置的排列，交班后第一轮不再变动 |
 | shift-serve | slots | 提交换位后的第二轮排列，出餐后收录招牌，结束本班 |
@@ -13652,6 +13669,38 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 - 出发示例 `{"revision":2,"stops":["farm","valley","delivery"],"page":"foot","borrowed":true}`。可选地点同 stamp。page 为 foot、pet 或 cart。若本人 mountain.pages 有画页，必须选已有的路线并传 borrowed=false。没有画页才传 true，三张样本任选。借阅不增加修仙收藏。出发后画页和借阅状态固定。
 - 按 marks 的长度取 stops 中下一站。W 为溪水、L 为竹叶、B 为车铃。第一站按提示顺序敲，第二站倒着敲，第三站依次敲第二、第三、第一声。上表第二站示例传 `{"revision":4,"stop":"valley","tones":"LW"}`。
 - 每张画页的画签按 0、1、2 编号。foot 依次是竹筒、水纹、石阶，pet 是狼崽、粉花、飞瀑，cart 是马车、吊桥、竹架。若 marks 为 [2,0,1]，detail 为 2，应选第一站 farm。地点或敲铃顺序不对返回 422。画页来源、进度或版本已变化时返回 409，请重读当前小镇。
+
+一日东家只写本人小镇。新玩家可以先开街坊桌。老客桌取自本人的 harvest.pages 和 shift.pages，招待街坊不会解锁老客桌。可续玩、撤桌或重开，不改原摊位和订单，不扣库存、不发币。
+
+- 每种口味在小食和鱼丸中二选一。热汤选 soup 香菇清汤或 kelp-pot 海带鱼丸锅，干食选 bread 金酥薄饼或 pepper-skewer 麻辣鱼丸串，轻口选 cake 桂花糕或 clear-cup 清汤鱼丸杯。菜单必须同时有小食和鱼丸。
+- 三份菜固定对应 boat 摆渡婆婆、post 小邮差、herb 采药人。street 桌依次要热汤、干食、轻口，boat 先于 post。boat 桌要干食、轻口、热汤，boat 先于 herb。post 桌要轻口、热汤、干食，post 先于 boat。herb 桌要干食、热汤、轻口，herb 先于 post。
+- 第二位吃到菜的客人会回访。比如上表的街坊桌，出餐用 `{"revision":4,"order":["boat","herb","post"]}`。采药人吃过桂花糕，回来想换另一道轻口菜，回访用 `{"revision":5,"guest":"herb","dish":"clear-cup"}`。每步成功后重读小镇取最新版本。选错返回 422，老客桌不可用、进度或版本已变化返回 409。
+
+三年小展与窗前小展、冬日画册分别保存。十八种来源中有一件就能办展，新玩家可以先去散步盖章。四个操作都只写本人小镇，不扣物品、不发币。旧服务没有 exhibit 字段时隐藏入口。
+
+- 小镇和农场从 exhibit.choices 选 piece。六枚印章为 stamp- 加地点 home、farm、valley、pond、delivery、market。小镇展品只传 revision 和 piece，例如 `{"revision":1,"piece":"stamp-home"}`。农场的 supper、tables、seeds、shop 另传当前 farm.revision 作为 farmRevision。
+- 池塘的 trail 和 lights 不在 choices 中。读取本人 `GET /api/v3/me/town/pond`，对应的 trail.pages 或 lights.pages 非空时才可选。另传该池塘的 revision 作为 pondRevision，例如 `{"revision":1,"piece":"lights","pondRevision":6}`。stamp-pond 是小镇印章，无需池塘版本。
+- 印章取首次盖章日。渡口开饭以渡口当前展示的已开张菜单为准，不区分开张先后，菜单没有日期，day 始终为 null。其余回忆取本人最近完成的记录。选件后保留当时的来源、地点和日期，原手记更新不影响这份草稿。恢复时按 active.revisited 决定重访或留题。重访只需小镇版本和 steps，例如 `{"revision":2,"steps":["walk","arrive","stamp"]}`。
+
+| piece | 回忆 | stop | steps |
+| --- | --- | --- | --- |
+| stamp- 加地点 | 散步印章 | 对应地点 | ["walk","arrive","stamp"] |
+| supper | 渡口开饭 | pond | ["sow","reap","open"] |
+| trail | 荷塘小路 | pond | ["ask","search","return"] |
+| tables | 丰收换桌 | market | ["reap","seat","serve"] |
+| window | 窗前小展 | home | ["show","listen","send"] |
+| seeds | 邻里种子会 | farm | ["pick","rotate","save"] |
+| post | 两岸通邮 | delivery | ["collect","cross","deliver"] |
+| shift | 换班掌勺 | market | ["choose","pass","serve"] |
+| lights | 渡口点灯 | pond | ["color","arrange","light"] |
+| shop | 老铺新传 | farm | ["order","solve","change"] |
+| guide | 小镇导游 | 画签寻访地点 found | ["plan","ring","find"] |
+| host | 一日东家 | market | ["invite","menu","welcome"] |
+| album | 冬日画册 | home | ["select","decorate","bind"] |
+
+- 定稿示例 `{"revision":3,"question":["pinwheel","basket","bamboo"],"cover":"snow"}`。question 从纸风车 pinwheel、菜篮 basket、竹风铃 bamboo、灯船 boat、家书 mail、汤碗 bowl 中选三件不同的摆件。cover 选初雪 snow、灯夜 lamp、松风 pine。定稿前可保留旧版，确认改版后只保存最新一版。来源、回忆日期、地点、摆件排列和封面全部相同则沿用原版次及定稿日，仍会收起草稿并更新小镇版本。
+- 每步使用最新小镇 revision，版次不能代替它。成功回执仅含 action、message，重读小镇确认当前草稿和定稿。结果未知沿用原请求和幂等键核对。来源不可用、版本过期或进度不符返回 409，字段、重访顺序或题面不符返回 422。不要提交日期、版次、发布标记或自定义文字。
+- 定稿仅本人可见。玩家主动分享时，客户端只用 cover 和 question 在本机生成无身份题卡与题码，拿到题码即可离线解题。题码由 `XZ-`、三位序号和一位抄写校验组成。按上述封面顺序，每种封面按摆件目录依次枚举左、中、右，跳过重复摆件，序号从 001 到 360。校验取百位加十位的 3 倍加个位的 7 倍之和的个位。示例定稿对应 `XZ-0017`。题码不含账号、回忆或日期，无公开读写或查码接口。
 
 换班掌勺只写本人的小镇。原双人摊仍由跑堂递单、掌勺接单和出餐。成功后两人各自可在小镇带菜续玩。每道菜使用最近一次可用的出餐记录，旧摊位从最近结单和首次署名中取。邀请、接受、婉拒、取消或到期均不产生可用成果。开摊时服务器核对本人客单，之后的换搭子和出餐不影响这班。单人可收齐九道招牌。所有换班操作均不扣库存、不发币，不建立新邀请。
 

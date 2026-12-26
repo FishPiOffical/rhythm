@@ -156,6 +156,18 @@ final class FarmShop {
             menu.put(key.view().put("totals", new JSONArray(entry.getValue())).put("done", new JSONArray(solved)));
         }
         check(groups == done.length());
+        var result = new JSONObject().put("weights", new JSONObject(WEIGHTS)).put("menu", menu).put("pages", pages(farm));
+        if (!book.has("active")) return result.put("active", JSONObject.NULL);
+        var active = book.getJSONObject("active");
+        var order = Order.read(active);
+        return result.put("active", order.view().put("first", active.has("first")
+                ? order.answer(active.getJSONObject("first")).counts() : JSONObject.NULL));
+    }
+
+    // 小展复用双解核验，不为取手记生成整本订单目录。
+    static JSONArray pages(JSONObject farm) {
+        var book = book(farm);
+        var done = book.getJSONObject("done");
         var pages = new JSONArray();
         for (Object obj : book.getJSONArray("pages")) {
             var page = (JSONObject) obj;
@@ -166,12 +178,7 @@ final class FarmShop {
             pages.put(order.view().put("first", first.counts()).put("second", second.counts())
                     .put("day", LocalDate.parse(page.getString("day")).toString()));
         }
-        var result = new JSONObject().put("weights", new JSONObject(WEIGHTS)).put("menu", menu).put("pages", pages);
-        if (!book.has("active")) return result.put("active", JSONObject.NULL);
-        var active = book.getJSONObject("active");
-        var order = Order.read(active);
-        return result.put("active", order.view().put("first", active.has("first")
-                ? order.answer(active.getJSONObject("first")).counts() : JSONObject.NULL));
+        return pages;
     }
 
     static String apply(String action, JSONObject input, JSONObject farm, long now) {

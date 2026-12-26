@@ -145,6 +145,11 @@ final class TownShift {
         return ShiftBoard.draw(shift.getString(passed ? "second" : "first"), shift.getInt("variant"), passed);
     }
 
+    // 沿用原存档校验，只在本人的小镇事务中读取完成记录。
+    static JSONArray pages(JSONObject town) {
+        return read(town).getJSONArray("pages");
+    }
+
     static JSONObject view(JSONObject town, String actor, JSONObject stall) {
         var book = read(town);
         var result = new JSONObject(book, new String[]{"pages", "seals"}).put("offers", offers(actor, stall));

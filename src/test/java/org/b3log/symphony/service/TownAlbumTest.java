@@ -103,6 +103,9 @@ public class TownAlbumTest {
             assertFalse(result.toString().contains("阿禾"));
             assertFalse(result.toString().contains("涼草"));
             var after = f.home();
+            // 装订只给三年小展多一项可选回忆，不改展览进度和其他来源。
+            town.getJSONObject("exhibit").getJSONArray("choices").put(new JSONObject()
+                    .put("piece", "album").put("stop", "home").put("day", "2026-12-24"));
             for (var state : List.of(town, after)) {
                 state.remove("revision");
                 state.remove("album");

@@ -114,6 +114,8 @@ public class TownService {
                     .put("post", TownPost.view(town, garage))
                     .put("shift", TownShift.view(town, actor, stall))
                     .put("guide", TownGuide.view(town))
+                    .put("host", TownHost.view(town))
+                    .put("exhibit", TownExhibit.view(town, farm.data(), now))
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
                     .put("sentToday", day.equals(town.optString("sentDay")))
@@ -171,6 +173,10 @@ public class TownService {
                 case "stamp" -> stamp(town, now, input);
                 case "guide-start", "guide-ring", "guide-find", "guide-cancel" ->
                         TownGuide.apply(action, input, town, actor, now, neighbors);
+                case "host-start", "host-menu", "host-serve", "host-return", "host-cancel" ->
+                        TownHost.apply(action, input, town, now);
+                case "exhibit-start", "exhibit-revisit", "exhibit-bind", "exhibit-cancel" ->
+                        TownExhibit.apply(action, input, town, actor, now, farms, pond);
                 case "album-bind" -> TownAlbum.bind(input, town, actor, now, neighbors, pond);
                 case "window-show", "window-step", "window-mail" ->
                         TownWindow.apply(action, input, town, actor, now, farms, pond);

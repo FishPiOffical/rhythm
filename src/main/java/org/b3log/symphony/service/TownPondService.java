@@ -71,6 +71,26 @@ public class TownPondService {
         return PondTrail.pages(book);
     }
 
+    /** 三年小展仅在选件时核对本人的池塘版本，取最近一份完成时间，不复制伙伴或共建信息。 */
+    long exhibitAt(String actor, int revision, boolean lights, long now) throws RepositoryException {
+        if (!ponds.hasTransactionBegun()) throw new IllegalStateException("选件需要小镇事务");
+        var book = load(actor, true).book;
+        if (book.getInt("revision") != revision) throw TownService.conflict("池塘已有变化，请刷新后重新挑选");
+        var pages = lights ? PondLights.state(book).getJSONArray("pages") : PondTrail.pages(book);
+        if (pages.isEmpty()) throw TownService.conflict("还没有这份池塘回忆");
+        var page = pages.getJSONObject(pages.length() - 1);
+        if (!(page.get("at") instanceof Long || page.get("at") instanceof Integer)
+                || page.getLong("at") <= 0 || page.getLong("at") > now)
+            throw new IllegalStateException("池塘回忆时间异常");
+        if (lights) {
+            var color = page.getString("color");
+            if (!COLORS.contains(color) && !"mix".equals(color) || !(page.get("contributed") instanceof Boolean))
+                throw new IllegalStateException("灯册记录异常");
+            LightPattern.of(page.getString("pattern"));
+        } else if (page.getJSONArray("steps").length() != 3) throw new IllegalStateException("小路手记异常");
+        return page.getLong("at");
+    }
+
     private void save(Pond pond) throws RepositoryException {
         if (!ponds.hasTransactionBegun()) throw new IllegalStateException("保存手记需要小镇事务");
         int previous = pond.book.getInt("revision");

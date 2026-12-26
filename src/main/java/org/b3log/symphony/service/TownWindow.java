@@ -129,6 +129,11 @@ final class TownWindow {
         return result;
     }
 
+    // 沿用原存档校验，只在本人的小镇事务中读取完成记录。
+    static JSONArray letters(JSONObject town) {
+        return read(town).getJSONArray("letters");
+    }
+
     static JSONObject view(JSONObject town, JSONObject farm) {
         var window = read(town);
         var result = new JSONObject(window, new String[]{"letters", "active"}).put("suppers", suppers(farm));

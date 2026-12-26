@@ -88,6 +88,141 @@
       "required": ["active","done","pages"],
       "additionalProperties": false
     },
+    "TownHostGroup": {
+      "type": "string", "enum": ["street","boat","post","herb"], "description": "街坊桌 street，或本人可选的一桌老客"
+    },
+    "TownHostGuest": {
+      "type": "string", "enum": ["boat","post","herb"], "description": "摆渡婆婆、小邮差或采药人"
+    },
+    "TownHostDish": {
+      "type": "string", "enum": ["soup","bread","cake","clear-cup","pepper-skewer","kelp-pot"],
+      "description": "热汤选 soup 或 kelp-pot，干食选 bread 或 pepper-skewer，轻口选 cake 或 clear-cup"
+    },
+    "TownHostMenu": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"$ref": "#/components/schemas/TownHostDish"},
+      "description": "按 boat、post、herb 的座次各选一道符合要求的菜，至少一道小食和一道鱼丸"
+    },
+    "TownHostOrder": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"$ref": "#/components/schemas/TownHostGuest"},
+      "description": "本桌出餐顺序，第二位客人会回访"
+    },
+    "TownHostActive": {
+      "type": ["object","null"], "description": "本人的当前桌，未开席、撤桌或回访成功后为 null",
+      "properties": {
+        "group": {"$ref": "#/components/schemas/TownHostGroup"},
+        "menu": {"anyOf": [{"$ref": "#/components/schemas/TownHostMenu"},{"type": "null"}], "description": "菜单未定时为 null"},
+        "order": {"anyOf": [{"$ref": "#/components/schemas/TownHostOrder"},{"type": "null"}], "description": "未出餐时为 null"}
+      },
+      "required": ["group","menu","order"],
+      "additionalProperties": false
+    },
+    "TownHostPage": {
+      "type": "object",
+      "properties": {
+        "group": {"$ref": "#/components/schemas/TownHostGroup"},
+        "menu": {"$ref": "#/components/schemas/TownHostMenu"},
+        "order": {"$ref": "#/components/schemas/TownHostOrder"},
+        "guest": {"$ref": "#/components/schemas/TownHostGuest", "description": "回头客"},
+        "dish": {"$ref": "#/components/schemas/TownHostDish", "description": "回头客再点的同口味另一道菜"},
+        "day": {"type": "string", "format": "date", "description": "完成日期，按北京时间"}
+      },
+      "required": ["group","menu","order","guest","dish","day"],
+      "additionalProperties": false
+    },
+    "TownHost": {
+      "type": "object", "description": "本人一日东家的客人、当前桌和手记",
+      "properties": {
+        "known": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownHostGuest"}, "description": "可选老客桌，按 boat、post、herb 排列，不含街坊桌"},
+        "active": {"$ref": "#/components/schemas/TownHostActive"},
+        "pages": {"type": "array", "maxItems": 12, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownHostPage"}, "description": "每桌每位回头客只留最近一次，按完成顺序排列"}
+      },
+      "required": ["known","active","pages"],
+      "additionalProperties": false
+    },
+    "TownExhibitPiece": {
+      "type": "string", "enum": ["stamp-home","stamp-farm","stamp-valley","stamp-pond","stamp-delivery","stamp-market","supper","trail","tables","window","seeds","post","shift","lights","shop","guide","host","album"],
+      "description": "本人的六种印章和十二种回忆。trail 和 lights 另从本人池塘取，不在 choices 中"
+    },
+    "TownExhibitStop": {
+      "type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "重访地点。印章取盖章地点，小镇导游取画签寻访地点"
+    },
+    "TownExhibitDay": {
+      "type": ["string","null"], "format": "date", "description": "所选回忆的北京时间日期，渡口开饭为 null"
+    },
+    "TownExhibitSteps": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true, "items": {"type": "string"},
+      "enum": [
+        ["walk","arrive","stamp"],["sow","reap","open"],["ask","search","return"],["reap","seat","serve"],
+        ["show","listen","send"],["pick","rotate","save"],["collect","cross","deliver"],["choose","pass","serve"],
+        ["color","arrange","light"],["order","solve","change"],["plan","ring","find"],["invite","menu","welcome"],
+        ["select","decorate","bind"]
+      ],
+      "description": "按发生顺序提交当前回忆的三个片段，六枚印章共用 walk、arrive、stamp"
+    },
+    "TownExhibitQuestion": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"type": "string", "enum": ["pinwheel","basket","bamboo","boat","mail","bowl"]},
+      "description": "从纸风车、菜篮、竹风铃、灯船、家书、汤碗中选三件不同摆件，按左、中、右排列"
+    },
+    "TownExhibitCover": {
+      "type": "string", "enum": ["snow","lamp","pine"], "description": "三年小展封面，依次为初雪、灯夜、松风"
+    },
+    "TownExhibitChoice": {
+      "type": "object", "description": "小镇或农场可选的本人回忆",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/TownExhibitPiece", "not": {"enum": ["trail","lights"]}},
+        "stop": {"$ref": "#/components/schemas/TownExhibitStop"},
+        "day": {"$ref": "#/components/schemas/TownExhibitDay"}
+      },
+      "if": {"properties": {"piece": {"const": "supper"}}},
+      "then": {"properties": {"day": {"type": "null"}}},
+      "else": {"properties": {"day": {"type": "string"}}},
+      "required": ["piece","stop","day"],
+      "additionalProperties": false
+    },
+    "TownExhibitActive": {
+      "type": ["object","null"], "description": "本人确认选件时的草稿，未选件、取消和定稿后为 null",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/TownExhibitPiece"},
+        "stop": {"$ref": "#/components/schemas/TownExhibitStop"},
+        "day": {"$ref": "#/components/schemas/TownExhibitDay"},
+        "revisited": {"type": "boolean", "description": "是否已经重访，重访后才可定稿"}
+      },
+      "if": {"properties": {"piece": {"const": "supper"}}},
+      "then": {"properties": {"day": {"type": "null"}}},
+      "else": {"properties": {"day": {"type": "string"}}},
+      "required": ["piece","stop","day","revisited"],
+      "additionalProperties": false
+    },
+    "TownExhibitEdition": {
+      "type": ["object","null"], "description": "本人最近一次定稿。新草稿不会覆盖旧版，首次定稿前为 null",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/TownExhibitPiece"},
+        "stop": {"$ref": "#/components/schemas/TownExhibitStop"},
+        "day": {"$ref": "#/components/schemas/TownExhibitDay"},
+        "question": {"$ref": "#/components/schemas/TownExhibitQuestion"},
+        "cover": {"$ref": "#/components/schemas/TownExhibitCover"},
+        "boundDay": {"type": "string", "format": "date", "description": "本版定稿日，按北京时间"},
+        "edition": {"type": "integer", "minimum": 1, "description": "定稿版次，与小镇版本分开。定稿内容相同沿用原版次和定稿日"}
+      },
+      "if": {"properties": {"piece": {"const": "supper"}}},
+      "then": {"properties": {"day": {"type": "null"}}},
+      "else": {"properties": {"day": {"type": "string"}}},
+      "required": ["piece","stop","day","question","cover","boundDay","edition"],
+      "additionalProperties": false
+    },
+    "TownExhibit": {
+      "type": "object", "description": "本人三年小展。草稿和最新定稿可并存，题卡与题码由客户端离线生成",
+      "properties": {
+        "choices": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownExhibitChoice"}, "description": "六种印章与小镇、农场十种回忆，每类一件。两项池塘回忆另取"},
+        "active": {"$ref": "#/components/schemas/TownExhibitActive"},
+        "edition": {"$ref": "#/components/schemas/TownExhibitEdition"}
+      },
+      "required": ["choices","active","edition"],
+      "additionalProperties": false
+    },
     "TownShiftLead": {
       "type": "string", "enum": ["listen","cook"], "description": "先听要求或先选菜"
     },
@@ -11571,6 +11706,8 @@
           "window": {"$ref": "#/components/schemas/TownWindow"},
           "post": {"$ref": "#/components/schemas/TownPost"},
           "guide": {"$ref": "#/components/schemas/TownGuide"},
+          "host": {"$ref": "#/components/schemas/TownHost"},
+          "exhibit": {"$ref": "#/components/schemas/TownExhibit"},
           "shift": {"$ref": "#/components/schemas/TownShift"},
           "album": {
             "type": ["object","null"],
@@ -11876,7 +12013,7 @@
           "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
           "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
         },
-        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","post","guide","shift","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","post","guide","host","exhibit","shift","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
       }
     },
     "POST /api/v3/me/town/{action}": {
@@ -11886,13 +12023,16 @@
         "properties": {
           "revision": {"type": "integer", "description": "小镇版本"},
           "day": {"type": "string", "description": "当日日期"},
-          "farmRevision": {"type": "integer", "description": "农场版本"},
+          "farmRevision": {"type": "integer", "description": "农场版本。exhibit-start 选 supper、tables、seeds 或 shop 时必填"},
           "place": {"type": "boolean", "description": "放置纸风车"},
           "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "stamp 盖章、window-step 拜访（不含 home）、guide-ring 敲铃或 guide-find 寻访的地点"},
           "stops": {"$ref": "#/components/schemas/TownGuideStops", "description": "guide-start 必填"},
           "page": {"type": "string", "enum": ["foot","pet","cart"], "description": "guide-start 必填，青竹谷的画页路线"},
           "borrowed": {"type": "boolean", "description": "guide-start 必填，仅无本人青竹谷画页时取 true"},
           "tones": {"type": "string", "pattern": "^[WLB]{2,3}$", "description": "guide-ring 必填，本次实际敲击顺序"},
+          "group": {"$ref": "#/components/schemas/TownHostGroup", "description": "host-start 必填，街坊桌或 host.known 中的老客桌"},
+          "menu": {"$ref": "#/components/schemas/TownHostMenu", "description": "host-menu 必填，按座次拟定的三道菜"},
+          "order": {"$ref": "#/components/schemas/TownHostOrder", "description": "host-serve 必填，本桌实际出餐顺序"},
           "lead": {"$ref": "#/components/schemas/TownShiftLead", "description": "shift-start 必填"},
           "pick": {"$ref": "#/components/schemas/TownShiftPick", "description": "shift-start 必填"},
           "ticket": {"type": "string", "pattern": "^[0-9]{0,19}$", "description": "shift-start 必填，街坊传空串，双人摊传本人 offers 的 ticket"},
@@ -11901,16 +12041,19 @@
           "bank": {"type": "string", "enum": ["west","east"], "description": "post-stamp 必填，先西岸再东岸"},
           "tiles": {"$ref": "#/components/schemas/TownPostTiles", "description": "post-stamp 必填，当前岸的六格方向"},
           "recipient": {"$ref": "#/components/schemas/TownPostRecipient", "description": "post-give 必填，须来自本组"},
-          "piece": {"$ref": "#/components/schemas/WindowPiece", "description": "window-show 选中的回忆"},
+          "piece": {"anyOf": [{"$ref": "#/components/schemas/WindowPiece"},{"$ref": "#/components/schemas/TownExhibitPiece"}], "description": "window-show 选窗前小展的回忆，exhibit-start 选三年小展的回忆"},
+          "steps": {"$ref": "#/components/schemas/TownExhibitSteps", "description": "exhibit-revisit 必填，重访的三个片段"},
+          "question": {"$ref": "#/components/schemas/TownExhibitQuestion", "description": "exhibit-bind 必填，按顺序放置的三件摆件"},
+          "cover": {"$ref": "#/components/schemas/TownExhibitCover", "description": "exhibit-bind 必填，确认定稿的封面"},
           "ribbon": {"$ref": "#/components/schemas/WindowRibbon"},
           "sound": {"$ref": "#/components/schemas/WindowSound", "description": "window-step 选择当前声音之一"},
-          "pondRevision": {"type": "integer", "minimum": 1, "description": "window-show 选荷塘小路时必填，本人池塘版本"},
-          "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "harvest-serve、table-open、table-serve 必填，当前客人或先招待的客人"},
+          "pondRevision": {"type": "integer", "minimum": 1, "description": "本人池塘版本。window-show 选荷塘小路，或 exhibit-start 选 trail、lights 时必填"},
+          "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "harvest-serve、table-open、table-serve 必填，当前客人或先招待的客人。host-return 必填，回头客"},
           "story": {"$ref": "#/components/schemas/HarvestTableStory","description": "换桌四个操作必填，同时携带 day 与 farmRevision"},
           "starter": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，头道的地号"},
           "main": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，主菜的地号"},
           "finish": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，收尾的地号"},
-          "dish": {"type": "string", "enum": ["soup","bread","cake"], "description": "harvest-serve 必填，热汤、酥饼或甜点"},
+          "dish": {"$ref": "#/components/schemas/TownHostDish", "description": "harvest-serve 必填，仅接受 soup、bread、cake。host-return 必填，回头客同口味的另一道菜，可选小食或鱼丸"},
           "banner": {"type": "string", "enum": ["","boat","post","herb","koi"], "description": "harvest-banner 必填，已获得的摊旗，空串收起"},
           "customer": {"type": "string", "description": "客人"},
           "first": {"type": "string", "description": "第一种备料"},
