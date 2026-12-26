@@ -13533,6 +13533,10 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 | souvenirs | 已收藏音色的路线 | ["foot"] |
 | stamps | 小镇纪念章，按盖章顺序排列。每项包括地点 stop 和首次盖章的北京时间日期 day。旧存档和新玩家初始为空数组 | [{"stop":"home","day":"2026-12-22"}] |
 | recipes | 摊主练习单已做过的菜 | ["clear-cup"] |
+| guide | 本人小镇导游，出发前 active 为 null，旧存档默认没有路线和手记 | {"active":null,"done":[],"pages":[]} |
+| guide.active | 本趟三站、青竹谷画页及是否借样本。marks 按站序给已收的画签编号，signal 为当前风铃提示。三站走完后 signal 变为 null，detail 才给出要找的画签编号 | {"stops":["farm","valley","delivery"],"page":"foot","borrowed":true,"marks":[2],"signal":"WL","detail":null} |
+| guide.done | 依首次走通顺序记录三站路线。相同顺序只算一次，与画页和借阅无关，最多 120 条 | [["farm","valley","delivery"]] |
+| guide.pages | 最近走通的六条不同路线，重走会更新并排到末尾。found 是寻访到的地点，day 为完成时的北京时间日期 | [{"stops":["farm","valley","delivery"],"page":"foot","borrowed":true,"detail":2,"found":"farm","day":"2026-12-26"}] |
 | shift | 本人的换班掌勺。有别于丰收夜市的 harvest.shift。首次读取 active 为 null，pages 和 seals 为空数组 | {"active":null,"pages":[],"seals":[],"offers":[]} |
 | shift.offers | 本人和搭子实际出餐留下的客单。ticket 为客单编号，role 是本人当时的分工，runner 跑堂，cook 掌勺。每种菜最多一项 | [{"ticket":"12345","dish":"clear-cup","role":"runner","stars":3}] |
 | shift.active | 开摊时固定的选择和本轮题面。first 是交班时确认的排列，未交班为 null。source 为带入的分工、主菜、评价，不含客单号。与街坊开摊为 null | {"lead":"listen","pick":"boat","source":null,"first":null,"board":{"layout":"102","clues":[{"kind":"with","a":0,"b":0},{"kind":"without","a":1,"b":2}]}} |
@@ -13604,6 +13608,10 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 | pinwheel | place | 布尔值，放置或收起免费纸风车 |
 | stamp | stop | 主动盖章。home 小院、farm 农场、valley 青竹谷、pond 渡口、delivery 驿站、market 夜市。每个地点每个账号一枚，无前置玩法、费用或奖励。日期由服务器记录。不接收坐标、轨迹或客户端日期。未知地点返回 422，重复盖章返回 409，原操作原键重试返回原回执 |
 | cook | customer、first、second | 通勤客 commuter 用 broth 和 cup，乐手 musician 用 chili 和 skewer，渔夫 fisher 用 kelp 和 pot。备料顺序不限，分别收录 clear-cup、pepper-skewer、kelp-pot。选错返回 422，不消耗库存 |
+| guide-start | stops、page、borrowed | 按顺序选三个不同的散步地点，选一张本人已有的青竹谷画页。没有画页时可借街坊样本 |
+| guide-ring | stop、tones | 当前站点和实际敲铃的顺序。答对后按站序收下一张画签 |
+| guide-find | stop | 集齐三张后，回到画面线索对应的站点，完成本趟行程 |
+| guide-cancel | 无 | 放弃未完成的行程，走通的路线和手记保留 |
 | shift-start | lead、pick、ticket | 开一班。listen 先选客人，cook 先选主菜。街坊传空串 ticket，双人传 offers 中的客单编号 |
 | shift-pass | slots | 提交第一轮三个位置的排列，交班后第一轮不再变动 |
 | shift-serve | slots | 提交换位后的第二轮排列，出餐后收录招牌，结束本班 |
@@ -13638,6 +13646,12 @@ curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
 - swap 请 boat 和 post，taste 请 post 和 herb，return 请 herb 和 boat。先招待的客人先挑菜。回头客偏爱之前尝过的头道菜，没有同款也能通关。
 - 每次写成功后重读小镇，取最新 revision、farm.revision 和 day。第一桌若选走第二桌唯一的菜会返回 409，可在同一席重新配菜。第二桌只用剩下的三份。跨天可续玩，日期或版本过期时重新读取。
 - 例如当前点单如上表，第一桌已端出 1、3、5 号田。给小邮差上菜时向 table-serve 提交 `{"revision":8,"farmRevision":19,"day":"2026-12-25","story":"swap","guest":"post","starter":2,"main":4,"finish":6}`。只传地号，作物和点菜单由服务端核对。
+
+小镇导游只写本人的小镇存档，按原小镇版本和幂等键提交。可随时续走，不替玩家盖章，不占用宠物或车辆，不扣物品，不发币。
+
+- 出发示例 `{"revision":2,"stops":["farm","valley","delivery"],"page":"foot","borrowed":true}`。可选地点同 stamp。page 为 foot、pet 或 cart。若本人 mountain.pages 有画页，必须选已有的路线并传 borrowed=false。没有画页才传 true，三张样本任选。借阅不增加修仙收藏。出发后画页和借阅状态固定。
+- 按 marks 的长度取 stops 中下一站。W 为溪水、L 为竹叶、B 为车铃。第一站按提示顺序敲，第二站倒着敲，第三站依次敲第二、第三、第一声。上表第二站示例传 `{"revision":4,"stop":"valley","tones":"LW"}`。
+- 每张画页的画签按 0、1、2 编号。foot 依次是竹筒、水纹、石阶，pet 是狼崽、粉花、飞瀑，cart 是马车、吊桥、竹架。若 marks 为 [2,0,1]，detail 为 2，应选第一站 farm。地点或敲铃顺序不对返回 422。画页来源、进度或版本已变化时返回 409，请重读当前小镇。
 
 换班掌勺只写本人的小镇。原双人摊仍由跑堂递单、掌勺接单和出餐。成功后两人各自可在小镇带菜续玩。每道菜使用最近一次可用的出餐记录，旧摊位从最近结单和首次署名中取。邀请、接受、婉拒、取消或到期均不产生可用成果。开摊时服务器核对本人客单，之后的换搭子和出餐不影响这班。单人可收齐九道招牌。所有换班操作均不扣库存、不发币，不建立新邀请。
 

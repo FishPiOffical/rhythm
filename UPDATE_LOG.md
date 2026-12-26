@@ -2,6 +2,10 @@
 
 本文主要适用于第三方开发者，更新日志会着重偏向API的更新，以便第三方开发者能够方便、快速的更新客户端。
 
+# 261226
+
+- 本人小镇新增小镇导游。`GET /api/v3/me/town` 的 `guide` 提供三站行程、风铃提示、已走路线和最近六篇手记。原小镇写操作增加 `guide-start`、`guide-ring`、`guide-find`、`guide-cancel`，沿用小镇版本和幂等键。无青竹谷画页可借样本，借阅不写修仙收藏。
+
 # 261225
 
 - 本人农场新增老铺新传。`GET /api/v3/me/farm` 的 `oldShop` 提供格重、菜单、订单和两解手记。原农场操作增加 `shop-start`、`shop-first`、`shop-finish`、`shop-leave`，继续使用农场版本和幂等键。`GET /api/v3/me/town` 在开垦后提供 `farm.shopOrders` 进度。两次都只试排，不占田、不扣库存、不结算资产。

@@ -113,6 +113,7 @@ public class TownService {
                     .put("window", TownWindow.view(town, farm.data()))
                     .put("post", TownPost.view(town, garage))
                     .put("shift", TownShift.view(town, actor, stall))
+                    .put("guide", TownGuide.view(town))
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
                     .put("sentToday", day.equals(town.optString("sentDay")))
@@ -168,6 +169,8 @@ public class TownService {
                     yield place ? "纸风车在院门前转起来了" : "已收起纸风车";
                 }
                 case "stamp" -> stamp(town, now, input);
+                case "guide-start", "guide-ring", "guide-find", "guide-cancel" ->
+                        TownGuide.apply(action, input, town, actor, now, neighbors);
                 case "album-bind" -> TownAlbum.bind(input, town, actor, now, neighbors, pond);
                 case "window-show", "window-step", "window-mail" ->
                         TownWindow.apply(action, input, town, actor, now, farms, pond);

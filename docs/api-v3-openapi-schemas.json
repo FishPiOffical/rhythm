@@ -47,6 +47,47 @@
       "required": ["piece","fromDay","ribbon","steps","day","note"],
       "additionalProperties": false
     },
+    "TownGuideStops": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"]},
+      "description": "小镇导游依次拜访的三个不同地点，顺序不同算不同路线"
+    },
+    "TownGuideActive": {
+      "type": ["object","null"], "description": "本趟出发时确认的画页和路线。每走完一站才展示对应的画签。",
+      "properties": {
+        "stops": {"$ref": "#/components/schemas/TownGuideStops"},
+        "page": {"type": "string", "enum": ["foot","pet","cart"]},
+        "borrowed": {"type": "boolean", "description": "出发时是否借用街坊样本"},
+        "marks": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 2}, "description": "按站序收集的画签编号"},
+        "signal": {"type": ["string","null"], "pattern": "^[WLB]{2,3}$", "description": "当前风铃提示。前两站 2 声，第三站 3 声，收齐画签后为 null"},
+        "detail": {"type": ["integer","null"], "minimum": 0, "maximum": 2, "description": "要寻访的画签编号，未收齐时为 null"}
+      },
+      "required": ["stops","page","borrowed","marks","signal","detail"],
+      "additionalProperties": false
+    },
+    "TownGuidePage": {
+      "type": "object",
+      "properties": {
+        "stops": {"$ref": "#/components/schemas/TownGuideStops"},
+        "page": {"type": "string", "enum": ["foot","pet","cart"]},
+        "borrowed": {"type": "boolean"},
+        "detail": {"type": "integer", "minimum": 0, "maximum": 2},
+        "found": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "寻访到的地点，必须属于这趟行程"},
+        "day": {"type": "string", "format": "date", "description": "完成日期，按北京时间"}
+      },
+      "required": ["stops","page","borrowed","detail","found","day"],
+      "additionalProperties": false
+    },
+    "TownGuide": {
+      "type": "object", "description": "本人的小镇导游手记，与散步印章和修仙收藏各自独立",
+      "properties": {
+        "active": {"$ref": "#/components/schemas/TownGuideActive"},
+        "done": {"type": "array", "maxItems": 120, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownGuideStops"}, "description": "按首次走通的顺序记录路线"},
+        "pages": {"type": "array", "maxItems": 6, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownGuidePage"}, "description": "最近六条不同路线的手记，最近一次在末尾"}
+      },
+      "required": ["active","done","pages"],
+      "additionalProperties": false
+    },
     "TownShiftLead": {
       "type": "string", "enum": ["listen","cook"], "description": "先听要求或先选菜"
     },
@@ -11529,6 +11570,7 @@
           },
           "window": {"$ref": "#/components/schemas/TownWindow"},
           "post": {"$ref": "#/components/schemas/TownPost"},
+          "guide": {"$ref": "#/components/schemas/TownGuide"},
           "shift": {"$ref": "#/components/schemas/TownShift"},
           "album": {
             "type": ["object","null"],
@@ -11834,7 +11876,7 @@
           "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
           "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
         },
-        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","post","shift","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","post","guide","shift","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
       }
     },
     "POST /api/v3/me/town/{action}": {
@@ -11846,7 +11888,11 @@
           "day": {"type": "string", "description": "当日日期"},
           "farmRevision": {"type": "integer", "description": "农场版本"},
           "place": {"type": "boolean", "description": "放置纸风车"},
-          "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "stamp 的盖章地点，或 window-step 要去的地点（不含 home）"},
+          "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "stamp 盖章、window-step 拜访（不含 home）、guide-ring 敲铃或 guide-find 寻访的地点"},
+          "stops": {"$ref": "#/components/schemas/TownGuideStops", "description": "guide-start 必填"},
+          "page": {"type": "string", "enum": ["foot","pet","cart"], "description": "guide-start 必填，青竹谷的画页路线"},
+          "borrowed": {"type": "boolean", "description": "guide-start 必填，仅无本人青竹谷画页时取 true"},
+          "tones": {"type": "string", "pattern": "^[WLB]{2,3}$", "description": "guide-ring 必填，本次实际敲击顺序"},
           "lead": {"$ref": "#/components/schemas/TownShiftLead", "description": "shift-start 必填"},
           "pick": {"$ref": "#/components/schemas/TownShiftPick", "description": "shift-start 必填"},
           "ticket": {"type": "string", "pattern": "^[0-9]{0,19}$", "description": "shift-start 必填，街坊传空串，双人摊传本人 offers 的 ticket"},
