@@ -29,7 +29,7 @@
 - 评论发布核心为 `CommentMgmtService#addCommentInCurrentTransaction`，旧入口自带事务，v3须复用核心而非套旧方法。先按可信文章作者取得actor/sys和actor/作者全部账户对，事务中复核作者未变；正文/计数/版本/职业来源/回复已读/自动订阅/扣款同事务，计数写列白名单。回复已读经 `NotificationStateMgmtService#markDataReadInCurrentTransaction` 固定截止批量写，`afterCommentPublished` 提交后才刷新带未读数的消息、索引和广播；自动订阅不再由控制器二次写入。
 - 评论编辑共用 `CommentMgmtService#updateCommentInCurrentTransaction` + `CommentEditing`，沿用文章发布锁/缓存边界，正文、版本和费用同事务；只更新正文/可见性/IP/UA，禁止整行旧快照覆盖计数或段评元数据。`afterCommentEdited` 只在提交后索引/发事件；v3 PUT 需comments.write、本人及目标文章可见性，幂等重放不发事件。评论/文章任一匿名免编辑费；普通评论超过五分钟即使正文不变仍收费，版本仅非空白变化时新增。
 - v3 评论发布走 `ApiV3CommentProcessor` + `ApiV3CommentMgmtService`：文章作者付款目标须在事务前投影并预锁，锁内重验；`ApiV3CommentTarget` 校验同文章可读回复与服务端段落快照，幂等回放不再推送。`ArticleChannel` 按当前用户/文章/评论可见范围生成接收者独立数据；私密正文在模板渲染前清空，不能只依赖模板隐藏。评论提醒同样按当前可读范围过滤。
-- 评论发布/编辑正文校验共用 `CommentValidation` + `CommentValidationService`，分prepare（额度/保留词/长度）和moderate以保留旧目标校验先后顺序；额度经 `CommentWriteQuota` 同步共用，保留原角色例外。旧CommentProcessor写入从loginCheck的User.USER取身份，query/body apiKey一致；v3不得调用依赖Sessions的旧中间件，须显式传Bearer用户。
+- 评论发布/编辑正文校验共用 `CommentValidation` + `CommentValidationService`，分 prepare（保留词、非空与长度）和 moderate，以保留旧目标校验先后顺序。文章评论不再使用发布或编辑次数额度，每日活跃度计分额度独立，不受影响。旧 CommentProcessor 写入从 loginCheck 的 User.USER 取身份，query/body apiKey 一致；v3 不得调用依赖 Sessions 的旧中间件，须显式传 Bearer 用户。
 
 ## 页面渲染与实时事件
 
