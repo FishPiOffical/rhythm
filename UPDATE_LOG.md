@@ -13,6 +13,7 @@
 
 # 261225
 
+- 经典站及 V3 的文章评论、回复和段评取消发布和编辑的次数限制，权限、审核、费用和每日活跃度计分规则不变。
 - 本人农场新增老铺新传。`GET /api/v3/me/farm` 的 `oldShop` 提供格重、菜单、订单和两解手记。原农场操作增加 `shop-start`、`shop-first`、`shop-finish`、`shop-leave`，继续使用农场版本和幂等键。`GET /api/v3/me/town` 在开垦后提供 `farm.shopOrders` 进度。两次都只试排，不占田、不扣库存、不结算资产。
 
 - `GET /api/v3/me/town/pond` 新增本人渡口点灯的 `lights`。原池塘操作新增 `light-start`、`light-finish`、`light-cancel`，沿用原版本和幂等键。点亮整组灯和放灯船、共同挂灯共用每人每周一次共建。好友来访范围不变，旧档无需迁移。

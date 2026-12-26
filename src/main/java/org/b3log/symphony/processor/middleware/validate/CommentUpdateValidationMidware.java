@@ -47,7 +47,7 @@ public class CommentUpdateValidationMidware {
         }
         final JSONObject exception = new JSONObject().put(Keys.CODE, StatusCodes.ERR);
         try {
-            validation.prepare(requestJSONObject, currentUser, false);
+            validation.prepare(requestJSONObject);
             final JSONObject target = comments.getComment(context.pathVar("id"));
             final boolean paragraph = target != null && target.optInt(Comment.COMMENT_TYPE) == Comment.COMMENT_TYPE_C_PARAGRAPH;
             validation.moderate(requestJSONObject, currentUser.getString(Keys.OBJECT_ID), paragraph, result -> {

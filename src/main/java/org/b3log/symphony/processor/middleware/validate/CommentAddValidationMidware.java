@@ -58,7 +58,7 @@ public class CommentAddValidationMidware {
         }
         final JSONObject exception = new JSONObject().put(Keys.CODE, StatusCodes.ERR);
         try {
-            validation.prepare(requestJSONObject, currentUser, true);
+            validation.prepare(requestJSONObject);
             final var beans = BeanManager.getInstance();
             final var langPropsService = beans.getReference(LangPropsService.class);
             final var articleQueryService = beans.getReference(ArticleQueryService.class);

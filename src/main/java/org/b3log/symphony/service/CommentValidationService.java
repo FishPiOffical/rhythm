@@ -24,7 +24,6 @@ import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.censor.CensorResult;
 import org.b3log.symphony.censor.PublicationModeration;
 import org.b3log.symphony.util.CommentValidation;
-import org.b3log.symphony.util.CommentWriteQuota;
 import org.b3log.symphony.util.ReservedWords;
 import org.json.JSONObject;
 import java.util.function.Consumer;
@@ -35,14 +34,13 @@ public class CommentValidationService {
     @Inject private LangPropsService labels;
     private CommentValidation.Rules rules(final PublicationModeration moderation, final boolean paragraph) {
         return new CommentValidation.Rules() {
-            public boolean allowWrite(final String actor, final boolean adding) { return CommentWriteQuota.access(actor, adding); }
             public String reservedWords(final String text) { return ReservedWords.processReservedWord(text); }
             public String label(final String key) { return labels.get(key); }
             public CensorResult censor(final String text) { return moderation.check(PublicationModeration.Part.COMMENT, paragraph, text); }
         };
     }
-    public void prepare(final JSONObject request, final JSONObject actor, final boolean adding) {
-        CommentValidation.prepare(request, actor, adding, rules(null, false));
+    public void prepare(final JSONObject request) {
+        CommentValidation.prepare(request, rules(null, false));
     }
     public void moderate(final JSONObject request, final String submitterId, final boolean paragraph,
                          final Consumer<CensorResult> rejectedLog) {
