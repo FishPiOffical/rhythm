@@ -10454,6 +10454,122 @@ curl --location --request GET 'https://fishpi.cn/api/v3/rankings/evolve?subType=
 
 ### 积分与权益
 
+#### API v3 开放平台订单结算
+
+仅供已登记的结算服务调用。第三方应用通过 Credit 创建订单、查询和退款。每个请求都须签名。签名输入按顺序为大写请求方法、以 `/` 开头的完整路径、秒级时间戳和原始请求体，字段间使用换行符。GET 请求体为空。使用双方配置的独立密钥解码后的字节计算 HMAC-SHA256，结果为小写十六进制。
+
+付款、退款和查单均返回同一份订单回执。网络中断后请按原单号查单。暂时查不到订单不能当作付款失败。
+
+##### 结算订单
+
+`POST /api/v3/settlement/pay`
+
+仅限结算服务。扣款和入账同时完成。同一订单号重复提交相同内容返回已有结果。更改金额或交易双方会被拒绝。付款余额不足返回 `failed`，补足后须重新下单。
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| X-Credit-Timestamp | 必填请求头，秒级时间戳 | TIMESTAMP |
+| X-Credit-Signature | 必填请求头，服务签名 | SIGNATURE |
+| orderId | 必填，全局唯一的平台订单号，小写 UUID | b1489270-4bce-464a-917f-6fc398f3d805 |
+| appId | 必填，应用编号，1 到 64 位字母、数字、点、连字符或下划线 | example-app |
+| appName | 必填，下单时的应用名，最多 40 字 | 示例商店 |
+| payerId | 必填，付款人的鱼排用户编号，十进制字符串 | 890003 |
+| payeeId | 必填，收款人的鱼排用户编号，不能与付款人相同 | 890001 |
+| amount | 必填，订单积分，1 到 1000000 的整数 | 100 |
+| payeeAmount | 必填，收款方实收积分，0 到订单金额的整数 | 98 |
+
+请求示例
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/settlement/pay' -H 'X-Credit-Timestamp: TIMESTAMP' -H 'X-Credit-Signature: SIGNATURE' -H 'Content-Type: application/json' --data-binary '{"orderId":"b1489270-4bce-464a-917f-6fc398f3d805","appId":"example-app","appName":"示例商店","payerId":"890003","payeeId":"890001","amount":100,"payeeAmount":98}'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 请求成功 | 0 |
+| msg | 状态说明 | 空字符串 |
+| data | 结算回执，未发生的流水编号为空字符串 | 对象 |
+| - orderId | 全局唯一的平台订单号，小写 UUID | b1489270-4bce-464a-917f-6fc398f3d805 |
+| - appId | 应用编号，1 到 64 位字母、数字、点、连字符或下划线 | example-app |
+| - appName | 下单时的应用名，最多 40 字 | 示例商店 |
+| - payerId | 付款人的鱼排用户编号，十进制字符串 | 890003 |
+| - payeeId | 收款人的鱼排用户编号，不能与付款人相同 | 890001 |
+| - amount | 订单积分，1 到 1000000 的整数 | 100 |
+| - payeeAmount | 收款方实收积分，0 到订单金额的整数 | 98 |
+| - status | 支付完成 paid、已退款 refunded 或扣款失败 failed | paid |
+| - paymentDebitId | 付款扣款流水编号 | 10001 |
+| - paymentCreditId | 收款入账流水编号 | 10002 |
+| - refundDebitId | 退款扣回流水编号 | 空字符串 |
+| - refundCreditId | 原路退回流水编号 | 空字符串 |
+| - reason | 仅余额不足时出现 | insufficient_points |
+
+##### 按原单退款
+
+`POST /api/v3/settlement/refund`
+
+仅限结算服务。仅允许按原单全额退回一次。重复提交不重复退款。收款方余额不足时仍为 `paid`，并返回 `reason=insufficient_points`，补足后可按原单重试。
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| X-Credit-Timestamp | 必填请求头，秒级时间戳 | TIMESTAMP |
+| X-Credit-Signature | 必填请求头，服务签名 | SIGNATURE |
+| orderId | 必填，全局唯一的平台订单号，小写 UUID | b1489270-4bce-464a-917f-6fc398f3d805 |
+| appId | 必填，应用编号，1 到 64 位字母、数字、点、连字符或下划线 | example-app |
+
+请求示例
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/settlement/refund' -H 'X-Credit-Timestamp: TIMESTAMP' -H 'X-Credit-Signature: SIGNATURE' -H 'Content-Type: application/json' --data-binary '{"orderId":"b1489270-4bce-464a-917f-6fc398f3d805","appId":"example-app"}'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 请求成功 | 0 |
+| msg | 状态说明 | 空字符串 |
+| data | 结算回执，未发生的流水编号为空字符串 | 对象 |
+| - status | 支付完成 paid、已退款 refunded 或扣款失败 failed | refunded |
+
+> 其他回执字段见[结算订单](#结算订单)。
+
+##### 查询结算结果
+
+`GET /api/v3/settlement/orders/{id}`
+
+仅限结算服务。按平台订单号查询当前结算状态。没有对应记录返回 404。
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| X-Credit-Timestamp | 必填请求头，秒级时间戳 | TIMESTAMP |
+| X-Credit-Signature | 必填请求头，服务签名 | SIGNATURE |
+| id | 必填路径参数，平台订单号 | b1489270-4bce-464a-917f-6fc398f3d805 |
+
+请求示例
+
+```bash
+curl -X GET 'https://fishpi.cn/api/v3/settlement/orders/b1489270-4bce-464a-917f-6fc398f3d805' -H 'X-Credit-Timestamp: TIMESTAMP' -H 'X-Credit-Signature: SIGNATURE'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 请求成功 | 0 |
+| msg | 状态说明 | 空字符串 |
+| data | 结算回执，未发生的流水编号为空字符串 | 对象 |
+| - status | 支付完成 paid、已退款 refunded 或扣款失败 failed | paid |
+
+> 其他回执字段见[结算订单](#结算订单)。
+
 #### API v3 积分转账
 
 ##### 转账积分
@@ -21791,15 +21907,21 @@ POST /user/edit/give-metal
 
 `POST /user/edit/points`
 
-由可信积分平台调整指定用户积分。普通扣款不得超过当前可用余额。新游戏结算需同时提供 sourceAppId、sourceAppName、sourceScene、requestId 四个非空字符串。game_reward 为正数奖励，game_payment 为负数扣款，game_refund 为正数退款。退款使用独立订单号。同一应用内同一订单只执行一次，结果未知时沿用原订单和参数。旧版未传来源的请求仍可使用，无法按订单重放，请先核对流水。
+由可信积分平台调整用户积分。扣款不得超过可用余额。
+
+- 用户编号和用户名二选一。按编号结算时，改名后仍使用相同的 `userId`，并提供 `sourceAppId`、`sourceAppName`、`sourceScene`、`requestId` 四个非空字符串。
+- 游戏结算也须提供以上四个字符串。`game_reward` 为正数奖励，`game_payment` 为负数扣款，`game_refund` 为正数退款。
+- 一次扣款、入账或退款分别使用独立请求编号。同一应用内重复提交已成功的请求时，参数一致则返回首次交易编号，用户、积分、备注、应用名或场景不同则拒绝。结果未知时请先核对，重试须沿用原编号和参数。
+- 旧版用户名请求可省略全部来源字段。这类请求无法按订单重放，请先核对流水。
 
 请求：
 
 | Key           | 说明                                                                                 | 示例                              |
 | ------------- | ------------------------------------------------------------------------------------ | --------------------------------- |
 | goldFingerKey | `point` 类型的金手指密钥                                                             | 省略                              |
+| userId        | 用户编号，1～19 位十进制数字字符串，不能以 0 开头                                    | `"1760000000000"`                 |
 | userName      | 用户名，最大 64 字                                                                   | adlered                           |
-| point         | 非零 32 位整数；正数增加积分，负数扣除积分                                           | 100                               |
+| point         | 非零整数，绝对值不超过 2147483647，正数增加积分，负数扣除积分                                           | 100                               |
 | memo          | 交易备注，1～255 字                                                                  | 新手任务奖励                      |
 | sourceAppId   | 来源应用编号，1～64 字；应用来源字段必须同时提供                                     | app_0123456789abcdef0123456789abcd |
 | sourceAppName | 来源应用名称，1～40 字；由可信积分平台从应用资料中读取                               | 小冰游戏                          |
@@ -21813,7 +21935,7 @@ curl --location --request POST 'https://fishpi.cn/user/edit/points' \
 --header 'Content-Type: application/json' \
 --data-raw '{
   "goldFingerKey": "省略",
-  "userName": "adlered",
+  "userId": "1760000000000",
   "point": 100,
   "memo": "新手任务奖励",
   "sourceAppId": "app_0123456789abcdef0123456789abcd",
@@ -21827,14 +21949,22 @@ curl --location --request POST 'https://fishpi.cn/user/edit/points' \
 
 | Key | 说明                          | 示例                              |
 | --- | ----------------------------- | --------------------------------- |
-| code | 0 为成功，-1 为失败          | 0                                 |
-| msg | 操作结果，成功时包含交易 oId | 转账成功，交易oId为：1760000000000 |
+| code | 0 为成功，-1 为失败 | 0 |
+| msg | 操作结果。用户名请求成功时包含交易编号 | 积分调整成功。 |
+| data.userId | 用户编号 | `"1760000000000"` |
+| data.requestId | 本次请求编号 | order:123:point_issue_credit |
+| data.point | 带正负号的积分变动 | 100 |
+| data.applied | 是否已记账 | true |
+| data.transferId | 成功时返回的交易编号 | `"1760000000001"` |
+| data.reason | 余额不足时的原因 | insufficient_points |
 
-> 四个应用来源字段全部不传时保持旧版行为。任一来源字段存在时必须全部提供；应用来源请求会生成独立的应用积分流水，不会将正常扣款记录为违规扣除。
->
-> 相同 `requestId` 且请求参数一致时返回首次交易 oId；相同 `requestId` 携带不同用户、积分、备注或应用来源时返回“请求编号已使用”。
->
-> `sourceAppId`、内部请求编号和请求摘要不会出现在 OAuth 积分记录响应中；仅公开 `sourceAppName` 与 `sourceScene`。
+按编号结算时，成功或确认余额不足才有 `data`。核对用户编号、请求编号和积分变动与请求一致后，按以下规则处理。
+
+- 成功时 `code=0`、`applied=true`，并返回 `transferId`。
+- 余额不足时 `code=-1`、`applied=false`、`reason=insufficient_points`，没有交易编号，本次未扣款。
+- 其他响应或未收到回执时请核对交易，切勿直接按未记账处理。
+
+OAuth 积分记录仅展示来源应用名称和场景，不显示应用编号或请求编号。
 
 ##### 写入职业经验
 

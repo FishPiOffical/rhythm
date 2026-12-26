@@ -1083,6 +1083,91 @@
       },
       "required": ["plans","supper"]
     },
+    "SettlementReceipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "orderId",
+        "appId",
+        "appName",
+        "payerId",
+        "payeeId",
+        "amount",
+        "payeeAmount",
+        "status",
+        "paymentDebitId",
+        "paymentCreditId",
+        "refundDebitId",
+        "refundCreditId"
+      ],
+      "properties": {
+        "orderId": {
+          "type": "string",
+          "description": "全局唯一的平台订单号，小写 UUID",
+          "format": "uuid"
+        },
+        "appId": {
+          "type": "string",
+          "description": "应用编号，1 到 64 位字母、数字、点、连字符或下划线"
+        },
+        "appName": {
+          "type": "string",
+          "description": "下单时的应用名，最多 40 字"
+        },
+        "payerId": {
+          "type": "string",
+          "description": "付款人的鱼排用户编号，十进制字符串"
+        },
+        "payeeId": {
+          "type": "string",
+          "description": "收款人的鱼排用户编号，不能与付款人相同"
+        },
+        "amount": {
+          "type": "integer",
+          "description": "订单积分，1 到 1000000 的整数",
+          "minimum": 1,
+          "maximum": 1000000
+        },
+        "payeeAmount": {
+          "type": "integer",
+          "description": "收款方实收积分，0 到订单金额的整数",
+          "minimum": 0,
+          "maximum": 1000000
+        },
+        "status": {
+          "type": "string",
+          "description": "支付完成 paid、已退款 refunded 或扣款失败 failed",
+          "enum": [
+            "paid",
+            "failed",
+            "refunded"
+          ]
+        },
+        "paymentDebitId": {
+          "type": "string",
+          "description": "付款扣款流水编号"
+        },
+        "paymentCreditId": {
+          "type": "string",
+          "description": "收款入账流水编号"
+        },
+        "refundDebitId": {
+          "type": "string",
+          "description": "退款扣回流水编号"
+        },
+        "refundCreditId": {
+          "type": "string",
+          "description": "原路退回流水编号"
+        },
+        "reason": {
+          "type": "string",
+          "description": "仅余额不足时出现",
+          "enum": [
+            "insufficient_points"
+          ]
+        }
+      }
+    },
     "GardenWallet": {
       "type": "object",
       "description": "wallet 钱包，金额均为整数游园币，日期按北京时间。",
@@ -6887,6 +6972,89 @@
     "POST /api/admin/contests/{contestId}/settle": "POST /api/v3/admin/contests/{contestId}/settle"
   },
   "operations": {
+    "POST /api/v3/settlement/pay": {
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "appId",
+          "appName",
+          "payerId",
+          "payeeId",
+          "amount",
+          "payeeAmount"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "全局唯一的平台订单号，小写 UUID",
+            "format": "uuid"
+          },
+          "appId": {
+            "type": "string",
+            "description": "应用编号，1 到 64 位字母、数字、点、连字符或下划线"
+          },
+          "appName": {
+            "type": "string",
+            "description": "下单时的应用名，最多 40 字"
+          },
+          "payerId": {
+            "type": "string",
+            "description": "付款人的鱼排用户编号，十进制字符串"
+          },
+          "payeeId": {
+            "type": "string",
+            "description": "收款人的鱼排用户编号，不能与付款人相同"
+          },
+          "amount": {
+            "type": "integer",
+            "description": "订单积分，1 到 1000000 的整数",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "payeeAmount": {
+            "type": "integer",
+            "description": "收款方实收积分，0 到订单金额的整数",
+            "minimum": 0,
+            "maximum": 1000000
+          }
+        }
+      },
+      "data": {
+        "$ref": "#/components/schemas/SettlementReceipt"
+      }
+    },
+    "POST /api/v3/settlement/refund": {
+      "request": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orderId",
+          "appId"
+        ],
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "description": "全局唯一的平台订单号，小写 UUID",
+            "format": "uuid"
+          },
+          "appId": {
+            "type": "string",
+            "description": "应用编号，1 到 64 位字母、数字、点、连字符或下划线"
+          }
+        }
+      },
+      "data": {
+        "$ref": "#/components/schemas/SettlementReceipt"
+      }
+    },
+    "GET /api/v3/settlement/orders/{id}": {
+      "request": null,
+      "data": {
+        "$ref": "#/components/schemas/SettlementReceipt"
+      }
+    },
     "GET /api/v3/me/security/authorizations": {
       "fields": {
         "response": {

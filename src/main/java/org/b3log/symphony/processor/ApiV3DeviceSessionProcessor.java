@@ -37,6 +37,7 @@ public class ApiV3DeviceSessionProcessor {
 
     public static void register() {
         ApiV3CreditProcessor.register();
+        ApiV3SettlementProcessor.register();
         final var beans = BeanManager.getInstance();
         final var processor = beans.getReference(ApiV3DeviceSessionProcessor.class);
         final var auth = beans.getReference(ApiV3AuthMidware.class);

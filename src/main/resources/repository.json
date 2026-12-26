@@ -4183,6 +4183,92 @@
       ]
     },
     {
+      "name": "settlement_order",
+      "description": "开放平台订单结算与原路退款回执",
+      "keys": [
+        {
+          "name": "oId",
+          "type": "String",
+          "length": 36,
+          "description": "开放平台订单编号"
+        },
+        {
+          "name": "appId",
+          "type": "String",
+          "length": 64,
+          "description": "应用编号"
+        },
+        {
+          "name": "appName",
+          "type": "String",
+          "length": 40,
+          "description": "应用名称快照"
+        },
+        {
+          "name": "payerId",
+          "type": "String",
+          "length": 19,
+          "description": "付款用户编号"
+        },
+        {
+          "name": "payeeId",
+          "type": "String",
+          "length": 19,
+          "description": "收款用户编号"
+        },
+        {
+          "name": "amount",
+          "type": "int",
+          "description": "订单金额"
+        },
+        {
+          "name": "payeeAmount",
+          "type": "int",
+          "description": "收款方实收金额"
+        },
+        {
+          "name": "status",
+          "type": "String",
+          "length": 16,
+          "description": "订单结算状态"
+        },
+        {
+          "name": "paymentDebitId",
+          "type": "String",
+          "length": 19,
+          "description": "付款扣款流水编号"
+        },
+        {
+          "name": "paymentCreditId",
+          "type": "String",
+          "length": 19,
+          "description": "收款入账流水编号"
+        },
+        {
+          "name": "refundDebitId",
+          "type": "String",
+          "length": 19,
+          "description": "退款扣款流水编号"
+        },
+        {
+          "name": "refundCreditId",
+          "type": "String",
+          "length": 19,
+          "description": "退款入账流水编号"
+        },
+        {
+          "name": "createdAt",
+          "type": "long",
+          "description": "创建时间"
+        },
+        {
+          "name": "updatedAt",
+          "type": "long",
+          "description": "更新时间"
+        }
+      ]
+    },
+    {
       "name": "external_point_request",
       "description": "外部应用积分请求幂等表",
       "keys": [
