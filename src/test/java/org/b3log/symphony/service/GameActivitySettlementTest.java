@@ -20,20 +20,27 @@ package org.b3log.symphony.service;
 
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.symphony.model.Liveness;
+import org.b3log.symphony.repository.ParkingCatalogRepository;
 import org.b3log.symphony.repository.ParkingGarageRepository;
 import org.b3log.symphony.repository.ParkingSessionRepository;
+import org.b3log.symphony.repository.ParkingVisitRepository;
 import org.b3log.symphony.repository.PartnerEventRepository;
 import org.b3log.symphony.repository.PartnerMemberRepository;
 import org.b3log.symphony.repository.PartnerStallRepository;
 import org.b3log.symphony.repository.UserRepository;
+import org.b3log.symphony.util.ApiV3AppearanceCatalog;
+import org.b3log.symphony.util.ApiV3Exception;
 import org.b3log.symphony.util.ApiV3PetBattle;
+import org.b3log.symphony.util.ParkingRules;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.testng.Assert;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
 import static org.b3log.symphony.service.ApiV3SecurityTest.*;
 
@@ -137,34 +144,110 @@ public class GameActivitySettlementTest {
             observe(this, game);
         }
 
+        ParkingService parking() throws Exception {
+            var parking = new ParkingService();
+            bind(parking);
+            sql(db, "CREATE TABLE garage(oId TEXT PRIMARY KEY,driving TEXT,occupant TEXT,cars TEXT,paintwork TEXT)");
+            sql(db, "INSERT INTO garage VALUES('1','','','[\"creek\"]',?),('2','','','[\"punch\"]','{}')",
+                    "{\"creek\":{\"owned\":[\"koi\"],\"equipped\":\"koi\"}}");
+            sql(db, "CREATE TABLE parking(oId TEXT PRIMARY KEY,driverId TEXT,hostId TEXT,startedAt BIGINT,hourlyRate INT,endedAt BIGINT,ending TEXT,paid INT,car TEXT,restartGapMs BIGINT,verified INT)");
+            sql(db, "CREATE TABLE parking_visit(oId TEXT PRIMARY KEY,note TEXT,mountStyle TEXT,pardonedAt BIGINT)");
+            var offers = new ParkingCatalogService();
+            inject(offers, "catalog", new ParkingCatalogRepository() {
+                public String getName() { return "catalog"; }
+                public List<JSONObject> select(String query, Object... args) {
+                    return List.of(new JSONObject().put("settings", "{}").put("version", 1));
+                }
+            });
+            inject(parking, "offers", offers);
+            inject(parking, "garages", new ParkingGarageRepository() {
+                public String getName() { return "garage"; }
+                public List<JSONObject> select(String query, Object... args) throws RepositoryException { return selectSQL(query, args); }
+                public void update(String id, JSONObject row, String... fields) throws RepositoryException { modify("garage", id, row, fields); }
+            });
+            inject(parking, "sessions", new ParkingSessionRepository() {
+                public String getName() { return "parking"; }
+                public List<JSONObject> select(String query, Object... args) throws RepositoryException { return selectSQL(query, args); }
+                public String add(JSONObject row) throws RepositoryException { return insert("parking", row); }
+                public void update(String id, JSONObject row, String... fields) throws RepositoryException { modify("parking", id, row, fields); }
+            });
+            inject(parking, "visits", new ParkingVisitRepository() {
+                public String add(JSONObject row) throws RepositoryException { return insert("parking_visit", row); }
+            });
+            inject(parking, "appearance", new ApiV3AppearanceShopService() {
+                @Override public Map<String, ApiV3AppearanceCatalog.Product> mounts(Collection<String> actors, long now) { return Map.of(); }
+            });
+            inject(parking, "metrics", new ParkingMetricsService() {
+                @Override void ticket(String driver, long now) { Assert.assertEquals(driver, "2"); }
+                @Override void milestone(String actor, String kind, long now) { Assert.assertEquals(kind, "upgrade"); }
+                @Override void firstPark(String actor, long now, String hash, boolean success) { Assert.assertTrue(success); }
+            });
+            return parking;
+        }
+
         void parked(int session, String driver, String host, long start) throws RepositoryException {
             sql(db, "UPDATE garage SET driving=? WHERE oId=?", String.valueOf(session), driver);
             sql(db, "UPDATE garage SET occupant=? WHERE oId=?", String.valueOf(session), host);
-            sql(db, "INSERT INTO parking VALUES(?,?,?,?,24,0,'',0)", String.valueOf(session), driver, host, start);
+            sql(db, "INSERT INTO parking(oId,driverId,hostId,startedAt,hourlyRate,endedAt,ending,paid) VALUES(?,?,?,?,24,0,'',0)", String.valueOf(session), driver, host, start);
+        }
+    }
+
+    @Test
+    public void premiumCarsAndPaintChargeOnceAndSettleAtTheBookedRate() throws Exception {
+        try (var f = new Fixture()) {
+            var parking = f.parking();
+            var order = new JSONObject().put("car", "qingluan").put("expectedPrice", 18_888);
+            Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class,
+                    () -> parking.command(identity(), "buy", "short", order)).code, "not_enough_coins");
+            Assert.assertEquals(f.count("game_wallet_ledger"), 0);
+            sql(f.db, "UPDATE game_wallet SET coins=100000 WHERE oId='1'");
+            Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class,
+                    () -> parking.command(identity(), "buy", "legacy", new JSONObject().put("car", "nightray"))).code,
+                    "parking_price_changed");
+            var stale = new JSONObject().put("car", "qingluan").put("expectedPrice", 6_000);
+            Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class,
+                    () -> parking.command(identity(), "buy", "stale", stale)).code, "parking_price_changed");
+            var paint = new JSONObject().put("car", "qingluan").put("paint", "frost").put("expectedPrice", 2_000);
+            Assert.assertEquals(Assert.expectThrows(ApiV3Exception.class,
+                    () -> parking.command(identity(), "paint-buy", "unowned", paint)).code, "car_unowned");
+            for (String car : List.of("qingluan", "flamekoi", "cloudwhale")) {
+                var buy = new JSONObject().put("car", car).put("expectedPrice", 18_888);
+                Assert.assertEquals(parking.command(identity(), "buy", car, buy).getInt("amount"), -18_888);
+                parking.command(identity(), "buy", car, buy);
+                for (Object entry : ParkingRules.paintShop(new JSONObject()).getJSONArray("catalog")) {
+                    var offer = (JSONObject) entry;
+                    if (!car.equals(offer.getString("car"))) continue;
+                    String color = offer.getString("paint");
+                    var paintOrder = new JSONObject().put("car", car).put("paint", color).put("expectedPrice", 2_000);
+                    Assert.assertEquals(parking.command(identity(), "paint-buy", car + color, paintOrder).getInt("amount"), -2_000);
+                    parking.command(identity(), "paint-buy", car + color, paintOrder);
+                }
+                var original = new JSONObject().put("car", car).put("paint", "");
+                Assert.assertEquals(parking.command(identity(), "paint-equip", car, original).getInt("amount"), 0);
+                var trip = new JSONObject().put("car", car).put("hostId", "2");
+                String id = parking.command(identity(), "park", car, trip).getString("sessionId");
+                Assert.assertEquals(rows(f.db, "SELECT car FROM parking WHERE oId=? AND hourlyRate=105", id).getFirst().getString("car"), car);
+                sql(f.db, "UPDATE parking SET startedAt=? WHERE oId=?", System.currentTimeMillis() - 9 * 3_600_000L, id);
+                var collect = new JSONObject().put("sessionId", id);
+                Assert.assertEquals(parking.command(identity(), "collect", car, collect).getInt("amount"), 840);
+                parking.command(identity(), "collect", car, collect);
+            }
+            var garage = rows(f.db, "SELECT * FROM garage WHERE oId='1' AND driving=''").getFirst();
+            Assert.assertEquals(new JSONArray(garage.getString("cars")).toList(), List.of("creek", "qingluan", "flamekoi", "cloudwhale"));
+            var inventory = new JSONObject(garage.getString("paintwork"));
+            Assert.assertEquals(ParkingRules.equippedPaint(inventory, "creek"), "koi");
+            Assert.assertEquals(ParkingRules.paintShop(inventory).getJSONArray("owned").length(), 13);
+            Assert.assertEquals(f.count("game_activity"), 3);
+            Assert.assertEquals(f.count("game_wallet_ledger"), 18);
+            Assert.assertEquals(rows(f.db, "SELECT coins FROM game_wallet WHERE oId='1'").getFirst().getInt("coins"),
+                    100_000 - 3 * (18_888 + 4 * 2_000 - 840));
         }
     }
 
     @Test
     public void onlyPositiveOwnerCollectionCounts() throws Exception {
         try (var f = new Fixture()) {
-            var parking = new ParkingService();
-            f.bind(parking);
-            sql(f.db, "CREATE TABLE garage(oId TEXT PRIMARY KEY,driving TEXT,occupant TEXT)");
-            sql(f.db, "INSERT INTO garage VALUES('1','',''),('2','','')");
-            sql(f.db, "CREATE TABLE parking(oId TEXT PRIMARY KEY,driverId TEXT,hostId TEXT,startedAt BIGINT,hourlyRate INT,endedAt BIGINT,ending TEXT,paid INT)");
-            inject(parking, "garages", new ParkingGarageRepository() {
-                public String getName() { return "garage"; }
-                public List<JSONObject> select(String query, Object... args) throws RepositoryException { return f.selectSQL(query, args); }
-                public void update(String id, JSONObject row, String... fields) throws RepositoryException { f.modify("garage", id, row, fields); }
-            });
-            inject(parking, "sessions", new ParkingSessionRepository() {
-                public String getName() { return "parking"; }
-                public List<JSONObject> select(String query, Object... args) throws RepositoryException { return f.selectSQL(query, args); }
-                public void update(String id, JSONObject row, String... fields) throws RepositoryException { f.modify("parking", id, row, fields); }
-            });
-            inject(parking, "metrics", new ParkingMetricsService() {
-                @Override void ticket(String driver, long now) { Assert.assertEquals(driver, "2"); }
-            });
+            var parking = f.parking();
             long now = System.currentTimeMillis();
             f.parked(20, "1", "2", now);
             Assert.assertEquals(parking.command(identity(), "collect", "fast", new JSONObject().put("sessionId", "20")).getInt("amount"), 0);

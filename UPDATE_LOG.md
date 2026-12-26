@@ -4,6 +4,12 @@
 
 # 261226
 
+- 本人抢车位 `GET /api/v3/me/parking` 的车型目录新增青鸾 S（`qingluan`）、焰鲤 RS（`flamekoi`）、云鲸 V（`cloudwhale`），`paintShop.catalog` 新增对应的十二款车漆。沿用原有购车、喷漆和停车操作，按当前目录确认报价。
+- 溪畔农场保留原九种作物，新增 `nursery`，提供另外 39 种作物、48 条育种配方、土地改良和余粮工坊。原操作增加 `soil-upgrade`、`plot-sign`、`breed`、`craft`、`place-craft`、`windmill`。识别种子册版本 1 后，浇水、施肥和收获请传 `nurseryVersion: 1`。旧客户端选中新品种或育种株时返回 409。
+- 本人小镇新增 `farm.extraGoods`、`farm.workshop` 和 `fair`，支持扩展作物配送以及 `fair-visit`、`fair-start`、`fair-send`、`fair-help`、`fair-finish`、`fair-cancel`。本人池塘增加私人摆件 `craft` 和月景 `ferry.scenery`。本周已共建后可调用一次 `scenery` 选择布置。继续按对应存档版本和幂等键操作。
+- 本人小镇新增三年小展。`GET /api/v3/me/town` 的 `exhibit` 提供小镇与农场可选回忆、草稿和最新定稿。荷塘小路和渡口点灯另从本人池塘选。原小镇操作增加 `exhibit-start`、`exhibit-revisit`、`exhibit-bind`、`exhibit-cancel`，继续使用小镇版本及幂等键，选件时按来源另核对农场或池塘版本。题卡和题码由客户端离线生成，无公开查询接口。
+- 本人小镇新增一日东家。`GET /api/v3/me/town` 的 `host` 提供可选老客、当前桌和回访手记。原小镇操作增加 `host-start`、`host-menu`、`host-serve`、`host-return`、`host-cancel`。街坊桌随时可选，老客取自本人的丰收夜市和换班掌勺。沿用小镇版本与幂等键，保留原摊位和订单，不扣库存、不发币。
+- 本人小镇新增小镇导游。`GET /api/v3/me/town` 的 `guide` 提供三站行程、风铃提示、已走路线和最近六篇手记。原小镇写操作增加 `guide-start`、`guide-ring`、`guide-find`、`guide-cancel`，沿用小镇版本和幂等键。无青竹谷画页可借样本，借阅不写修仙收藏。
 - 新增开放平台订单付款、原路退款和查单接口。应用仍通过 Credit 下单，旧版积分接口保持兼容。
 
 - 可信积分平台可通过 `POST /user/edit/points` 按用户编号结算，须带完整应用来源和请求编号。成功或余额不足时返回可核对的结果。已成功的同一请求重放不会重复记账。原用户名调用方式保持不变。
@@ -11,10 +17,42 @@
 # 261225
 
 - 经典站及 V3 的文章评论、回复和段评取消发布和编辑的次数限制，权限、审核、费用和每日活跃度计分规则不变。
+- 本人农场新增老铺新传。`GET /api/v3/me/farm` 的 `oldShop` 提供格重、菜单、订单和两解手记。原农场操作增加 `shop-start`、`shop-first`、`shop-finish`、`shop-leave`，继续使用农场版本和幂等键。`GET /api/v3/me/town` 在开垦后提供 `farm.shopOrders` 进度。两次都只试排，不占田、不扣库存、不结算资产。
+
+- `GET /api/v3/me/town/pond` 新增本人渡口点灯的 `lights`。原池塘操作新增 `light-start`、`light-finish`、`light-cancel`，沿用原版本和幂等键。点亮整组灯和放灯船、共同挂灯共用每人每周一次共建。好友来访范围不变，旧档无需迁移。
+- 本人小镇新增换班掌勺。`GET /api/v3/me/town` 新增 `shift`，包含可用双人摊成果、当前菜单、招牌和分工印记。原小镇操作新增 `shift-start`、`shift-pass`、`shift-serve`、`shift-cancel`。原双人鱼丸摊继续保留首制署名和客单，成功出餐后双方可分别接着玩。沿用小镇版本与原操作编号，无需建表。
+
+- 本人小镇新增两岸通邮。`GET /api/v3/me/town` 的 `post` 返回在途口信、两岸路图和私人回信。原小镇写接口增加 `post-start`、`post-stamp`、`post-give`、`post-cancel`。步行无需车辆，选择驿车只在出发时核对本人空闲车辆，不占车、不发私信、不结算资产。
+
+- 邻里种子会沿用本人农场。读取增加 `seedFair`，小镇摘要增加 `farm.seedSeals`。原农场写接口新增 `seed-join`、`seed-rotate`、`seed-finish`、`seed-leave`。好友种袋限当前互关且仍挂出的题面，收回后不能续用，保留本人已完成的成果。试种不动真田和钱包。
+
+- 本人小镇新增窗前小展。`GET /api/v3/me/town` 的 `window` 返回可选开张菜单、展品、辨路进度与私人回信。原小镇写接口新增 `window-show`、`window-step`、`window-mail`，仍需本人权限、版本与幂等键。布展只读本人已有回忆，游戏街坊回信仅在小镇保存，原画册和结算不变。
+- 本人小镇新增丰收换桌。`GET /api/v3/me/town` 的 `harvest.tables` 返回当前席面与本人纪念，`GET /api/v3/me/farm` 的 `tablePrep` 返回接单后收获的地号。小镇写入新增 `table-prepare`、`table-open`、`table-serve`、`table-stop`，都要带小镇和农场版本、日期及席面编号。每次开席需要新收六块不同的田，招待不额外扣库存、不发币。原夜市仍可免费开摊。
 
 # 261224
 
+- 池塘手记 `GET /api/v3/me/town/pond` 新增本人专属的 `trail`。原池塘写入接口新增 `trail-start`、`trail-step`、`trail-walk` 和 `trail-leave`，沿用池塘版本和幂等键。荷塘小路支持步行，有对应本领的空闲宠物可同行。好友来访内容不变，旧存档无需迁移。
+- 溪畔农场新增街坊出题。本人农场返回 `puzzles`，支持练习、用已收齐的种法出题、主动挂出、收回和交卷。新增 `GET /api/v3/me/farm/challenges`，只列出互关好友主动挂出的题目。操作仍用本人的农场版本和原有幂等键。试排不扣库存、不发币，旧存档无需迁移。
 - 修复 V3 通知列表和详情中帖子感谢、打赏等通知的用户名和帖子标题无法点击的问题。`descriptionHtml` 保留站内相对链接，纯文本 `description` 不变。
+- 试验田扩展到 9 种前茬、18 道菜。本人农场 trial 和小镇 farm.trial 增加 rotation，存放新增 16 道菜的发现、初次招待和主打记录。trial-serve 选新菜时传 rotationId，原有水稻菜仍传 crop，二者互斥。免迁移，不增加库存消耗或奖励。
+
+# 261223
+
+- 试验田从六块地起开放。本人农场新增 trial 和 trial-mark，本人小镇新增 farm.trial 和 trial-serve。水稻接小葱或番茄可学会两道菜、招待两位常客并切换主打菜。复用现有存档，无需迁移，不影响原有作物价格、仓库和夜市队伍。
+- 溪畔农场增加分组播种、三个私人种法位和「渡口开饭」。本人农场新增 mix，池塘新增当前展示的 supper。沿用原有农场操作路径、版本和幂等键。旧存档无需迁移，普通播种与收获仍可使用。
+
+# 261222
+
+- 摸鱼小镇新增本人冬日画册 album 和装订操作 album-bind。每个账号可改版一本画册，春夏秋页允许留白。绑定的是已收集的记录，保留原库存和余额。客户端可从画册生成图片。
+
+- 摸鱼小镇新增丰收夜市 harvest，可用 harvest-open、harvest-serve 和 harvest-banner 开摊、上菜和挂旗。农场收成解锁口味，已记录的食谱可以重复使用。原鱼丸摊和联名菜谱照旧。
+- 摸鱼小镇读取新增本人纪念章 stamps、当前修仙搭配 mountain.look 和染色 mountain.wornDye。新增 stamp 操作，按地点记录首次盖章的日期。旧存档可直接使用。盖章免费，不影响游园币或游戏进度。
+
+# 261221
+
+- 摸鱼小镇新增池塘来信、互关来访、灯船收藏与渡口共建。来访默认关闭。小镇读取增加本人前三块菜畦的预览，种植与收成沿用农场。
+- 新增第一方摸鱼小镇，汇集原有画页、菜谱、宠物和车库。支持风铃手记、种子、口粮和农场配送，配送与卖菜共用当日收购额度。
+- 新增第一方溪畔农场，支持种植、离线生长、收获、买卖、扩建和自选互关好友照料，共用游园币钱包。原有游戏收支规则保持不变。
 
 # 261217
 

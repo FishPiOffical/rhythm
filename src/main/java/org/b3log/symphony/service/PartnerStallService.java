@@ -50,7 +50,7 @@ public class PartnerStallService {
     static final long DAY = 86_400_000L;
     static final Set<String> ACTIONS = Set.of("stall-invite", "stall-accept", "stall-decline", "stall-serve",
             "stall-cancel", "stall-decor-buy", "stall-decor-equip");
-    private static final Map<String,List<String>> MENU = Map.of(
+    static final Map<String,List<String>> MENU = Map.of(
             "commuter", List.of("broth","cup","clear-cup"),
             "musician", List.of("chili","skewer","pepper-skewer"),
             "fisher", List.of("kelp","pot","kelp-pot"));
@@ -97,13 +97,27 @@ public class PartnerStallService {
         if (stalls.select("SELECT oId FROM " + stalls.getName() + " WHERE oId=? FOR UPDATE", id).isEmpty()) stalls.add(row);
         else stalls.update(id, row, "stateJson");
     }
+    // 首制署名照旧。每种菜还保留最近一次出餐，之后的婉拒或取消不会把换班成果冲掉。
+    // 沿用双方原有的同笔事务，不复制名字、关系、备料和点评。
+    private static void rememberServed(JSONObject state, JSONObject order) {
+        if (order == null || !"served".equals(order.optString("status"))) return;
+        String dish = order.optString("dish");
+        if (!DISHES.contains(dish)) return;
+        if (!state.has("shiftOrders")) state.put("shiftOrders", new JSONObject());
+        state.getJSONObject("shiftOrders").put(dish, new JSONObject(order,
+                new String[]{"id", "status", "runner", "cook", "dish", "stars"}));
+    }
+
     static void finish(JSONObject state, JSONObject order) {
+        // 旧存档可能还只在 last 中记着上一次重复出餐。
+        if (!state.has("shiftOrders")) rememberServed(state, state.optJSONObject("last"));
         state.remove("active");
         state.put("last", order);
         if (order.getString("status").equals("served")) {
             var recipes = state.getJSONObject("recipes");
             String dish = order.getString("dish");
             if (!recipes.has(dish)) recipes.put(dish, order);
+            rememberServed(state, order);
         }
     }
     private static JSONObject publicOrder(JSONObject order) {

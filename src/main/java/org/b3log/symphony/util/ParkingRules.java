@@ -42,7 +42,10 @@ public final class ParkingRules {
             new Car("moon", "清风明月·望月跑车", 4200, 75, false),
             new Car("fin", "橙鳍", 6000, 90, false),
             new Car("scarlet", "绯红八六", 6000, 90, false),
-            new Car("nightray", "夜鳐 GT", 18_888, 105, false));
+            new Car("nightray", "夜鳐 GT", 18_888, 105, false),
+            new Car("qingluan", "青鸾 S", 18_888, 105, false),
+            new Car("flamekoi", "焰鲤 RS", 18_888, 105, false),
+            new Car("cloudwhale", "云鲸 V", 18_888, 105, false));
 
     private ParkingRules() { }
 
@@ -90,7 +93,19 @@ public final class ParkingRules {
             new Paint("nightray", "glacier", "霜刃极光", 2_000),
             new Paint("nightray", "ember", "熔核余烬", 2_000),
             new Paint("nightray", "ion", "紫电裂空", 2_000),
-            new Paint("nightray", "eclipse", "日蚀鎏金", 2_000));
+            new Paint("nightray", "eclipse", "日蚀鎏金", 2_000),
+            new Paint("qingluan", "frost", "霜羽流光", 2_000),
+            new Paint("qingluan", "peony", "绛雪牡丹", 2_000),
+            new Paint("qingluan", "iris", "紫藤暮羽", 2_000),
+            new Paint("qingluan", "midnight", "墨夜星翎", 2_000),
+            new Paint("flamekoi", "indigo", "青花浪影", 2_000),
+            new Paint("flamekoi", "tangerine", "金橘逐浪", 2_000),
+            new Paint("flamekoi", "obsidian", "玄鳞赤焰", 2_000),
+            new Paint("flamekoi", "lotus", "荷池锦鲤", 2_000),
+            new Paint("cloudwhale", "blush", "桃云环游", 2_000),
+            new Paint("cloudwhale", "forest", "松林远行", 2_000),
+            new Paint("cloudwhale", "sunset", "橘海落日", 2_000),
+            new Paint("cloudwhale", "aurora", "极夜鲸歌", 2_000));
 
     public static JSONObject paintShop(final JSONObject paintwork) {
         final var catalog = new JSONArray();

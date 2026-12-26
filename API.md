@@ -13627,6 +13627,681 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
   -d '{"guildId":"301","theme":1,"realm":0,"date":"2026-12-12"}'
 ```
 
+#### 摸鱼小镇
+
+##### 读取我的小镇
+
+`GET /api/v3/me/town`
+
+需要网站第一方 Bearer 和 `profile.read`，无请求参数。只读本人的现有成果，不创建角色、收车、收菜、结算经营或代替搭子接单。日期按北京时间计算，时间戳为毫秒。旧玩法仍按各自原接口领取、应邀或切换布置。
+
+响应字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| revision | 小镇存档版本，尚未保存为 0 | 1 |
+| serverNow | 当前时间 | 1797800400000 |
+| day | 当前日期，农场联动原样传回 | 2026-12-21 |
+| nextDay | 下一次日切 | 1797868800000 |
+| season | 季节 | 冬 |
+| weather | 农场天气 | sun |
+| balance | 账号游园币，未开户为 null | 100 |
+| pinwheel | 纸风车是否已摆放 | true |
+| tune | 当前风铃路线，空串表示已收起 | foot |
+| souvenirs | 已收藏音色的路线 | ["foot"] |
+| stamps | 小镇纪念章，按盖章顺序排列。每项包括地点 stop 和首次盖章的北京时间日期 day。旧存档和新玩家初始为空数组 | [{"stop":"home","day":"2026-12-22"}] |
+| recipes | 摊主练习单已做过的菜 | ["clear-cup"] |
+| guide | 本人小镇导游，出发前 active 为 null，旧存档默认没有路线和手记 | {"active":null,"done":[],"pages":[]} |
+| guide.active | 本趟三站、青竹谷画页及是否借样本。marks 按站序给已收的画签编号，signal 为当前风铃提示。三站走完后 signal 变为 null，detail 才给出要找的画签编号 | {"stops":["farm","valley","delivery"],"page":"foot","borrowed":true,"marks":[2],"signal":"WL","detail":null} |
+| guide.done | 依首次走通顺序记录三站路线。相同顺序只算一次，与画页和借阅无关，最多 120 条 | [["farm","valley","delivery"]] |
+| guide.pages | 最近走通的六条不同路线，重走会更新并排到末尾。found 是寻访到的地点，day 为完成时的北京时间日期 | [{"stops":["farm","valley","delivery"],"page":"foot","borrowed":true,"detail":2,"found":"farm","day":"2026-12-26"}] |
+| host | 本人的一日东家。首次开席前 active 为 null，pages 为空数组，旧存档也会从本人已有的手记认出老客 | {"known":[],"active":null,"pages":[]} |
+| host.known | 可选的老客桌。根据本人丰收夜市和换班掌勺已招待的客人，依 boat、post、herb 顺序去重。已开席或留有东家手记的老客桌仍可选 | ["boat","herb"] |
+| host.active | 当前桌 group。未拟菜单时 menu 为 null，未出餐时 order 为 null，回访完成或撤桌后 active 为 null | {"group":"street","menu":["soup","pepper-skewer","cake"],"order":null} |
+| host.pages | 东家手记。每桌每位回头客只留最近一次，按完成顺序排，最多十二页。guest 和 dish 是回头客和回访菜，day 为完成时的北京时间日期 | [{"group":"street","menu":["soup","pepper-skewer","cake"],"order":["boat","herb","post"],"guest":"herb","dish":"clear-cup","day":"2026-12-26"}] |
+| fair | 本人的渡口花市。没有农场时可借花篮独自办展，未开始时 active 为 null | {"week":"2026-12-21","skills":[],"choices":[],"active":null,"pages":[],"visits":[]} |
+| fair.week | 本周一的北京日期 | 2026-12-21 |
+| fair.skills | 当前空闲伙伴已学会的可用本领。始终可以步行 | ["expression"] |
+| fair.choices | 已留种的招牌，fresh 表示本周完成留种或亲手收过这个稳定品种 | [{"crop":"lettuce","variant":"奶油生菜","use":"青禾·奶香菜卷","fresh":true}] |
+| fair.active | 依次记录选种时的 crop、来客 guest、当时的 fresh 和路线 route，送达后再有 destination、byCar，帮忙后增加 decoration、source。街坊帮忙时 source 为 null，搭子只记菜名、本人分工和星级 | {"crop":"","guest":"gardener","fresh":false,"route":"walk"} |
+| fair.pages | 最近 12 张纪念照，后完成的在后面。除完整筹备记录外，另有图样 motif、是否染色 dye 和完成日期 day | [] |
+| fair.visits | 最近 12 次本人回访，按周递增 | [{"week":"2026-12-21","day":"2026-12-24","crop":"lettuce","guest":"herb","style":"carry"}] |
+| exhibit | 本人的三年小展。可同时保留一份草稿和一份定稿。两者初始均为 null | {"choices":[],"active":null,"edition":null} |
+| exhibit.choices | 小镇和农场已有的展品，每类一件，最多十六件。荷塘小路和渡口点灯另从本人池塘选。piece 为来源，stop 为重访地点，day 为回忆日期，仅渡口开饭为 null | [{"piece":"stamp-home","stop":"home","day":"2026-12-24"},{"piece":"supper","stop":"pond","day":null}] |
+| exhibit.active | 选件时保存的草稿。revisited 为 true 表示已完成重访，可以留题 | {"piece":"stamp-home","stop":"home","day":"2026-12-24","revisited":true} |
+| exhibit.edition | 最近定稿。question 为从左到右的三件摆件，cover 为封面，boundDay 为定稿日，edition 为从 1 开始的版次 | {"piece":"stamp-home","stop":"home","day":"2026-12-24","question":["pinwheel","basket","bamboo"],"cover":"snow","boundDay":"2026-12-26","edition":1} |
+| shift | 本人的换班掌勺。有别于丰收夜市的 harvest.shift。首次读取 active 为 null，pages 和 seals 为空数组 | {"active":null,"pages":[],"seals":[],"offers":[]} |
+| shift.offers | 本人和搭子实际出餐留下的客单。ticket 为客单编号，role 是本人当时的分工，runner 跑堂，cook 掌勺。每种菜最多一项 | [{"ticket":"12345","dish":"clear-cup","role":"runner","stars":3}] |
+| shift.active | 开摊时固定的选择和本轮题面。first 是交班时确认的排列，未交班为 null。source 为带入的分工、主菜、评价，不含客单号。与街坊开摊为 null | {"lead":"listen","pick":"boat","source":null,"first":null,"board":{"layout":"102","clues":[{"kind":"with","a":0,"b":0},{"kind":"without","a":1,"b":2}]}} |
+| shift.pages | 第一列的招牌主菜、小食、客人、开局、北京时间日期和来源。按出餐顺序排，主菜和小食相同保留最近一页，最多九页 | [{"dish":"clear-cup","side":"cake","guest":"boat","lead":"listen","day":"2026-12-25","source":null}] |
+| shift.seals | 带双人单完成换班，按本人原分工和主菜记首次印记，最多六枚 | [{"role":"runner","dish":"clear-cup","stars":3}] |
+| post | 本人两岸通邮。无在途口信时 active 为 null，未收过信时 letters 为空数组 | {"active":null,"letters":[],"idleCar":null} |
+| post.idleCar | 出发可用的自家车，优先最近用过的车，忙时按车库顺序选其他空闲车。无可用车为 null。不会更改 parking | {"id":"creek","name":"摸摸獭·溪岸皮卡","paint":""} |
+| post.active | 当前口信、出发车型（步行为空串）、已盖戳岸数、两岸路图和问错过的街坊 | {"letter":"lantern","car":"","stamps":0,"banks":[{"entry":2,"exit":3,"tiles":"510324"},{"entry":3,"exit":3,"tiles":"323532"}],"misses":[]} |
+| post.active.banks | 依次为西岸、东岸。entry 是左边入口行号，exit 是右边出口行号，均从 1 到 3。tiles 是六位方向串。已盖戳的岸返回玩家的走法，其余返回起始路图 | [{"entry":2,"exit":3,"tiles":"510324"},{"entry":3,"exit":3,"tiles":"323532"}] |
+| post.letters | 从早到晚，每封口信的步行、驿车各留最近一封回信，共至多 18 封。day 是送达日 | [{"letter":"lantern","car":"","day":"2026-12-25"}] |
+| window | 本人窗前小展。suppers 是已开张的菜单编号，active 是尚未寄出的展品，letters 依次保留每位游戏街坊每种题字最近一次回信，最多六封 | {"suppers":[],"active":null,"letters":[]} |
+| album | 本账号唯一的冬日画册。尚未装订为 null，改版只保留最新版 | null |
+| album.edition | 第一次装订为 1，每次改版加 1。写入时用小镇 revision | 1 |
+| album.day | 本版装订的北京时间日期 | 2026-12-22 |
+| album.snow | 雪伙伴 | cat |
+| album.seat | 雪伙伴位置 | yard |
+| album.note | 题字编号 | home |
+| album.spring | 青竹谷画页。旧画页没有完成时间时 day 为 null，留白整页为 null | {"route":"foot","day":"2026-12-21"} |
+| album.summer | 灯船或祝福灯。at 是原始毫秒时刻，祝福编号 wish 仅互动灯有值，留白为 null | {"lamp":"moon-foot","at":1797800400000,"wish":""} |
+| album.autumn | 已做过的菜。仅丰收夜市有 guest、day，鱼丸菜谱对应空串和 null。仅联名菜有 1 至 3 星，其他为 0。留白为 null | {"recipe":"soup-tomato","guest":"boat","day":"2026-12-21","stars":0} |
+| album.stamp | 已收集的纪念章和取得日期，未盖为 null | {"stop":"pond","day":"2026-12-21"} |
+| harvest | 本人的丰收夜市，随时可以独立开摊 | {"rounds":0,"cartMs":60000,"carMs":30000,"banner":"","banners":[],"pages":[],"shift":null} |
+| harvest.rounds | 三位客人都已招待的晚数 | 1 |
+| harvest.cartMs | 免费手推车的到店间隔，毫秒 | 60000 |
+| harvest.carMs | 自家车运料的到店间隔，毫秒 | 30000 |
+| harvest.banner | 小院和餐车当前悬挂的摊旗，空串为收起 | boat |
+| harvest.banners | 已获摊旗，前三面对应各自的客人，三类菜各端出过一种农家口味再得 koi | ["boat","post","herb","koi"] |
+| harvest.pages | 按首次上菜顺序保存的食谱，每道菜每种口味只记一页，含客人、菜、作物和北京时间日期，至多 12 页 | [{"guest":"boat","dish":"soup","crop":"tomato","day":"2026-12-22"}] |
+| harvest.shift | 最近一晚，未出过摊为 null。三单完成后保留到再次开摊 | null |
+| harvest.shift.openedAt | 开摊时刻，毫秒 | 1797800400000 |
+| harvest.shift.car | 运料车型，手推车为空串 | creek |
+| harvest.shift.orders | 按招待顺序排列的三单。readyAt 为到摊时刻，单位为毫秒。crop 为 null 表示尚未上菜，空串表示已上原味菜，其他值为已上农家菜的作物编号 | [{"guest":"boat","dish":"soup","readyAt":1797800400000,"crop":""},{"guest":"post","dish":"bread","readyAt":1797800430000,"crop":"scallion"},{"guest":"herb","dish":"cake","readyAt":1797800460000,"crop":null}] |
+| harvest.tables.active | 正在备菜或招待的席面，未接单或已结束时为 null | null |
+| harvest.tables.active.story | swap 丰收换桌、taste 新客试菜、return 旧客回头，依次解锁 | swap |
+| harvest.tables.active.harvest | 接单后最先收获的六块不同的田。plot 是从 1 开始的地号，crop 是收获的作物。分次收按入库顺序，一次收多块按地号升序 | [{"plot":2,"crop":"scallion"},{"plot":5,"crop":"lettuce"}] |
+| harvest.tables.active.orders | 开席前为空数组。开席后两桌按招待顺序排列。guest 标明客人，courses 是头道、主菜、收尾各自可选的地号，served 为空数组或已端出的三个地号 | [{"guest":"boat","courses":[[1,2],[3,4],[5,6]],"served":[1,3,5]},{"guest":"post","courses":[[1,2],[4],[5,6]],"served":[]}] |
+| harvest.tables.memories | 仅本人可见的已完成席面，字段同 active，另有完成时的北京日期 day。按完成顺序记录，每段每种先后只保留最近一席，最多六席 | [] |
+| pet | 当前宠物、活动、口粮、摆件和布景，无宠物为 null | null |
+| parking | 最近停过的车或首辆车，含配色和当前停车计费上限时刻，未开车库为 null | null |
+| mountain | 青竹谷画页和灵圃进度，未入门为 null。旧画页未记录首游时间时 completedAt 为 null。散步人物使用当前对外搭配 look 和适用染色 wornDye（未使用时为空串）。dye 仍表示是否已掌握青竹霜 | null |
+| market | 已加入搭子社、经营人数、最近保存的客单状态、鱼灯和已出餐的联名菜谱 | {} |
+| farm | 农场版本、等级、成熟时间、仓库余量、可装箱品种与收购余量，未开垦为 null | null |
+| farm.goods | 已解锁的原目录作物。每项包含 id、name、库存 stock 和整箱报价 total | [] |
+| farm.extraGoods | 同样格式的已解锁扩展作物。合并两段列表后选配送品种 | [] |
+| farm.workshop | 本人收藏与摆放，含 made、placed、windmill。只展示本人确认的陈列位置 | {"made":[],"placed":{},"windmill":""} |
+| farm.preview | 已开垦时按地号展示 1～3 号田。育种株另有 strain，含义同农场。空地为 null，有作物的地块含 crop、plantedAt、readyAt 和 watered。farm.dates 仍包含整座农场已播种的田地 | [null,null,null] |
+| farm.shopOrders | 开垦后返回老铺进度。completed 为已完成的不同订单数，total 为可出题总数，stage 为 choose 等待出题、first 等第一解或 second 等第二解 | {"completed":1,"total":487,"stage":"choose"} |
+| farm.seedSeals | 已开垦时返回本人收集的种子印种类数，0 至 6，不显示题面 | 1 |
+| farm.trial | 已开垦时提供本人的试种牌位置、田间食谱和当前主打菜。字段与农场 trial 相同，省略 previous | {"plot":0,"recipes":[],"featured":null,"rotation":{"recipes":[],"featured":null}} |
+| delivery | 已取出货物的在途订单，包含发货时确定的总价和送达时间，没有则为 null | null |
+| sentToday | 当天已发货，取回不返还次数 | false |
+| exchangedToday | 当天已换口粮 | false |
+| searchedToday | 当天已寻种 | false |
+| boxSize | 每箱同种作物份数 | 3 |
+| riceCost | 换一份口粮的水稻份数 | 2 |
+| seeds | 寻种得到的萝卜种子份数 | 2 |
+| walkMinutes | 步行分钟数 | 20 |
+| carMinutes | 借用车库配送路线所需分钟数 | 5 |
+
+```bash
+curl https://fishpi.cn/api/v3/me/town -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 操作我的小镇
+
+`POST /api/v3/me/town/{action}`
+
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision。关联农场的 dispatch、collect、recall、food、search、trial-serve 和以下四个 table- 操作还要带 day 和 farmRevision，分别取自 day 和 farm.revision。下表列其余必填字段。
+
+| action | 额外字段 | 说明 |
+| --- | --- | --- |
+| pinwheel | place | 布尔值，放置或收起免费纸风车 |
+| stamp | stop | 主动盖章。home 小院、farm 农场、valley 青竹谷、pond 渡口、delivery 驿站、market 夜市。每个地点每个账号一枚，无前置玩法、费用或奖励。日期由服务器记录。不接收坐标、轨迹或客户端日期。未知地点返回 422，重复盖章返回 409，原操作原键重试返回原回执 |
+| cook | customer、first、second | 通勤客 commuter 用 broth 和 cup，乐手 musician 用 chili 和 skewer，渔夫 fisher 用 kelp 和 pot。备料顺序不限，分别收录 clear-cup、pepper-skewer、kelp-pot。选错返回 422，不消耗库存 |
+| fair-visit | day、crop、farmRevision、style | 每周一次。选本人 fresh 为 true 的招牌，带走 carry 或点缀摊头 display。使用当日日期和当前农场版本，不消耗库存 |
+| fair-start | day、crop、farmRevision、route、petId | 以当日日期选择已留种的招牌，传基础作物编号和农场版本。借花篮传空串和版本 0。步行 walk 的 petId 传空串，找种袋 exploration 或问花色 expression 传本人当前伙伴编号 |
+| fair-send | destination、car | 送往石桥头 bridge 或夜市 market。步行 car 传空串，驿车传当前 post.idleCar.id。只在出发时检查，不占用车辆 |
+| fair-help | decoration、ticket | 选摊饰 stall 或花形餐盒 box。请街坊帮忙传空串，引用本人双人摊已出餐的成果时传 shift.offers 中的 ticket |
+| fair-finish | motif、dye | 选 sample 街坊花样，或本人青竹谷的 foot、pet、cart 画页。dye 为布尔值，true 需要已持有青竹染方。保留纪念照，不增加修仙收藏 |
+| fair-cancel | 无 | 只收起本次未完成的花市，保留个人纪念照和回访记录 |
+| guide-start | stops、page、borrowed | 按顺序选三个不同的散步地点，选一张本人已有的青竹谷画页。没有画页时可借街坊样本 |
+| guide-ring | stop、tones | 当前站点和实际敲铃的顺序。答对后按站序收下一张画签 |
+| guide-find | stop | 集齐三张后，回到画面线索对应的站点，完成本趟行程 |
+| guide-cancel | 无 | 放弃未完成的行程，走通的路线和手记保留 |
+| host-start | group | 选一桌。街坊桌 street 始终开放，老客桌从 host.known 中选 |
+| host-menu | menu | 给三位客人各拟一道菜，按 boat、post、herb 的顺序提交菜名数组 |
+| host-serve | order | 提交三位客人的出餐顺序，每人出现一次 |
+| host-return | guest、dish | 找到回头客，端上同一口味的另一道菜，完成本桌 |
+| host-cancel | 无 | 撤下未完成的一桌，保留之前的东家手记 |
+| exhibit-start | piece，视来源另带 farmRevision 或 pondRevision | 用本人一件真实回忆开新草稿，原定稿保留 |
+| exhibit-revisit | steps | 按发生顺序提交本次重访的三个片段 |
+| exhibit-bind | question、cover | 重访后确认三件摆件的位置和封面，定稿并收起草稿 |
+| exhibit-cancel | 无 | 丢弃当前草稿，原定稿保留 |
+| shift-start | lead、pick、ticket | 开一班。listen 先选客人，cook 先选主菜。街坊传空串 ticket，双人传 offers 中的客单编号 |
+| shift-pass | slots | 提交第一轮三个位置的排列，交班后第一轮不再变动 |
+| shift-serve | slots | 提交换位后的第二轮排列，出餐后收录招牌，结束本班 |
+| shift-cancel | 无 | 收起本班，保留手记、印记及双人摊原客单 |
+| post-start | letter、car | 接一封口信，步行传空串，驿车传出发时空闲的自家车型编号 |
+| post-stamp | bank、tiles | 先 west 再 east，提交当前岸的六位方向串，沿起始路块接通两端后盖戳 |
+| post-give | recipient | 选本组的一位游戏街坊，问错后可继续选择 |
+| post-cancel | 无 | 交还本趟口信，保留之前收集的所有回信 |
+| window-show | piece、ribbon，视来源另带 farmRevision 或 pondRevision | 展出一件本人的真实回忆，替换当前未寄出的展品并从第一站重新出发。已收的回信保留 |
+| window-step | sound、stop | 选择当前一股风和要去的地点。猜错也会更新版本，保留已走的站点 |
+| window-mail | note | 三站都走对后，选 thanks 致谢或 invite 邀约。只生成游戏回信，不能指定玩家、正文或附件 |
+| album-bind | snow、seat、note、route、lamp、lampAt、recipe、seal | 首次装订或完整替换本人的冬日画册。可只装订冬景。详情见下文 |
+| harvest-open | car | 丰收夜市开摊。空串用免费手推车，或传未停车且没有在途配送的 parking.id。首位立即到摊，之后按开摊时的方式间隔到达，离线或跨日仍等候，不占用车辆 |
+| harvest-serve | guest、dish、crop | 按 shift.orders 招待第一个 crop 为 null 的客人。boat 摆渡婆婆、post 小邮差、herb 采药人。上原味菜时传空串。客人未到或首次制作缺对应收成返回 409，菜品不符返回 422 |
+| trial-serve | crop 或 rotationId | 两个字段只能传一个。水稻菜用 farm.trial.recipes 的 crop，其余用 farm.trial.rotation.recipes 的 id 作为 rotationId。首次招待记下 servedDay，每次切换主打菜。未解锁、已是主打或版本、日期过期返回 409 |
+| table-prepare | story | 接单备菜。须已开垦农场且没有正在进行的席面。完成一段的两桌后解锁下一段 |
+| table-open | story、guest | 收齐六块不同的田后，选择第一桌客人并开席。第一桌上菜前可改选另一位，两桌重新点菜 |
+| table-serve | story、guest、starter、main、finish | 按次序给当前桌上菜。后三个字段是头道、主菜、收尾的整数地号。每道要符合当前桌的 courses，不得重复或占用第二桌必需的菜。两桌上完收席留念 |
+| table-stop | story | 主动结束本席。清空本次收菜和上菜进度，保留地里作物、仓库和已完成的纪念 |
+| harvest-banner | banner | 挂上已收到的 boat、post、herb 或 koi。传空串收起，保留收藏 |
+| chime | route | foot、pet、cart 分别为步行、灵宠、驿车。首次挂铃须有对应青竹谷画页、青竹霜和至少一张单人或联名菜谱。已收藏可反复换，空串收起 |
+| dispatch | crop、count、total、car | 从 farm.goods 选择 id 和 total，count 取 boxSize。步行 car 为空串，空闲车库用 parking.id。每日一箱，立即扣货，不改停车状态 |
+| collect | 无 | 送达后取款，占用收款日的农场收购额度，额度不足时可等次日处理 |
+| recall | 无 | 收款前可取回整箱，仓库不足时保留订单 |
+| food | petId | 当天一次，用 riceCost 份水稻换一份口粮，写入宠物背包与日志 |
+| search | petId | 当天一次，当前空闲宠物寻得 seeds 份萝卜种子 |
+
+夜市常客与原来的三位客人分开招待。例如 `{"revision":2,"farmRevision":8,"day":"2026-12-23","crop":"scallion"}`。摊主免费备料，无需开摊，保留仓库、夜市队伍、原有食谱、摊旗和钱包。成功后小镇、农场版本各加 1，重读小镇取得当前主打菜。
+
+丰收换桌每次接单都重新计数。本人正常播种或混种后，通过农场 harvest 实际收获才算，接单前种下但尚未收获的也算。同一地号补种不重复计入，仓库存货、好友照料、满仓未入库都不能凑数。六块地可种相同作物。正常收获入仓后，出售不抹去本席记录。换桌不额外扣库存、不发币，与原夜市摊位、常客、食谱和摊旗分别记录。
+
+- swap 请 boat 和 post，taste 请 post 和 herb，return 请 herb 和 boat。先招待的客人先挑菜。回头客偏爱之前尝过的头道菜，没有同款也能通关。
+- 每次写成功后重读小镇，取最新 revision、farm.revision 和 day。第一桌若选走第二桌唯一的菜会返回 409，可在同一席重新配菜。第二桌只用剩下的三份。跨天可续玩，日期或版本过期时重新读取。
+- 例如当前点单如上表，第一桌已端出 1、3、5 号田。给小邮差上菜时向 table-serve 提交 `{"revision":8,"farmRevision":19,"day":"2026-12-25","story":"swap","guest":"post","starter":2,"main":4,"finish":6}`。只传地号，作物和点菜单由服务端核对。
+
+小镇导游只写本人的小镇存档，按原小镇版本和幂等键提交。可随时续走，不替玩家盖章，不占用宠物或车辆，不扣物品，不发币。
+
+- 出发示例 `{"revision":2,"stops":["farm","valley","delivery"],"page":"foot","borrowed":true}`。可选地点同 stamp。page 为 foot、pet 或 cart。若本人 mountain.pages 有画页，必须选已有的路线并传 borrowed=false。没有画页才传 true，三张样本任选。借阅不增加修仙收藏。出发后画页和借阅状态固定。
+- 按 marks 的长度取 stops 中下一站。W 为溪水、L 为竹叶、B 为车铃。第一站按提示顺序敲，第二站倒着敲，第三站依次敲第二、第三、第一声。上表第二站示例传 `{"revision":4,"stop":"valley","tones":"LW"}`。
+- 每张画页的画签按 0、1、2 编号。foot 依次是竹筒、水纹、石阶，pet 是狼崽、粉花、飞瀑，cart 是马车、吊桥、竹架。若 marks 为 [2,0,1]，detail 为 2，应选第一站 farm。地点或敲铃顺序不对返回 422。画页来源、进度或版本已变化时返回 409，请重读当前小镇。
+
+一日东家只写本人小镇。新玩家可以先开街坊桌。老客桌取自本人的 harvest.pages 和 shift.pages，招待街坊不会解锁老客桌。可续玩、撤桌或重开，不改原摊位和订单，不扣库存、不发币。
+
+- 每种口味在小食和鱼丸中二选一。热汤选 soup 香菇清汤或 kelp-pot 海带鱼丸锅，干食选 bread 金酥薄饼或 pepper-skewer 麻辣鱼丸串，轻口选 cake 桂花糕或 clear-cup 清汤鱼丸杯。菜单必须同时有小食和鱼丸。
+- 三份菜固定对应 boat 摆渡婆婆、post 小邮差、herb 采药人。street 桌依次要热汤、干食、轻口，boat 先于 post。boat 桌要干食、轻口、热汤，boat 先于 herb。post 桌要轻口、热汤、干食，post 先于 boat。herb 桌要干食、热汤、轻口，herb 先于 post。
+- 第二位吃到菜的客人会回访。比如上表的街坊桌，出餐用 `{"revision":4,"order":["boat","herb","post"]}`。采药人吃过桂花糕，回来想换另一道轻口菜，回访用 `{"revision":5,"guest":"herb","dish":"clear-cup"}`。每步成功后重读小镇取最新版本。选错返回 422，老客桌不可用、进度或版本已变化返回 409。
+
+三年小展与窗前小展、冬日画册分别保存。十八种来源中有一件就能办展，新玩家可以先去散步盖章。四个操作都只写本人小镇，不扣物品、不发币。旧服务没有 exhibit 字段时隐藏入口。
+
+- 小镇和农场从 exhibit.choices 选 piece。六枚印章为 stamp- 加地点 home、farm、valley、pond、delivery、market。小镇展品只传 revision 和 piece，例如 `{"revision":1,"piece":"stamp-home"}`。农场的 supper、tables、seeds、shop 另传当前 farm.revision 作为 farmRevision。
+- 池塘的 trail 和 lights 不在 choices 中。读取本人 `GET /api/v3/me/town/pond`，对应的 trail.pages 或 lights.pages 非空时才可选。另传该池塘的 revision 作为 pondRevision，例如 `{"revision":1,"piece":"lights","pondRevision":6}`。stamp-pond 是小镇印章，无需池塘版本。
+- 印章取首次盖章日。渡口开饭以渡口当前展示的已开张菜单为准，不区分开张先后，菜单没有日期，day 始终为 null。其余回忆取本人最近完成的记录。选件后保留当时的来源、地点和日期，原手记更新不影响这份草稿。恢复时按 active.revisited 决定重访或留题。重访只需小镇版本和 steps，例如 `{"revision":2,"steps":["walk","arrive","stamp"]}`。
+
+| piece | 回忆 | stop | steps |
+| --- | --- | --- | --- |
+| stamp- 加地点 | 散步印章 | 对应地点 | ["walk","arrive","stamp"] |
+| supper | 渡口开饭 | pond | ["sow","reap","open"] |
+| trail | 荷塘小路 | pond | ["ask","search","return"] |
+| tables | 丰收换桌 | market | ["reap","seat","serve"] |
+| window | 窗前小展 | home | ["show","listen","send"] |
+| seeds | 邻里种子会 | farm | ["pick","rotate","save"] |
+| post | 两岸通邮 | delivery | ["collect","cross","deliver"] |
+| shift | 换班掌勺 | market | ["choose","pass","serve"] |
+| lights | 渡口点灯 | pond | ["color","arrange","light"] |
+| shop | 老铺新传 | farm | ["order","solve","change"] |
+| guide | 小镇导游 | 画签寻访地点 found | ["plan","ring","find"] |
+| host | 一日东家 | market | ["invite","menu","welcome"] |
+| album | 冬日画册 | home | ["select","decorate","bind"] |
+
+- 定稿示例 `{"revision":3,"question":["pinwheel","basket","bamboo"],"cover":"snow"}`。question 从纸风车 pinwheel、菜篮 basket、竹风铃 bamboo、灯船 boat、家书 mail、汤碗 bowl 中选三件不同的摆件。cover 选初雪 snow、灯夜 lamp、松风 pine。定稿前可保留旧版，确认改版后只保存最新一版。来源、回忆日期、地点、摆件排列和封面全部相同则沿用原版次及定稿日，仍会收起草稿并更新小镇版本。
+- 每步使用最新小镇 revision，版次不能代替它。成功回执仅含 action、message，重读小镇确认当前草稿和定稿。结果未知沿用原请求和幂等键核对。来源不可用、版本过期或进度不符返回 409，字段、重访顺序或题面不符返回 422。不要提交日期、版次、发布标记或自定义文字。
+- 定稿仅本人可见。玩家主动分享时，客户端只用 cover 和 question 在本机生成无身份题卡与题码，拿到题码即可离线解题。题码由 `XZ-`、三位序号和一位抄写校验组成。按上述封面顺序，每种封面按摆件目录依次枚举左、中、右，跳过重复摆件，序号从 001 到 360。校验取百位加十位的 3 倍加个位的 7 倍之和的个位。示例定稿对应 `XZ-0017`。题码不含账号、回忆或日期，无公开读写或查码接口。
+
+换班掌勺只写本人的小镇。原双人摊仍由跑堂递单、掌勺接单和出餐。成功后两人各自可在小镇带菜续玩。每道菜使用最近一次可用的出餐记录，旧摊位从最近结单和首次署名中取。邀请、接受、婉拒、取消或到期均不产生可用成果。开摊时服务器核对本人客单，之后的换搭子和出餐不影响这班。单人可收齐九道招牌。所有换班操作均不扣库存、不发币，不建立新邀请。
+
+- 三份目录从 0 开始。客人依次是 boat、post、herb，主菜依次是 clear-cup、pepper-skewer、kelp-pot，小食依次是 soup、bread、cake。
+- lead 为 listen 时 pick 是第一位客人，三位客人按目录从该处循环排列。先排主菜再配小食。lead 为 cook 时 pick 是第一道主菜，三道菜同样循环排列。先配小食，再排客人。带双人客单时，第一列的主菜须为这单的菜。
+- board.layout 和 slots 为从左到右的三位字符串，每位取本轮目录下标且不重复。with 表示第 a 列放 b，without 表示该列不能放 b，列号从 0 开始。left 表示 a 在 b 左边，near 表示 a 与 b 相邻，后两条中 a 和 b 都是本轮目录下标。
+- 例如上表题面，交换前两份后向 shift-pass 提交 `{"revision":1,"slots":"012"}`。每次成功后重读小镇。没有活动班次、顺序不对或客单已更新会返回 409，字段、选择或排列不合法返回 422。重试沿用原操作编号及原始内容。
+
+两岸通邮只涉及本人小镇。口信与回信使用客户端的固定文案，不接受玩家 ID 或自由文本，也不发送站内消息。全年可以步行，不要求开农场或养宠物。旧服务没有 post 字段时隐藏入口。下表每行的三封口信与三位收信人按顺序一一对应。
+
+| 寄信人 | letter | recipient |
+| --- | --- | --- |
+| 摆渡婆婆 | lantern 桥头灯、reed 芦苇湾、swallow 纸燕归来 | maker 灯匠棠姨、sailor 船工阿渡、kite 风筝师阿翎 |
+| 小邮差 | patch 蓝布信袋、color 水的颜色、sequel 下回分解 | tailor 绣娘锦秋、painter 画师小墨、teller 说书人柳先生 |
+| 采药人阿桂 | spring 新泉试茶、glaze 青瓷小罐、song 晚风一曲 | picker 采茶人青禾、potter 陶工小满、musician 笛师清和 |
+
+- 出发示例为 `{"revision":0,"letter":"lantern","car":""}`。需要驿车时把 car 换成当前 post.idleCar.id。服务端在出发事务内重新选择本人空闲车并核对编号，排除停在外面或仍有配送单的车。停车计费结束但尚未收回的车仍须排除。出发后不会占用车辆，停车、换车、配送均不影响这趟口信。
+- 路图两列三行，每行从左到右，先上后下。0 上下、1 左右、2 上右、3 右下、4 下左、5 左上。路块只能原地旋转，连通指定入口和出口即可。步行从西岸第 3 行过桥到东岸第 3 行，驿车从第 1 行绕行。每岸盖戳后保存，未盖戳的旋转只留在当前页面。
+- 两岸均已盖戳才能交信。选同组的其他街坊会记入 misses，仍是一次成功写入，需重读最新版本才能再选。送对后 active 变为 null，回信追加到 letters 末尾。同一封口信重走相同邮路时替换旧回信，换车型仍算驿车。
+- 参数不符、挪换路块、路线不通、跨组收信人返回 422。旧版本、车辆不空闲、跳步、重复询问等返回 409。回执只含 action、message，成功后重读小镇。结果不确定时用原请求和原键核对。已明确 town_changed 且重读成功后可以另选操作。四个操作均不改变钱包、库存或每日奖励额度。
+
+窗前小展与冬日画册分开保存。任一项真实回忆即可开展，全年都能玩。三种操作均使用小镇 revision，成功后按回执提示重读小镇。只更新本人小镇，不改变农场、池塘、钱包、物品、印章或私信。旧服务未提供 window 时隐藏此玩法。
+
+- window-show 的 ribbon 选 wheat 麦穗、wave 浪花、lantern 灯火。例 `{"revision":1,"piece":"stamp-home","ribbon":"wheat"}`。印章用 stamp- 加 stamps 的 stop，只传这三个字段。
+- 菜单用 window.suppers 中的原值，如 supper-takeout-2。换桌从 harvest.tables.memories 取 tables-段落-首桌客人，如 tables-swap-boat。两者仅另加当前 farmRevision，读取本人的已完成记录，不提交 day。
+- 小路从本人 GET /api/v3/me/town/pond 的 trail.pages 取 trail-故事-路线-同行方式。petName 非空用 pet，步行用 walk，例如 trail-basket-track-walk。仅另加 pondRevision。服务端冻结回忆来源和日期 fromDay，旧菜单无日期时为空串。
+- active 的 steps 按顺序记下正确的站点，sounds 按进度分别有 1、2、1、0 种声音。岔路任选一种，决定最后遇到谁。window-step 如 `{"revision":2,"sound":"wheel","stop":"farm"}`。wheel 水车、leaves 竹叶、hooves 马蹄、oar 船桨、wok 炒锅。stop 可选 farm、valley、delivery、pond、market。走错时 miss 为没找对的声音，走对后清空。
+- window-mail 完成后 active 变为 null，最新回信在 letters 末尾。最后一站 pond 是摆渡婆婆，delivery 是小邮差，valley 是采药人阿桂。回信只含展品编号、回忆日期、丝带、三站、题字和寄画日期 day。图片在本机生成。相同请求结果未知时按原幂等键核对。版本过期时重读对应存档。
+
+冬日画册的 album-bind 每次传全八个选项和小镇 revision。每个账号保留一本，可反复改版。回执仅含 action、message，装订成功后重读小镇获取画册。留白也要传字段，不能传自定义文字、身份、日期、版次或图片。
+
+- snow 选 rabbit 雪兔、cat 雪猫、bird 雪雀，seat 选 pond 池边、yard 院中、window 窗下，note 选 home 回家、bloom 看花、friends 友伴。
+- route 取 mountain.pages 中的 foot、pet、cart，春页留白传空串。
+- lamp 取池塘手记的 color（moon 或 sun）加连字符再加类别。lamps 有车用 cart、无车用 foot，memories 用 guest 送灯或 host 挂灯。lampAt 原样传该条手记的 at。也可沿用当前画册已存的 lamp 和 at。夏页留白传空串和 0。
+- recipe 对应 harvest.pages 的 dish，农家口味追加连字符和 crop，如 soup-tomato。鱼丸摊单人菜用 solo- 加 recipes 中的菜名编号，联名菜用 joint- 加 market.recipes 的 dish，如 joint-clear-cup。秋页留白传空串。
+- seal 取 stamps 中的 stop，不盖章传空串。印章、画页、食谱和灯船仅供选择，保持原物和原记录，不发币、不扣费。
+
+只装订冬景时可发送 `{"revision":0,"snow":"cat","seat":"yard","note":"home","route":"","lamp":"","lampAt":0,"recipe":"","seal":""}`。非法选项返回 422。版本冲突、未收集、记录已更新或重复装订相同内容返回 409。未收到结果时用原内容与原键核对。导出由客户端在本地完成。
+
+丰收夜市的 soup 热汤可选 lettuce、radish、tomato，bread 酥饼可选 scallion、wheat、goldrice，cake 甜点可选 rice、berry、apple。原味不要求开农场。首次端出农家口味时仓库需有对应的收成，已记录的口味可以一直重做。摊主提供食材，不扣库存、不发币，不改变练习单、搭子客单或停车状态。三项操作只需小镇版本和表中对应字段。
+
+配送按整箱普通收购价加 10%（向下取整，至少 1 币），拥有青竹霜、已出餐的联名菜谱各加 1 币。发货后不变价。与普通卖菜合计每日最多 360 游园币，不重复计算停车收入、搭子收入、宠物兼职或每周首赚。交付到期不丢货。返回 action 和 message，成功后重读当前状态，结果未知时使用原请求和原键核对。首次收到 409 时重新读取并确认。
+
+```bash
+curl https://fishpi.cn/api/v3/me/town/dispatch -H 'Authorization: Bearer <访问令牌>' \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <本次操作编号>' \
+  -d '{"revision":1,"farmRevision":3,"day":"2026-12-21","crop":"scallion","count":3,"total":7,"car":""}'
+```
+
+#### 池塘来信
+
+##### 读取池塘手记与渡口
+
+`GET /api/v3/me/town/pond`
+
+需要网站第一方 Bearer 和 `profile.read`。可独立开始，不要求先完成风铃。只读本人进度和渡口汇总，时间为 Unix 毫秒。夜航灯 moon 和晚霞灯 sun 的差别只在外观。纸船和灯笺仅使用三句祝福，wind 为一路顺风，harvest 为岁岁丰收，dream 为今夜好梦。
+
+返回字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| revision | 池塘手记版本，未保存为 0 | 3 |
+| lights | 渡口点灯，仅本人可读，未玩过时没有灯阵和灯页 | {"active":null,"pages":[]} |
+| - active | 当前灯阵，未开始或已结束为 null。initial 是开局时八盏灯的明暗，先上排后下排，每排从左到右，1 亮 0 暗 | {"color":"sun","pattern":"snake","initial":"11001001"} |
+| - pages | 每种 color 和 pattern 组合保留最近完成的一页，按完成顺序排列，最多九页。at 为完成时间，contributed 只表示那次完成是否增加共建，本周以 ferry.contributed 为准 | [{"color":"moon","pattern":"grid","at":1797840000000,"contributed":true}] |
+| trail | 荷塘小路，仅本人可读，好友来访不含此项 | {"pet":null,"active":null,"pages":[]} |
+| - pet | 本人当前伙伴，未领养为 null。exploration 和 expression 表示学过相应本领，busy 表示正在休息或有未领取的活动，seat 表示船工给这只伙伴留了座 | {"id":"123456","name":"阿荷","species":"hexiaotun","busy":false,"exploration":true,"expression":false,"seat":false} |
+| - active | 本次行程，未出发或已走完为 null。steps 按顺序列出已到地点，miss 记本步最近走错的地点，未走错时 miss 和 hint 为空串。同行暂不可用时 clue 为 null | {"story":"basket","route":"track","petId":"","steps":[],"miss":"","clue":"找找垂到水里的长枝。","hint":""} |
+| - pages | 按完成顺序记录三站脚印。petName 为完成时的伙伴名字，步行为空串。每段每条路线分别保留最近一次步行和同行，最多十二页 | [] |
+| supper | 本人在渡口展示的菜单，尚未开张为 null。只来自本人农场，不影响共建进度或池塘版本 | {"route":"takeout","round":1,"counts":{"scallion":2,"lettuce":2,"radish":2}} |
+| serverNow | 服务器当前时间 | 1797840000000 |
+| nextDay | 北京时间次日零点 | 1797868800000 |
+| visits | 是否向同样开放池塘的互关好友开放来访和收信，默认关闭 | false |
+| spots | 已经采好灯骨的地点，willow 柳岸、bridge 桥头、lotus 荷丛 | ["willow","bridge","lotus"] |
+| pattern | 是否可照着已有芦苇或芦苇小舟描出灯骨，原物品保留 | true |
+| dryMs | 灯纸晾干时间，毫秒 | 60000 |
+| car | 可用车辆的 id、name、paint，无空闲车为 null | null |
+| draft | 正在晾晒或可放出的灯，未制作时为 null | null |
+| - color | 灯色 | moon |
+| - readyAt | 到此时刻才可下水，离线有效 | 1797840060000 |
+| - car | 车型编号，步行为空串 | creek |
+| - carName | 车型名称，步行为空串 | 溪畔小车 |
+| - returned | 好友是否已婉拒 | false |
+| - offer | 未发邀请为 null，已失效只有 active=false，有效时另有 name 好友显示名和 expiresAt 截止时间 | {"active":false} |
+| lamps | 本人手作纪念页，含 color、car、carName 和完成时间 at，每色分别保留步行与驿车最近一页 | [] |
+| memories | 双人纪念页，含 color、wish、at 和 role。每色保留 guest 送灯与 host 挂灯各最近一页 | [] |
+| placed | 自家灯船颜色，收起为空串 | moon |
+| bank | 停靠柳岸 willow 或荷丛 lotus | willow |
+| stall | 摊前挂出的祝福灯颜色，收起为空串 | sun |
+| contributions | 本人累计共建次数 | 1 |
+| craft | 余粮工坊在本人渡口的摆件，lettuce 野餐篮、berry 莓糕、sunflower 葵花环。没有时为空串 | lettuce |
+| ferry | 渡口进度 | {} |
+| ferry.scenery | 本月日期、本周一的北京日期、本人本周选择和最近有票的月份。没有选择时 choice 为空串 | {"month":"2026-12","week":"2026-12-21","choice":"","months":[]} |
+| ferry.scenery.months | 最多 12 个有票月份，新的在前，只提供年月、花廊票数和河灯票数。本月无票时沿用最近一次月景 | [{"month":"2026-12","flowers":2,"lanterns":1}] |
+| - total | 累计贡献次数 | 2 |
+| - thisWeek | 本周参与人数 | 2 |
+| - contributed | 本人本周是否已经记入 | true |
+| - nextWeek | 下周一北京时间零点 | 1798387200000 |
+| - goals | 修好栈桥、点亮路灯、开出小铺的累计目标 | [1,2,4] |
+| - stage | 已完成阶段数，0 到 3 | 2 |
+
+```bash
+curl https://fishpi.cn/api/v3/me/town/pond -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 读取池塘来信与好友
+
+`GET /api/v3/me/town/pond/friends?p=1&peerId=123456`
+
+需要网站第一方 Bearer 和 `profile.read`。双方都开放池塘且互相关注时可见。只展示对方选择的摆设及发给本人的有效来信。任一方关闭后原灯笺失效。未开启或指定好友不能访问时返回 403。
+
+返回字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| page | 当前页码 | 1 |
+| more | 是否还有下一页 | false |
+| items | 好友列表 | [] |
+| - id | 好友用户编号 | 123456 |
+| - name | 好友显示名 | 小禾 |
+| - placed | 展示的灯船颜色，未展示为空串 | sun |
+| - bank | 停靠位置 | willow |
+| - stall | 展示的祝福灯颜色，未展示为空串 | moon |
+| - canWave | 是否可给这位好友放祝福纸船 | true |
+| - canInvite | 对这位好友的灯笺间隔是否已到，发出前另需备好灯 | true |
+| - wave | 对方放来的祝福纸船，含 wish 和 expiresAt，未收到或已过期为 null | null |
+| - invite | 等待本人选择的灯笺，含 wish、color、expiresAt 和应答用的整数 ticket，无待处理灯笺为 null | null |
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 页码，可选，默认为 1，每页 6 位 | 1 |
+| peerId | 单独来访时传对方用户编号，只支持第 1 页。省略时按页读取好友列表 | 123456 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/town/pond/friends?p=1' -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 操作池塘手记
+
+`POST /api/v3/me/town/pond/{action}`
+
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填本人池塘手记的整数 revision。只传所选操作的额外字段。
+
+| action | 额外字段 | 说明 |
+| --- | --- | --- |
+| light-start | color、pattern | 点亮自家灯。color 选 sun 晚霞、moon 月光或 mix 双色。pattern 选 snake 游龙、ring 团圆或 grid 花窗。一次一组 |
+| scenery | week、month、choice | 本周已计入共建后才可选景。从 ferry.scenery 取 week 和 month，choice 传 flowers 花廊或 lanterns 河灯。每人每周一次，跨月同一周不重置，投票不增加共建次数 |
+| light-finish | switches | 用八位 0 或 1 的字符串提交每盏灯的按动次数奇偶性。全部点亮才收入灯册 |
+| light-cancel | 无 | 收起未完成的灯阵，保留灯册和灯船，不增加共建。离开页面不需要调用 |
+| trail-start | story、route、petId | 依次开放 basket 走丢的菜篮、letter 追船找信、rain 荷叶避雨。track 沿岸追踪，ask 找人打听。步行必须传空串 petId，同行传空闲伙伴编号 |
+| trail-step | spot | 按当前线索选择 mill 水车、bridge 北桥、willow 柳岸、market 茶摊、pier 码头或 lotus 荷丛。走错会保存方位提示，走对三站自动收入回忆 |
+| trail-walk | 无 | 改为步行并保留脚印，本次以步行完成 |
+| trail-leave | 无 | 放弃本次未完成的行程，保留全部已完成回忆。临时离开页面无须调用 |
+| gather | spot | 从 willow、bridge、lotus 各采一次，或在 pattern 为真时传 pattern 一次描好。灯骨可重复用 |
+| fold | color、car | 选 moon 或 sun。步行带空串 car，驿车带当前空闲的车型 id。每次一盏，晾干后处理 |
+| home | 无 | 收回可能在途的灯笺，将灯放在自己池塘并收入手记 |
+| visits | allow | 布尔值，开启或关闭来访。关门同时收回本人发出的灯笺 |
+| wave | peerId、wish | 在好友池塘放一艘纸船，祝福选 wind、harvest 或 dream |
+| invite | peerId、wish | 给好友发送手里的灯笺，祝福选项同上。一次只能邀请一位 |
+| withdraw | 无 | 收回灯笺，保留手里的灯 |
+| accept | peerId、ticket | 使用当前灯笺的发件人编号及 ticket 应邀，祝福挂在自己摊前，原灯留在对方池塘，双方各获一页纪念 |
+| decline | peerId、ticket | 婉拒当前灯笺，不消耗对方的灯 |
+| place | slot、color | 把已收藏的灯船停在 willow 或 lotus，或将已接过的祝福挂在 stall。color 为空串时收起 |
+
+渡口点灯可独自开始，和做灯船、邀约、荷塘小路互不影响。每排四盏，左右相邻都有绳。游龙仅第 4 列上下相连，团圆第 1、4 列相连，花窗四列都相连。按一盏时，它和直接连着的灯一起明暗互换。试按留在本页。switches 的顺序同 initial，按奇数次填 1，偶数次或没按填 0。例如游龙开局 11001001，按第 4、7 盏，提交 00010010。服务端按存档重新验算，未全亮返回 409。无需提交初始灯态或共建数。
+
+荷塘小路无需先做灯或开通农场。任选路线走完一段即可开启下一段，已走完的可以重玩。两条路线都能步行。伙伴同行时，track 需要探索经验大于零，ask 需要表达经验大于零。以当前宠物已入账的经验为准。同行不占用活动位，途中伙伴变化时重读手记，等原伙伴回来或改为步行。小路不消耗物品、不发币，也不增加渡口贡献。
+
+纸船和灯笺分别对同一位好友每 24 小时一次，各自有效 24 小时。对方未应邀、婉拒或已过期时，仍可选 home。放灯船、应邀共同挂灯和完成渡口点灯共用每人每周一次共建。按完成时间计算，北京时间周一零点换周，双人分别判断。已经记过仍可继续收集灯页。不会发放游园币或扣除旧物品。
+
+成功返回 action 和 message，随后重读本人手记，来访期间同时重读好友。首次收到 409 重读进度，403 停止访问，422 检查字段。写入结果未知时保留原请求与原键核对。
+
+```bash
+curl https://fishpi.cn/api/v3/me/town/pond/fold -H 'Authorization: Bearer <访问令牌>' \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <本次操作编号>' \
+  -d '{"revision":3,"color":"moon","car":""}'
+```
+
+#### 溪畔农场
+
+##### 读取我的农场
+
+`GET /api/v3/me/farm`
+
+需要网站第一方 Bearer 和 `profile.read`。无请求参数。首次返回开垦预览，只有提交 open 才建档，原有游园币余额保留。时间为毫秒时间戳，日期按北京时间计算。读取不会收获、交易或发币。
+
+响应字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| revision | 存档版本，0 表示尚未开垦 | 1 |
+| balance | 游园币余额，钱包尚未开通时为 null | 24 |
+| serverNow | 当前时间 | 1797800400000 |
+| nextDay | 下一次日切 | 1797868800000 |
+| season | 当前季节 | 冬 |
+| weather | 天气，sun 晴、cloud 多云、rain 雨 | sun |
+| tomorrow | 明天天气 | rain |
+| level | 农场等级 | 1 |
+| xp | 总经验 | 24 |
+| startXp | 本级经验起点 | 0 |
+| nextXp | 升级所需总经验，满级为 null | 32 |
+| crops | 原九种作物及本人库存，按原顺序排列。扩展目录另见 nursery.extraCrops | [] |
+| - id | 作物编号 | scallion |
+| - name | 名称 | 小葱 |
+| - minutes | 生长分钟数 | 10 |
+| - buy | 单份种子价格 | 1 |
+| - sell | 单份收购价 | 2 |
+| - xp | 当前播种后每块地的收获经验 | 4 |
+| - inSeason | 本季有经验加成 | false |
+| - plots | 所需已开垦地块数 | 6 |
+| - seeds | 种子份数 | 6 |
+| - stock | 收获物份数 | 3 |
+| nursery | 本人的土地与种子册。没有此字段时保持原版功能，不使用育种动作 | {} |
+| nursery.version | 当前种子册协议版本 | 1 |
+| nursery.week | 本周一的北京日期 | 2026-12-21 |
+| nursery.slots | 试育和复种共用位置数。6 块地为 1，达到 12 块时为 2 | 1 |
+| nursery.extraCrops | 39 种扩展作物，字段与 crops 的每一项一致。先拼到原目录后面，再统计库存、混种和估算仓库 | [] |
+| nursery.lines | 48 条配方，以 crop 对应两段目录的 id。分别提供类别 family、等级 grade、当季 season、最低土质 soil、搭配作物 partner、变种名 variant 和用途 use | [] |
+| - crop | 基础作物编号 | lettuce |
+| - adjacent | true 在播种时看全场共边邻作，成熟未收也算。false 看本块田最近一次收获 | false |
+| - unlocked | 当前能否买种和播种。五级新品另需完成一个同类变种的留种。金穗稻仍只需 24 块地 | true |
+| - tries | 已成功入仓的试育次数，0 至 4。第一次试育入仓后无需再准备搭配作物 | 1 |
+| - found | 已发现变种 | true |
+| - grown | 发现后已复种并收获的次数，2 表示永久留种 | 1 |
+| - fresh | 本周已完成留种或收获过这一稳定品种，可供本人花市回访 | false |
+| nursery.soil | 按地号排列。rank 从 0 到 3 分别是普通土、沃土、红土、黑土。kinds 和 days 是改良所需累计种类、收获日，分别记至 6 和 18。previous 是前茬，sign 是私人地牌，两者无记录时为空串 | [] |
+| - neighbors | 全景中与本块共边的已开垦地号，翻页不变 | [2,4] |
+| - cost | 下一次改良所需肥料袋数 | 0 |
+| - need | 未满足的养地条件，空串表示养地条件满足。仍需检查是否空地和肥料余量 | 先在这块地收获一次，首块免费 |
+| nursery.workshop | made 是已经制作的纪念品作物编号，placed 按地点给出正在摆放的纪念品，windmill 是风车展示的留种品种或空串 | {"made":["lettuce"],"placed":{"yard":"lettuce"},"windmill":""} |
+| tiers | 按顺序扩建的各阶段 | [] |
+| - level | 要求等级 | 5 |
+| - plots | 本阶段总块数 | 9 |
+| - price | 本次扩建费用 | 60 |
+| - capacity | 仓库容量 | 144 |
+| - benefit | 设施说明 | 开放水井 |
+| beds | 当前田地，按序编号，空地为 null | [] |
+| - crop | 作物编号 | scallion |
+| - strain | 普通播种省略。trial 试育，grow 复种，stable 留种后种植 | trial |
+| - plantedAt | 播种时间 | 1797800400000 |
+| - readyAt | 照料后的成熟时间，成熟后不会枯萎 | 1797801000000 |
+| - xp | 本茬经验 | 4 |
+| - watered | 已经浇水 | false |
+| - fertilized | 已经施肥 | false |
+| - weeded | 好友已除草 | false |
+| fertilizer | 剩余肥料 | 6 |
+| sales | 当日已用收购额度 | 10 |
+| salesLimit | 每日收购额度，只计算售出金额 | 360 |
+| waterPercent | 浇水缩短的原时长百分比 | 10 |
+| boostPercent | 施肥缩短的原时长百分比 | 20 |
+| visitable | 允许互关好友照料 | false |
+| helpCount | 好友累计照料地块次数 | 0 |
+| henReady | 今日鸡舍可喂食 | false |
+| relief | 是否可领应急种子 | false |
+| mix | 本人的混种和渡口开饭进度，旧存档读取时即提供空位和空进度 | {"plans":[null,null,null],"supper":{"journey":null,"opened":{},"display":null}} |
+| trial | 本人的试验田和作物传承，老存档初次读取时仅展示空记录 | {"plot":0,"previous":[null,null,null,null,null,null],"recipes":[],"featured":null,"rotation":{"recipes":[],"featured":null}} |
+| tablePrep | 本人丰收换桌的当前进度，未接单或收席后为 null。story 是当前席面，plots 是本席已记过的不同地号，最多六个。详细菜单与纪念见本人的小镇 harvest.tables | {"story":"swap","plots":[2,5]} |
+| oldShop.weights | 本人老铺试排时每格的分量，单位为两，独立于种价 | {"scallion":1,"lettuce":2,"radish":3,"tomato":5,"wheat":8,"rice":12} |
+| oldShop.menu | 按种类数 kinds 和两样必放的招牌 pair 分组。totals 是本组可选的分量，从轻到重。done 是本人交过两解的分量。示例列出一组 | [{"kinds":3,"pair":["scallion","lettuce"],"totals":[11,12,13,14,15,16,17,19,20,21,23,29],"done":[11]}] |
+| oldShop.active | 本人的当前订单，无订单时为 null。total 是目标分量，first 是已交的第一解，未交时为 null | {"kinds":3,"pair":["scallion","lettuce"],"total":11,"first":{"scallion":4,"lettuce":1,"tomato":1}} |
+| oldShop.pages | 最近六道不同订单的两解，旧到新，day 为北京时间日期。重玩完成时替换该单并移到末页，不重复计数 | [{"kinds":3,"pair":["scallion","lettuce"],"total":11,"first":{"scallion":4,"lettuce":1,"tomato":1},"second":{"scallion":3,"lettuce":1,"radish":2},"day":"2026-03-20"}] |
+| seedFair.number、total | 当前街坊种袋序号、样本总数，由 1 开始。街坊过关后换袋，最后一袋之后从头开始 | 1、380 |
+| seedFair.sample | 当前街坊种袋，六格从上排到下排，每排从左到右 | ["scallion","lettuce","radish","scallion","lettuce","radish"] |
+| seedFair.active | 本人的试排，未选种时为 null。source 为 village、own 或 friend。plots 是原六格，floor 是整袋最低本钱。确认两格后返回 rotated 新六格和本轮最低本钱 budget，未确认时两者为 null。失效好友题只返回右侧两个字段 | {"source":"friend","expired":true} |
+| seedFair.seals | 按换上的作物收集，最多六种，金印不降级 | [{"crop":"scallion","gold":true}] |
+| seedFair.pages | 最近六页本人成果，旧到新，day 为北京时间日期。只保留新种法、留种位置、本钱和成色 | [{"plots":["scallion","lettuce","scallion","scallion","lettuce","scallion"],"top":1,"bottom":5,"cost":5,"gold":true,"day":"2026-12-25"}] |
+| puzzles.sources | 题材按最近收齐的种法去重，最多 6 份，另可沿用渡口当前已完成的轮次和开张菜单。goals 仅含有解目标 | [{"counts":{"scallion":2,"lettuce":2,"radish":2},"goals":["cost","land"]}] |
+| puzzles.pending | 每批合格混种还差几块收齐 | [4] |
+| puzzles.practice | 三册练习当前题面。number 从 1 开始，total 为本册题数，completed 表示已通关过本册。hint 是最优解中可以换走的一种作物。通过才有 best | [{"goal":"cost","start":{"scallion":2,"lettuce":2,"radish":2},"target":11,"hint":"radish","answer":null,"number":1,"total":380,"completed":false}] |
+| puzzles.post | 本人唯一的题目，未出题为 null。answer 是自己先试过的解法，shared 表示是否挂出 | {"goal":"cost","start":{"scallion":2,"lettuce":2,"radish":2},"target":11,"answer":{"scallion":2,"lettuce":3,"radish":1},"best":10,"shared":false} |
+| trial.plot | 插牌的地号，从 1 开始。0 表示未插牌 | 1 |
+| trial.previous | 与 beds 等长，按地号记录第一次插牌后各地最近一次成功收获的作物编号。未收过为 null | ["rice",null,null,null,null,null] |
+| trial.recipes | 按发现顺序保存种法。crop 是水稻之后收获的小葱或番茄，plot 和 day 是首次发现的地号和北京日期。servedDay 是初次招待日期，还没招待为 null | [{"crop":"scallion","plot":1,"day":"2026-12-23","servedDay":null}] |
+| trial.featured | 上次选用的水稻菜，尚未招待过水稻菜的常客为 null | scallion |
+| trial.rotation.recipes | 另外 16 种轮作的记录。id 用连字符连接两次收获的作物编号。plot、day、servedDay 含义同上 | [{"id":"scallion-lettuce","plot":1,"day":"2026-12-24","servedDay":null}] |
+| trial.rotation.featured | 当前选用的轮作菜。非空时优先显示这道菜，为 null 时显示 trial.featured，二者都为空表示尚未选菜 | scallion-lettuce |
+| - plans | 依次对应 1 至 3 号种法，空位为 null | [{"rice":2,"lettuce":4},null,null] |
+| - supper | 筹备、已开张的菜单和渡口布置 | {"journey":null,"opened":{},"display":null} |
+| -- journey | 正在筹备的路线，未开始或已结束为 null | {"route":"takeout","rounds":[{"scallion":2,"lettuce":2,"radish":2}],"pending":null} |
+| --- route | takeout 外带小摊、table 河边长桌 | takeout |
+| --- rounds | 按完成顺序记录已收齐的种法，最多三茬 | [{"scallion":2,"lettuce":2,"radish":2}] |
+| --- pending | 正在田里的本茬种法、尚未收获的地号和播种时间，无则为 null | {"counts":{"scallion":2,"lettuce":2,"radish":2},"plots":[3,4,5,6],"plantedAt":1797800400000} |
+| -- opened | 每条已开张路线最近一次选中的轮次和种法 | {"table":{"round":1,"counts":{"wheat":2,"rice":2,"radish":2}}} |
+| -- display | 正在展示的已开张路线，尚无为 null | table |
+
+```bash
+curl https://fishpi.cn/api/v3/me/farm -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 读取允许照料的互关农场
+
+`GET /api/v3/me/farm/friends`
+
+需要网站第一方 Bearer 和 `profile.read`。仅列出主动开放的互关农场，每页 12 位。
+
+响应字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| page | 当前页 | 1 |
+| more | 有下一页 | false |
+| items | 好友列表 | [] |
+| - id | 好友编号 | 123456 |
+| - name | 显示名 | 阿禾 |
+| - revision | 对方的农场版本 | 12 |
+| - level | 农场等级 | 5 |
+| - count | 可照料的地块数 | 3 |
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 可选页码，1 至 100000，默认 1 | 1 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/farm/friends?p=1' -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 读取互关好友挂出的街坊题
+
+`GET /api/v3/me/farm/challenges`
+
+需要网站第一方 Bearer 和 `profile.read`。只列有效互关好友当前挂出的题，每页 12 题，与是否允许照料无关。没有按编号读取私题的接口。收回、失去互关或账号停用后不再列出。仅返回题面和读者自己交过的解法，不返回出题人的答案、进度、地块、库存或其他人的记录。
+
+响应字段
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| page | 当前页 | 1 |
+| more | 有下一页 | false |
+| items | 当前可答题目 | [] |
+| - ownerId | 出题人编号 | 123456 |
+| - name | 显示名 | 阿禾 |
+| - issue | 每次挂出重新生成的编号，不代替互关校验 | e1e37b69-fecf-4a81-9cec-320cf2581c07 |
+| - start | 六格原种法 | {"scallion":2,"lettuce":2,"radish":2} |
+| - goal | cost 省种钱、time 少等待、land 少占地 | cost |
+| - target | 出题人达到的数值，答题时不能超过 | 11 |
+| - answer | 读者本人的最佳解法，没有则为 null | null |
+| - best | 已通过时提供的理论最小值 | 10 |
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| p | 可选页码，1 至 100000，默认 1 | 1 |
+
+```bash
+curl 'https://fishpi.cn/api/v3/me/farm/challenges?p=1' -H 'Authorization: Bearer <访问令牌>'
+```
+
+##### 操作农场
+
+`POST /api/v3/me/farm/{action}`
+
+需要网站第一方 Bearer、`settings.write` 和 `Idempotency-Key`。JSON 必填整数 revision，help 用对方的版本，其余用本人的版本。下表只列额外字段。地块从 1 开始，播种、浇水、施肥、收获传 plot 为 0 时操作所有符合条件的地，种子、肥料或空间不足会整批取消。浇水与施肥每茬各一次，下雨或温室可自动浇水。卖菜不占用宠物兼职额度，也不计入游园周奖励。
+
+| action | 额外字段 | 说明 |
+| --- | --- | --- |
+| open | 无 | 免费开垦并领取首批种子和肥料 |
+| sow | plot、crop | 按块消耗指定种子，普通播种不会触发变异 |
+| soil-upgrade | plot、rank、cost | 指定一块空地，传当前土质和所需肥料数。逐级改良，成功后永久保留 |
+| plot-sign | plot、crop | 在黑土挂一个已留种品种的私人地牌，空串收起 |
+| breed | plot、crop、mode | 用普通种子试育 trial、复种 grow 或种植稳定品种 stable。前两种必须指定单块地，stable 允许 plot 为 0 种满空地 |
+| craft | crop、count | 确认交出 3 份普通库存。需先留种，仅 lettuce、berry、sunflower，每种限做一件，count 固定为 3 |
+| place-craft | place、crop | 地点填 yard、stall 或 ferry，crop 传已制作的纪念品作物编号，空串收起。移到新位置时自动腾出旧位置，被替换的纪念品回到收藏 |
+| windmill | crop | 24 块地后在风车展架摆放一种已留种的作物，空串收起 |
+| puzzle-solve | goal、counts | 解本人该册当前练习，已通过只能提交更优解 |
+| puzzle-next | goal | 通过后翻下一题，最后一题后回到第一题，保留通关标记 |
+| puzzle-create | source、goal、counts | source 是当前 puzzles.sources 从 1 开始的序号。必须先试解，保存为私题。可覆盖私题，已挂出的要先收回 |
+| puzzle-share | 无 | 挂出本人的题目，仅有效互关好友可见、可答 |
+| puzzle-hide | 无 | 收回本人题目，旧挂出编号永久失效，私题保留 |
+| puzzle-answer | ownerId、issue、counts | 用本人的农场版本提交，服务端重查挂出编号、对方状态和互关，仅在本人保留最近 24 个挂出编号的最佳解法 |
+| shop-start | kinds、pair、total | 从 oldShop.menu 选 3 至 5 种、两样不同的招牌和本组可选分量。一次保留一张订单 |
+| shop-first | counts | 提交符合当前订单的第一种六格配比，确认后可稍后再交第二解 |
+| shop-finish | counts | 按同一张订单交另一种配比，至少一种作物的格数须改变，成功后结束本单 |
+| shop-leave | 无 | 撤下当前订单及尚未配对的第一解。保留历次完成进度和手记 |
+| seed-join | seedSource 及对应的来源字段 | village 只加 number，取当前 seedFair.number。own 只加 batch，取 puzzles.sources 从 1 开始的下标。friend 只加 ownerId 和 issue，取互关好友挂出的题面 |
+| seed-rotate | firstPlot、firstCrop、secondPlot、secondCrop | 选两个不同的格号和各自的后茬。允许从原六格重新选两格，不可重复提交同一组结果 |
+| seed-finish | top、bottom | 从上排 1 至 3 和下排 4 至 6 各留一格，两格不能同列。必须达到本轮最低本钱，成绩与印由服务端计算 |
+| seed-leave | 无 | 结束当前试排。好友题失效也可结束，不删除已完成的手记和印 |
+| trial-mark | plot | 在一块已开垦的田上插牌或移牌，传 0 收起。位置不变返回 409。已有作物和种法全部保留 |
+| mix | counts | 按目录顺序从小到大填空地，可留空，不自动买种或卖菜 |
+| plan-save | slot、counts | 保存或覆盖 1 至 3 号种法，保存时不要求有空地和足量种子 |
+| plan-remove | slot | 删除指定种法，其他位置不变 |
+| supper-sow | route、round、counts | 为指定路线播种第 1 至 3 茬，按实际收获的地块推进 |
+| supper-open | route、round | 收齐三茬后选择其中一茬开张并展示，同路线重开替换该路线菜单 |
+| supper-show | route | 在已开张的两种布置之间切换 |
+| supper-stop | route | 放弃本次筹备，保留田地、收成和之前已开张的布置，不退种 |
+| water、fertilize、harvest | plot、nurseryVersion | 浇水、消耗肥料或收获。识别 nursery.version 为 1 后传 nurseryVersion 为 1。旧版可省略，但选中的田里如有新品种或育种株会返回 409 |
+| buy、sell | crop、count、price | 购买种子或卖出收获物，传 1 至 999 份及目录单价 |
+| expand | plots、price | 确认下一阶段的总块数与价格 |
+| compost | crop | 3 份同种收获物换 6 袋肥料 |
+| hens | crop | 鸡舍每天一次，用 1 份小麦或水稻换 8 袋肥料 |
+| visits | allow | 布尔值，是否开放好友照料 |
+| help | ownerId | 为该互关好友浇水、除草，除草缩短 5% 原时长 |
+| relief | 无 | 钱包、库存、种子和田地都空时免费领取 6 份小葱种子 |
+
+首块地在本块第一次收获后免费升沃土，全场仅一次。其余地块收过两种作物、交 2 袋肥升沃土。升红土需要农场 10 级、该地收过 4 种作物、累计 7 个收获日、6 袋肥。升黑土需要农场 20 级、该地收过 6 种作物、累计 18 个收获日、农场已留种至少一个变种、12 袋肥。一天只记一次，无需连续。
+
+试育和复种一、二级种子需要沃土，三、四级需要红土，五级需要黑土。更高土质可以种低级品种。同一品种一次只能培育一株。首次达成配方后播种，例如在收过小葱的沃土上提交 `breed` 的 `{"revision":4,"plot":1,"crop":"lettuce","mode":"trial"}`。试育生菜第一次收获必定发现奶油生菜，其他品种前三次各有 25% 机会，第四次必得。发现后再成功复种两次即可留种。普通收成照常入仓，留种后可在普通土种植，价格、经验与产量不变。满仓或尚未成熟不计次数。原试种牌可以同时生效。
+
+counts 为非空对象，键限已解锁的作物编号，值为 1 至 24 的整数，总数不超过已开垦地块。省略未选的作物。例如 `{"revision":1,"route":"takeout","round":1,"counts":{"scallion":2,"lettuce":2,"radish":2}}`。只传各动作规定的字段，请求体上限 1024 字节。实际播种按当前库存逐种扣种，空地或种子不足整批取消。收支预览不会锁定收购额度，按卖出或配送到账当日结算。
+
+街坊出题从免费开垦后可用。用 mix 或 supper-sow 一次播下六格基础作物，逐格按播种批次收齐才记作题材。私人种法槽、单格播种和未收完的批次不能出题。三册练习和好友试排不需要真实库存，不动地块、种子、经验和钱包。没有额外奖励。
+
+答案 counts 只能用 scallion、lettuce、radish、tomato、wheat、rice。每种保留数取原数和答案数的较小值，六减去保留数之和必须为 1 或 2，调换顺序无效。作物种类至少为原种类数和 3 中的小者，按目录 sell 合计至少保留原值的八成。cost 比较 buy 总价，time 比较未加速时最慢作物的分钟数，这两项要种满六格。land 比较占地，允许只种四或五格。得分须低于原种法且不高于 target，出题时按本人解法确定 target。服务端独立枚举可达目标。无解或伪造参数返回 422，过期版本返回 409。交卷时不再互关或挂出编号已失效统一返回 403。已提交的相同键仅重放原回执，不重新写入。
+
+老铺新传开垦后可玩。两次都只试排，不占田、不动库存、经验或钱包。订单、配比与手记仅本人可见。两样招牌不分先后，返回时按基础作物目录排列。只有至少能配出两解的分量可选。每解只提交用到的基础作物和各自的正整数格数，合计六格，包含两样招牌，作物种类数正好等于 kinds。按 oldShop.weights 计算的合计分量须正好等于 total，单纯对调位置不算新解。条件或配比不符返回 422。农场版本或订单阶段变化返回 409，需重读本人农场确认进度。
+
+例如小葱和生菜必放，三种合计十一两。按 shop-start、shop-first、shop-finish 顺序分别提交以下三个对象。每次从最新农场读取 revision，使用独立幂等键。结果未确认时沿用原内容和原键核对。
+
+```json
+[
+  {"revision":1,"kinds":3,"pair":["scallion","lettuce"],"total":11},
+  {"revision":2,"counts":{"scallion":4,"lettuce":1,"tomato":1}},
+  {"revision":3,"counts":{"scallion":3,"lettuce":1,"radish":2}}
+]
+```
+
+邻里种子会只在纸上试排。开垦后可选一袋，种袋按 scallion、lettuce、radish、tomato、wheat、rice 的顺序逐列由上到下放入，格号顺序为 1、4、2、5、3、6。每格可选下表中对应的后茬，只使用这六种基础作物，不要求先发现菜谱。留种的两格免费，另外四格按本次作物目录的 buy 相加。本钱等于 budget 就过关，等于 floor 时给换上的作物盖金印。不会播种、消耗库存、解锁菜谱、发放经验或产生游园币收支。
+
+第一袋可依次向 seed-join、seed-rotate、seed-finish 提交下列内容。每次使用独立幂等键，并重读农场的最新 revision。
+
+```json
+[
+  {"revision":1,"seedSource":"village","number":1},
+  {"revision":2,"firstPlot":3,"firstCrop":"scallion","secondPlot":6,"secondCrop":"scallion"},
+  {"revision":3,"top":1,"bottom":5}
+]
+```
+
+好友只提供当前公开给互关好友的原种法，不使用任何人的解法。接题、读回进度、轮作和结算都重新核验出题人状态、当前互关与本次挂出编号。失效后不能继续，写入返回 409，重读后可用 seed-leave 结束。收回再挂会换编号。完成的手记和印仅本人可见，不含出题人、编号、原题或改种位置，收回和取消互关不会删除成果。本操作不交卷，也不改变对方农场。
+
+试验田从开垦六块地起可用。第一次插牌后，每块地各自记录上一茬。同一块田连续两次收获的作物符合下表，且第二次收获时该地有牌，就能学会对应菜谱。中途收获其他作物会更新前茬，换地或收牌保留已经发现的菜谱。单种、混种和渡口备菜都能触发。满仓失败整批回滚。种子、入库品种、价格和经验沿用原作物，无额外奖励。
+
+| 前茬作物 | 可接的两种后茬与菜谱 |
+| --- | --- |
+| rice 水稻 | scallion 葱香饭团、tomato 番茄米汤 |
+| scallion 小葱 | lettuce 葱香菜卷、wheat 葱油烙饼 |
+| lettuce 生菜 | radish 凉拌萝卜丝、tomato 翡翠番茄盏 |
+| radish 萝卜 | scallion 萝卜丝饼、rice 砂锅萝卜饭 |
+| tomato 番茄 | wheat 番茄汤面、berry 双红冰沙 |
+| wheat 小麦 | radish 萝卜酥角、goldrice 金穗蒸糕 |
+| berry 草莓 | lettuce 莓香鲜蔬盏、apple 莓心烤苹果 |
+| apple 苹果树 | berry 苹果草莓串、goldrice 桂香苹果粥 |
+| goldrice 金穗稻 | rice 双稻荷叶饭、apple 金米苹果酥 |
+
+例如在 1 号田先收小葱再收生菜，学会葱香菜卷。招待常客时向小镇 trial-serve 发送 `{"revision":3,"farmRevision":6,"day":"2026-12-24","rotationId":"scallion-lettuce"}`。水稻接小葱的葱香饭团仍用 `"crop":"scallion"`。切回水稻菜时 trial.rotation.featured 清空。招待不消耗收成，不发币，也不影响普通夜市或画册。
+
+渡口开饭每茬用起步六种中的六块地。饼料为小葱和小麦，汤菜为生菜、萝卜和番茄。只有本轮 supper-sow 登记的六块地都正常收获后才记录种法。普通播种不计入，分批收获有效，无时限。收成仍然入库，开张、换布置不收取物品或游园币，也不发币。每次只筹备一条路线。
+
+| 轮次 | takeout 外带小摊 | table 河边长桌 |
+| --- | --- | --- |
+| 1 | 恰好三种，饼料、汤菜各至少两块，原生长时间均不超过 60 分钟 | 恰好三种，饼料、汤菜、水稻各至少两块 |
+| 2 | 两块小葱、两块生菜，萝卜与番茄共两块 | 两块水稻、两块饼料、两种汤菜各一块 |
+| 3 | 比第二茬换入 1 至 4 块，水稻数量不变，去葱，恰好两块饼料，至少一块番茄 | 与外带相同，换入量按各品种新增份数之和计算，与地号无关 |
+
+返回 action 和 message。收到回执后重新读取。结果未知时以原操作、原请求体和原键核对，首次收到 409 时刷新状态并重新确认。
+
+```bash
+curl https://fishpi.cn/api/v3/me/farm/sow -H 'Authorization: Bearer <访问令牌>' \
+  -H 'Content-Type: application/json' -H 'Idempotency-Key: <本次操作编号>' \
+  -d '{"revision":1,"plot":1,"crop":"scallion"}'
+```
+
 #### 游园中心（第一方本人游戏）
 
 ##### 读取游园页面
@@ -13678,14 +14353,16 @@ curl 'https://fishpi.cn/api/v3/me/cultivation/guild-contribute' -H 'Authorizatio
 
 支持喷漆的版本另有 `paintShop`。其中 `catalog[]` 提供每款车漆的车型 ID `car`、车漆 ID `paint`、展示名 `name` 和游园币售价 `price`。`owned[]` 和 `equipped[]` 中每项都包含 `car`、`paint`。前者表示本人已永久解锁；后者列出当前使用特殊车漆的车型，其余车型使用原厂漆。停车中的 `driving.paint`、`occupant.paint` 随车主当前配色变化，空串为原厂漆。
 
-当前十一款车型各有四款配色。展示和购买均按 `car` 与 `paint` 的组合识别。夜鳐 GT（`nightray`）的四款专属漆每款 2,000 游园币，其余车型每款 360 游园币。例如夜鳐的 `glacier` 为霜刃极光，绯红八六（`scarlet`）的 `glacier` 为冰川双线，各自独立解锁。购买时提交该组合的目录报价。
+当前十四款车型各有四款专属漆。夜鳐 GT（`nightray`）、青鸾 S（`qingluan`）、焰鲤 RS（`flamekoi`）和云鲸 V（`cloudwhale`）均为非初始车，默认售价 18,888 游园币，每小时 105 币，单次停车最多计费 8 小时，默认上限 840 币。实际售价和费率以服务端目录为准。
+
+上述四款车的专属漆每款 2,000 游园币，其余车型每款 360 游园币。展示与购买时按 `car` 与 `paint` 的组合识别，提交该组合的目录报价。例如夜鳐的 `glacier` 为霜刃极光，绯红八六（`scarlet`）的 `glacier` 为冰川双线，各自独立解锁。
 
 `POST /api/v3/me/parking/{action}` 使用第一方 Bearer、`settings.write` 和 `Idempotency-Key`。按动作提交以下 JSON 字段。
 
 | action | 字段 | 效果 |
 |---|---|---|
 | starter | car | 免费领取三款初始车之一并开放一个车位 |
-| buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认。夜鳐 GT 默认价为 18,888 游园币，以实际目录为准。旧客户端省略 expectedPrice 时仍按夜鳐原价 6,000 核对 |
+| buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认。旧客户端省略 expectedPrice 时，夜鳐 GT 仍按旧价 6,000 核对，其他车按各自默认价核对 |
 | paint-buy | car、paint、expectedPrice | 先拥有车辆，按确认时的整数报价永久解锁并换上此漆；已解锁时不能重复扣费 |
 | paint-equip | car、paint | 免费换上本车已解锁的车漆；paint 空串恢复原厂漆 |
 | park | car、hostId，可选 note、petId | 驾驶已拥有的车停入其他玩家的空位，可留预设便签或携带宠物副驾 |

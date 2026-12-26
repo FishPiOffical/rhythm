@@ -1525,6 +1525,60 @@
       ]
     },
     {
+      "name": "town_pond",
+      "description": "小镇池塘手记、灯船收藏与来访许可",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "visitGate", "type": "int" },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
+      "name": "town_pond_mail",
+      "description": "互关来访的最近一艘纸船与一封灯笺",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 39 },
+        { "name": "senderId", "type": "String", "length": 19 },
+        { "name": "receiverId", "type": "String", "length": 19 },
+        { "name": "lastAt", "type": "long" },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
+      "name": "town_scenery",
+      "description": "渡口每月的花廊与河灯票数",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 7 },
+        { "name": "flowers", "type": "int" },
+        { "name": "lanterns", "type": "int" }
+      ]
+    },
+    {
+      "name": "town_ferry",
+      "description": "渡口每周新增的共建次数",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 10 },
+        { "name": "lights", "type": "int" }
+      ]
+    },
+    {
+      "name": "town",
+      "description": "小镇布置、故事手记与农场配送",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
+      "name": "farm",
+      "description": "账号农场、田地与仓库",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 19 },
+        { "name": "visitable", "type": "int" },
+        { "name": "stateJson", "type": "String", "length": 65535 }
+      ]
+    },
+    {
       "name": "garden_showcase",
       "description": "宗门建设、个人车库陈列及游园写锁",
       "keys": [

@@ -1,5 +1,1088 @@
 {
   "schemas": {
+    "FarmCropId": {"type": "string","enum": ["scallion","lettuce","bokchoy","spinach","cabbage","iceplant","radish","potato","sweetpotato","taro","yam","lily","tomato","cucumber","pepper","pumpkin","eggplant","melon","wheat","rice","soy","corn","buckwheat","goldrice","cherry","grape","berry","apple","peach","pear","daisy","sunflower","rapeseed","lavender","rose","peony","mint","basil","rosemary","perilla","lemongrass","vanilla","cress","chestnut","caltrop","cane","lotus","gorgon"]},
+    "FarmCropOrEmpty": {"type": "string","enum": ["","scallion","lettuce","bokchoy","spinach","cabbage","iceplant","radish","potato","sweetpotato","taro","yam","lily","tomato","cucumber","pepper","pumpkin","eggplant","melon","wheat","rice","soy","corn","buckwheat","goldrice","cherry","grape","berry","apple","peach","pear","daisy","sunflower","rapeseed","lavender","rose","peony","mint","basil","rosemary","perilla","lemongrass","vanilla","cress","chestnut","caltrop","cane","lotus","gorgon"]},
+    "FarmStrain": {"type": "string","enum": ["trial","grow","stable"],"description": "试育、复种、已留种。普通播种没有此字段"},
+    "FarmHarvestGood": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string","description": "作物编号"},
+        "name": {"type": "string","description": "作物名称"},
+        "stock": {"type": "integer","description": "本人收获物数量"},
+        "total": {"type": "integer","description": "一整箱总价"}
+      },
+      "required": ["id","name","stock","total"],
+      "additionalProperties": false
+    },
+    "FarmNewCrop": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string","enum": ["bokchoy","spinach","cabbage","iceplant","potato","sweetpotato","taro","yam","lily","cucumber","pepper","pumpkin","eggplant","melon","soy","corn","buckwheat","cherry","grape","peach","pear","daisy","sunflower","rapeseed","lavender","rose","peony","mint","basil","rosemary","perilla","lemongrass","vanilla","cress","chestnut","caltrop","cane","lotus","gorgon"]},
+        "name": {"type": "string","description": "名称"},
+        "minutes": {"type": "integer","description": "原始生长分钟数"},
+        "buy": {"type": "integer","description": "种子单价"},
+        "sell": {"type": "integer","description": "收购单价"},
+        "xp": {"type": "integer","description": "当前播种的经验"},
+        "inSeason": {"type": "boolean","description": "当季加成"},
+        "plots": {"type": "integer","description": "需要的地块数"},
+        "stock": {"type": "integer","description": "收获物份数"},
+        "seeds": {"type": "integer","description": "种子份数"}
+      },
+      "required": ["id","name","minutes","buy","sell","xp","inSeason","plots","stock","seeds"],
+      "additionalProperties": false
+    },
+    "FarmMaterial": {"type": "string","enum": ["lettuce","berry","sunflower"]},
+    "FarmWorkshop": {
+      "type": "object",
+      "properties": {
+        "made": {"type": "array","items": {"$ref": "#/components/schemas/FarmMaterial"},"minItems": 0,"maxItems": 3,"uniqueItems": true},
+        "placed": {"type": "object","properties": {"yard": {"$ref": "#/components/schemas/FarmMaterial"},"stall": {"$ref": "#/components/schemas/FarmMaterial"},"ferry": {"$ref": "#/components/schemas/FarmMaterial"}},"required": [],"additionalProperties": false},
+        "windmill": {"$ref": "#/components/schemas/FarmCropOrEmpty"}
+      },
+      "required": ["made","placed","windmill"],
+      "additionalProperties": false
+    },
+    "FarmLand": {
+      "type": "object",
+      "properties": {
+        "rank": {"type": "integer","minimum": 0,"maximum": 3,"description": "0 普通土，1 沃土，2 红土，3 黑土"},
+        "cost": {"type": "integer","enum": [0,2,6,12],"description": "升一级所需肥料袋数"},
+        "need": {"type": "string","description": "未满足的条件或空串，另核对空地与肥料"},
+        "previous": {"$ref": "#/components/schemas/FarmCropOrEmpty"},
+        "kinds": {"type": "integer","minimum": 0,"maximum": 6},
+        "days": {"type": "integer","minimum": 0,"maximum": 18},
+        "neighbors": {"type": "array","items": {"type": "integer","minimum": 1,"maximum": 24},"minItems": 1,"maxItems": 4,"uniqueItems": true,"description": "共边的已开地号，按全景计算"},
+        "sign": {"$ref": "#/components/schemas/FarmCropOrEmpty"}
+      },
+      "required": ["rank","cost","need","previous","kinds","days","neighbors","sign"],
+      "additionalProperties": false
+    },
+    "FarmBreedingLine": {
+      "type": "object",
+      "properties": {
+        "crop": {"$ref": "#/components/schemas/FarmCropId"},
+        "family": {"type": "string","enum": ["叶菜","根茎","瓜菜","粮豆","水果","花卉","香草","水生"]},
+        "grade": {"type": "integer","minimum": 1,"maximum": 5},
+        "season": {"type": "string","enum": ["春","夏","秋","冬"]},
+        "partner": {"$ref": "#/components/schemas/FarmCropId"},
+        "adjacent": {"type": "boolean","description": "true 为播种时共边邻作，false 为同地前茬"},
+        "soil": {"type": "integer","minimum": 1,"maximum": 3},
+        "variant": {"type": "string"},
+        "use": {"type": "string"},
+        "unlocked": {"type": "boolean"},
+        "tries": {"type": "integer","minimum": 0,"maximum": 4},
+        "found": {"type": "boolean"},
+        "grown": {"type": "integer","minimum": 0,"maximum": 2},
+        "fresh": {"type": "boolean","description": "本周完成留种或收获该稳定品种"}
+      },
+      "required": ["crop","family","grade","season","partner","adjacent","soil","variant","use","unlocked","tries","found","grown","fresh"],
+      "additionalProperties": false
+    },
+    "FarmNursery": {
+      "type": "object",
+      "properties": {
+        "version": {"type": "integer","minimum": 1,"maximum": 1},
+        "week": {"type": "string","format": "date"},
+        "slots": {"type": "integer","minimum": 1,"maximum": 2},
+        "extraCrops": {"type": "array","items": {"$ref": "#/components/schemas/FarmNewCrop"},"minItems": 39,"maxItems": 39},
+        "lines": {"type": "array","items": {"$ref": "#/components/schemas/FarmBreedingLine"},"minItems": 48,"maxItems": 48},
+        "soil": {"type": "array","items": {"$ref": "#/components/schemas/FarmLand"},"minItems": 6,"maxItems": 24},
+        "workshop": {"$ref": "#/components/schemas/FarmWorkshop"}
+      },
+      "required": ["version","week","slots","extraCrops","lines","soil","workshop"],
+      "additionalProperties": false
+    },
+    "TownFlowerChoice": {
+      "type": "object",
+      "properties": {
+        "crop": {"$ref": "#/components/schemas/FarmCropId"},
+        "variant": {"type": "string"},
+        "use": {"type": "string"},
+        "fresh": {"type": "boolean"}
+      },
+      "required": ["crop","variant","use","fresh"],
+      "additionalProperties": false
+    },
+    "TownFlowerVisit": {
+      "type": "object",
+      "properties": {
+        "week": {"type": "string","format": "date"},
+        "day": {"type": "string","format": "date"},
+        "crop": {"$ref": "#/components/schemas/FarmCropId"},
+        "style": {"type": "string","enum": ["carry","display"]},
+        "guest": {"type": "string","enum": ["herb","painter","boat","post"]}
+      },
+      "required": ["week","day","crop","style","guest"],
+      "additionalProperties": false
+    },
+    "TownFlowerRun": {
+      "type": "object",
+      "properties": {
+        "crop": {"$ref": "#/components/schemas/FarmCropOrEmpty"},
+        "guest": {"type": "string","enum": ["gardener","herb","painter","boat","post"]},
+        "fresh": {"type": "boolean"},
+        "route": {"type": "string","enum": ["walk","exploration","expression"]},
+        "destination": {"type": "string","enum": ["bridge","market"]},
+        "byCar": {"type": "boolean"},
+        "decoration": {"type": "string","enum": ["box","stall"]},
+        "source": {"oneOf": [{"$ref": "#/components/schemas/TownShiftSource"},{"type": "null"}]}
+      },
+      "required": ["crop","guest","fresh","route"],
+      "additionalProperties": false
+    },
+    "TownFlowerPage": {
+      "type": "object",
+      "properties": {
+        "crop": {"$ref": "#/components/schemas/FarmCropOrEmpty"},
+        "guest": {"type": "string","enum": ["gardener","herb","painter","boat","post"]},
+        "fresh": {"type": "boolean"},
+        "route": {"type": "string","enum": ["walk","exploration","expression"]},
+        "destination": {"type": "string","enum": ["bridge","market"]},
+        "byCar": {"type": "boolean"},
+        "decoration": {"type": "string","enum": ["box","stall"]},
+        "source": {"oneOf": [{"$ref": "#/components/schemas/TownShiftSource"},{"type": "null"}]},
+        "motif": {"type": "string","enum": ["sample","foot","pet","cart"]},
+        "dye": {"type": "boolean"},
+        "day": {"type": "string","format": "date"}
+      },
+      "required": ["crop","guest","fresh","route","destination","byCar","decoration","source","motif","dye","day"],
+      "additionalProperties": false
+    },
+    "TownFlowerFair": {
+      "type": "object",
+      "properties": {
+        "week": {"type": "string","format": "date"},
+        "choices": {"type": "array","items": {"$ref": "#/components/schemas/TownFlowerChoice"},"minItems": 0,"maxItems": 48},
+        "skills": {"type": "array","items": {"type": "string","enum": ["exploration","expression"]},"minItems": 0,"maxItems": 2,"uniqueItems": true},
+        "active": {"oneOf": [{"$ref": "#/components/schemas/TownFlowerRun"},{"type": "null"}]},
+        "pages": {"type": "array","items": {"$ref": "#/components/schemas/TownFlowerPage"},"minItems": 0,"maxItems": 12},
+        "visits": {"type": "array","items": {"$ref": "#/components/schemas/TownFlowerVisit"},"minItems": 0,"maxItems": 12}
+      },
+      "required": ["week","choices","skills","active","pages","visits"],
+      "additionalProperties": false
+    },
+    "FerryMonth": {
+      "type": "object",
+      "properties": {
+        "month": {"type": "string","pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"},
+        "flowers": {"type": "integer","minimum": 0},
+        "lanterns": {"type": "integer","minimum": 0}
+      },
+      "required": ["month","flowers","lanterns"],
+      "additionalProperties": false
+    },
+    "FerryScenery": {
+      "type": "object",
+      "properties": {
+        "month": {"type": "string","pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$"},
+        "week": {"type": "string","format": "date"},
+        "choice": {"type": "string","enum": ["","flowers","lanterns"]},
+        "months": {"type": "array","items": {"$ref": "#/components/schemas/FerryMonth"},"minItems": 0,"maxItems": 12}
+      },
+      "required": ["month","week","choice","months"],
+      "additionalProperties": false
+    },
+    "FarmPlantingCounts": {
+      "type": "object",
+      "description": "已解锁的作物及地块数。总数不超过已开垦面积，渡口开饭每茬恰好 6 块起步作物。",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/components/schemas/FarmCropId"},
+      "additionalProperties": {"type": "integer","minimum": 1,"maximum": 24}
+    },
+    "WindowPiece": {
+      "type": "string", "description": "本人已收集的印章、已开张的菜单、走完的小路或已收席的换桌纪念",
+      "pattern": "^(stamp-(home|farm|valley|pond|delivery|market)|supper-(table|takeout)-[123]|trail-(basket|letter|rain)-(track|ask)-(walk|pet)|tables-(swap-(boat|post)|taste-(post|herb)|return-(herb|boat)))$"
+    },
+    "WindowRibbon": {
+      "type": "string", "enum": ["wheat","wave","lantern"], "description": "麦穗、浪花或灯火，决定第一站与岔路"
+    },
+    "WindowSound": {
+      "type": "string", "enum": ["wheel","hooves","wok","oar","leaves"], "description": "水车、马蹄、炒锅、船桨或竹叶"
+    },
+    "WindowSteps": {
+      "type": "array", "maxItems": 3, "uniqueItems": true, "description": "本人依次找对的地点",
+      "items": {"type": "string", "enum": ["farm","valley","pond","delivery","market"]}
+    },
+    "WindowWalk": {
+      "type": ["object","null"], "description": "当前展品与辨路进度。未布展或寄画完成为 null",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/WindowPiece"},
+        "fromDay": {"type": "string", "description": "回忆日期。开张菜单未记录日期，返回空串", "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"},
+        "ribbon": {"$ref": "#/components/schemas/WindowRibbon"},
+        "steps": {"$ref": "#/components/schemas/WindowSteps"},
+        "sounds": {"type": "array", "maxItems": 2, "uniqueItems": true, "description": "下一站可选的声音，走完三站为空", "items": {"$ref": "#/components/schemas/WindowSound"}},
+        "miss": {"type": "string", "enum": ["","wheel","hooves","wok","oar","leaves"], "description": "上次没找对的声音，否则为空串"}
+      },
+      "required": ["piece","fromDay","ribbon","steps","sounds","miss"],
+      "additionalProperties": false
+    },
+    "WindowLetter": {
+      "type": "object", "description": "仅本人可见的回信，终点决定收画人",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/WindowPiece"},
+        "fromDay": {"type": "string", "description": "回忆日期。开张菜单未记录日期，返回空串", "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$"},
+        "ribbon": {"$ref": "#/components/schemas/WindowRibbon"},
+        "steps": {"$ref": "#/components/schemas/WindowSteps", "minItems": 3},
+        "day": {"type": "string", "description": "寄画日期，按北京时间", "format": "date"},
+        "note": {"type": "string", "enum": ["thanks","invite"], "description": "谢意或邀约"}
+      },
+      "required": ["piece","fromDay","ribbon","steps","day","note"],
+      "additionalProperties": false
+    },
+    "TownGuideStops": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"]},
+      "description": "小镇导游依次拜访的三个不同地点，顺序不同算不同路线"
+    },
+    "TownGuideActive": {
+      "type": ["object","null"], "description": "本趟出发时确认的画页和路线。每走完一站才展示对应的画签。",
+      "properties": {
+        "stops": {"$ref": "#/components/schemas/TownGuideStops"},
+        "page": {"type": "string", "enum": ["foot","pet","cart"]},
+        "borrowed": {"type": "boolean", "description": "出发时是否借用街坊样本"},
+        "marks": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"type": "integer", "minimum": 0, "maximum": 2}, "description": "按站序收集的画签编号"},
+        "signal": {"type": ["string","null"], "pattern": "^[WLB]{2,3}$", "description": "当前风铃提示。前两站 2 声，第三站 3 声，收齐画签后为 null"},
+        "detail": {"type": ["integer","null"], "minimum": 0, "maximum": 2, "description": "要寻访的画签编号，未收齐时为 null"}
+      },
+      "required": ["stops","page","borrowed","marks","signal","detail"],
+      "additionalProperties": false
+    },
+    "TownGuidePage": {
+      "type": "object",
+      "properties": {
+        "stops": {"$ref": "#/components/schemas/TownGuideStops"},
+        "page": {"type": "string", "enum": ["foot","pet","cart"]},
+        "borrowed": {"type": "boolean"},
+        "detail": {"type": "integer", "minimum": 0, "maximum": 2},
+        "found": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "寻访到的地点，必须属于这趟行程"},
+        "day": {"type": "string", "format": "date", "description": "完成日期，按北京时间"}
+      },
+      "required": ["stops","page","borrowed","detail","found","day"],
+      "additionalProperties": false
+    },
+    "TownGuide": {
+      "type": "object", "description": "本人的小镇导游手记，与散步印章和修仙收藏各自独立",
+      "properties": {
+        "active": {"$ref": "#/components/schemas/TownGuideActive"},
+        "done": {"type": "array", "maxItems": 120, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownGuideStops"}, "description": "按首次走通的顺序记录路线"},
+        "pages": {"type": "array", "maxItems": 6, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownGuidePage"}, "description": "最近六条不同路线的手记，最近一次在末尾"}
+      },
+      "required": ["active","done","pages"],
+      "additionalProperties": false
+    },
+    "TownHostGroup": {
+      "type": "string", "enum": ["street","boat","post","herb"], "description": "街坊桌 street，或本人可选的一桌老客"
+    },
+    "TownHostGuest": {
+      "type": "string", "enum": ["boat","post","herb"], "description": "摆渡婆婆、小邮差或采药人"
+    },
+    "TownHostDish": {
+      "type": "string", "enum": ["soup","bread","cake","clear-cup","pepper-skewer","kelp-pot"],
+      "description": "热汤选 soup 或 kelp-pot，干食选 bread 或 pepper-skewer，轻口选 cake 或 clear-cup"
+    },
+    "TownHostMenu": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"$ref": "#/components/schemas/TownHostDish"},
+      "description": "按 boat、post、herb 的座次各选一道符合要求的菜，至少一道小食和一道鱼丸"
+    },
+    "TownHostOrder": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"$ref": "#/components/schemas/TownHostGuest"},
+      "description": "本桌出餐顺序，第二位客人会回访"
+    },
+    "TownHostActive": {
+      "type": ["object","null"], "description": "本人的当前桌，未开席、撤桌或回访成功后为 null",
+      "properties": {
+        "group": {"$ref": "#/components/schemas/TownHostGroup"},
+        "menu": {"anyOf": [{"$ref": "#/components/schemas/TownHostMenu"},{"type": "null"}], "description": "菜单未定时为 null"},
+        "order": {"anyOf": [{"$ref": "#/components/schemas/TownHostOrder"},{"type": "null"}], "description": "未出餐时为 null"}
+      },
+      "required": ["group","menu","order"],
+      "additionalProperties": false
+    },
+    "TownHostPage": {
+      "type": "object",
+      "properties": {
+        "group": {"$ref": "#/components/schemas/TownHostGroup"},
+        "menu": {"$ref": "#/components/schemas/TownHostMenu"},
+        "order": {"$ref": "#/components/schemas/TownHostOrder"},
+        "guest": {"$ref": "#/components/schemas/TownHostGuest", "description": "回头客"},
+        "dish": {"$ref": "#/components/schemas/TownHostDish", "description": "回头客再点的同口味另一道菜"},
+        "day": {"type": "string", "format": "date", "description": "完成日期，按北京时间"}
+      },
+      "required": ["group","menu","order","guest","dish","day"],
+      "additionalProperties": false
+    },
+    "TownHost": {
+      "type": "object", "description": "本人一日东家的客人、当前桌和手记",
+      "properties": {
+        "known": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownHostGuest"}, "description": "可选老客桌，按 boat、post、herb 排列，不含街坊桌"},
+        "active": {"$ref": "#/components/schemas/TownHostActive"},
+        "pages": {"type": "array", "maxItems": 12, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownHostPage"}, "description": "每桌每位回头客只留最近一次，按完成顺序排列"}
+      },
+      "required": ["known","active","pages"],
+      "additionalProperties": false
+    },
+    "TownExhibitPiece": {
+      "type": "string", "enum": ["stamp-home","stamp-farm","stamp-valley","stamp-pond","stamp-delivery","stamp-market","supper","trail","tables","window","seeds","post","shift","lights","shop","guide","host","album"],
+      "description": "本人的六种印章和十二种回忆。trail 和 lights 另从本人池塘取，不在 choices 中"
+    },
+    "TownExhibitStop": {
+      "type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "重访地点。印章取盖章地点，小镇导游取画签寻访地点"
+    },
+    "TownExhibitDay": {
+      "type": ["string","null"], "format": "date", "description": "所选回忆的北京时间日期，渡口开饭为 null"
+    },
+    "TownExhibitSteps": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true, "items": {"type": "string"},
+      "enum": [
+        ["walk","arrive","stamp"],["sow","reap","open"],["ask","search","return"],["reap","seat","serve"],
+        ["show","listen","send"],["pick","rotate","save"],["collect","cross","deliver"],["choose","pass","serve"],
+        ["color","arrange","light"],["order","solve","change"],["plan","ring","find"],["invite","menu","welcome"],
+        ["select","decorate","bind"]
+      ],
+      "description": "按发生顺序提交当前回忆的三个片段，六枚印章共用 walk、arrive、stamp"
+    },
+    "TownExhibitQuestion": {
+      "type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true,
+      "items": {"type": "string", "enum": ["pinwheel","basket","bamboo","boat","mail","bowl"]},
+      "description": "从纸风车、菜篮、竹风铃、灯船、家书、汤碗中选三件不同摆件，按左、中、右排列"
+    },
+    "TownExhibitCover": {
+      "type": "string", "enum": ["snow","lamp","pine"], "description": "三年小展封面，依次为初雪、灯夜、松风"
+    },
+    "TownExhibitChoice": {
+      "type": "object", "description": "小镇或农场可选的本人回忆",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/TownExhibitPiece", "not": {"enum": ["trail","lights"]}},
+        "stop": {"$ref": "#/components/schemas/TownExhibitStop"},
+        "day": {"$ref": "#/components/schemas/TownExhibitDay"}
+      },
+      "if": {"properties": {"piece": {"const": "supper"}}},
+      "then": {"properties": {"day": {"type": "null"}}},
+      "else": {"properties": {"day": {"type": "string"}}},
+      "required": ["piece","stop","day"],
+      "additionalProperties": false
+    },
+    "TownExhibitActive": {
+      "type": ["object","null"], "description": "本人确认选件时的草稿，未选件、取消和定稿后为 null",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/TownExhibitPiece"},
+        "stop": {"$ref": "#/components/schemas/TownExhibitStop"},
+        "day": {"$ref": "#/components/schemas/TownExhibitDay"},
+        "revisited": {"type": "boolean", "description": "是否已经重访，重访后才可定稿"}
+      },
+      "if": {"properties": {"piece": {"const": "supper"}}},
+      "then": {"properties": {"day": {"type": "null"}}},
+      "else": {"properties": {"day": {"type": "string"}}},
+      "required": ["piece","stop","day","revisited"],
+      "additionalProperties": false
+    },
+    "TownExhibitEdition": {
+      "type": ["object","null"], "description": "本人最近一次定稿。新草稿不会覆盖旧版，首次定稿前为 null",
+      "properties": {
+        "piece": {"$ref": "#/components/schemas/TownExhibitPiece"},
+        "stop": {"$ref": "#/components/schemas/TownExhibitStop"},
+        "day": {"$ref": "#/components/schemas/TownExhibitDay"},
+        "question": {"$ref": "#/components/schemas/TownExhibitQuestion"},
+        "cover": {"$ref": "#/components/schemas/TownExhibitCover"},
+        "boundDay": {"type": "string", "format": "date", "description": "本版定稿日，按北京时间"},
+        "edition": {"type": "integer", "minimum": 1, "description": "定稿版次，与小镇版本分开。定稿内容相同沿用原版次和定稿日"}
+      },
+      "if": {"properties": {"piece": {"const": "supper"}}},
+      "then": {"properties": {"day": {"type": "null"}}},
+      "else": {"properties": {"day": {"type": "string"}}},
+      "required": ["piece","stop","day","question","cover","boundDay","edition"],
+      "additionalProperties": false
+    },
+    "TownExhibit": {
+      "type": "object", "description": "本人三年小展。草稿和最新定稿可并存，题卡与题码由客户端离线生成",
+      "properties": {
+        "choices": {"type": "array", "maxItems": 16, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownExhibitChoice"}, "description": "六种印章与小镇、农场十种回忆，每类一件。两项池塘回忆另取"},
+        "active": {"$ref": "#/components/schemas/TownExhibitActive"},
+        "edition": {"$ref": "#/components/schemas/TownExhibitEdition"}
+      },
+      "required": ["choices","active","edition"],
+      "additionalProperties": false
+    },
+    "TownShiftLead": {
+      "type": "string", "enum": ["listen","cook"], "description": "先听要求或先选菜"
+    },
+    "TownShiftPick": {
+      "type": "string", "enum": ["boat","post","herb","clear-cup","pepper-skewer","kelp-pot"],
+      "description": "listen 选前三位客人之一，cook 选后三道主菜之一。选中项在第一列。"
+    },
+    "TownShiftMain": {
+      "type": "string", "enum": ["clear-cup","pepper-skewer","kelp-pot"]
+    },
+    "TownShiftSlots": {
+      "type": "string", "enum": ["012","021","102","120","201","210"],
+      "description": "从左至右的三个位置，各写本轮可移动项目在目录中的下标，不能重复"
+    },
+    "TownShiftSource": {
+      "type": "object",
+      "properties": {
+        "dish": {"$ref": "#/components/schemas/TownShiftMain"},
+        "role": {"type": "string", "enum": ["runner","cook"], "description": "本人的原分工，跑堂或掌勺"},
+        "stars": {"type": "integer", "minimum": 1, "maximum": 3}
+      },
+      "required": ["dish","role","stars"],
+      "additionalProperties": false
+    },
+    "TownShiftOffer": {
+      "type": "object",
+      "properties": {
+        "ticket": {"type": "string", "pattern": "^[0-9]{1,19}$", "description": "本账号参与并且已出餐的原客单编号"},
+        "dish": {"$ref": "#/components/schemas/TownShiftMain"},
+        "role": {"type": "string", "enum": ["runner","cook"]},
+        "stars": {"type": "integer", "minimum": 1, "maximum": 3}
+      },
+      "required": ["ticket","dish","role","stars"],
+      "additionalProperties": false
+    },
+    "TownShiftClue": {
+      "type": "object",
+      "properties": {
+        "kind": {"type": "string", "enum": ["with","without","left","near"]},
+        "a": {"type": "integer", "minimum": 0, "maximum": 2, "description": "with、without 的 a 指餐位下标，left、near 的 a 指可移动项目下标"},
+        "b": {"type": "integer", "minimum": 0, "maximum": 2, "description": "可移动项目下标"}
+      },
+      "required": ["kind","a","b"],
+      "additionalProperties": false
+    },
+    "TownShiftActive": {
+      "type": ["object","null"],
+      "properties": {
+        "lead": {"$ref": "#/components/schemas/TownShiftLead"},
+        "pick": {"$ref": "#/components/schemas/TownShiftPick"},
+        "source": {"anyOf": [{"type": "null"},{"$ref": "#/components/schemas/TownShiftSource"}]},
+        "first": {"anyOf": [{"type": "null"},{"$ref": "#/components/schemas/TownShiftSlots"}], "description": "交班前为 null，交班后为已确认的第一轮排列"},
+        "board": {
+          "type": "object",
+          "properties": {
+            "layout": {"$ref": "#/components/schemas/TownShiftSlots"},
+            "clues": {"type": "array", "minItems": 2, "maxItems": 3, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownShiftClue"}}
+          },
+          "required": ["layout","clues"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["lead","pick","source","first","board"],
+      "additionalProperties": false
+    },
+    "TownShiftPage": {
+      "type": "object",
+      "properties": {
+        "lead": {"$ref": "#/components/schemas/TownShiftLead"},
+        "dish": {"$ref": "#/components/schemas/TownShiftMain"},
+        "side": {"type": "string", "enum": ["soup","bread","cake"]},
+        "guest": {"type": "string", "enum": ["boat","post","herb"]},
+        "day": {"type": "string", "format": "date"},
+        "source": {"anyOf": [{"type": "null"},{"$ref": "#/components/schemas/TownShiftSource"}]}
+      },
+      "required": ["lead","dish","side","guest","day","source"],
+      "additionalProperties": false
+    },
+    "TownShift": {
+      "type": "object", "description": "仅本人的换班掌勺进度，和丰收夜市的 harvest.shift 分开",
+      "properties": {
+        "active": {"$ref": "#/components/schemas/TownShiftActive"},
+        "offers": {"type": "array", "maxItems": 3, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownShiftOffer"}, "description": "每道菜最近可用的一张双人摊出餐单"},
+        "pages": {"type": "array", "maxItems": 9, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownShiftPage"}, "description": "每种主菜和小食保留最近出餐，按完成顺序排列"},
+        "seals": {"type": "array", "maxItems": 6, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownShiftSource"}, "description": "按原分工和主菜记录首次换班完成时的印记"}
+      },
+      "required": ["active","offers","pages","seals"],
+      "additionalProperties": false
+    },
+    "TownPostLetter": {
+      "type": "string", "enum": ["lantern","reed","swallow","patch","color","sequel","spring","glaze","song"],
+      "description": "固定口信。每三封一组，依次来自摆渡婆婆、小邮差和采药人阿桂"
+    },
+    "TownPostRecipient": {
+      "type": "string", "enum": ["maker","sailor","kite","tailor","painter","teller","picker","potter","musician"],
+      "description": "游戏街坊。分组顺序与口信相同，只能在当前寄信人的三位街坊里选择"
+    },
+    "TownPostCar": {
+      "type": "string", "maxLength": 20, "pattern": "^([a-z][a-z0-9-]*)?$",
+      "description": "空串为石桥步行，非空为出发时核实的自家车型编号。之后不再要求持有或空闲"
+    },
+    "TownPostTiles": {
+      "type": "string", "pattern": "^[0-5]{6}$",
+      "description": "单岸两列三行，先行后列。0 上下，1 左右，2 上右，3 右下，4 下左，5 左上。只能旋转"
+    },
+    "TownPostBank": {
+      "type": "object",
+      "properties": {
+        "entry": {"type": "integer", "minimum": 1, "maximum": 3, "description": "左边入口行，从上往下数"},
+        "exit": {"type": "integer", "minimum": 1, "maximum": 3, "description": "右边出口行，从上往下数"},
+        "tiles": {"$ref": "#/components/schemas/TownPostTiles"}
+      },
+      "required": ["entry","exit","tiles"],
+      "additionalProperties": false
+    },
+    "TownPostTrip": {
+      "type": ["object","null"], "description": "本人在途口信。空闲时为 null",
+      "properties": {
+        "letter": {"$ref": "#/components/schemas/TownPostLetter"},
+        "car": {"$ref": "#/components/schemas/TownPostCar"},
+        "stamps": {"type": "integer", "minimum": 0, "maximum": 2, "description": "已盖戳的岸数。盖齐两枚后可选收信人"},
+        "banks": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"$ref": "#/components/schemas/TownPostBank"}, "description": "顺序为西岸、东岸。已盖戳返回接通的走法，未盖戳返回起始方向"},
+        "misses": {"type": "array", "maxItems": 2, "uniqueItems": true, "items": {"$ref": "#/components/schemas/TownPostRecipient"}, "description": "本次已问过的其他街坊"}
+      },
+      "required": ["letter","car","stamps","banks","misses"],
+      "additionalProperties": false
+    },
+    "TownPostReply": {
+      "type": "object",
+      "properties": {
+        "letter": {"$ref": "#/components/schemas/TownPostLetter"},
+        "car": {"$ref": "#/components/schemas/TownPostCar"},
+        "day": {"type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$", "description": "收到回信的北京时间日期"}
+      },
+      "required": ["letter","car","day"],
+      "additionalProperties": false
+    },
+    "TownPost": {
+      "type": "object", "description": "两岸通邮。仅本人可见，不发送私信或结算资产",
+      "properties": {
+        "idleCar": {
+          "type": ["object","null"], "description": "本人可用于出发的空闲车辆。最近的车正忙时选其他空闲车，全部忙或无车为 null",
+          "properties": {
+            "id": {"type": "string", "minLength": 1, "maxLength": 20},
+            "name": {"type": "string", "minLength": 1},
+            "paint": {"type": "string", "description": "涂装编号，无涂装时为空串"}
+          },
+          "required": ["id","name","paint"],
+          "additionalProperties": false
+        },
+        "active": {"$ref": "#/components/schemas/TownPostTrip"},
+        "letters": {"type": "array", "maxItems": 18, "items": {"$ref": "#/components/schemas/TownPostReply"}, "description": "按收信时间排序，每封口信的步行、驿车各留最近一次"}
+      },
+      "required": ["idleCar","active","letters"],
+      "additionalProperties": false
+    },
+    "TownWindow": {
+      "type": "object", "description": "私人窗前小展。无需装订画册，不触发结算",
+      "properties": {
+        "suppers": {"type": "array", "maxItems": 2, "uniqueItems": true, "items": {"type": "string", "pattern": "^supper-(table|takeout)-[123]$"}, "description": "已开张的菜单编号，末位为选中的茬次"},
+        "active": {"$ref": "#/components/schemas/WindowWalk"},
+        "letters": {"type": "array", "maxItems": 6, "items": {"$ref": "#/components/schemas/WindowLetter"}, "description": "按寄画先后，每位街坊每种题字保留最近一份"}
+      },
+      "required": ["suppers","active","letters"],
+      "additionalProperties": false
+    },
+    "HarvestTableStory": {
+      "type": "string",
+      "description": "依次开放丰收换桌、新客试菜、旧客回头",
+      "enum": ["swap","taste","return"]
+    },
+    "HarvestTablePlot": {
+      "type": "integer", "minimum": 1, "maximum": 24,
+      "description": "本人农场的地号，从 1 开始"
+    },
+    "HarvestTablePrep": {
+      "type": ["object","null"],
+      "description": "本席已成功收获的不同地号，按入席顺序排列。未接单或收席后为 null。",
+      "properties": {
+        "story": {"$ref": "#/components/schemas/HarvestTableStory"},
+        "plots": {
+          "type": "array", "maxItems": 6, "uniqueItems": true,
+          "items": {"$ref": "#/components/schemas/HarvestTablePlot"}
+        }
+      },
+      "required": ["story","plots"],
+      "additionalProperties": false
+    },
+    "HarvestTableDish": {
+      "type": "object", "description": "接单后第一次从该地成功入库的收成",
+      "properties": {
+        "plot": {"$ref": "#/components/schemas/HarvestTablePlot"},
+        "crop": {"$ref": "#/components/schemas/FarmCropId","description": "收获的基础作物编号，包含扩展作物"}
+      },
+      "required": ["plot","crop"],
+      "additionalProperties": false
+    },
+    "HarvestTableOrder": {
+      "type": "object", "description": "一桌的点菜单和已端出的三道菜",
+      "properties": {
+        "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "摆渡婆婆、小邮差或采药人阿桂"},
+        "courses": {
+          "type": "array", "minItems": 3, "maxItems": 3,
+          "description": "依次是头道、主菜、收尾，每道从指定的地号中任选一份",
+          "items": {
+            "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true,
+            "items": {"$ref": "#/components/schemas/HarvestTablePlot"}
+          }
+        },
+        "served": {
+          "type": "array", "description": "尚未上菜为空数组，已上菜按三道菜的顺序列出三个地号",
+          "oneOf": [{"maxItems": 0},{"minItems": 3,"maxItems": 3}], "uniqueItems": true,
+          "items": {"$ref": "#/components/schemas/HarvestTablePlot"}
+        }
+      },
+      "required": ["guest","courses","served"],
+      "additionalProperties": false
+    },
+    "HarvestTables": {
+      "type": "object", "description": "丰收换桌，仅本人可见。每一席都要新收六块不同的田，招待不再扣库存或发币。",
+      "properties": {
+        "active": {
+          "type": ["object","null"], "description": "备菜或正在招待的一席，没有时为 null",
+          "properties": {
+            "story": {"$ref": "#/components/schemas/HarvestTableStory"},
+            "harvest": {
+              "type": "array", "maxItems": 6, "description": "接单后按收获顺序记录，地号不重复",
+              "items": {"$ref": "#/components/schemas/HarvestTableDish"}
+            },
+            "orders": {
+              "type": "array", "description": "选首桌前为空数组，开席后按上菜顺序排列两桌，第一桌上菜后不能再调换",
+              "oneOf": [{"maxItems": 0},{"minItems": 2,"maxItems": 2}],
+              "items": {"$ref": "#/components/schemas/HarvestTableOrder"}
+            }
+          },
+          "required": ["story","harvest","orders"],
+          "additionalProperties": false
+        },
+        "memories": {
+          "type": "array", "maxItems": 6, "description": "按完成顺序保存，每段每种先后只保留最近一席",
+          "items": {
+            "type": "object",
+            "properties": {
+              "story": {"$ref": "#/components/schemas/HarvestTableStory"},
+              "day": {"type": "string","format": "date","description": "第二桌上菜的北京日期"},
+              "harvest": {
+                "type": "array", "minItems": 6, "maxItems": 6,
+                "items": {"$ref": "#/components/schemas/HarvestTableDish"}
+              },
+              "orders": {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "items": {"$ref": "#/components/schemas/HarvestTableOrder"}
+              }
+            },
+            "required": ["story","day","harvest","orders"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["active","memories"],
+      "additionalProperties": false
+    },
+    "PondLightColor": {
+      "type": "string", "enum": ["sun","moon","mix"], "description": "渡口灯色，晚霞、月光或双色"
+    },
+    "PondLightPattern": {
+      "type": "string", "enum": ["snake","ring","grid"],
+      "description": "两行各四盏，横向相邻都连通。游龙在第 4 列、团圆在第 1 和 4 列、花窗在所有列上下连通"
+    },
+    "PondLights": {
+      "type": "object", "description": "本人渡口点灯，独立于灯船和来访",
+      "properties": {
+        "active": {
+          "type": ["object","null"], "description": "当前灯阵，未开局或已结束为 null",
+          "properties": {
+            "color": {"$ref": "#/components/schemas/PondLightColor"},
+            "pattern": {"$ref": "#/components/schemas/PondLightPattern"},
+            "initial": {"type": "string","description": "先上后下、每行从左到右的开局灯态，1 亮 0 暗","pattern": "^[01]{8}$"}
+          },
+          "required": ["color","pattern","initial"],
+          "additionalProperties": false
+        },
+        "pages": {
+          "type": "array", "maxItems": 9,
+          "description": "按完成顺序，每组灯色和灯阵只记最近一页",
+          "items": {
+            "type": "object",
+            "properties": {
+              "color": {"$ref": "#/components/schemas/PondLightColor"},
+              "pattern": {"$ref": "#/components/schemas/PondLightPattern"},
+              "at": {"type": "integer","format": "int64","minimum": 1,"description": "完成时间，Unix 毫秒"},
+              "contributed": {"type": "boolean","description": "本次完成是否实际增加当周共建，当前周状态另读 ferry.contributed"}
+            },
+            "required": ["color","pattern","at","contributed"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["active","pages"],
+      "additionalProperties": false
+    },
+    "PondTrailSpot": {
+      "type": "string",
+      "description": "水车、北桥、柳岸、茶摊、码头或荷丛",
+      "enum": ["mill","bridge","willow","market","pier","lotus"]
+    },
+    "PondTrailStory": {
+      "type": "string",
+      "description": "依次开放走丢的菜篮、追船找信、荷叶避雨",
+      "enum": ["basket","letter","rain"]
+    },
+    "PondTrailRoute": {
+      "type": "string",
+      "description": "沿岸追踪或找人打听，同行分别需要探索或表达本领",
+      "enum": ["track","ask"]
+    },
+    "PondTrail": {
+      "type": "object",
+      "description": "荷塘小路，仅本人可见。每条路都能步行，同行额外要求当前伙伴空闲、对应技能经验大于零。",
+      "properties": {
+        "pet": {
+          "type": ["object","null"],
+          "description": "当前伙伴，没有宠物时为 null",
+          "properties": {
+            "id": {"type": "string","description": "伙伴编号"},
+            "name": {"type": "string","description": "伙伴名字"},
+            "species": {"type": "string","description": "伙伴种类"},
+            "busy": {"type": "boolean","description": "正在休息或有未领取的活动"},
+            "exploration": {"type": "boolean","description": "已有探索经验"},
+            "expression": {"type": "boolean","description": "已有表达经验"},
+            "seat": {"type": "boolean","description": "渡口给这只伙伴留了座"}
+          },
+          "required": ["id","name","species","busy","exploration","expression","seat"]
+        },
+        "active": {
+          "type": ["object","null"],
+          "description": "未完成的行程，未出发或已完成为 null",
+          "properties": {
+            "story": {"$ref": "#/components/schemas/PondTrailStory"},
+            "route": {"$ref": "#/components/schemas/PondTrailRoute"},
+            "petId": {"type": "string","description": "出发时的伙伴编号，步行或已改步行为空串"},
+            "steps": {"type": "array","description": "按顺序走过的地点","maxItems": 2,"uniqueItems": true,"items": {"$ref": "#/components/schemas/PondTrailSpot"}},
+            "miss": {"description": "本步上次走错的地点，没有时为空串","oneOf": [{"type": "string","enum": [""]},{"$ref": "#/components/schemas/PondTrailSpot"}]},
+            "clue": {"type": ["string","null"],"description": "下一站线索，伙伴暂时不能同行时为 null"},
+            "hint": {"type": "string","description": "走错后的方位提示，暂无提示时为空串"}
+          },
+          "required": ["story","route","petId","steps","miss","clue","hint"]
+        },
+        "pages": {
+          "type": "array",
+          "description": "按完成顺序，每段每条路线各保留最近的步行和同行回忆",
+          "maxItems": 12,
+          "items": {
+            "type": "object",
+            "properties": {
+              "story": {"$ref": "#/components/schemas/PondTrailStory"},
+              "route": {"$ref": "#/components/schemas/PondTrailRoute"},
+              "steps": {"type": "array","description": "走过的三站","minItems": 3,"maxItems": 3,"uniqueItems": true,"items": {"$ref": "#/components/schemas/PondTrailSpot"}},
+              "petName": {"type": "string","description": "当时的伙伴名字，步行为空串"},
+              "at": {"type": "integer","format": "int64","description": "完成时间，Unix 毫秒"}
+            },
+            "required": ["story","route","steps","petName","at"]
+          }
+        }
+      },
+      "required": ["pet","active","pages"]
+    },
+    "FarmSupperMenu": {
+      "type": "object",
+      "properties": {
+        "round": {"type": "integer","minimum": 1,"maximum": 3,"description": "开张时选中的轮次"},
+        "counts": {"$ref": "#/components/schemas/FarmPlantingCounts"}
+      },
+      "required": ["round","counts"]
+    },
+    "FarmRotationId": {
+      "type": "string",
+      "description": "水稻以外的轮作菜谱编号，由前茬和后茬的作物编号组成",
+      "enum": [
+        "scallion-lettuce","scallion-wheat","lettuce-radish","lettuce-tomato",
+        "radish-scallion","radish-rice","tomato-wheat","tomato-berry",
+        "wheat-radish","wheat-goldrice","berry-lettuce","berry-apple",
+        "apple-berry","apple-goldrice","goldrice-rice","goldrice-apple"
+      ]
+    },
+    "FarmRotation": {
+      "type": "object",
+      "description": "除两道水稻菜以外的试验田记录，沿用首次发现和初次招待日期",
+      "properties": {
+        "recipes": {
+          "type": "array","maxItems": 16,"description": "按发现顺序，每种搭配最多一条",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"$ref": "#/components/schemas/FarmRotationId"},
+              "plot": {"type": "integer","minimum": 1,"maximum": 24,"description": "首次发现的地号"},
+              "day": {"type": "string","format": "date","description": "首次发现日期，按北京时间"},
+              "servedDay": {"type": ["string","null"],"format": "date","description": "初次招待日期，尚未招待为 null"}
+            },
+            "required": ["id","plot","day","servedDay"]
+          }
+        },
+        "featured": {
+          "description": "当前轮作主打菜。为 null 时使用上层 trial.featured",
+          "oneOf": [{"$ref": "#/components/schemas/FarmRotationId"},{"type": "null"}]
+        }
+      },
+      "required": ["recipes","featured"]
+    },
+    "FarmTrialMenu": {
+      "type": "object",
+      "description": "本人试种牌和田间食谱，独立于夜市原有的食谱和队伍",
+      "properties": {
+        "plot": {"type": "integer","minimum": 0,"maximum": 24,"description": "当前挂牌地号，0 表示未插牌"},
+        "recipes": {
+          "type": "array","maxItems": 2,"description": "水稻的两种后茬各保留一条首次发现记录，按发现顺序排列",
+          "items": {
+            "type": "object",
+            "properties": {
+              "crop": {"type": "string","enum": ["scallion","tomato"],"description": "水稻的后茬，分别对应葱香饭团与番茄米汤"},
+              "plot": {"type": "integer","minimum": 1,"maximum": 24,"description": "首次发现的地号"},
+              "day": {"type": "string","format": "date","description": "首次发现日期，按北京时间"},
+              "servedDay": {"type": ["string","null"],"format": "date","description": "初次招待日期，尚未招待为 null"}
+            },
+            "required": ["crop","plot","day","servedDay"]
+          }
+        },
+        "featured": {"type": ["string","null"],"enum": ["scallion","tomato",null],"description": "上次选用的水稻菜，尚未招待过水稻菜的常客为 null"},
+        "rotation": {"$ref": "#/components/schemas/FarmRotation"}
+      },
+      "required": ["plot","recipes","featured","rotation"]
+    },
+    "FarmTrial": {
+      "allOf": [
+        {"$ref": "#/components/schemas/FarmTrialMenu"},
+        {
+          "type": "object",
+          "properties": {
+            "previous": {
+              "type": "array","minItems": 6,"maxItems": 24,"description": "与 beds 一一对应。首次挂牌后各地最后一次成功入库的作物，未记录为 null",
+              "items": {"oneOf": [{"$ref": "#/components/schemas/FarmCropId"},{"type": "null"}]}
+            }
+          },
+          "required": ["previous"]
+        }
+      ]
+    },
+    "FarmSeedId": {
+      "type": "string","enum": ["scallion","lettuce","radish","tomato","wheat","rice"]
+    },
+    "FarmSeedPlots": {
+      "type": "array","minItems": 6,"maxItems": 6,"items": {"$ref": "#/components/schemas/FarmSeedId"},
+      "description": "纸上六格。上排从左到右为第 1 至 3 格，下排为第 4 至 6 格"
+    },
+    "FarmShopPair": {
+      "type": "array","items": {"$ref": "#/components/schemas/FarmSeedId"},"minItems": 2,"maxItems": 2,"uniqueItems": true,
+      "description": "两样不同的必选作物，每样至少一格。返回顺序按基础作物目录"
+    },
+    "FarmShopTotals": {
+      "type": "array","items": {"type": "integer","minimum": 1,"maximum": 72},"maxItems": 72,"uniqueItems": true,
+      "description": "重量列表，单位为两"
+    },
+    "FarmShopOrder": {
+      "type": "object","required": ["kinds","pair","total"],
+      "properties": {
+        "kinds": {"type": "integer","minimum": 3,"maximum": 5,"description": "六格合计的作物种类数，包含两样招牌"},
+        "pair": {"$ref": "#/components/schemas/FarmShopPair"},
+        "total": {"type": "integer","minimum": 1,"maximum": 72,"description": "从对应菜单选择的目标分量，单位为两"}
+      }
+    },
+    "FarmShopRecipe": {
+      "type": "object","minProperties": 3,"maxProperties": 5,
+      "propertyNames": {"$ref": "#/components/schemas/FarmSeedId"},
+      "additionalProperties": {"type": "integer","minimum": 1,"maximum": 4},
+      "description": "六格试排配比。键为基础作物编号，值为格数，合计六格。按格重相加须恰好达到目标分量"
+    },
+    "FarmShop": {
+      "type": "object","additionalProperties": false,"required": ["weights","menu","active","pages"],
+      "description": "老铺新传的个人试排与手记，只有本人能看",
+      "properties": {
+        "weights": {
+          "type": "object","required": ["scallion","lettuce","radish","tomato","wheat","rice"],
+          "propertyNames": {"$ref": "#/components/schemas/FarmSeedId"},
+          "additionalProperties": {"type": "integer","minimum": 1,"maximum": 12},
+          "description": "每种作物一格的分量，单位为两，只用于试排"
+        },
+        "menu": {
+          "type": "array","minItems": 45,"maxItems": 45,"description": "按种类数和两样招牌分组的出题范围",
+          "items": {
+            "type": "object","additionalProperties": false,"required": ["kinds","pair","totals","done"],
+            "properties": {
+              "kinds": {"type": "integer","minimum": 3,"maximum": 5,"description": "六格合计的作物种类数"},
+              "pair": {"$ref": "#/components/schemas/FarmShopPair"},
+              "totals": {"$ref": "#/components/schemas/FarmShopTotals","minItems": 1,"description": "至少有两种配比的可选分量，按升序排列"},
+              "done": {"$ref": "#/components/schemas/FarmShopTotals","description": "本组已交过两解的分量，重玩同一题只记一次"}
+            }
+          }
+        },
+        "active": {
+          "description": "当前订单。未挂单为 null，交完第一解后可接着配第二解",
+          "oneOf": [
+            {"type": "null"},
+            {"allOf": [
+              {"$ref": "#/components/schemas/FarmShopOrder"},
+              {"type": "object","required": ["first"],"properties": {
+                "first": {"description": "已交的第一解，未交为 null","oneOf": [{"type": "null"},{"$ref": "#/components/schemas/FarmShopRecipe"}]}
+              }}
+            ]}
+          ]
+        },
+        "pages": {
+          "type": "array","maxItems": 6,"description": "最近六道不同订单的两解，旧到新",
+          "items": {"allOf": [
+            {"$ref": "#/components/schemas/FarmShopOrder"},
+            {"type": "object","required": ["first","second","day"],"properties": {
+              "first": {"$ref": "#/components/schemas/FarmShopRecipe","description": "第一解"},
+              "second": {"$ref": "#/components/schemas/FarmShopRecipe","description": "同一道题的另一种配比"},
+              "day": {"type": "string","format": "date","description": "最近一次完成日期，按北京时间"}
+            }}
+          ]}
+        }
+      }
+    },
+    "FarmSeedFair": {
+      "type": "object","additionalProperties": false,"required": ["number","total","sample","active","seals","pages"],
+      "properties": {
+        "number": {"type": "integer","minimum": 1,"description": "街坊当前种袋序号，完成街坊种袋才前进，末袋后循环"},
+        "total": {"type": "integer","minimum": 1,"description": "街坊样本总数"},
+        "sample": {"$ref": "#/components/schemas/FarmSeedPlots"},
+        "active": {
+          "description": "本人当前试排。好友收回、换题、停用或失去互关后不再提供题面及已选后茬",
+          "oneOf": [
+            {"type": "null"},
+            {
+              "type": "object","additionalProperties": false,"required": ["source","expired"],
+              "properties": {"source": {"type": "string","const": "friend"},"expired": {"type": "boolean","const": true}}
+            },
+            {
+              "type": "object","additionalProperties": false,"required": ["source","plots","floor","rotated","budget"],
+              "properties": {
+                "source": {"type": "string","enum": ["village","own","friend"]},
+                "plots": {"$ref": "#/components/schemas/FarmSeedPlots"},
+                "floor": {"type": "integer","minimum": 4,"description": "整袋可达的最低本钱"},
+                "rotated": {"oneOf": [{"type": "null"},{"$ref": "#/components/schemas/FarmSeedPlots"}]},
+                "budget": {"type": ["integer","null"],"minimum": 4,"description": "已确认后茬的最低本钱，未确认时与 rotated 同为 null"}
+              }
+            }
+          ]
+        },
+        "seals": {
+          "type": "array","maxItems": 6,"items": {
+            "type": "object","additionalProperties": false,"required": ["crop","gold"],
+            "properties": {"crop": {"$ref": "#/components/schemas/FarmSeedId"},"gold": {"type": "boolean"}}
+          }
+        },
+        "pages": {
+          "type": "array","maxItems": 6,"description": "最近六页本人成果，由旧到新。没有好友身份、原题或挂出编号",
+          "items": {
+            "type": "object","additionalProperties": false,"required": ["plots","top","bottom","cost","day","gold"],
+            "properties": {
+              "plots": {"$ref": "#/components/schemas/FarmSeedPlots"},
+              "top": {"type": "integer","minimum": 1,"maximum": 3},
+              "bottom": {"type": "integer","minimum": 4,"maximum": 6},
+              "cost": {"type": "integer","minimum": 4},
+              "day": {"type": "string","format": "date"},
+              "gold": {"type": "boolean"}
+            }
+          }
+        }
+      }
+    },
+    "FarmPuzzleCounts": {
+      "type": "object","minProperties": 1,"description": "六格原种法或四至六格试排，仅限新手作物",
+      "propertyNames": {"enum": ["scallion","lettuce","radish","tomato","wheat","rice"]},
+      "additionalProperties": {"type": "integer","minimum": 1,"maximum": 6}
+    },
+    "FarmPuzzleGoal": {
+      "type": "string","enum": ["cost","time","land"],"description": "省种钱、少等待、少占地"
+    },
+    "FarmPuzzle": {
+      "type": "object",
+      "properties": {
+        "goal": {"$ref": "#/components/schemas/FarmPuzzleGoal"},
+        "start": {"$ref": "#/components/schemas/FarmPuzzleCounts"},
+        "target": {"type": "integer","minimum": 1,"description": "达到或低于此值才能通过"},
+        "answer": {"description": "当前读者自己的解法，未通过为 null","oneOf": [{"$ref": "#/components/schemas/FarmPuzzleCounts"},{"type": "null"}]},
+        "best": {"type": "integer","minimum": 1,"description": "已通过时提供的理论最小值"}
+      },
+      "required": ["goal","start","target","answer"]
+    },
+    "FarmPuzzles": {
+      "type": "object",
+      "properties": {
+        "sources": {
+          "type": "array","maxItems": 11,"description": "本人收齐的六格种法及可解目标",
+          "items": {
+            "type": "object",
+            "properties": {
+              "counts": {"$ref": "#/components/schemas/FarmPuzzleCounts"},
+              "goals": {"type": "array","minItems": 1,"maxItems": 3,"uniqueItems": true,"items": {"$ref": "#/components/schemas/FarmPuzzleGoal"}}
+            },
+            "required": ["counts","goals"]
+          }
+        },
+        "pending": {"type": "array","maxItems": 24,"description": "每个六格批次尚未收齐的块数","items": {"type": "integer","minimum": 1,"maximum": 6}},
+        "practice": {
+          "type": "array","minItems": 3,"maxItems": 3,"description": "三种目标各一本练习",
+          "items": {
+            "allOf": [
+              {"$ref": "#/components/schemas/FarmPuzzle"},
+              {
+                "type": "object",
+                "properties": {
+                  "number": {"type": "integer","minimum": 1,"description": "本册当前题号"},
+                  "total": {"type": "integer","minimum": 1,"description": "本册题数"},
+                  "hint": {"type": "string","description": "可以尝试换掉的作物"},
+                  "completed": {"type": "boolean","description": "本册是否曾通关"}
+                },
+                "required": ["number","total","hint","completed"]
+              }
+            ]
+          }
+        },
+        "post": {
+          "description": "本人的一题，保存时默认只有自己可见",
+          "oneOf": [
+            {"type": "null"},
+            {"allOf": [
+              {"$ref": "#/components/schemas/FarmPuzzle"},
+              {"type": "object","properties": {"shared": {"type": "boolean","description": "当前是否挂给互关好友"}},"required": ["shared","best"]}
+            ]}
+          ]
+        }
+      },
+      "required": ["sources","pending","practice","post"]
+    },
+    "FarmMix": {
+      "type": "object",
+      "properties": {
+        "plans": {
+          "type": "array","minItems": 3,"maxItems": 3,"description": "本人的三份种法，空位为 null",
+          "items": {"oneOf": [{"$ref": "#/components/schemas/FarmPlantingCounts"},{"type": "null"}]}
+        },
+        "supper": {
+          "type": "object",
+          "properties": {
+            "journey": {
+              "type": ["object","null"],"description": "正在筹备的路线",
+              "properties": {
+                "route": {"type": "string","enum": ["takeout","table"]},
+                "rounds": {"type": "array","maxItems": 3,"items": {"$ref": "#/components/schemas/FarmPlantingCounts"}},
+                "pending": {
+                  "type": ["object","null"],"description": "等候收齐的本茬种法和地号",
+                  "properties": {
+                    "counts": {"$ref": "#/components/schemas/FarmPlantingCounts"},
+                    "plots": {"type": "array","minItems": 1,"maxItems": 6,"uniqueItems": true,"items": {"type": "integer","minimum": 1,"maximum": 24}},
+                    "plantedAt": {"type": "integer","format": "int64","description": "本茬播种时间，Unix 毫秒"}
+                  },
+                  "required": ["counts","plots","plantedAt"]
+                }
+              },
+              "required": ["route","rounds","pending"]
+            },
+            "opened": {
+              "type": "object","description": "已开张的菜单",
+              "properties": {
+                "takeout": {"$ref": "#/components/schemas/FarmSupperMenu"},
+                "table": {"$ref": "#/components/schemas/FarmSupperMenu"}
+              },
+              "additionalProperties": false
+            },
+            "display": {"type": ["string","null"],"enum": ["takeout","table",null],"description": "展示中的布置"}
+          },
+          "required": ["journey","opened","display"]
+        }
+      },
+      "required": ["plans","supper"]
+    },
     "SettlementReceipt": {
       "type": "object",
       "additionalProperties": false,
@@ -10556,6 +11639,823 @@
         }
       }
     },
+    "GET /api/v3/me/farm": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "description": "存档版本，0 为未开垦"},
+          "balance": {
+            "type": ["integer","null"],
+            "description": "游园币余额，未开户为 null"
+          },
+          "serverNow": {"type": "integer", "description": "服务器毫秒时间戳"},
+          "nextDay": {"type": "integer", "description": "下一日零点毫秒时间戳"},
+          "season": {"type": "string", "description": "当季"},
+          "weather": {"type": "string", "description": "今天天气"},
+          "tomorrow": {"type": "string", "description": "明天天气"},
+          "level": {"type": "integer", "description": "农场等级"},
+          "xp": {"type": "integer", "description": "累计经验"},
+          "startXp": {"type": "integer", "description": "当前等级起点"},
+          "nextXp": {
+            "type": ["integer","null"],
+            "description": "下一级经验，满级为 null"
+          },
+          "crops": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "description": "作物编号"},
+                "name": {"type": "string", "description": "名称"},
+                "minutes": {"type": "integer", "description": "原始生长分钟数"},
+                "buy": {"type": "integer", "description": "种子单价"},
+                "sell": {"type": "integer", "description": "收购单价"},
+                "xp": {"type": "integer", "description": "当前播种的经验"},
+                "inSeason": {"type": "boolean", "description": "当季加成"},
+                "plots": {"type": "integer", "description": "需要的地块数"},
+                "stock": {"type": "integer", "description": "收获物份数"},
+                "seeds": {"type": "integer", "description": "种子份数"}
+              },
+              "required": ["id","name","minutes","buy","sell","xp","inSeason","plots","stock","seeds"]
+            },
+            "description": "原九种作物及本人库存。扩展作物见 nursery.extraCrops"
+          },
+          "tiers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {"type": "integer", "description": "要求等级"},
+                "plots": {"type": "integer", "description": "总块数"},
+                "price": {"type": "integer", "description": "费用"},
+                "capacity": {"type": "integer", "description": "仓库容量"},
+                "benefit": {"type": "string", "description": "设施说明"}
+              },
+              "required": ["level","plots","price","capacity","benefit"]
+            },
+            "description": "扩建阶段"
+          },
+          "beds": {
+            "type": "array",
+            "items": {
+              "type": ["object","null"],
+              "properties": {
+                "crop": {"type": "string", "description": "作物"},
+                "strain": {"$ref": "#/components/schemas/FarmStrain"},
+                "plantedAt": {"type": "integer", "description": "播种毫秒时间戳"},
+                "readyAt": {"type": "integer", "description": "成熟毫秒时间戳"},
+                "xp": {"type": "integer", "description": "本茬经验"},
+                "watered": {"type": "boolean", "description": "已浇水"},
+                "fertilized": {"type": "boolean", "description": "已施肥"},
+                "weeded": {"type": "boolean", "description": "好友已除草"}
+              },
+              "required": ["crop","plantedAt","readyAt","xp","watered","fertilized","weeded"]
+            },
+            "description": "田地按序编号，空地为 null"
+          },
+          "visitable": {"type": "boolean", "description": "允许互关好友照料"},
+          "helpCount": {"type": "integer", "description": "累计被照料块次"},
+          "fertilizer": {"type": "integer", "description": "肥料余量"},
+          "sales": {"type": "integer", "description": "今日售出金额"},
+          "salesLimit": {"type": "integer", "description": "收购额度"},
+          "waterPercent": {"type": "integer", "description": "浇水加速百分比"},
+          "boostPercent": {"type": "integer", "description": "施肥加速百分比"},
+          "henReady": {"type": "boolean", "description": "鸡舍今日可用"},
+          "nursery": {"$ref": "#/components/schemas/FarmNursery"},
+          "mix": {"$ref": "#/components/schemas/FarmMix"},
+          "trial": {"$ref": "#/components/schemas/FarmTrial"},
+          "oldShop": {"$ref": "#/components/schemas/FarmShop"},
+          "seedFair": {"$ref": "#/components/schemas/FarmSeedFair"},
+          "puzzles": {"$ref": "#/components/schemas/FarmPuzzles"},
+          "tablePrep": {"$ref": "#/components/schemas/HarvestTablePrep"},
+          "relief": {"type": "boolean", "description": "可领取应急种子"}
+        },
+        "required": ["revision","balance","serverNow","nextDay","season","weather","tomorrow","level","xp","startXp","nextXp","crops","tiers","beds","visitable","helpCount","fertilizer","sales","salesLimit","waterPercent","boostPercent","henReady","relief","mix","trial","puzzles","tablePrep","seedFair","oldShop","nursery"]
+      }
+    },
+    "GET /api/v3/me/farm/friends": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {"type": "string", "description": "好友编号"},
+                "name": {"type": "string", "description": "显示名"},
+                "revision": {"type": "integer", "description": "目标农场版本"},
+                "level": {"type": "integer", "description": "农场等级"},
+                "count": {"type": "integer", "description": "可照料地块数"}
+              },
+              "required": ["id","name","revision","level","count"]
+            },
+            "description": "可照料的互关好友"
+          },
+          "page": {"type": "integer", "description": "页码"},
+          "more": {"type": "boolean", "description": "有下一页"}
+        },
+        "required": ["items","page","more"]
+      }
+    },
+    "GET /api/v3/me/farm/challenges": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array","maxItems": 12,"description": "有效互关好友当前挂出的题目",
+            "items": {"allOf": [
+              {"$ref": "#/components/schemas/FarmPuzzle"},
+              {
+                "type": "object",
+                "properties": {
+                  "ownerId": {"type": "string","description": "出题人编号"},
+                  "name": {"type": "string","description": "出题人显示名"},
+                  "issue": {"type": "string","format": "uuid","description": "本次挂出编号"}
+                },
+                "required": ["ownerId","name","issue"]
+              }
+            ]}
+          },
+          "page": {"type": "integer","minimum": 1,"maximum": 100000,"description": "页码"},
+          "more": {"type": "boolean","description": "有下一页"}
+        },
+        "required": ["items","page","more"]
+      }
+    },
+    "POST /api/v3/me/farm/{action}": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "description": "操作目标的农场版本"},
+          "mode": {"$ref": "#/components/schemas/FarmStrain","description": "breed 传入当前培育阶段"},
+          "rank": {"type": "integer","minimum": 0,"maximum": 2,"description": "soil-upgrade 传改良前土质"},
+          "cost": {"type": "integer","enum": [0,2,6,12],"description": "soil-upgrade 传当前肥料报价"},
+          "place": {"type": "string","enum": ["yard","stall","ferry"],"description": "place-craft 传个人陈列地点"},
+          "nurseryVersion": {"type": "integer","minimum": 1,"maximum": 1,"description": "识别种子册的客户端在浇水、施肥、收获时传 1"},
+          "counts": {"$ref": "#/components/schemas/FarmPlantingCounts"},
+          "slot": {"type": "integer","minimum": 1,"maximum": 3,"description": "保存或删除的种法位置"},
+          "route": {"type": "string","enum": ["takeout","table"],"description": "外带小摊或河边长桌"},
+          "round": {"type": "integer","minimum": 1,"maximum": 3,"description": "当前筹备轮次或开张选中的轮次"},
+          "plot": {"type": "integer","minimum": 0,"maximum": 24,"description": "从 1 开始的地块编号。trial-mark 传 0 收牌。普通田间操作及稳定品种播种传 0 选全部适用地块。试育、复种和单地改良必须指定地号"},
+          "crop": {"type": "string", "description": "作物编号"},
+          "count": {"type": "integer", "description": "交易份数，craft 固定为 3"},
+          "price": {"type": "integer", "description": "单价或扩建总价"},
+          "plots": {"type": "integer", "description": "扩建后的总块数"},
+          "allow": {"type": "boolean", "description": "开放好友照料"},
+          "ownerId": {"type": "string", "description": "照料目标或出题人编号"},
+          "goal": {"$ref": "#/components/schemas/FarmPuzzleGoal"},
+          "source": {"type": "integer","minimum": 1,"maximum": 11,"description": "当前题材序号"},
+          "kinds": {"type": "integer","minimum": 3,"maximum": 5,"description": "shop-start 的六格作物种类数"},
+          "pair": {"$ref": "#/components/schemas/FarmShopPair","description": "shop-start 的两样招牌作物"},
+          "total": {"type": "integer","minimum": 1,"maximum": 72,"description": "shop-start 选定的合计分量，单位为两"},
+          "seedSource": {"type": "string","enum": ["village","own","friend"],"description": "seed-join 选择街坊样本、自家题材或互关好友挂出的原种法"},
+          "number": {"type": "integer","minimum": 1,"description": "街坊当前种袋序号"},
+          "batch": {"type": "integer","minimum": 1,"maximum": 11,"description": "本人的 puzzles.sources 序号，从 1 起"},
+          "firstPlot": {"type": "integer","minimum": 1,"maximum": 6,"description": "第一个改种位置"},
+          "firstCrop": {"$ref": "#/components/schemas/FarmSeedId"},
+          "secondPlot": {"type": "integer","minimum": 1,"maximum": 6,"description": "第二个改种位置，不能与第一个相同"},
+          "secondCrop": {"$ref": "#/components/schemas/FarmSeedId"},
+          "top": {"type": "integer","minimum": 1,"maximum": 3,"description": "上排留种的格号"},
+          "bottom": {"type": "integer","minimum": 4,"maximum": 6,"description": "下排留种的格号，不能与上排同列"},
+          "issue": {"type": "string","format": "uuid","description": "本次挂出编号"}
+        },
+        "required": ["revision"],
+        "additionalProperties": false
+      },
+      "data": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "description": "本次动作"},
+          "message": {"type": "string", "description": "操作结果提示"}
+        },
+        "required": ["action","message"]
+      }
+    },
+    "GET /api/v3/me/town/pond": {
+      "data": {
+        "type": "object",
+        "description": "本人的池塘手记",
+        "properties": {
+          "revision": {"type": "integer","minimum": 0,"description": "本人池塘存档版本"},
+          "trail": {"$ref": "#/components/schemas/PondTrail"},
+          "lights": {"$ref": "#/components/schemas/PondLights"},
+          "supper": {
+            "description": "本人在渡口展示的布置，尚未开张为 null",
+            "oneOf": [
+              {"type": "null"},
+              {"allOf": [
+                {"$ref": "#/components/schemas/FarmSupperMenu"},
+                {"type": "object","properties": {"route": {"type": "string","enum": ["takeout","table"]}},"required": ["route"]}
+              ]}
+            ]
+          },
+          "serverNow": {"type": "integer","format": "int64","description": "服务器当前时间，Unix 毫秒"},
+          "nextDay": {"type": "integer","format": "int64","description": "北京时间次日零点，Unix 毫秒"},
+          "visits": {"type": "boolean","description": "是否开放来访"},
+          "spots": {"type": "array","description": "已取得灯骨的地点","maxItems": 3,"items": {"type": "string","description": "采集点","enum": ["willow","bridge","lotus"]}},
+          "pattern": {"type": "boolean","description": "是否可以照原有材料描样"},
+          "dryMs": {"type": "integer","format": "int64","description": "晾干所需毫秒数"},
+          "car": {
+            "type": ["object","null"],
+            "description": "可用的空闲车辆，无车为 null",
+            "properties": {
+              "id": {"type": "string","description": "车型编号"},
+              "name": {"type": "string","description": "车型名称"},
+              "paint": {"type": "string","description": "当前车漆，空串为原色"}
+            },
+            "required": ["id","name","paint"]
+          },
+          "draft": {
+            "type": ["object","null"],
+            "description": "正在准备的灯，无灯为 null",
+            "properties": {
+              "color": {"type": "string","description": "灯色，moon 为夜航灯，sun 为晚霞灯","enum": ["moon","sun"]},
+              "car": {"type": "string","description": "车型编号，步行为空串"},
+              "carName": {"type": "string","description": "车型名称，步行为空串"},
+              "readyAt": {"type": "integer","format": "int64","description": "灯纸晾干时间，Unix 毫秒"},
+              "returned": {"type": "boolean","description": "好友是否已婉拒"},
+              "offer": {
+                "type": ["object","null"],
+                "description": "本人已发出的灯笺，未发为 null，失效时只返回 active",
+                "properties": {
+                  "active": {"type": "boolean","description": "邀请是否仍有效"},
+                  "name": {"type": "string","description": "好友显示名"},
+                  "expiresAt": {"type": "integer","format": "int64","description": "有效期截止，Unix 毫秒"}
+                },
+                "required": ["active"]
+              }
+            },
+            "required": ["color","car","carName","readyAt","returned","offer"]
+          },
+          "lamps": {
+            "type": "array",
+            "description": "本人手作纪念页",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "description": "手作灯船",
+              "properties": {
+                "color": {"type": "string","description": "灯色，moon 为夜航灯，sun 为晚霞灯","enum": ["moon","sun"]},
+                "car": {"type": "string","description": "车型编号，步行为空串"},
+                "carName": {"type": "string","description": "车型名称，步行为空串"},
+                "at": {"type": "integer","format": "int64","description": "完成时间，Unix 毫秒"}
+              },
+              "required": ["color","car","carName","at"]
+            }
+          },
+          "memories": {
+            "type": "array",
+            "description": "双人纪念页",
+            "maxItems": 4,
+            "items": {
+              "type": "object",
+              "description": "双方各自收藏的纪念页",
+              "properties": {
+                "color": {"type": "string","description": "灯色，moon 为夜航灯，sun 为晚霞灯","enum": ["moon","sun"]},
+                "role": {"type": "string","description": "当时角色，guest 送灯，host 挂灯","enum": ["guest","host"]},
+                "wish": {"type": "string","description": "祝福，顺风、丰收或好梦","enum": ["wind","harvest","dream"]},
+                "at": {"type": "integer","format": "int64","description": "完成时间，Unix 毫秒"}
+              },
+              "required": ["color","role","wish","at"]
+            }
+          },
+          "placed": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+          "bank": {"type": "string","description": "柳岸或荷丛","enum": ["willow","lotus"]},
+          "stall": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+          "craft": {"type": "string","enum": ["","lettuce","berry","sunflower"]},
+          "contributions": {"type": "integer","minimum": 0,"description": "本人累计共建次数"},
+          "ferry": {
+            "type": "object",
+            "description": "渡口进度",
+            "properties": {
+              "total": {"type": "integer","minimum": 0,"description": "累计共建次数"},
+              "scenery": {"$ref": "#/components/schemas/FerryScenery"},
+              "thisWeek": {"type": "integer","minimum": 0,"description": "本周参与人数"},
+              "contributed": {"type": "boolean","description": "本人本周是否已记入"},
+              "nextWeek": {"type": "integer","format": "int64","description": "下周一零点，Unix 毫秒"},
+              "goals": {"type": "array","description": "三个递增的阶段目标","minItems": 3,"maxItems": 3,"items": {"type": "integer","minimum": 1,"description": "所需贡献"}},
+              "stage": {"type": "integer","minimum": 0,"maximum": 3,"description": "已完成阶段数"}
+            },
+            "required": ["total","thisWeek","contributed","nextWeek","goals","stage","scenery"]
+          }
+        },
+        "required": ["revision","serverNow","nextDay","visits","spots","pattern","dryMs","car","draft","lamps","memories","placed","bank","stall","contributions","ferry","supper","trail","lights","craft"]
+      }
+    },
+    "GET /api/v3/me/town/pond/friends": {
+      "data": {
+        "type": "object",
+        "description": "池塘好友列表",
+        "properties": {
+          "page": {"type": "integer","minimum": 1,"maximum": 100000,"description": "当前页码"},
+          "more": {"type": "boolean","description": "还有下一页"},
+          "items": {
+            "type": "array",
+            "description": "当前可来访的好友",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "description": "好友的展示和来信",
+              "properties": {
+                "id": {"type": "string","description": "好友用户编号"},
+                "name": {"type": "string","description": "好友显示名"},
+                "placed": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+                "bank": {"type": "string","description": "柳岸或荷丛","enum": ["willow","lotus"]},
+                "stall": {"type": "string","description": "灯色，空串为收起","enum": ["","moon","sun"]},
+                "canWave": {"type": "boolean","description": "能否放新的纸船"},
+                "canInvite": {"type": "boolean","description": "灯笺发送间隔是否已到"},
+                "wave": {
+                  "type": ["object","null"],
+                  "description": "好友的纸船，没有时为 null",
+                  "properties": {
+                    "wish": {"type": "string","description": "祝福，顺风、丰收或好梦","enum": ["wind","harvest","dream"]},
+                    "expiresAt": {"type": "integer","format": "int64","description": "有效期截止，Unix 毫秒"}
+                  },
+                  "required": ["wish","expiresAt"]
+                },
+                "invite": {
+                  "type": ["object","null"],
+                  "description": "待回应的灯笺，没有时为 null",
+                  "properties": {
+                    "wish": {"type": "string","description": "祝福，顺风、丰收或好梦","enum": ["wind","harvest","dream"]},
+                    "color": {"type": "string","description": "灯色，moon 为夜航灯，sun 为晚霞灯","enum": ["moon","sun"]},
+                    "ticket": {"type": "integer","minimum": 1,"description": "应答用的灯笺编号"},
+                    "expiresAt": {"type": "integer","format": "int64","description": "有效期截止，Unix 毫秒"}
+                  },
+                  "required": ["wish","color","ticket","expiresAt"]
+                }
+              },
+              "required": ["id","name","placed","bank","stall","canWave","canInvite","wave","invite"]
+            }
+          }
+        },
+        "required": ["page","more","items"]
+      }
+    },
+    "POST /api/v3/me/town/pond/{action}": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "description": "按动作传入对应的额外字段",
+        "properties": {
+          "revision": {"type": "integer","minimum": 0,"description": "本人池塘存档版本"},
+          "story": {"$ref": "#/components/schemas/PondTrailStory"},
+          "route": {"$ref": "#/components/schemas/PondTrailRoute"},
+          "petId": {"type": "string","description": "trail-start 必填，步行传空串，同行传当前伙伴编号","pattern": "^(?:[1-9][0-9]{0,18})?$"},
+          "spot": {"type": "string","description": "gather 传采集点或 pattern 描样。trail-step 传小路地点，不能传 pattern","enum": ["willow","bridge","lotus","pattern","mill","market","pier"]},
+          "color": {"type": "string","description": "light-start 选 moon、sun 或 mix。fold 只选 moon 或 sun。place 另可传空串收起","enum": ["","moon","sun","mix"]},
+          "pattern": {"$ref": "#/components/schemas/PondLightPattern"},
+          "choice": {"type": "string","enum": ["flowers","lanterns"],"description": "scenery 选花廊或河灯"},
+          "month": {"type": "string","pattern": "^[0-9]{4}-(0[1-9]|1[0-2])$","description": "scenery 传当前月份"},
+          "week": {"type": "string","format": "date","description": "scenery 传本周一的北京日期"},
+          "switches": {"type": "string","description": "light-finish 必填，顺序同 initial，1 表示按奇数次，0 表示按偶数次或未按","pattern": "^[01]{8}$"},
+          "car": {"type": "string","description": "车型编号，步行为空串"},
+          "slot": {"type": "string","description": "停靠或挂灯位置","enum": ["willow","lotus","stall"]},
+          "allow": {"type": "boolean","description": "是否开放来访"},
+          "peerId": {"type": "string","description": "好友用户编号"},
+          "wish": {"type": "string","description": "祝福，顺风、丰收或好梦","enum": ["wind","harvest","dream"]},
+          "ticket": {"type": "integer","minimum": 1,"description": "应答用的灯笺编号"}
+        },
+        "required": ["revision"],
+        "additionalProperties": false
+      },
+      "data": {
+        "type": "object",
+        "description": "回执，当前状态需重新读取",
+        "properties": {"action": {"type": "string","description": "本次操作"},"message": {"type": "string","description": "提示信息"}},
+        "required": ["action","message"]
+      }
+    },
+    "GET /api/v3/me/town": {
+      "data": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "description": "小镇版本"},
+          "serverNow": {"type": "integer", "description": "服务器时间"},
+          "nextDay": {"type": "integer", "description": "下一日零点"},
+          "day": {"type": "string", "description": "北京时间日期"},
+          "balance": {
+            "type": ["integer","null"],
+            "description": "游园币，未开户为 null"
+          },
+          "season": {"type": "string", "description": "当季"},
+          "weather": {"type": "string", "description": "天气"},
+          "pinwheel": {"type": "boolean", "description": "已放纸风车"},
+          "tune": {"type": "string", "description": "风铃路线或空串"},
+          "souvenirs": {
+            "description": "已解锁风铃的路线，按首次收藏顺序排列",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "stamps": {
+            "description": "本人按首次盖章顺序收藏的纪念章。同一地点至多一枚，旧存档为空数组。",
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "object",
+              "properties": {
+                "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "盖章地点"},
+                "day": {"type": "string", "format": "date", "description": "首次盖章的北京时间日期"}
+              },
+              "required": ["stop","day"],
+              "additionalProperties": false
+            }
+          },
+          "window": {"$ref": "#/components/schemas/TownWindow"},
+          "post": {"$ref": "#/components/schemas/TownPost"},
+          "fair": {"$ref": "#/components/schemas/TownFlowerFair"},
+          "guide": {"$ref": "#/components/schemas/TownGuide"},
+          "host": {"$ref": "#/components/schemas/TownHost"},
+          "exhibit": {"$ref": "#/components/schemas/TownExhibit"},
+          "shift": {"$ref": "#/components/schemas/TownShift"},
+          "album": {
+            "type": ["object","null"],
+            "description": "本人的冬日画册。未装订为 null，改版仅保存最新版。允许任意季节留白和不盖章。",
+            "properties": {
+              "edition": {"type": "integer", "minimum": 1, "description": "装订版次，独立于小镇 revision"},
+              "day": {"type": "string", "format": "date", "description": "本版装订的北京时间日期"},
+              "snow": {"type": "string", "enum": ["rabbit","cat","bird"], "description": "雪伙伴"},
+              "seat": {"type": "string", "enum": ["pond","yard","window"], "description": "雪伙伴在院子中的位置"},
+              "note": {"type": "string", "enum": ["home","bloom","friends"], "description": "固定题字编号"},
+              "spring": {
+                "type": ["object","null"], "description": "青竹谷首游画页，留白为 null",
+                "properties": {
+                  "route": {"type": "string", "enum": ["foot","pet","cart"], "description": "首游路线"},
+                  "day": {"type": ["string","null"], "format": "date", "description": "画页完成日期，未记录时间的旧画页为 null"}
+                },
+                "required": ["route","day"],
+                "additionalProperties": false
+              },
+              "summer": {
+                "type": ["object","null"], "description": "灯船或祝福灯，留白为 null，不含来往双方身份",
+                "properties": {
+                  "lamp": {"type": "string", "enum": ["moon-foot","moon-cart","sun-foot","sun-cart","moon-guest","moon-host","sun-guest","sun-host"], "description": "灯色与路线或互动身份"},
+                  "at": {"type": "integer", "minimum": 1, "description": "该条手记的时间戳，毫秒"},
+                  "wish": {"type": "string", "enum": ["","wind","harvest","dream"], "description": "祝福编号，普通灯船为空串"}
+                },
+                "required": ["lamp","at","wish"],
+                "additionalProperties": false
+              },
+              "autumn": {
+                "type": ["object","null"], "description": "已学会的一道菜，留白为 null",
+                "properties": {
+                  "recipe": {"type": "string", "enum": ["soup","soup-tomato","soup-lettuce","soup-radish","bread","bread-scallion","bread-wheat","bread-goldrice","cake","cake-rice","cake-berry","cake-apple","solo-clear-cup","solo-pepper-skewer","solo-kelp-pot","joint-clear-cup","joint-pepper-skewer","joint-kelp-pot"], "description": "夜市食谱、单人或联名鱼丸菜谱"},
+                  "day": {"type": ["string","null"], "format": "date", "description": "丰收夜市首次上菜日期，鱼丸菜谱为 null"},
+                  "guest": {"type": "string", "enum": ["","boat","post","herb"], "description": "丰收夜市客人，鱼丸菜谱为空串"},
+                  "stars": {"type": "integer", "minimum": 0, "maximum": 3, "description": "联名菜谱星级，其他为 0"}
+                },
+                "required": ["recipe","day","guest","stars"],
+                "additionalProperties": false
+              },
+              "stamp": {
+                "type": ["object","null"], "description": "落款的纪念章，不盖章为 null",
+                "properties": {
+                  "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "盖章地点"},
+                  "day": {"type": "string", "format": "date", "description": "首次盖章日期"}
+                },
+                "required": ["stop","day"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["edition","day","snow","seat","note","spring","summer","autumn","stamp"],
+            "additionalProperties": false
+          },
+          "harvest": {
+            "type": "object",
+            "description": "本人的丰收夜市。原有摊位和换桌分别记录进度，招待不扣库存、不发币。",
+            "properties": {
+              "tables": {"$ref": "#/components/schemas/HarvestTables"},
+              "rounds": {"type": "integer", "minimum": 0, "description": "三位客人均已招待的晚数"},
+              "cartMs": {"type": "integer", "minimum": 1, "description": "免费手推车到店间隔，毫秒"},
+              "carMs": {"type": "integer", "minimum": 1, "description": "自家车到店间隔，毫秒"},
+              "banner": {"type": "string", "enum": ["","boat","post","herb","koi"], "description": "小院和餐车上已挂的摊旗，空串为收起"},
+              "banners": {
+                "type": "array",
+                "description": "已经收到的摊旗",
+                "maxItems": 4,
+                "uniqueItems": true,
+                "items": {"type": "string", "enum": ["boat","post","herb","koi"], "description": "摊旗"}
+              },
+              "pages": {
+                "type": "array",
+                "description": "每种口味首次上菜的记录，按获得顺序排列",
+                "maxItems": 12,
+                "items": {
+                  "type": "object",
+                  "description": "首次记入食谱的菜",
+                  "properties": {
+                    "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "客人"},
+                    "dish": {"type": "string", "enum": ["soup","bread","cake"], "description": "菜品种类"},
+                    "crop": {"type": "string", "enum": ["","scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice"], "description": "口味对应的作物，原味为空串"},
+                    "day": {"type": "string", "description": "首次上菜的北京时间日期", "format": "date"}
+                  },
+                  "required": ["guest","dish","crop","day"],
+                  "additionalProperties": false
+                }
+              },
+              "shift": {
+                "type": ["object","null"],
+                "description": "最近一晚，尚未出摊为 null",
+                "properties": {
+                  "openedAt": {"type": "integer", "minimum": 1, "description": "开摊时刻，毫秒"},
+                  "car": {"type": "string", "description": "运料车型，手推车为空串"},
+                  "orders": {
+                    "type": "array",
+                    "description": "按招待顺序排列的三位客人",
+                    "maxItems": 3,
+                    "minItems": 3,
+                    "items": {
+                      "type": "object",
+                      "description": "客单",
+                      "properties": {
+                        "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "客人"},
+                        "dish": {"type": "string", "enum": ["soup","bread","cake"], "description": "菜品种类"},
+                        "readyAt": {"type": "integer", "minimum": 1, "description": "到摊时刻，毫秒"},
+                        "crop": {"type": ["string","null"], "enum": ["","scallion","lettuce","radish","tomato","wheat","rice","berry","apple","goldrice",null], "description": "未上菜为 null，已上原味为空串，其他值为口味对应的作物编号"}
+                      },
+                      "required": ["guest","dish","readyAt","crop"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["openedAt","car","orders"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["rounds","cartMs","carMs","banner","banners","pages","shift","tables"],
+            "additionalProperties": false
+          },
+          "recipes": {
+            "description": "独自完成的夜市练习菜谱",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pet": {
+            "description": "当前宠物与小院布置，尚未领养时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "id": {"type": "string", "description": "宠物编号"},
+              "name": {"type": "string", "description": "宠物名称"},
+              "species": {"type": "string", "description": "物种"},
+              "activity": {"type": "string", "description": "当前活动或空串"},
+              "endsAt": {"type": "integer", "description": "活动结束时间，无活动为 0"},
+              "food": {"type": "integer", "description": "口粮数量"},
+              "forestChime": {"type": "boolean", "description": "已拥有森林风铃"},
+              "rain": {"type": "boolean", "description": "使用雨夜布景"},
+              "placed": {
+                "description": "正在小院展示的收藏",
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "pose": {
+                "type": ["string","null"],
+                "description": "当前宠物相片姿势"
+              }
+            },
+            "required": ["id","name","species","activity","endsAt","food","forestChime","rain","placed","pose"]
+          },
+          "mountain": {
+            "description": "青竹谷首游与灵圃进度，尚未入门时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "dye": {"type": "boolean", "description": "已掌握青竹霜"},
+              "look": {"$ref": "#/components/schemas/CultivationPaperDoll", "description": "散步时使用的当前对外搭配"},
+              "wornDye": {"type": "string", "description": "当前生效的染色，未使用时为空串"},
+              "hasSeed": {"type": "boolean", "description": "持有霜竹种子"},
+              "inValley": {"type": "boolean", "description": "当前在青竹谷"},
+              "plot": {
+                "description": "灵圃中正在培育的染种，空闲时为 null",
+                "type": ["object","null"],
+                "properties": {
+                  "region": {"type": "integer", "description": "染种地区"},
+                  "readyAt": {"type": "integer", "description": "成熟时间"}
+                },
+                "required": ["region","readyAt"]
+              },
+              "pages": {
+                "description": "已收入手记的青竹谷首游画页",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "route": {"type": "string", "description": "路线"},
+                    "story": {"type": "string", "description": "画页文字"},
+                    "completedAt": {"type": ["integer","null"], "description": "首游时间，未记录为 null"},
+                    "petName": {"type": "string", "description": "灵宠名称或空串"},
+                    "carName": {"type": "string", "description": "车型或空串"},
+                    "hostName": {"type": "string", "description": "同行发起人或空串"},
+                    "guestName": {"type": "string", "description": "同行客人或空串"}
+                  },
+                  "required": ["route","story","completedAt","petName","carName","hostName","guestName"]
+                }
+              }
+            },
+            "required": ["dye","look","wornDye","hasSeed","inValley","plot","pages"]
+          },
+          "parking": {
+            "description": "最近驾驶或第一辆已拥有的车，未开车库时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "id": {"type": "string", "description": "车型编号"},
+              "name": {"type": "string", "description": "车型"},
+              "paint": {"type": "string", "description": "车漆或空串"},
+              "parkedUntil": {"type": "integer", "description": "停车计费上限时间，空闲为 0"}
+            },
+            "required": ["id","name","paint","parkedUntil"]
+          },
+          "market": {
+            "description": "搭子经营和夜市合伙记录",
+            "type": "object",
+            "properties": {
+              "joined": {"type": "boolean", "description": "已加入搭子社"},
+              "partners": {"type": "integer", "description": "经营的搭子人数"},
+              "order": {"type": "string", "description": "原摊位活动状态或空串"},
+              "lantern": {"type": "boolean", "description": "使用鱼灯摊幌"},
+              "recipes": {
+                "description": "本人参与且已出餐的联名菜谱",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "dish": {"type": "string", "description": "菜名编号"},
+                    "runnerName": {"type": "string", "description": "跑堂署名"},
+                    "cookName": {"type": "string", "description": "掌勺署名"},
+                    "stars": {"type": "integer", "description": "星数"}
+                  },
+                  "required": ["dish","runnerName","cookName","stars"]
+                }
+              }
+            },
+            "required": ["joined","partners","order","lantern","recipes"]
+          },
+          "farm": {
+            "description": "自家农场的成熟时间与装箱报价，尚未开垦时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "revision": {"type": "integer", "description": "农场版本"},
+              "level": {"type": "integer", "description": "等级"},
+              "plots": {"type": "integer", "description": "块数"},
+              "preview": {
+                "description": "本人农场的 1 至 3 号田，按地号排列，空地为 null",
+                "type": "array", "minItems": 3, "maxItems": 3,
+                "items": {
+                  "type": ["object","null"],
+                  "properties": {
+                    "crop": {"type": "string", "description": "作物编号"},
+                    "strain": {"$ref": "#/components/schemas/FarmStrain"},
+                    "plantedAt": {"type": "integer", "description": "播种时间戳，毫秒"},
+                    "readyAt": {"type": "integer", "description": "成熟时间戳，毫秒"},
+                    "watered": {"type": "boolean", "description": "是否已经浇水"}
+                  },
+                  "required": ["crop","plantedAt","readyAt","watered"]
+                }
+              },
+              "dates": {
+                "description": "所有已播种田地的成熟时间戳，单位为毫秒",
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "space": {"type": "integer", "description": "可用仓容"},
+              "remaining": {"type": "integer", "description": "剩余收购额度"},
+              "bonus": {"type": "integer", "description": "染方和联名菜谱合计加价"},
+              "shopOrders": {
+                "type": "object","additionalProperties": false,"required": ["completed","total","stage"],"description": "本人的老铺进度摘要",
+                "properties": {
+                  "completed": {"type": "integer","minimum": 0,"description": "已交过两解的不同订单数"},
+                  "total": {"type": "integer","minimum": 1,"description": "订单总数"},
+                  "stage": {"type": "string","enum": ["choose","first","second"],"description": "等待出题、第一解、第二解"}
+                }
+              },
+              "seedSeals": {"type": "integer","minimum": 0,"maximum": 6,"description": "本人已收集的种子印种类数"},
+              "trial": {"$ref": "#/components/schemas/FarmTrialMenu"},
+              "extraGoods": {"type": "array","items": {"$ref": "#/components/schemas/FarmHarvestGood"},"minItems": 0,"maxItems": 39},
+              "workshop": {"$ref": "#/components/schemas/FarmWorkshop"},
+              "goods": {
+                "description": "原目录中已开放的作物和每箱报价，扩展作物见 extraGoods",
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string", "description": "作物编号"},
+                    "name": {"type": "string", "description": "作物名称"},
+                    "stock": {"type": "integer", "description": "本人收获物数量"},
+                    "total": {"type": "integer", "description": "一整箱总价"}
+                  },
+                  "required": ["id","name","stock","total"]
+                }
+              }
+            },
+            "required": ["revision","level","plots","preview","dates","space","remaining","bonus","goods","trial","seedSeals","shopOrders","workshop","extraGoods"]
+          },
+          "delivery": {
+            "description": "已装箱且尚未收款或取回的订单，没有时为 null",
+            "type": ["object","null"],
+            "properties": {
+              "crop": {"type": "string", "description": "作物编号"},
+              "name": {"type": "string", "description": "作物名称"},
+              "count": {"type": "integer", "description": "份数"},
+              "total": {"type": "integer", "description": "总价"},
+              "car": {"type": "string", "description": "发货时车型或空串"},
+              "readyAt": {"type": "integer", "description": "送达时间"}
+            },
+            "required": ["crop","name","count","total","car","readyAt"]
+          },
+          "sentToday": {"type": "boolean", "description": "今日已发货"},
+          "exchangedToday": {"type": "boolean", "description": "今日已换口粮"},
+          "searchedToday": {"type": "boolean", "description": "今日已寻种"},
+          "boxSize": {"type": "integer", "description": "装箱份数"},
+          "riceCost": {"type": "integer", "description": "换口粮所需水稻"},
+          "seeds": {"type": "integer", "description": "寻种获得的份数"},
+          "walkMinutes": {"type": "integer", "description": "步行送达分钟数"},
+          "carMinutes": {"type": "integer", "description": "车库配送分钟数"}
+        },
+        "required": ["revision","serverNow","nextDay","day","balance","season","weather","pinwheel","tune","souvenirs","stamps","album","window","post","fair","guide","host","exhibit","shift","harvest","recipes","pet","mountain","parking","market","farm","delivery","sentToday","exchangedToday","searchedToday","boxSize","riceCost","seeds","walkMinutes","carMinutes"]
+      }
+    },
+    "POST /api/v3/me/town/{action}": {
+      "idempotencyKey": true,
+      "request": {
+        "type": "object",
+        "properties": {
+          "revision": {"type": "integer", "description": "小镇版本"},
+          "day": {"type": "string", "description": "当日日期"},
+          "style": {"type": "string","enum": ["carry","display"],"description": "fair-visit 选带走或装点摊头"},
+          "destination": {"type": "string","enum": ["bridge","market"],"description": "fair-send 选石桥头或河畔夜市"},
+          "decoration": {"type": "string","enum": ["box","stall"],"description": "fair-help 选花形餐盒或摊前花饰"},
+          "motif": {"type": "string","enum": ["sample","foot","pet","cart"],"description": "fair-finish 选街坊样本或已有画页"},
+          "dye": {"type": "boolean","description": "fair-finish 是否使用本人已持有的青竹染方"},
+          "farmRevision": {"type": "integer", "description": "农场版本。exhibit-start 选 supper、tables、seeds 或 shop 时必填。fair-visit、fair-start 必填，借街坊花篮传 0"},
+          "place": {"type": "boolean", "description": "放置纸风车"},
+          "stop": {"type": "string", "enum": ["home","farm","valley","pond","delivery","market"], "description": "stamp 盖章、window-step 拜访（不含 home）、guide-ring 敲铃或 guide-find 寻访的地点"},
+          "stops": {"$ref": "#/components/schemas/TownGuideStops", "description": "guide-start 必填"},
+          "page": {"type": "string", "enum": ["foot","pet","cart"], "description": "guide-start 必填，青竹谷的画页路线"},
+          "borrowed": {"type": "boolean", "description": "guide-start 必填，仅无本人青竹谷画页时取 true"},
+          "tones": {"type": "string", "pattern": "^[WLB]{2,3}$", "description": "guide-ring 必填，本次实际敲击顺序"},
+          "group": {"$ref": "#/components/schemas/TownHostGroup", "description": "host-start 必填，街坊桌或 host.known 中的老客桌"},
+          "menu": {"$ref": "#/components/schemas/TownHostMenu", "description": "host-menu 必填，按座次拟定的三道菜"},
+          "order": {"$ref": "#/components/schemas/TownHostOrder", "description": "host-serve 必填，本桌实际出餐顺序"},
+          "lead": {"$ref": "#/components/schemas/TownShiftLead", "description": "shift-start 必填"},
+          "pick": {"$ref": "#/components/schemas/TownShiftPick", "description": "shift-start 必填"},
+          "ticket": {"type": "string", "pattern": "^[0-9]{0,19}$", "description": "shift-start、fair-help 必填，街坊传空串，双人摊传本人 shift.offers 的 ticket"},
+          "slots": {"$ref": "#/components/schemas/TownShiftSlots", "description": "shift-pass 或 shift-serve 必填"},
+          "letter": {"$ref": "#/components/schemas/TownPostLetter", "description": "post-start 必填，另传 car"},
+          "bank": {"type": "string", "enum": ["west","east"], "description": "post-stamp 必填，先西岸再东岸"},
+          "tiles": {"$ref": "#/components/schemas/TownPostTiles", "description": "post-stamp 必填，当前岸的六格方向"},
+          "recipient": {"$ref": "#/components/schemas/TownPostRecipient", "description": "post-give 必填，须来自本组"},
+          "piece": {"anyOf": [{"$ref": "#/components/schemas/WindowPiece"},{"$ref": "#/components/schemas/TownExhibitPiece"}], "description": "window-show 选窗前小展的回忆，exhibit-start 选三年小展的回忆"},
+          "steps": {"$ref": "#/components/schemas/TownExhibitSteps", "description": "exhibit-revisit 必填，重访的三个片段"},
+          "question": {"$ref": "#/components/schemas/TownExhibitQuestion", "description": "exhibit-bind 必填，按顺序放置的三件摆件"},
+          "cover": {"$ref": "#/components/schemas/TownExhibitCover", "description": "exhibit-bind 必填，确认定稿的封面"},
+          "ribbon": {"$ref": "#/components/schemas/WindowRibbon"},
+          "sound": {"$ref": "#/components/schemas/WindowSound", "description": "window-step 选择当前声音之一"},
+          "pondRevision": {"type": "integer", "minimum": 1, "description": "本人池塘版本。window-show 选荷塘小路，或 exhibit-start 选 trail、lights 时必填"},
+          "guest": {"type": "string", "enum": ["boat","post","herb"], "description": "harvest-serve、table-open、table-serve 必填，当前客人或先招待的客人。host-return 必填，回头客"},
+          "story": {"$ref": "#/components/schemas/HarvestTableStory","description": "换桌四个操作必填，同时携带 day 与 farmRevision"},
+          "starter": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，头道的地号"},
+          "main": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，主菜的地号"},
+          "finish": {"$ref": "#/components/schemas/HarvestTablePlot","description": "table-serve 必填，收尾的地号"},
+          "dish": {"$ref": "#/components/schemas/TownHostDish", "description": "harvest-serve 必填，仅接受 soup、bread、cake。host-return 必填，回头客同口味的另一道菜，可选小食或鱼丸"},
+          "banner": {"type": "string", "enum": ["","boat","post","herb","koi"], "description": "harvest-banner 必填，已获得的摊旗，空串收起"},
+          "customer": {"type": "string", "description": "客人"},
+          "first": {"type": "string", "description": "第一种备料"},
+          "second": {"type": "string", "description": "第二种备料"},
+          "route": {"type": "string", "enum": ["","foot","pet","cart","walk","exploration","expression"], "description": "fair-start 传 walk、exploration 或 expression。chime 风铃路线和 album-bind 春页路线仍用 foot、pet、cart 或空串"},
+          "snow": {"type": "string", "enum": ["rabbit","cat","bird"], "description": "album-bind 必填，雪伙伴"},
+          "seat": {"type": "string", "enum": ["pond","yard","window"], "description": "album-bind 必填，雪伙伴的位置"},
+          "note": {"type": "string", "enum": ["home","bloom","friends","thanks","invite"], "description": "album-bind 用 home、bloom、friends。window-mail 用 thanks 或 invite"},
+          "lamp": {"type": "string", "enum": ["","moon-foot","moon-cart","sun-foot","sun-cart","moon-guest","moon-host","sun-guest","sun-host"], "description": "album-bind 必填，夏页灯色与路线或互动身份，空串留白"},
+          "lampAt": {"type": "integer", "minimum": 0, "description": "album-bind 必填，所选灯原始时间戳，留白传 0"},
+          "recipe": {"type": "string", "enum": ["","soup","soup-tomato","soup-lettuce","soup-radish","bread","bread-scallion","bread-wheat","bread-goldrice","cake","cake-rice","cake-berry","cake-apple","solo-clear-cup","solo-pepper-skewer","solo-kelp-pot","joint-clear-cup","joint-pepper-skewer","joint-kelp-pot"], "description": "album-bind 必填，秋页菜谱，空串留白"},
+          "seal": {"type": "string", "enum": ["","home","farm","valley","pond","delivery","market"], "description": "album-bind 必填，已收藏章的地点，空串不盖章"},
+          "crop": {"type": "string", "description": "fair-visit、fair-start 传留种作物编号，借街坊花篮传空串。dispatch 时为装箱作物，harvest-serve 时为口味作物或原味空串。trial-serve 选水稻菜时传 scallion 或 tomato，与 rotationId 互斥"},
+          "rotationId": {"$ref": "#/components/schemas/FarmRotationId","description": "trial-serve 选其他轮作菜时传已学会的 id，与 crop 互斥，两种都需要 day 和 farmRevision"},
+          "count": {"type": "integer", "description": "装箱量"},
+          "total": {"type": "integer", "description": "确认总价"},
+          "car": {"type": "string", "description": "车型或空串。post-start、fair-send 必填，步行传空串，驿车传当前 post.idleCar.id"},
+          "petId": {"type": "string", "description": "本人当前宠物编号，fair-start 的 walk 路线传空串"}
+        },
+        "required": ["revision"],
+        "additionalProperties": false
+      },
+      "data": {
+        "type": "object",
+        "properties": {
+          "action": {"type": "string", "description": "本次动作"},
+          "message": {"type": "string", "description": "结果提示"}
+        },
+        "required": ["action","message"]
+      }
+    },
     "GET /api/v3/me/garden/{section}": {
       "data": {
         "description": "按路径 section 返回对应的本人游园页面。",
@@ -10701,6 +12601,7 @@
             "properties": {
               "catalog": {
                 "type": "array",
+                "description": "按车型与车漆 ID 组合识别。夜鳐 GT、青鸾 S、焰鲤 RS 和云鲸 V 的专属漆每款 2,000 游园币，其余每款 360 游园币。",
                 "items": {
                   "allOf": [
                     { "$ref": "#/components/schemas/ParkingCarPaint" },
@@ -10725,6 +12626,7 @@
           },
           "catalog": {
             "type": "array",
+            "description": "车型目录。夜鳐 GT、青鸾 S、焰鲤 RS 和云鲸 V 默认售价均为 18,888 游园币，每小时 105 币，单次最多计费 8 小时。以返回的售价和费率为准。",
             "items": {
               "$ref": "#/components/schemas/ParkingModel"
             }
@@ -14954,7 +16856,7 @@
         ]
       },
       "request": {
-        "description": "根据路径 action 选择对应字段。buy 应提交玩家确认的目录售价 expectedPrice。旧客户端只传 car 时按车型原始售价核对，夜鳐 GT 的原始报价是 6,000；与实际售价不符时返回 409，须重新确认。",
+        "description": "根据路径 action 选择对应字段。buy 应提交玩家确认的目录售价 expectedPrice。旧客户端只传 car 时，夜鳐 GT 按旧价 6,000 核对，其他车按各自默认价核对。与实际售价不符时返回 409，须重新确认。",
         "oneOf": [
           {
             "type": "object", "description": "paint-buy 购买并换上车漆",
