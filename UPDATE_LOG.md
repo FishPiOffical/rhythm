@@ -4,6 +4,7 @@
 
 # 261226
 
+- 本人抢车位 `GET /api/v3/me/parking` 的车型目录新增青鸾 S（`qingluan`）、焰鲤 RS（`flamekoi`）、云鲸 V（`cloudwhale`），`paintShop.catalog` 新增对应的十二款车漆。沿用原有购车、喷漆和停车操作，按当前目录确认报价。
 - 溪畔农场保留原九种作物，新增 `nursery`，提供另外 39 种作物、48 条育种配方、土地改良和余粮工坊。原操作增加 `soil-upgrade`、`plot-sign`、`breed`、`craft`、`place-craft`、`windmill`。识别种子册版本 1 后，浇水、施肥和收获请传 `nurseryVersion: 1`。旧客户端选中新品种或育种株时返回 409。
 - 本人小镇新增 `farm.extraGoods`、`farm.workshop` 和 `fair`，支持扩展作物配送以及 `fair-visit`、`fair-start`、`fair-send`、`fair-help`、`fair-finish`、`fair-cancel`。本人池塘增加私人摆件 `craft` 和月景 `ferry.scenery`。本周已共建后可调用一次 `scenery` 选择布置。继续按对应存档版本和幂等键操作。
 - 本人小镇新增三年小展。`GET /api/v3/me/town` 的 `exhibit` 提供小镇与农场可选回忆、草稿和最新定稿。荷塘小路和渡口点灯另从本人池塘选。原小镇操作增加 `exhibit-start`、`exhibit-revisit`、`exhibit-bind`、`exhibit-cancel`，继续使用小镇版本及幂等键，选件时按来源另核对农场或池塘版本。题卡和题码由客户端离线生成，无公开查询接口。

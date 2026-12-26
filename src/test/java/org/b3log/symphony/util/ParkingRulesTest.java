@@ -18,8 +18,9 @@
  */
 package org.b3log.symphony.util;
 
-import org.testng.Assert;
+import org.json.JSONArray;
 import org.json.JSONObject;
+import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.util.HashMap;
@@ -30,6 +31,9 @@ import java.util.Set;
 import static org.b3log.symphony.util.ParkingRules.*;
 
 public final class ParkingRulesTest {
+    private static final Map<String, String> PREMIUM = Map.of(
+            "nightray", "夜鳐 GT", "qingluan", "青鸾 S", "flamekoi", "焰鲤 RS", "cloudwhale", "云鲸 V");
+
     @Test
     public void paintIsOwnedPerCarAndOnlyPurchasedOnce() {
         var garage = new JSONObject();
@@ -78,7 +82,7 @@ public final class ParkingRulesTest {
             final var item = catalog.getJSONObject(i);
             final String car = item.getString("car"), paint = item.getString("paint");
             Assert.assertTrue(offers.computeIfAbsent(car, key -> new HashSet<>()).add(paint));
-            final int price = car.equals("nightray") ? 2_000 : 360;
+            final int price = PREMIUM.containsKey(car) ? 2_000 : 360;
             Assert.assertEquals(item.getInt("price"), price);
             if (!car.equals("creek") || !paint.equals("koi")) {
                 Assert.assertEquals(selectPaint(garage, car, paint, price), price);
@@ -90,11 +94,12 @@ public final class ParkingRulesTest {
             Assert.assertEquals(offers.get(car.id()).size(), 4);
             Assert.assertEquals(selectPaint(garage, car.id(), longest.get(car.id()), null), 0);
         }
-        // 每辆车都选中最长的配色 ID，验证现有车库字段能装下整套藏漆。
+        // 所有车型和各自最长的配色 ID 同时入库，仍要适配旧库的两个字段。
+        Assert.assertTrue(new JSONArray(CARS.stream().map(Car::id).toList()).toString().length() <= 256);
         Assert.assertTrue(garage.toString().length() <= 2048);
         final var saved = new JSONObject(garage.toString());
         final var shop = paintShop(saved);
-        Assert.assertEquals(shop.getJSONArray("owned").length(), 44);
+        Assert.assertEquals(shop.getJSONArray("owned").length(), 56);
         Assert.assertEquals(shop.getJSONArray("equipped").length(), CARS.size());
         Assert.assertEquals(selectPaint(saved, "creek", "", null), 0);
         Assert.assertEquals(equippedPaint(saved, "punch"), longest.get("punch"));
@@ -103,11 +108,14 @@ public final class ParkingRulesTest {
 
     @Test
     public void catalogAndOfflineIncome() {
-        Assert.assertEquals(CARS.size(), 11);
+        Assert.assertEquals(CARS.size(), 14);
         Assert.assertEquals(CARS.stream().map(Car::id).distinct().count(), (long) CARS.size());
         Assert.assertEquals(CARS.stream().filter(Car::starter).count(), 3L);
-        Assert.assertEquals(car("nightray"), new Car("nightray", "夜鳐 GT", 18_888, 105, false));
-        Assert.assertEquals(payout(car("nightray").rate(), 0, MAX_DURATION), 840);
+        PREMIUM.forEach((id, name) -> {
+            Assert.assertEquals(car(id), new Car(id, name, 18_888, 105, false));
+            Assert.assertEquals(payout(car(id).rate(), 0, HOUR), 105);
+            Assert.assertEquals(payout(car(id).rate(), 0, MAX_DURATION), 840);
+        });
         for (Car car : CARS) {
             Assert.assertTrue(car.rate() > 0 && car.price() > 0);
             final long firstCoin = (HOUR + car.rate() - 1) / car.rate();

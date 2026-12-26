@@ -44,7 +44,7 @@
 
 ## 上传与游戏
 
-- [抢车位喷漆](../../API.md#抢车位第一方本人游戏)使用账号游园币钱包。部署新版本前为旧车库执行 `sql/20261201_parking_paint.sql`。车漆按账号和车型永久解锁；收费、所有权、当前配色和原单回执同事务提交。出停期间车主换漆后，双方再次读停车状态即可看到。买漆结果不明时客户端先读本人持有清单，重新提交前由玩家确认。
+- [抢车位喷漆](../../API.md#抢车位第一方本人游戏)使用账号游园币钱包。车型和专属漆的默认目录统一维护在 `ParkingRules`。单车售价与费率以服务端当前目录为准，已有停车单按出车时的费率结算。扩充目录时，须验证旧车库的 `cars` 和 `paintwork` 字段能存下全车型、全部解锁项及每车当前配色。回归见 `ParkingRulesTest` 和 `GameActivitySettlementTest`。首次给旧车库启用喷漆前执行 `sql/20261201_parking_paint.sql`。车漆按账号和车型永久解锁；收费、所有权、当前配色和原单回执同事务提交。出停期间车主换漆后，双方再次读停车状态即可看到。买漆结果不明时客户端先读本人持有清单，重新提交前由玩家确认。
 
 - Evolve 游戏入口是 `/games/evolve/`，PC/移动模板都在 `skins/classic/*/games/evolve/index.ftl`；生产资源使用 `https://file.fishpi.cn/evolve/`，模板需设置 `window.fishpiEvolveAssetBase` 供语言包、Worker 与 Wiki 链接解析；Worker 跨源加载需走同源 Blob 包装后 `importScripts` CDN 脚本；鱼排集成包含鱼游入口、左下角云存档面板、`gameId=40` 排行榜同步与 `gameId=evolve-save` 云存档；不再覆盖 CDN 根 `/main.js`；Evolve CDN 依赖是长缓存，主脚本和与主脚本版本强绑定的库（如 Popper）都需要带 `${staticResourceVersion}`。
 - 上传链路：编辑器贴图走 RhyPic 前端直传（`Util.rhypicTicket` + `pic.fishpi.cn/api/v1/files`，字段名 `file`）；头像/裁剪/涂鸦等 `/upload` 代理通道字段名必须是 `file[]`，由 `FileUploadProcessor#uploadViaRhypic` 签票转发。图床拒绝无扩展名文件：FormData 裸 Blob（cropper、聊天室涂鸦）必须带文件名（append 第三参数），后端同时按 Content-Type 为无后缀文件名补扩展名，并在 succMap 保留原名别名兼容 `succMap.blob` 类老前端。前端魔数校验 `isImage` 只认 JPEG(SOI FF D8 FF)/PNG/GIF，WebP 不在 `upload.suffix` 白名单，头像场景给明确提示。

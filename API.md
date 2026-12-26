@@ -14235,14 +14235,16 @@ curl https://fishpi.cn/api/v3/me/farm/sow -H 'Authorization: Bearer <访问令�
 
 支持喷漆的版本另有 `paintShop`。其中 `catalog[]` 提供每款车漆的车型 ID `car`、车漆 ID `paint`、展示名 `name` 和游园币售价 `price`。`owned[]` 和 `equipped[]` 中每项都包含 `car`、`paint`。前者表示本人已永久解锁；后者列出当前使用特殊车漆的车型，其余车型使用原厂漆。停车中的 `driving.paint`、`occupant.paint` 随车主当前配色变化，空串为原厂漆。
 
-当前十一款车型各有四款配色。展示和购买均按 `car` 与 `paint` 的组合识别。夜鳐 GT（`nightray`）的四款专属漆每款 2,000 游园币，其余车型每款 360 游园币。例如夜鳐的 `glacier` 为霜刃极光，绯红八六（`scarlet`）的 `glacier` 为冰川双线，各自独立解锁。购买时提交该组合的目录报价。
+当前十四款车型各有四款专属漆。夜鳐 GT（`nightray`）、青鸾 S（`qingluan`）、焰鲤 RS（`flamekoi`）和云鲸 V（`cloudwhale`）均为非初始车，默认售价 18,888 游园币，每小时 105 币，单次停车最多计费 8 小时，默认上限 840 币。实际售价和费率以服务端目录为准。
+
+上述四款车的专属漆每款 2,000 游园币，其余车型每款 360 游园币。展示与购买时按 `car` 与 `paint` 的组合识别，提交该组合的目录报价。例如夜鳐的 `glacier` 为霜刃极光，绯红八六（`scarlet`）的 `glacier` 为冰川双线，各自独立解锁。
 
 `POST /api/v3/me/parking/{action}` 使用第一方 Bearer、`settings.write` 和 `Idempotency-Key`。按动作提交以下 JSON 字段。
 
 | action | 字段 | 效果 |
 |---|---|---|
 | starter | car | 免费领取三款初始车之一并开放一个车位 |
-| buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认。夜鳐 GT 默认价为 18,888 游园币，以实际目录为准。旧客户端省略 expectedPrice 时仍按夜鳐原价 6,000 核对 |
+| buy | car、可选 expectedPrice | expectedPrice 为确认时看到的售价，价格变化须重新确认。旧客户端省略 expectedPrice 时，夜鳐 GT 仍按旧价 6,000 核对，其他车按各自默认价核对 |
 | paint-buy | car、paint、expectedPrice | 先拥有车辆，按确认时的整数报价永久解锁并换上此漆；已解锁时不能重复扣费 |
 | paint-equip | car、paint | 免费换上本车已解锁的车漆；paint 空串恢复原厂漆 |
 | park | car、hostId，可选 note、petId | 驾驶已拥有的车停入其他玩家的空位，可留预设便签或携带宠物副驾 |
