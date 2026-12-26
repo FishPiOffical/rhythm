@@ -17,7 +17,9 @@
 - v3转账`ApiV3PointTransferService`完整账户对先于严格根、用户按ID锁；主款/费/通知revision/回执同提交，2～99 免收，精确有效 VIP4 及原免收账号继续免收。重放从本人回执取得锁提示，仅当前actor必须有效；私有fee账本元数据投影后返回，后置主账验证去重修索引。旧转账未整体改造。
 - 积分锁统一在 `AccountPairLocks`；旧直接转账与外层事务必须共用该池。多收款方通过 `ArticleMgmtService#withPublicationLocks`→`PointtransferMgmtService#executeWithTransferLocks`，在事务前按确定顺序取得完整账户对集合；持锁期间只允许重入原集合的子集，禁止临时扩展。`CommentPublishPoints`共用旧评论预留/扣费规则：普通支付作者、自评支付sys、私密额外付sys；任一匿名不实际扣费，但仍检查原余额门槛。
 - 积分变更统一走 `PointtransferMgmtService`：独立流程用 `transfer(...)`（方法内自带事务）；若外层已有事务，必须用 `transferInCurrentTransaction(...)` 避免事务冲突。
-- credit 应用积分链路：`POST /user/edit/points` 的 `userId` 与旧 `userName` 互斥。按编号须传完整的 `sourceAppId/sourceAppName/sourceScene/requestId` 字符串。由 `ExternalPointAdjustMgmtService` 按应用和请求编号重放已提交的 `external_point_request`，新交易在同一事务内按编号锁用户，核实有效状态和余额，名称仅作日志。仅成功和明确余额不足提供结构化回执。保留 `sys` 与用户方向、流水类型 55、通知类型 42 和旧用户名调用。内部请求编号不得通过积分记录接口公开。
+- Credit 整单结算使用 `/api/v3/settlement` 下的 `pay`、`refund`、`orders/{id}`。仅认服务签名，独立环境变量 `FISHPI_SETTLEMENT_KEY` 为 64 位小写十六进制，未配置不开放。签名绑定方法、路径、时间戳和原始正文。先执行 `sql/20261226_settlement_order.sql`，历史分步单保持原凭据，不能转成新单重发。
+- `ApiV3SettlementService` 先取完整账户对锁，再开严格根事务、按编号锁用户、核对订单。订单号全局唯一，交易双方及分成不可变。两笔 55 号流水、42 号通知、日志与订单回执同提交，零分成跳过收款方流水。付款余额不足固定失败，退款余额不足保留已付。退款只读原单。验收包括并发同单、参数冲突、断线查单、零分成、第二笔失败整单回滚和通知去重。
+- 兼容的单账户积分调整接口保留原行为。`POST /user/edit/points` 的 `userId` 与旧 `userName` 互斥。按编号须传完整的 `sourceAppId/sourceAppName/sourceScene/requestId` 字符串。由 `ExternalPointAdjustMgmtService` 按应用和请求编号重放已提交的 `external_point_request`，新交易在同一事务内按编号锁用户，核实有效状态和余额，名称仅作日志。仅成功和明确余额不足提供结构化回执。保留 `sys` 与用户方向、流水类型 55、通知类型 42 和旧用户名调用。内部请求编号不得通过积分记录接口公开。
 - 发积分/扣积分约定：发积分用 `fromId=Pointtransfer.ID_C_SYS`、`toId=userId`；扣积分用 `fromId=userId`、`toId=Pointtransfer.ID_C_SYS`（常用类型 `Pointtransfer.TRANSFER_TYPE_C_ABUSE_DEDUCT`）。
 - 需要给用户发“系统转账通知”时：在转账成功拿到 `transferId` 后，调用 `NotificationMgmtService#addPointTransferNotification`，并设置 `Notification.NOTIFICATION_USER_ID` 与 `Notification.NOTIFICATION_DATA_ID=transferId`。
 

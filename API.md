@@ -10450,6 +10450,122 @@ curl --location --request GET 'https://fishpi.cn/api/v3/rankings/evolve?subType=
 
 ### 积分与权益
 
+#### API v3 开放平台订单结算
+
+仅供已登记的结算服务调用。第三方应用通过 Credit 创建订单、查询和退款。每个请求都须签名。签名输入按顺序为大写请求方法、以 `/` 开头的完整路径、秒级时间戳和原始请求体，字段间使用换行符。GET 请求体为空。使用双方配置的独立密钥解码后的字节计算 HMAC-SHA256，结果为小写十六进制。
+
+付款、退款和查单均返回同一份订单回执。网络中断后请按原单号查单。暂时查不到订单不能当作付款失败。
+
+##### 结算订单
+
+`POST /api/v3/settlement/pay`
+
+仅限结算服务。扣款和入账同时完成。同一订单号重复提交相同内容返回已有结果。更改金额或交易双方会被拒绝。付款余额不足返回 `failed`，补足后须重新下单。
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| X-Credit-Timestamp | 必填请求头，秒级时间戳 | TIMESTAMP |
+| X-Credit-Signature | 必填请求头，服务签名 | SIGNATURE |
+| orderId | 必填，全局唯一的平台订单号，小写 UUID | b1489270-4bce-464a-917f-6fc398f3d805 |
+| appId | 必填，应用编号，1 到 64 位字母、数字、点、连字符或下划线 | example-app |
+| appName | 必填，下单时的应用名，最多 40 字 | 示例商店 |
+| payerId | 必填，付款人的鱼排用户编号，十进制字符串 | 890003 |
+| payeeId | 必填，收款人的鱼排用户编号，不能与付款人相同 | 890001 |
+| amount | 必填，订单积分，1 到 1000000 的整数 | 100 |
+| payeeAmount | 必填，收款方实收积分，0 到订单金额的整数 | 98 |
+
+请求示例
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/settlement/pay' -H 'X-Credit-Timestamp: TIMESTAMP' -H 'X-Credit-Signature: SIGNATURE' -H 'Content-Type: application/json' --data-binary '{"orderId":"b1489270-4bce-464a-917f-6fc398f3d805","appId":"example-app","appName":"示例商店","payerId":"890003","payeeId":"890001","amount":100,"payeeAmount":98}'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 请求成功 | 0 |
+| msg | 状态说明 | 空字符串 |
+| data | 结算回执，未发生的流水编号为空字符串 | 对象 |
+| - orderId | 全局唯一的平台订单号，小写 UUID | b1489270-4bce-464a-917f-6fc398f3d805 |
+| - appId | 应用编号，1 到 64 位字母、数字、点、连字符或下划线 | example-app |
+| - appName | 下单时的应用名，最多 40 字 | 示例商店 |
+| - payerId | 付款人的鱼排用户编号，十进制字符串 | 890003 |
+| - payeeId | 收款人的鱼排用户编号，不能与付款人相同 | 890001 |
+| - amount | 订单积分，1 到 1000000 的整数 | 100 |
+| - payeeAmount | 收款方实收积分，0 到订单金额的整数 | 98 |
+| - status | 支付完成 paid、已退款 refunded 或扣款失败 failed | paid |
+| - paymentDebitId | 付款扣款流水编号 | 10001 |
+| - paymentCreditId | 收款入账流水编号 | 10002 |
+| - refundDebitId | 退款扣回流水编号 | 空字符串 |
+| - refundCreditId | 原路退回流水编号 | 空字符串 |
+| - reason | 仅余额不足时出现 | insufficient_points |
+
+##### 按原单退款
+
+`POST /api/v3/settlement/refund`
+
+仅限结算服务。仅允许按原单全额退回一次。重复提交不重复退款。收款方余额不足时仍为 `paid`，并返回 `reason=insufficient_points`，补足后可按原单重试。
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| X-Credit-Timestamp | 必填请求头，秒级时间戳 | TIMESTAMP |
+| X-Credit-Signature | 必填请求头，服务签名 | SIGNATURE |
+| orderId | 必填，全局唯一的平台订单号，小写 UUID | b1489270-4bce-464a-917f-6fc398f3d805 |
+| appId | 必填，应用编号，1 到 64 位字母、数字、点、连字符或下划线 | example-app |
+
+请求示例
+
+```bash
+curl -X POST 'https://fishpi.cn/api/v3/settlement/refund' -H 'X-Credit-Timestamp: TIMESTAMP' -H 'X-Credit-Signature: SIGNATURE' -H 'Content-Type: application/json' --data-binary '{"orderId":"b1489270-4bce-464a-917f-6fc398f3d805","appId":"example-app"}'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 请求成功 | 0 |
+| msg | 状态说明 | 空字符串 |
+| data | 结算回执，未发生的流水编号为空字符串 | 对象 |
+| - status | 支付完成 paid、已退款 refunded 或扣款失败 failed | refunded |
+
+> 其他回执字段见[结算订单](#结算订单)。
+
+##### 查询结算结果
+
+`GET /api/v3/settlement/orders/{id}`
+
+仅限结算服务。按平台订单号查询当前结算状态。没有对应记录返回 404。
+
+请求字段如下
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| X-Credit-Timestamp | 必填请求头，秒级时间戳 | TIMESTAMP |
+| X-Credit-Signature | 必填请求头，服务签名 | SIGNATURE |
+| id | 必填路径参数，平台订单号 | b1489270-4bce-464a-917f-6fc398f3d805 |
+
+请求示例
+
+```bash
+curl -X GET 'https://fishpi.cn/api/v3/settlement/orders/b1489270-4bce-464a-917f-6fc398f3d805' -H 'X-Credit-Timestamp: TIMESTAMP' -H 'X-Credit-Signature: SIGNATURE'
+```
+
+响应字段：
+
+| Key | 说明 | 示例 |
+| --- | --- | --- |
+| code | 请求成功 | 0 |
+| msg | 状态说明 | 空字符串 |
+| data | 结算回执，未发生的流水编号为空字符串 | 对象 |
+| - status | 支付完成 paid、已退款 refunded 或扣款失败 failed | paid |
+
+> 其他回执字段见[结算订单](#结算订单)。
+
 #### API v3 积分转账
 
 ##### 转账积分
