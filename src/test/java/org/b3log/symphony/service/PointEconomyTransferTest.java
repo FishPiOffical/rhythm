@@ -18,23 +18,34 @@
  */
 package org.b3log.symphony.service;
 
+import io.netty.handler.codec.http.DefaultFullHttpRequest;
+import io.netty.handler.codec.http.HttpMethod;
+import io.netty.handler.codec.http.HttpVersion;
 import org.b3log.latke.Latkes;
+import org.b3log.latke.http.Request;
 import org.b3log.latke.http.RequestContext;
+import org.b3log.latke.http.renderer.JsonRenderer;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.ServiceException;
 import org.b3log.symphony.model.PointtransferSource;
+import org.b3log.symphony.processor.UserProcessor;
 import org.b3log.symphony.repository.ExternalPointRequestRepository;
 import org.b3log.symphony.repository.PointtransferRepository;
 import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ArticlePublicationCaches;
+import org.b3log.symphony.util.Symphonys;
 import org.json.JSONObject;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 
 import java.util.Properties;
+import java.util.UUID;
+import java.util.concurrent.Executors;
 
 /** Exercise real transfer and order services against isolated, rollback-capable stores. */
 public class PointEconomyTransferTest {
+    private static final String TRANSFER_ID = "1760000000001";
+
     static {
         final Properties properties = new Properties();
         properties.setProperty("runtimeDatabase", "NONE");
@@ -52,10 +63,14 @@ public class PointEconomyTransferTest {
 
     private static final class Fixture {
         int balance = 100;
+        int status;
+        String currentName = "actor";
+        String loggedName;
         int used;
         int indexes;
         int notifications;
         boolean rejectCommit;
+        boolean loseAcknowledgement;
         boolean active;
         JSONObject order;
         JSONObject row;
@@ -79,6 +94,7 @@ public class PointEconomyTransferTest {
                 public void commit() {
                     if (rejectCommit) throw new IllegalStateException("commit failed");
                     active = false;
+                    if (loseAcknowledgement) throw new IllegalStateException("connection lost after commit");
                 }
                 public void rollback() {
                     balance = originalBalance;
@@ -95,20 +111,24 @@ public class PointEconomyTransferTest {
             inject(points, PointtransferMgmtService.class, "pointtransferRepository", new PointtransferRepository() {
                 @Override public boolean hasTransactionBegun() { return active; }
                 @Override public Transaction beginTransaction() { return begin(); }
-                @Override public String add(final JSONObject record) { row = record; return "transfer-id"; }
+                @Override public String add(final JSONObject record) { row = record; return TRANSFER_ID; }
             });
-            inject(points, PointtransferMgmtService.class, "userRepository", new UserRepository() {
+            final UserRepository users = new UserRepository() {
                 @Override public JSONObject getForUpdate(final String actor) {
                     Assert.assertTrue(active);
-                    return new JSONObject().put("userPoint", balance).put("userUsedPoint", used);
+                    if (!"123".equals(actor)) return null;
+                    return new JSONObject().put("oId", actor).put("userName", currentName).put("userStatus", status)
+                            .put("userPoint", balance).put("userUsedPoint", used);
                 }
                 @Override public void update(final String id, final JSONObject user, final String... fields) {
                     Assert.assertTrue(active && ArticlePublicationCaches.active());
                     balance = user.getInt("userPoint");
                     used = user.getInt("userUsedPoint");
                 }
-            });
+            };
+            inject(points, PointtransferMgmtService.class, "userRepository", users);
             final Class<?> owner = external.getClass();
+            inject(external, owner, "userRepository", users);
             inject(external, owner, "pointtransferMgmtService", points);
             inject(external, owner, "externalPointRequestRepository", new ExternalPointRequestRepository() {
                 @Override public boolean hasTransactionBegun() { return active; }
@@ -134,15 +154,142 @@ public class PointEconomyTransferTest {
                         final boolean income, final String appName, final String scene, final String userName,
                         final int amount, final String memo) {
                     Assert.assertTrue(active);
+                    loggedName = userName;
                     return new JSONObject();
                 }
             });
+        }
+
+        JSONObject call(final JSONObject body) throws Exception {
+            final var processor = new UserProcessor();
+            inject(processor, UserProcessor.class, "externalPointAdjustMgmtService", external);
+            inject(processor, UserProcessor.class, "userQueryService", new UserQueryService() {
+                @Override public JSONObject getUserByName(final String name) {
+                    Assert.assertFalse(body.has("userId"), "stable ids must never resolve by name");
+                    return currentName.equals(name) ? new JSONObject().put("oId", "123") : null;
+                }
+            });
+            final var raw = new DefaultFullHttpRequest(HttpVersion.HTTP_1_1, HttpMethod.POST, "/user/edit/points");
+            try {
+                raw.headers().set("Content-Type", "application/json");
+                final Request request = new Request(null, raw);
+                request.setJSON(new JSONObject(body.toString()));
+                final RequestContext context = new RequestContext(request, null);
+                processor.adjustPoint(context);
+                return ((JsonRenderer) context.getRenderer()).getJSONObject();
+            } finally {
+                raw.release();
+            }
         }
 
         String adjust(final int amount, final String scene, final String orderId) throws ServiceException {
             return external.adjust(null, "123", "actor", amount, "test",
                     new PointtransferSource("app", "game", scene, orderId));
         }
+    }
+
+    @Test public void stableIdReceiptsRequireAuthenticationAndAllSourceFields() throws Exception {
+        final var f = new Fixture();
+        final var field = Symphonys.class.getDeclaredField("CFG");
+        field.setAccessible(true);
+        final var configuration = (Properties) field.get(null);
+        final String key = UUID.randomUUID().toString();
+        final Object original = configuration.put("gold.finger.point", key);
+        try {
+            final var request = new JSONObject().put("userId", "123").put("point", -100).put("memo", "测试结算")
+                    .put("sourceAppId", "app").put("sourceAppName", "应用").put("sourceScene", "payment")
+                    .put("requestId", "order-1");
+            Assert.assertEquals(f.call(request).getInt("code"), -1);
+            request.put("goldFingerKey", key);
+            final var withoutSource = new JSONObject().put("userId", "123").put("point", 1)
+                    .put("memo", "测试结算").put("goldFingerKey", key);
+            Assert.assertEquals(f.call(withoutSource).getInt("code"), -1);
+            for (final String name : new String[]{"sourceAppId", "sourceAppName", "sourceScene", "requestId"}) {
+                final var invalid = new JSONObject(request.toString());
+                invalid.remove(name);
+                Assert.assertEquals(f.call(invalid).getInt("code"), -1);
+                Assert.assertEquals(f.call(invalid.put(name, 1)).getInt("code"), -1);
+            }
+            for (final Object id : new Object[]{"", "0", "0123", "123 ", "sys", 123, JSONObject.NULL, "999"}) {
+                Assert.assertEquals(f.call(request.put("userId", id)).getInt("code"), -1);
+            }
+            request.put("userId", "123").put("userName", "actor");
+            Assert.assertEquals(f.call(request).getInt("code"), -1);
+            request.remove("userName");
+            f.status = 1;
+            Assert.assertEquals(f.call(request).getInt("code"), -1);
+            f.status = 0;
+            f.rejectCommit = true;
+            Assert.assertFalse(f.call(request).has("data"));
+            f.rejectCommit = false;
+            Assert.assertEquals(f.balance, 100);
+            Assert.assertNull(f.order);
+
+            f.currentName = "changed";
+            final var success = f.call(request);
+            Assert.assertEquals(success.getInt("code"), 0);
+            final var receipt = success.getJSONObject("data");
+            Assert.assertEquals(receipt.getString("userId"), "123");
+            Assert.assertEquals(receipt.getInt("point"), -100);
+            Assert.assertEquals(receipt.getString("requestId"), "order-1");
+            Assert.assertTrue(receipt.getBoolean("applied"));
+            Assert.assertEquals(receipt.getString("transferId"), TRANSFER_ID);
+            Assert.assertEquals(f.loggedName, "changed");
+            f.currentName = "changed-again";
+            Assert.assertTrue(receipt.similar(f.call(request).getJSONObject("data")));
+            Assert.assertEquals(f.call(request.put("point", -1)).getInt("code"), -1);
+            Assert.assertEquals(f.call(request.put("point", -100).put("userId", "999")).getInt("code"), -1);
+            Assert.assertEquals(f.balance, 0);
+            Assert.assertEquals(f.notifications, 1);
+
+            final var insufficient = f.call(request.put("userId", "123").put("requestId", "order-2"));
+            Assert.assertEquals(insufficient.getInt("code"), -1);
+            final var failure = insufficient.getJSONObject("data");
+            Assert.assertEquals(failure.getString("userId"), "123");
+            Assert.assertEquals(failure.getInt("point"), -100);
+            Assert.assertEquals(failure.getString("requestId"), "order-2");
+            Assert.assertFalse(failure.getBoolean("applied"));
+            Assert.assertFalse(failure.has("transferId"));
+            Assert.assertEquals(failure.getString("reason"), "insufficient_points");
+            Assert.assertEquals(f.notifications, 1);
+            Assert.assertEquals(f.balance, 0);
+            Assert.assertEquals(f.call(request.put("requestId", "order-3").put("point", 80)).getInt("code"), 0);
+            Assert.assertEquals(f.balance, 80);
+
+            request.remove("userId");
+            final var legacy = f.call(request.put("userName", f.currentName).put("requestId", "legacy"));
+            Assert.assertEquals(legacy.getInt("code"), 0);
+            Assert.assertTrue(legacy.getString("msg").contains(TRANSFER_ID));
+            Assert.assertFalse(legacy.has("data"));
+            Assert.assertEquals(f.balance, 160);
+        } finally {
+            if (original == null) configuration.remove("gold.finger.point");
+            else configuration.put("gold.finger.point", original);
+        }
+    }
+
+    @Test public void lostCommitAcknowledgementReturnsOriginalReceipt() throws Exception {
+        final var f = new Fixture();
+        f.loseAcknowledgement = true;
+        final var source = new PointtransferSource("app", "应用", "payment", "order");
+        Assert.assertEquals(f.external.adjustById(null, "123", -15, "支付", source).orElseThrow(), TRANSFER_ID);
+        Assert.assertEquals(f.external.adjustById(null, "123", -15, "支付", source).orElseThrow(), TRANSFER_ID);
+        Assert.assertEquals(f.balance, 85);
+        Assert.assertEquals(f.notifications, 1);
+    }
+
+    @Test public void concurrentStableIdRequestsChargeOnce() throws Exception {
+        final var f = new Fixture();
+        final var source = new PointtransferSource("app", "应用", "payment", "order");
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            final var first = pool.submit(() -> f.external.adjustById(null, "123", -15, "支付", source));
+            final var second = pool.submit(() -> f.external.adjustById(null, "123", -15, "支付", source));
+            Assert.assertEquals(first.get().orElseThrow(), TRANSFER_ID);
+            Assert.assertEquals(second.get(), first.get());
+        }
+        Assert.assertEquals(f.balance, 85);
+        Assert.assertEquals(f.notifications, 1);
+        Assert.assertEquals(f.indexes, 1);
     }
 
     @Test public void ordinaryDebitsCannotBorrowPenaltyPrivileges() throws Exception {
@@ -154,7 +301,7 @@ public class PointEconomyTransferTest {
         Assert.assertNull(f.points.transferPenalty("123", -1, "reason", 1));
         Assert.assertEquals(f.balance, 100);
         Assert.assertNull(f.row);
-        Assert.assertEquals(f.points.transferPenalty("123", 101, "reason", 1), "transfer-id");
+        Assert.assertEquals(f.points.transferPenalty("123", 101, "reason", 1), TRANSFER_ID);
         Assert.assertEquals(f.balance, -1);
         Assert.assertEquals(f.row.getString("sourceScene"), "admin.penalty");
         Assert.assertEquals(f.indexes, 1);
@@ -190,8 +337,8 @@ public class PointEconomyTransferTest {
         Assert.assertNull(f.row);
         Assert.assertEquals(f.balance, 100);
         f.rejectCommit = false;
-        Assert.assertEquals(f.adjust(-10, "game_payment", "1"), "transfer-id");
-        Assert.assertEquals(f.adjust(-10, "game_payment", "1"), "transfer-id");
+        Assert.assertEquals(f.adjust(-10, "game_payment", "1"), TRANSFER_ID);
+        Assert.assertEquals(f.adjust(-10, "game_payment", "1"), TRANSFER_ID);
         Assert.expectThrows(ServiceException.class, () -> f.adjust(-20, "game_payment", "1"));
         Assert.expectThrows(ServiceException.class, () -> f.adjust(10, "game_refund", "1"));
         Assert.assertEquals(f.balance, 90);
@@ -200,7 +347,7 @@ public class PointEconomyTransferTest {
         Assert.assertEquals(f.notifications, 1);
         Assert.assertEquals(f.row.getString("sourceScene"), "game_payment");
         Assert.assertEquals(f.row.getString("sourceRequestId"), "1");
-        Assert.assertEquals(f.adjust(10, "game_refund", "2"), "transfer-id");
+        Assert.assertEquals(f.adjust(10, "game_refund", "2"), TRANSFER_ID);
         Assert.assertEquals(f.balance, 100);
     }
 }

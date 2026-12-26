@@ -21109,15 +21109,21 @@ POST /user/edit/give-metal
 
 `POST /user/edit/points`
 
-由可信积分平台调整指定用户积分。普通扣款不得超过当前可用余额。新游戏结算需同时提供 sourceAppId、sourceAppName、sourceScene、requestId 四个非空字符串。game_reward 为正数奖励，game_payment 为负数扣款，game_refund 为正数退款。退款使用独立订单号。同一应用内同一订单只执行一次，结果未知时沿用原订单和参数。旧版未传来源的请求仍可使用，无法按订单重放，请先核对流水。
+由可信积分平台调整用户积分。扣款不得超过可用余额。
+
+- 用户编号和用户名二选一。按编号结算时，改名后仍使用相同的 `userId`，并提供 `sourceAppId`、`sourceAppName`、`sourceScene`、`requestId` 四个非空字符串。
+- 游戏结算也须提供以上四个字符串。`game_reward` 为正数奖励，`game_payment` 为负数扣款，`game_refund` 为正数退款。
+- 一次扣款、入账或退款分别使用独立请求编号。同一应用内重复提交已成功的请求时，参数一致则返回首次交易编号，用户、积分、备注、应用名或场景不同则拒绝。结果未知时请先核对，重试须沿用原编号和参数。
+- 旧版用户名请求可省略全部来源字段。这类请求无法按订单重放，请先核对流水。
 
 请求：
 
 | Key           | 说明                                                                                 | 示例                              |
 | ------------- | ------------------------------------------------------------------------------------ | --------------------------------- |
 | goldFingerKey | `point` 类型的金手指密钥                                                             | 省略                              |
+| userId        | 用户编号，1～19 位十进制数字字符串，不能以 0 开头                                    | `"1760000000000"`                 |
 | userName      | 用户名，最大 64 字                                                                   | adlered                           |
-| point         | 非零 32 位整数；正数增加积分，负数扣除积分                                           | 100                               |
+| point         | 非零整数，绝对值不超过 2147483647，正数增加积分，负数扣除积分                                           | 100                               |
 | memo          | 交易备注，1～255 字                                                                  | 新手任务奖励                      |
 | sourceAppId   | 来源应用编号，1～64 字；应用来源字段必须同时提供                                     | app_0123456789abcdef0123456789abcd |
 | sourceAppName | 来源应用名称，1～40 字；由可信积分平台从应用资料中读取                               | 小冰游戏                          |
@@ -21131,7 +21137,7 @@ curl --location --request POST 'https://fishpi.cn/user/edit/points' \
 --header 'Content-Type: application/json' \
 --data-raw '{
   "goldFingerKey": "省略",
-  "userName": "adlered",
+  "userId": "1760000000000",
   "point": 100,
   "memo": "新手任务奖励",
   "sourceAppId": "app_0123456789abcdef0123456789abcd",
@@ -21145,14 +21151,22 @@ curl --location --request POST 'https://fishpi.cn/user/edit/points' \
 
 | Key | 说明                          | 示例                              |
 | --- | ----------------------------- | --------------------------------- |
-| code | 0 为成功，-1 为失败          | 0                                 |
-| msg | 操作结果，成功时包含交易 oId | 转账成功，交易oId为：1760000000000 |
+| code | 0 为成功，-1 为失败 | 0 |
+| msg | 操作结果。用户名请求成功时包含交易编号 | 积分调整成功。 |
+| data.userId | 用户编号 | `"1760000000000"` |
+| data.requestId | 本次请求编号 | order:123:point_issue_credit |
+| data.point | 带正负号的积分变动 | 100 |
+| data.applied | 是否已记账 | true |
+| data.transferId | 成功时返回的交易编号 | `"1760000000001"` |
+| data.reason | 余额不足时的原因 | insufficient_points |
 
-> 四个应用来源字段全部不传时保持旧版行为。任一来源字段存在时必须全部提供；应用来源请求会生成独立的应用积分流水，不会将正常扣款记录为违规扣除。
->
-> 相同 `requestId` 且请求参数一致时返回首次交易 oId；相同 `requestId` 携带不同用户、积分、备注或应用来源时返回“请求编号已使用”。
->
-> `sourceAppId`、内部请求编号和请求摘要不会出现在 OAuth 积分记录响应中；仅公开 `sourceAppName` 与 `sourceScene`。
+按编号结算时，成功或确认余额不足才有 `data`。核对用户编号、请求编号和积分变动与请求一致后，按以下规则处理。
+
+- 成功时 `code=0`、`applied=true`，并返回 `transferId`。
+- 余额不足时 `code=-1`、`applied=false`、`reason=insufficient_points`，没有交易编号，本次未扣款。
+- 其他响应或未收到回执时请核对交易，切勿直接按未记账处理。
+
+OAuth 积分记录仅展示来源应用名称和场景，不显示应用编号或请求编号。
 
 ##### 写入职业经验
 

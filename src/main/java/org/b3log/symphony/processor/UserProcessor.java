@@ -36,6 +36,7 @@ import org.b3log.latke.model.User;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.LangPropsService;
+import org.b3log.latke.service.ServiceException;
 import org.b3log.latke.util.Paginator;
 import org.b3log.symphony.event.EventTypes;
 import org.b3log.symphony.model.*;
@@ -884,9 +885,10 @@ public class UserProcessor {
             return;
         }
 
+        final boolean byId = requestJSONObject.has("userId");
         try {
             final String userName = StringUtils.trimToEmpty(requestJSONObject.optString(User.USER_NAME));
-            if (StringUtils.isBlank(userName) || codePointLength(userName) > 64) {
+            if (!byId && (StringUtils.isBlank(userName) || codePointLength(userName) > 64)) {
                 throw new IllegalArgumentException("用户名无效。");
             }
             final int point = parsePoint(requestJSONObject);
@@ -896,6 +898,11 @@ public class UserProcessor {
             }
             if (codePointLength(memo) > 255) {
                 throw new IllegalArgumentException("交易备注不能超过 255 字。");
+            }
+
+            if (byId) {
+                adjustPointById(context, requestJSONObject, point, memo);
+                return;
             }
 
             final JSONObject user = userQueryService.getUserByName(userName);
@@ -947,8 +954,31 @@ public class UserProcessor {
             context.renderMsg("扣款成功，交易oId为：" + transferId);
         } catch (final Exception e) {
             context.renderJSON(StatusCodes.ERR);
-            context.renderMsg("转账失败：" + StringUtils.defaultIfBlank(e.getMessage(), "无法完成交易。"));
+            final String detail = !byId || e instanceof IllegalArgumentException || e instanceof ServiceException
+                    ? StringUtils.defaultIfBlank(e.getMessage(), "无法完成交易。") : "无法完成交易。";
+            context.renderMsg("转账失败：" + detail);
         }
+    }
+
+    private void adjustPointById(final RequestContext context, final JSONObject request, final int point,
+                                 final String memo) throws ServiceException {
+        if (request.has(User.USER_NAME) || !(request.opt("userId") instanceof String userId)) {
+            throw new IllegalArgumentException("请仅提供字符串用户编号。");
+        }
+        final PointtransferSource source = parsePointSource(request);
+        if (source == null) {
+            throw new IllegalArgumentException("应用来源信息不完整。");
+        }
+        final Optional<String> transfer = externalPointAdjustMgmtService.adjustById(context, userId, point, memo, source);
+        final JSONObject receipt = new JSONObject().put("userId", userId).put("requestId", source.requestId())
+                .put("point", point).put("applied", transfer.isPresent());
+        if (transfer.isEmpty()) {
+            context.renderJSON(StatusCodes.ERR).renderData(receipt.put("reason", "insufficient_points"))
+                    .renderMsg("积分不足。");
+            return;
+        }
+        context.renderJSON(StatusCodes.SUCC).renderData(receipt.put("transferId", transfer.get()))
+                .renderMsg("积分调整成功。");
     }
 
     private int parsePoint(final JSONObject requestJSONObject) {
@@ -989,11 +1019,13 @@ public class UserProcessor {
         if (!SOURCE_SCENES.contains(scene)) {
             throw new IllegalArgumentException("积分场景无效。");
         }
-        if (scene.startsWith("game_") && (!(requestJSONObject.opt(Pointtransfer.SOURCE_APP_ID) instanceof String)
+        if ((requestJSONObject.has("userId") || scene.startsWith("game_"))
+                && (!(requestJSONObject.opt(Pointtransfer.SOURCE_APP_ID) instanceof String)
                 || !(requestJSONObject.opt(Pointtransfer.SOURCE_APP_NAME) instanceof String)
                 || !(requestJSONObject.opt(Pointtransfer.SOURCE_SCENE) instanceof String)
                 || !(requestJSONObject.opt("requestId") instanceof String))) {
-            throw new IllegalArgumentException("游戏来源与订单编号必须为字符串。");
+            throw new IllegalArgumentException(requestJSONObject.has("userId")
+                    ? "应用来源与请求编号必须为字符串。" : "游戏来源与订单编号必须为字符串。");
         }
         if (!SOURCE_REQUEST_ID_PATTERN.matcher(requestId).matches()) {
             throw new IllegalArgumentException("请求编号无效。");

@@ -22,8 +22,10 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.logging.log4j.Level;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.b3log.latke.Keys;
 import org.b3log.latke.http.RequestContext;
 import org.b3log.latke.ioc.Inject;
+import org.b3log.latke.model.User;
 import org.b3log.latke.repository.RepositoryException;
 import org.b3log.latke.repository.Transaction;
 import org.b3log.latke.service.ServiceException;
@@ -31,11 +33,14 @@ import org.b3log.latke.service.annotation.Service;
 import org.b3log.symphony.model.ExternalPointRequest;
 import org.b3log.symphony.model.Pointtransfer;
 import org.b3log.symphony.model.PointtransferSource;
+import org.b3log.symphony.model.UserExt;
 import org.b3log.symphony.repository.ExternalPointRequestRepository;
+import org.b3log.symphony.repository.UserRepository;
 import org.b3log.symphony.util.ApiV3Transactions;
 import org.b3log.symphony.util.ArticlePublicationCaches;
 import org.json.JSONObject;
 
+import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 
 /**
@@ -58,6 +63,9 @@ public class ExternalPointAdjustMgmtService {
     private ExternalPointRequestRepository externalPointRequestRepository;
 
     @Inject
+    private UserRepository userRepository;
+
+    @Inject
     private PointtransferMgmtService pointtransferMgmtService;
 
     @Inject
@@ -74,6 +82,22 @@ public class ExternalPointAdjustMgmtService {
      */
     public String adjust(final RequestContext context, final String userId, final String userName,
                          final int point, final String memo, final PointtransferSource source)
+            throws ServiceException {
+        return adjustOnce(context, userId, userName, point, memo, source)
+                .orElseThrow(() -> new ServiceException("无法完成交易。"));
+    }
+
+    /** Empty only for a confirmed insufficient balance. Other failures have no receipt. */
+    public Optional<String> adjustById(final RequestContext context, final String userId, final int point,
+                                     final String memo, final PointtransferSource source) throws ServiceException {
+        if (userId == null || !userId.matches("[1-9][0-9]{0,18}")) {
+            throw new ServiceException("用户编号无效。");
+        }
+        return adjustOnce(context, userId, null, point, memo, source);
+    }
+
+    private Optional<String> adjustOnce(final RequestContext context, final String userId, final String userName,
+                                        final int point, final String memo, final PointtransferSource source)
             throws ServiceException {
         if (source == null || source.appId().isBlank() || source.appName().isBlank() || source.requestId().isBlank()
                 || source.scene().isBlank() || point == 0 || point == Integer.MIN_VALUE) {
@@ -92,7 +116,7 @@ public class ExternalPointAdjustMgmtService {
         try {
             final JSONObject existing = getExisting(source.appId(), source.requestId());
             if (null != existing) {
-                return resolveExisting(existing, requestHash);
+                return Optional.of(resolveExisting(existing, requestHash));
             }
 
             final boolean income = point > 0;
@@ -118,10 +142,10 @@ public class ExternalPointAdjustMgmtService {
         }
     }
 
-    private String execute(final RequestContext context, final String userId, final String userName,
-                           final int point, final String memo, final PointtransferSource source,
-                           final String requestHash, final String fromId, final String toId,
-                           final boolean income) throws ServiceException {
+    private Optional<String> execute(final RequestContext context, final String userId, final String userName,
+                                     final int point, final String memo, final PointtransferSource source,
+                                     final String requestHash, final String fromId, final String toId,
+                                     final boolean income) throws ServiceException {
         final Transaction transaction = ApiV3Transactions.strict(externalPointRequestRepository.beginTransaction());
         String transferId = null;
         JSONObject publicLog = null;
@@ -135,6 +159,21 @@ public class ExternalPointAdjustMgmtService {
             final String externalRequestId = externalPointRequestRepository.add(request);
 
             final int sum = Math.absExact(point);
+            String logName = userName;
+            if (userName == null) {
+                // Stable-id requests never resolve an account from its mutable name, even for the public log.
+                final JSONObject user = userRepository.getForUpdate(userId);
+                if (user == null || !userId.equals(user.optString(Keys.OBJECT_ID))
+                        || user.optInt(UserExt.USER_STATUS, -1) != UserExt.USER_STATUS_C_VALID) {
+                    throw new ServiceException("用户不可用。");
+                }
+                logName = user.getString(User.USER_NAME);
+                if (!income && user.getInt(UserExt.USER_POINT) < sum) {
+                    transaction.rollback();
+                    return Optional.empty();
+                }
+            }
+
             transferId = pointtransferMgmtService.transferInCurrentTransaction(
                     fromId, toId, Pointtransfer.TRANSFER_TYPE_C_APP_ADJUST, sum, "",
                     System.currentTimeMillis(), memo, source, false);
@@ -144,7 +183,7 @@ public class ExternalPointAdjustMgmtService {
 
             notificationMgmtService.addAppPointAdjustNotificationInCurrentTransaction(userId, transferId);
             publicLog = logsService.addAppPointLogInCurrentTransaction(
-                    context, income, source.appName(), source.scene(), userName, sum, memo);
+                    context, income, source.appName(), source.scene(), logName, sum, memo);
             externalPointRequestRepository.update(externalRequestId,
                     new JSONObject().put(ExternalPointRequest.TRANSFER_ID, transferId));
             transaction.commit();
@@ -155,7 +194,7 @@ public class ExternalPointAdjustMgmtService {
 
             final JSONObject existing = getExisting(source.appId(), source.requestId());
             if (null != existing) {
-                return resolveExisting(existing, requestHash);
+                return Optional.of(resolveExisting(existing, requestHash));
             }
 
             LOGGER.warn("External point adjustment failed, reason={}", e.getClass().getSimpleName());
@@ -167,7 +206,7 @@ public class ExternalPointAdjustMgmtService {
 
         publishPostCommitActions(fromId, toId, transferId, userId);
         LogsService.publishPublicLog(publicLog);
-        return transferId;
+        return Optional.of(transferId);
     }
 
     private void publishPostCommitActions(final String fromId, final String toId,

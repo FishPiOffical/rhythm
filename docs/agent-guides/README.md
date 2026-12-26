@@ -20,7 +20,7 @@
 | 文章、长篇、专栏、历史、草稿、阅读、RSS | [文章与专栏](articles.md) | 当前SQL授权、写入事务、锁、内容、阅读结算 |
 | 评论、段评、表态、文章实时事件 | [评论与实时](comments-realtime.md) | 可见性、回复/渲染、互动、删除、段落定位 |
 | 聊天、红包、弹幕、话题、撤回、Socket、在线 | [聊天室与在线](chat-online.md) | 消息准入、幂等、持久事件、票据、隐私、连接并集 |
-| 积分、转账、通知、购买、改名、导出、签到、[每日活跃](../daily-liveness.md)、背包 | [积分与通知](points-notifications.md) | 账户对锁、事务、通知引用、费用、幂等回放、[限定外观与灯塔](../api-v3-appearance-shop-work.md) |
+| 积分、转账、通知、购买、改名、导出、签到、[每日活跃](../daily-liveness.md)、背包 | [积分与通知](points-notifications.md) | 账户对锁、事务、通知引用、费用、credit 按用户编号结算、幂等回放、[限定外观与灯塔](../api-v3-appearance-shop-work.md) |
 | 职业、会员、昵称样式、勋章、VIP管理 | [职业与会员](professions-membership.md) | 职业来源、隐私、全量昵称快照、管理页面 |
 | 资料、年报、头像、QQ、标签、关注、表情、复读机、鱼游、大事记、官方评选 | [个人资料与社区](profile-community.md)、[年报预约与生成](../yearbook-queue.md)、[官方评选](../official-contests.md) | 输入/公开边界、本人年报、共享写入、投稿审核、固定选票与结算 |
 | SCSS/JS、页面、皮肤、首页、上传、CDN、Evolve、云存档 | [前端与游戏](frontend-games.md) | PC/移动、构建产物、CDN完整目录、字段名、存档协议 |
