@@ -1545,6 +1545,15 @@
       ]
     },
     {
+      "name": "town_scenery",
+      "description": "渡口每月的花廊与河灯票数",
+      "keys": [
+        { "name": "oId", "type": "String", "length": 7 },
+        { "name": "flowers", "type": "int" },
+        { "name": "lanterns", "type": "int" }
+      ]
+    },
+    {
       "name": "town_ferry",
       "description": "渡口每周新增的共建次数",
       "keys": [

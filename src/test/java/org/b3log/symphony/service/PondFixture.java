@@ -22,8 +22,8 @@ import org.b3log.latke.repository.RepositoryException;
 import org.b3log.symphony.repository.FollowRepository;
 import org.b3log.symphony.repository.PetCollectionRepository;
 import org.b3log.symphony.repository.PetInventoryRepository;
-import org.b3log.symphony.repository.PetSkillRepository;
 import org.b3log.symphony.repository.TownFerryRepository;
+import org.b3log.symphony.repository.TownSceneryRepository;
 import org.b3log.symphony.repository.TownPondMailRepository;
 import org.b3log.symphony.repository.TownPondRepository;
 import org.b3log.symphony.repository.UserRepository;
@@ -44,8 +44,16 @@ class PondFixture extends TownStoryFixture {
         sql(db, "CREATE TABLE pond(oId TEXT PRIMARY KEY,visitGate INT,stateJson TEXT)");
         sql(db, "CREATE TABLE mail(oId TEXT PRIMARY KEY,senderId TEXT,receiverId TEXT,lastAt BIGINT,stateJson TEXT,UNIQUE(senderId,receiverId))");
         sql(db, "CREATE TABLE ferry(oId TEXT PRIMARY KEY,lights INT)");
-        sql(db, "CREATE TABLE skill(userId TEXT,petId TEXT,skillId TEXT,experience INT)");
-        inject(neighbors, "skills", new PetSkillRepository() { public String getName() { return "skill"; }});
+        sql(db, "CREATE TABLE scenery(oId TEXT PRIMARY KEY,flowers INT,lanterns INT)");
+        inject(ferry, "scenery", new TownSceneryRepository() {
+            public String getName() { return "scenery"; }
+            public List<JSONObject> select(String q, Object... args) throws RepositoryException { return selectSQL(q, args); }
+            public void vote(String month, boolean flowers) throws RepositoryException {
+                sql(writer, "INSERT INTO scenery VALUES (?,?,?) ON CONFLICT(oId) DO UPDATE SET "
+                        + "flowers=flowers+excluded.flowers,lanterns=lanterns+excluded.lanterns",
+                        month, flowers ? 1 : 0, flowers ? 0 : 1);
+            }
+        });
         var ponds = new TownPondRepository() {
             public String getName() { return "pond"; }
             public boolean hasTransactionBegun() { return active(); }

@@ -82,7 +82,7 @@ final class FerrySupper {
         boolean fast = true;
         for (String id : counts.keySet()) {
             var crop = crop(id);
-            if (crop.plots() > PLOTS) return false;
+            if (!FarmCatalog.starter(id)) return false;
             if (crop.minutes() > 60) fast = false;
             total += counts.getInt(id);
         }

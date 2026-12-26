@@ -61,6 +61,7 @@ public class FarmService {
         final var row = rows.getFirst();
         var data = new JSONObject(row.getString("stateJson"));
         if (data.getInt("revision") <= 0) throw new IllegalStateException("农场存档版本异常");
+        FarmCatalog.prepare(data);
         advance(data, now);
         FarmPuzzles.resume(data);
         return new Farm(actor, data, row.getInt("visitable") == 1);
@@ -103,6 +104,7 @@ public class FarmService {
                 .put("fertilizer", data.getInt("fertilizer")).put("sales", data.getInt("sales"))
                 .put("salesLimit", DAILY_SALES).put("waterPercent", waterPercent(data)).put("boostPercent", BOOST_PERCENT)
                 .put("henReady", tier(data).plots() >= 16 && !today.toString().equals(data.getString("henDay")))
+                .put("nursery", FarmBreeding.view(data, today))
                 .put("mix", FarmPlanting.view(data)).put("trial", FarmTrial.view(data, true))
                 .put("puzzles", FarmPuzzles.view(data)).put("tablePrep", HarvestTables.progress(data))
                 .put("oldShop", FarmShop.view(data))
@@ -110,14 +112,16 @@ public class FarmService {
                 .put("relief", farm.opened() && relief(data, balance));
     }
 
-    Object supperDisplay(String actor) throws RepositoryException {
+    JSONObject pondDisplay(String actor) throws RepositoryException {
         var rows = farms.select("SELECT stateJson FROM `" + farms.getName() + "` WHERE oId=?", actor);
-        return rows.isEmpty() ? JSONObject.NULL : FerrySupper.display(new JSONObject(rows.getFirst().getString("stateJson")));
+        var data = rows.isEmpty() ? new JSONObject() : new JSONObject(rows.getFirst().getString("stateJson"));
+        return new JSONObject().put("supper", rows.isEmpty() ? JSONObject.NULL : FerrySupper.display(data))
+                .put("craft", FarmWorkshop.display(data, "ferry"));
     }
 
     private static boolean relief(JSONObject data, long balance) {
         if (balance > 0) return false;
-        for (Crop c : CROPS) if (data.getJSONObject("seeds").getInt(c.id()) > 0) return false;
+        for (Crop c : FarmCatalog.ALL) if (data.getJSONObject("seeds").getInt(c.id()) > 0) return false;
         var beds = data.getJSONArray("beds");
         for (int i = 0; i < beds.length(); i++) if (!beds.isNull(i)) return false;
         return used(data) == 0;
@@ -137,6 +141,10 @@ public class FarmService {
                     yield "开垦了 6 块地，种子和肥料已放好";
                 }
                 case "sow", "water", "fertilize", "harvest" -> tend(data, action, input, now);
+                case "soil-upgrade" -> FarmSoil.improve(data, input);
+                case "plot-sign" -> FarmSoil.sign(data, input);
+                case "breed" -> FarmBreeding.sowLine(data, input, now);
+                case "craft", "place-craft", "windmill" -> FarmWorkshop.apply(data, action, input);
                 case "mix" -> FarmPlanting.mix(data, input, now);
                 case "puzzle-solve", "puzzle-next" -> FarmPuzzles.practiceCommand(data, input, action.equals("puzzle-next"));
                 case "puzzle-create" -> FarmPuzzles.create(data, input);
@@ -176,7 +184,7 @@ public class FarmService {
         final boolean buy = action.equals("buy");
         final int price = buy ? crop.buy() : crop.sell();
         final var data = farm.data;
-        if (crop.plots() > tier(data).plots()) throw changed("请先扩建农场");
+        FarmCatalog.requireUnlocked(data, crop);
         if (price != integer(input, "price", 0, 1, 9999)) throw changed("单价已变化，请重新确认");
         int total = count * price;
         if (buy) changeStock(data.getJSONObject("seeds"), crop.id(), count);
@@ -209,6 +217,7 @@ public class FarmService {
     private String compost(JSONObject data, JSONObject input, long now, boolean hens) {
         shape(input, "revision", "crop");
         final var crop = crop(string(input, "crop", 16, false));
+        FarmCatalog.requireUnlocked(data, crop);
         if (hens) {
             String date = GardenWalletService.date(now).toString();
             if (tier(data).plots() < 16 || date.equals(data.getString("henDay"))) throw changed("今天鸡舍还不能再喂食");

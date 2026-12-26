@@ -111,7 +111,7 @@ final class TownPost {
     }
 
     // 优先上次驾驶的车。它在停车或配送时，再找一辆空闲车，不改默认车型。
-    private static JSONObject idleCar(JSONObject town, TownNeighbors.Garage garage) {
+    static JSONObject idleCar(JSONObject town, TownNeighbors.Garage garage) {
         String last = garage.lastId();
         if (last.isEmpty()) return null;
         var delivery = town.optJSONObject("delivery");

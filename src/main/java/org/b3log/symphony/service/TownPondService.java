@@ -120,13 +120,14 @@ public class TownPondService {
                 display.put("offer", offer == null ? JSONObject.NULL : offer);
             }
             var car = neighbors.parking(actor);
+            var displayFarm = farm.pondDisplay(actor);
             boolean available = car != null && car.getLong("parkedUntil") == 0;
             return new JSONObject(book, new String[]{"revision", "spots", "lamps", "memories", "placed",
                     "bank", "stall", "contributions"})
                     .put("serverNow", now).put("nextDay", GardenWalletService.start(GardenWalletService.date(now).plusDays(1)))
                     .put("visits", pond.gate > 0).put("pattern", pattern(actor)).put("dryMs", DRY_MS)
                     .put("car", available ? new JSONObject(car, new String[]{"id", "name", "paint"}) : JSONObject.NULL)
-                    .put("supper", farm.supperDisplay(actor))
+                    .put("supper", displayFarm.get("supper")).put("craft", displayFarm.getString("craft"))
                     .put("trail", PondTrail.state(book, neighbors.trailPet(actor, now)))
                     .put("lights", PondLights.state(book))
                     .put("draft", display == null ? JSONObject.NULL : display).put("ferry", ferry.state(book, now));
@@ -165,6 +166,7 @@ public class TownPondService {
         var book = pond.book;
         String actor = pond.actor;
         return switch (action) {
+            case "scenery" -> ferry.choose(book, input, now);
             case "light-start" -> PondLights.start(book, input);
             case "light-finish" -> PondLights.finish(book, input, now, ferry);
             case "light-cancel" -> PondLights.cancel(book, input);

@@ -54,13 +54,13 @@ final class FarmPlanting {
 
     static JSONObject counts(JSONObject farm, JSONObject input) {
         var source = input.optJSONObject("counts");
-        if (source == null || source.isEmpty() || source.length() > CROPS.size()) throw invalid();
+        if (source == null || source.isEmpty() || source.length() > 24) throw invalid();
         int plots = tier(farm).plots();
         int total = 0;
         var result = new JSONObject();
         for (String id : source.keySet()) {
             var seed = crop(id);
-            if (seed.plots() > plots) throw changed("请先扩建农场，解锁" + seed.name());
+            FarmCatalog.requireUnlocked(farm, seed);
             int quantity = integer(source, id, 0, 1, 24);
             total += quantity;
             result.put(id, quantity);
@@ -80,7 +80,7 @@ final class FarmPlanting {
         var beds = farm.getJSONArray("beds");
         var seeds = farm.getJSONObject("seeds");
         int needed = 0;
-        for (Crop crop : CROPS) {
+        for (Crop crop : FarmCatalog.ALL) {
             int quantity = counts.optInt(crop.id(), 0);
             if (quantity > seeds.getInt(crop.id())) throw changed(crop.name() + "种子不够，请补充或调整种法");
             needed += quantity;
@@ -91,7 +91,7 @@ final class FarmPlanting {
         }
         if (plots.length() < needed) throw changed("空地不足，已有的作物会留在地里");
         int cursor = 0;
-        for (Crop crop : CROPS) {
+        for (Crop crop : FarmCatalog.ALL) {
             int quantity = counts.optInt(crop.id(), 0);
             for (int j = 0; j < quantity; j++) sow(farm, plots.getInt(cursor++) - 1, crop, now);
         }

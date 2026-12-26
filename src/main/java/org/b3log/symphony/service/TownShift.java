@@ -69,7 +69,7 @@ final class TownShift {
         return result;
     }
 
-    private static Object claim(String actor, String ticket, TownNeighbors neighbors) throws RepositoryException {
+    static Object claim(String actor, String ticket, TownNeighbors neighbors) throws RepositoryException {
         if (ticket.isEmpty()) return JSONObject.NULL;
         if (!ticket.matches("[0-9]{1,19}")) throw invalid();
         for (var item : offers(actor, neighbors.stall(actor, true))) {
@@ -82,7 +82,7 @@ final class TownShift {
         throw conflict("这张出餐单已变化，请重新查看双人摊的成果");
     }
 
-    private static void source(JSONObject item) {
+    static void source(JSONObject item) {
         check(item.keySet().equals(Set.of("dish", "role", "stars")));
         check(MAINS.contains(item.getString("dish")) && ROLES.contains(item.getString("role"))
                 && item.get("stars") instanceof Integer stars && stars >= 1 && stars <= 3);

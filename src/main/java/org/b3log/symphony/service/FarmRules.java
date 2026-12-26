@@ -52,7 +52,7 @@ final class FarmRules {
         }
     }
 
-    // 每种作物一块地收一份。短作物的每小时利润较高，长作物适合下班前种。
+    // 旧版九种作物的固定投影。全量作物使用 FarmCatalog.ALL，旧试验田、六格题库顺序保持不变。
     static final List<Crop> CROPS = List.of(
             new Crop("scallion", "小葱", 10, 1, 2, 4, 6, 0),
             new Crop("lettuce", "生菜", 30, 2, 4, 9, 6, 0),
@@ -80,7 +80,7 @@ final class FarmRules {
             new Tier(50, 24, 1600, 720, "解锁金穗稻和庄园风车"));
 
     static Crop crop(String id) {
-        return CROPS.stream().filter(c -> c.id.equals(id)).findFirst().orElseThrow(() -> invalid());
+        return FarmCatalog.find(id);
     }
 
     static int seasonIndex(LocalDate today) { return (today.getMonthValue() + 9) % 12 / 3; }
@@ -120,7 +120,7 @@ final class FarmRules {
     static JSONObject initial(long now) {
         var seeds = new JSONObject();
         var stock = new JSONObject();
-        for (var crop : CROPS) {
+        for (var crop : FarmCatalog.ALL) {
             seeds.put(crop.id, switch (crop.id) {
                 case "scallion" -> 12;
                 case "lettuce", "radish", "tomato", "wheat", "rice" -> 6;
@@ -139,7 +139,7 @@ final class FarmRules {
     static int used(JSONObject farm) {
         var stock = farm.getJSONObject("stock");
         int count = 0;
-        for (var crop : CROPS) count = Math.addExact(count, stock.getInt(crop.id));
+        for (var crop : FarmCatalog.ALL) count = Math.addExact(count, stock.getInt(crop.id));
         return count;
     }
 
@@ -223,6 +223,7 @@ final class FarmRules {
     static void sow(JSONObject farm, int index, Crop seed, long now) {
         var beds = farm.getJSONArray("beds");
         if (!beds.isNull(index)) throw changed("这块地已经种过了");
+        FarmCatalog.requireUnlocked(farm, seed);
         changeStock(farm.getJSONObject("seeds"), seed.id, -1);
         var today = GardenWalletService.date(now);
         var bed = new JSONObject().put("crop", seed.id).put("plantedAt", now).put("readyAt", now + seed.duration())
@@ -235,11 +236,23 @@ final class FarmRules {
     static String tend(JSONObject farm, String action, JSONObject input, long now) {
         final boolean sow = action.equals("sow");
         if (sow) shape(input, "revision", "plot", "crop");
-        else shape(input, "revision", "plot");
+        else if (input.has("nurseryVersion")) {
+            shape(input, "revision", "plot", "nurseryVersion");
+            if (integer(input, "nurseryVersion", -1, 1, 1) != 1) throw invalid();
+        } else shape(input, "revision", "plot");
         var beds = farm.getJSONArray("beds");
         int plot = integer(input, "plot", -1, 0, beds.length());
         var seed = sow ? crop(string(input, "crop", 16, false)) : null;
-        if (sow && seed.plots > beds.length()) throw changed("请先扩建农场");
+        if (sow) FarmCatalog.requireUnlocked(farm, seed);
+        // 旧客户端不认识正在育种的地块或新作物，不能一键误收、误施肥。
+        if (!sow && !input.has("nurseryVersion")) {
+            for (int i = 0; i < beds.length(); i++) {
+                var bed = beds.optJSONObject(i);
+                if ((plot == 0 || plot == i + 1) && bed != null
+                        && (bed.has("strain") || !CROPS.contains(crop(bed.getString("crop")))))
+                    throw changed("田里有新品种，请更新农场页面后再操作");
+            }
+        }
         int count = 0;
         int xp = 0;
         String discovery = "";
@@ -260,6 +273,7 @@ final class FarmRules {
                 FerrySupper.harvest(farm, i + 1, bed);
                 HarvestTables.harvest(farm, i + 1, bed.getString("crop"));
                 FarmPuzzles.harvest(farm, i + 1, bed);
+                discovery += FarmBreeding.harvest(farm, i + 1, bed, now);
                 discovery += FarmTrial.harvest(farm, i + 1, bed.getString("crop"), now);
                 beds.put(i, JSONObject.NULL);
             } else continue;

@@ -31,6 +31,7 @@ import org.b3log.symphony.repository.PetCollectionRepository;
 import org.b3log.symphony.repository.PetInventoryRepository;
 import org.b3log.symphony.repository.PetJournalRepository;
 import org.b3log.symphony.repository.PetLedgerRepository;
+import org.b3log.symphony.repository.PetSkillRepository;
 import org.b3log.symphony.repository.TownRepository;
 import org.b3log.symphony.repository.UserPetRepository;
 import org.json.JSONArray;
@@ -62,6 +63,8 @@ class TownStoryFixture extends TownFixture {
         sql(db, "CREATE TABLE collection(oId TEXT PRIMARY KEY,userId TEXT,collectionId TEXT)");
         sql(db, "CREATE TABLE pet_log(oId TEXT PRIMARY KEY,userId TEXT,petId TEXT,kind TEXT,action TEXT,occurredAt BIGINT,eventJson TEXT)");
         sql(db, "CREATE TABLE pet_ledger(oId TEXT PRIMARY KEY,userId TEXT,petId TEXT,operation TEXT,coinDelta INT,foodDelta INT,createdAt BIGINT)");
+        sql(db, "CREATE TABLE skill(userId TEXT,petId TEXT,skillId TEXT,experience INT)");
+        inject(neighbors, "skills", new PetSkillRepository() { public String getName() { return "skill"; }});
         var store = new TownRepository() {
             public String getName() { return "town"; }
             public boolean hasTransactionBegun() { return active(); }

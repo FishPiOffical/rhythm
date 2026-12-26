@@ -116,6 +116,8 @@ public class TownService {
                     .put("guide", TownGuide.view(town))
                     .put("host", TownHost.view(town))
                     .put("exhibit", TownExhibit.view(town, farm.data(), now))
+                    .put("fair", TownFlowerFair.view(town, farm.data(), today,
+                            pet == null ? null : neighbors.trailPet(actor, now)))
                     .put("farm", farm.opened() ? farmSummary(farm, bonus(mountain, market)) : JSONObject.NULL)
                     .put("delivery", town.has("delivery") ? town.getJSONObject("delivery") : JSONObject.NULL)
                     .put("sentToday", day.equals(town.optString("sentDay")))
@@ -144,15 +146,18 @@ public class TownService {
         for (Object item : data.getJSONArray("beds")) {
             if (item instanceof JSONObject bed) dates.put(bed.getLong("readyAt"));
             if (preview.length() < 3) preview.put(item instanceof JSONObject bed
-                    ? new JSONObject(bed, new String[]{"crop", "plantedAt", "readyAt", "watered"}) : JSONObject.NULL);
+                    ? new JSONObject(bed, new String[]{"crop", "plantedAt", "readyAt", "watered", "strain"}) : JSONObject.NULL);
         }
         var goods = new JSONArray();
-        for (var crop : CROPS) {
-            if (crop.plots() <= tier(data).plots()) goods.put(new JSONObject().put("id", crop.id()).put("name", crop.name())
+        var extra = new JSONArray();
+        for (var crop : FarmCatalog.ALL) {
+            if (!FarmCatalog.unlocked(data, crop)) continue;
+            (CROPS.contains(crop) ? goods : extra).put(new JSONObject().put("id", crop.id()).put("name", crop.name())
                     .put("stock", data.getJSONObject("stock").getInt(crop.id())).put("total", quote(crop, bonus)));
         }
         return new JSONObject().put("revision", farm.revision()).put("level", level(data))
                 .put("plots", tier(data).plots()).put("dates", dates).put("goods", goods).put("preview", preview)
+                .put("extraGoods", extra).put("workshop", FarmWorkshop.view(data))
                 .put("space", tier(data).capacity() - used(data)).put("remaining", DAILY_SALES - data.getInt("sales"))
                 .put("bonus", bonus).put("trial", FarmTrial.view(data, false))
                 .put("seedSeals", FarmSeedFair.sealCount(data)).put("shopOrders", FarmShop.summary(data));
@@ -186,6 +191,8 @@ public class TownService {
                         TownShift.apply(action, input, town, actor, now, neighbors);
                 case "harvest-open", "harvest-serve", "harvest-banner" ->
                         new HarvestMarket(town).apply(action, input, town, actor, now, neighbors, farms);
+                case "fair-start", "fair-send", "fair-help", "fair-finish", "fair-visit", "fair-cancel" ->
+                        TownFlowerFair.apply(action, input, town, actor, now, neighbors, farms);
                 case "cook" -> cook(town, input);
                 case "chime" -> chime(actor, now, town, input);
                 case "dispatch", "collect", "recall", "food", "search", "trial-serve",
@@ -291,7 +298,7 @@ public class TownService {
         if (town.has("delivery")) throw conflict("还有一箱货在路上");
         if (day.equals(town.optString("sentDay"))) throw conflict("今天已经发过货了");
         var crop = crop(string(input, "crop", 16, false));
-        if (crop.plots() > tier(data).plots() || integer(input, "count", 0, 1, MAX_STOCK) != BOX)
+        if (!FarmCatalog.unlocked(data, crop) || integer(input, "count", 0, 1, MAX_STOCK) != BOX)
             throw conflict("装箱条件有变化，请重新查看");
         int amount = quote(crop, bonus(neighbors.mountain(actor), neighbors.market(actor, now)));
         if (integer(input, "total", 0, 1, DAILY_SALES) != amount) throw conflict("收购价变了，请重新确认");

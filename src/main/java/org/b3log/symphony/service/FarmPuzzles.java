@@ -66,7 +66,7 @@ final class FarmPuzzles {
 
     // 每个进行中的批次至少占一个地块。只跟踪同一次播下的六格基础作物，不采信私人种法槽。
     static void planted(JSONObject farm, JSONObject counts, JSONArray plots, long now) {
-        if (plots.length() != SIZE || counts.keySet().stream().anyMatch(id -> FarmRules.crop(id).plots() != SIZE)) return;
+        if (plots.length() != SIZE || counts.keySet().stream().anyMatch(id -> !FarmCatalog.starter(id))) return;
         var puzzles = read(farm);
         var waiting = rows(puzzles, "waiting");
         var remaining = new JSONObject();
